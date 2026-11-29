@@ -58,7 +58,7 @@ func withReporter(ctx context.Context, rep *reporter) context.Context {
 }
 
 // ReportCount says how many items the pass running under ctx handled (downloads
-// whose state moved, Grabs imported). The pass's log line carries it, and a Poll
+// whose state moved, Grabs due an Import). The pass's log line carries it, and a Poll
 // or Import pass that handled none logs at debug. Outside a pass it does nothing.
 func ReportCount(ctx context.Context, n int) {
 	rep, _ := ctx.Value(reporterKey{}).(*reporter)

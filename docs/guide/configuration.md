@@ -39,9 +39,9 @@ The prefix goes in front of every route, including `/ping` and the API. With `KE
 Logs go to stdout as text. Each level shows what the one above it shows, and more:
 
 - `error`: what failed, such as a background job's pass or a failed Grab.
-- `warn`: also what wants a look, such as a stalled Import or a Needs attention row. This is how quiet the log was before Kestrel logged its jobs and Log events.
-- `info`: also every finished pass of a background job, with how long it took, and every Log event, with its kind, trigger, reason and IDs.
-- `debug`: also the download poll and Import passes that found nothing to do, and the routine Log events, such as searches and finished downloads.
+- `warn`: also what wants a look, such as a stalled Import or a Needs attention row. This is how quiet the log was before Kestrel logged its jobs and the events it adds to the Log.
+- `info`: also every finished pass of a background job, with how long it took, and every event added to the Log, with its kind, trigger, reason and IDs.
+- `debug`: also the download poll and Import passes that found nothing to do, and the routine events, such as searches and finished downloads.
 
 ### Provider keys
 

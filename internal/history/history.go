@@ -242,8 +242,7 @@ func New(st *store.Store, clock func() time.Time, log *slog.Logger) *Service {
 }
 
 // Record appends an event and logs it to the server log at its kind's level (logEvent), whether or not the write
-// succeeded. The clock and the kind decide At and Routine; the
-// event's own are ignored. A failure is logged, never
+// succeeded. The clock and the kind decide At and Routine; the event's own are ignored. A failure is logged, never
 // returned: losing a hint must not fail the work that caused it. Safe on a nil
 // Service, so modules built without history in a test just skip it.
 //
@@ -282,13 +281,15 @@ func (s *Service) Record(ctx context.Context, ev Event) {
 // Plain one at debug.
 func (s *Service) logEvent(ctx context.Context, ev Event) {
 	level := slog.LevelInfo
-	switch {
-	case SeverityOf(ev.Kind) == Failure:
+	switch SeverityOf(ev.Kind) {
+	case Failure:
 		level = slog.LevelError
-	case SeverityOf(ev.Kind) == Warning:
+	case Warning:
 		level = slog.LevelWarn
-	case IsRoutine(ev.Kind):
-		level = slog.LevelDebug
+	default:
+		if IsRoutine(ev.Kind) {
+			level = slog.LevelDebug
+		}
 	}
 	attrs := []any{"kind", ev.Kind, "trigger", ev.Trigger.Key(), "reason", ev.Reason}
 	for _, id := range []struct {
