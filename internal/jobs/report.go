@@ -42,14 +42,32 @@ type Outcome struct {
 
 type reporterKey struct{}
 
-// reporter lets a pass tell the runner about itself while it runs.
+// reporter lets a pass tell the runner about itself while it runs. Its own
+// fields, guarded by Runner.mu, are what this pass reported, for its log line.
 type reporter struct {
 	r *Runner
 	l *loop
+	// count is how many items the pass handled; -1 until it says.
+	count int
+	// outcome is the text of the outcome this pass reported; empty until it does.
+	outcome string
 }
 
-func withReporter(ctx context.Context, r *Runner, l *loop) context.Context {
-	return context.WithValue(ctx, reporterKey{}, &reporter{r, l})
+func withReporter(ctx context.Context, rep *reporter) context.Context {
+	return context.WithValue(ctx, reporterKey{}, rep)
+}
+
+// ReportCount says how many items the pass running under ctx handled (downloads
+// whose state moved, Grabs due an Import). The pass's log line carries it, and a Poll
+// or Import pass that handled none logs at debug. Outside a pass it does nothing.
+func ReportCount(ctx context.Context, n int) {
+	rep, _ := ctx.Value(reporterKey{}).(*reporter)
+	if rep == nil {
+		return
+	}
+	rep.r.mu.Lock()
+	defer rep.r.mu.Unlock()
+	rep.count = n
 }
 
 // ReportProgress says how far the pass running under ctx has got. Outside a
@@ -75,4 +93,5 @@ func ReportOutcome(ctx context.Context, kind OutcomeKind, text string) {
 	rep.r.mu.Lock()
 	defer rep.r.mu.Unlock()
 	rep.l.state.outcome = &Outcome{Kind: kind, Text: text, At: at}
+	rep.outcome = text
 }

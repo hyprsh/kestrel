@@ -18,7 +18,7 @@ If you want Kestrel set up the same way every time, a [Config File](#the-config-
 | `TZ`                   | `UTC`     | Your time zone, for log timestamps and what counts as "today".                     |
 | `KESTREL_PORT`         | `7676`    | The port Kestrel listens on.                                                       |
 | `KESTREL_BASE_URL`     | empty     | A path prefix such as `/kestrel`, for a reverse proxy. [Notes](#kestrel_base_url). |
-| `KESTREL_LOG_LEVEL`    | `info`    | `debug`, `info`, `warn` or `error`. Logs go to stdout as text.                     |
+| `KESTREL_LOG_LEVEL`    | `info`    | `debug`, `info`, `warn` or `error`. [Notes](#kestrel_log_level).                   |
 | `KESTREL_CONFIG_DIR`   | `/config` | Holds the database, its backups and the poster cache.                              |
 | `KESTREL_DATA_DIR`     | `/data`   | Prefills the root folders, and is the mount the disk-space checks watch.           |
 | `KESTREL_TMDB_API_KEY` | empty     | Your own TMDB key. [Notes](#provider-keys).                                        |
@@ -33,6 +33,15 @@ The container starts as root, takes ownership of `/config` (never `/data`) and t
 ### KESTREL_BASE_URL
 
 The prefix goes in front of every route, including `/ping` and the API. With `KESTREL_BASE_URL=/kestrel`, Kestrel answers at `http://host:7676/kestrel/`. The image's health check calls the unauthenticated `GET {base}/ping`.
+
+### KESTREL_LOG_LEVEL
+
+Logs go to stdout as text. Each level shows what the one above it shows, and more:
+
+- `error`: what failed, such as a background job's pass or a failed Grab.
+- `warn`: also what wants a look, such as a stalled Import or a Needs attention row. This is how quiet the log was before Kestrel logged its jobs and the events it adds to the Log.
+- `info`: also every finished pass of a background job, with how long it took, and every event added to the Log, with its kind, trigger, reason and IDs.
+- `debug`: also the download poll and Import passes that found nothing to do, and the routine events, such as searches and finished downloads.
 
 ### Provider keys
 
