@@ -241,7 +241,8 @@ func New(st *store.Store, clock func() time.Time, log *slog.Logger) *Service {
 	return &Service{st: st, clock: clock, log: log}
 }
 
-// Record appends an event. The clock and the kind decide At and Routine; the
+// Record appends an event and logs it to the server log at its kind's level (logEvent), whether or not the write
+// succeeded. The clock and the kind decide At and Routine; the
 // event's own are ignored. A failure is logged, never
 // returned: losing a hint must not fail the work that caused it. Safe on a nil
 // Service, so modules built without history in a test just skip it.
@@ -268,12 +269,37 @@ func (s *Service) Record(ctx context.Context, ev Event) {
 	if err != nil {
 		s.log.Error("recording an event failed", "kind", ev.Kind, "err", err)
 	}
+	s.logEvent(ctx, ev)
 	if ev.Trigger.IsZero() || ev.Reason == "" {
 		s.log.Error("an event has no trigger or reason", "kind", ev.Kind, "message", ev.Message)
 		if testing.Testing() {
 			panic("history: event " + string(ev.Kind) + " (" + ev.Message + ") has no trigger or no reason")
 		}
 	}
+}
+
+// logEvent writes ev to the server log: a Failure at error, a Warning at warn, a Plain event at info, but a routine
+// Plain one at debug.
+func (s *Service) logEvent(ctx context.Context, ev Event) {
+	level := slog.LevelInfo
+	switch {
+	case SeverityOf(ev.Kind) == Failure:
+		level = slog.LevelError
+	case SeverityOf(ev.Kind) == Warning:
+		level = slog.LevelWarn
+	case IsRoutine(ev.Kind):
+		level = slog.LevelDebug
+	}
+	attrs := []any{"kind", ev.Kind, "trigger", ev.Trigger.Key(), "reason", ev.Reason}
+	for _, id := range []struct {
+		key string
+		id  int64
+	}{{"title_id", ev.TitleID}, {"version_id", ev.VersionID}, {"episode_id", ev.EpisodeID}, {"grab_id", ev.GrabID}, {"request_id", ev.RequestID}} {
+		if id.id != 0 {
+			attrs = append(attrs, id.key, id.id)
+		}
+	}
+	s.log.Log(ctx, level, ev.Message, attrs...)
 }
 
 // After returns up to limit events with an id above id, oldest first.

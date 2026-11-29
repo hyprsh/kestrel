@@ -181,6 +181,7 @@ func Standard(d Deps) *Runner {
 		Run: func(ctx context.Context) error {
 			res, err := d.Acquire.Poll(ctx)
 			downloading.Store(res.Active)
+			ReportCount(ctx, res.Changed)
 			if res.Changed > 0 {
 				r.Kick(Import)
 			}
@@ -314,6 +315,7 @@ func importDue(ctx context.Context, r *Runner, d Deps) error {
 	if err != nil {
 		return err
 	}
+	ReportCount(ctx, len(due))
 	work := make(chan acquire.ImportJob)
 	var wg sync.WaitGroup
 	for range min(importWorkers, len(due)) {

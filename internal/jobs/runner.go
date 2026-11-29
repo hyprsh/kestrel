@@ -255,8 +255,8 @@ func (r *Runner) Kick(name string) {
 	}
 }
 
-// Pass runs one pass of a loop now and returns its error. Passes of one loop
-// never overlap. Tests drive loops with it.
+// Pass runs one pass of a loop now, logs how it went (logPass) and returns its
+// error. Passes of one loop never overlap. Tests drive loops with it.
 func (r *Runner) Pass(ctx context.Context, name string) error {
 	r.mu.Lock()
 	l := r.loops[name]
@@ -270,7 +270,8 @@ func (r *Runner) Pass(ctx context.Context, name string) error {
 	r.mu.Lock()
 	l.state.started, l.state.progress = start, nil
 	r.mu.Unlock()
-	err := l.Run(withReporter(history.WithTrigger(ctx, triggerOf(l.Name)), r, l))
+	rep := &reporter{r: r, l: l, count: -1}
+	err := l.Run(withReporter(history.WithTrigger(ctx, triggerOf(l.Name)), rep))
 	end := r.clock()
 	p := &PassResult{StartedAt: start, FinishedAt: end, Took: end.Sub(start)}
 	if err != nil {
@@ -283,7 +284,9 @@ func (r *Runner) Pass(ctx context.Context, name string) error {
 		l.state.recent = slices.Clone(l.state.recent[n-RecentPasses:])
 	}
 	log := r.runlog
+	count, outcome := rep.count, rep.outcome
 	r.mu.Unlock()
+	r.logPass(ctx, l.Name, p.Took, count, outcome, err)
 	if log != nil {
 		// Not the pass's ctx: a pass cut short by shutdown still has its bar.
 		if serr := log.Save(context.WithoutCancel(ctx), l.Name, *p); serr != nil {
@@ -291,6 +294,29 @@ func (r *Runner) Pass(ctx context.Context, name string) error {
 		}
 	}
 	return err
+}
+
+// logPass writes a finished pass's one line: a failure at error, a success at
+// info, but an idle Poll or Import pass at debug, since those run every few
+// seconds. count is -1 and outcome empty when the pass did not report them.
+func (r *Runner) logPass(ctx context.Context, name string, took time.Duration, count int, outcome string, err error) {
+	attrs := []any{"loop", name, "took", took}
+	if count >= 0 {
+		attrs = append(attrs, "count", count)
+	}
+	if outcome != "" {
+		attrs = append(attrs, "outcome", outcome)
+	}
+	switch {
+	case err != nil && ctx.Err() != nil:
+		r.log.Info("loop pass stopped by shutdown", append(attrs, "err", err)...)
+	case err != nil:
+		r.log.Error("loop pass failed", append(attrs, "err", err)...)
+	case count == 0 && (name == Poll || name == Import):
+		r.log.Debug("loop pass done", attrs...)
+	default:
+		r.log.Info("loop pass done", attrs...)
+	}
 }
 
 // Run is a pass in flight: its loop and when it started.
@@ -425,9 +451,7 @@ func (r *Runner) drive(ctx context.Context, l *loop) {
 			}
 		}
 		r.setNext(l, time.Time{})
-		if err := r.Pass(ctx, l.Name); err != nil && ctx.Err() == nil {
-			r.log.Error("loop pass failed", "loop", l.Name, "err", err)
-		}
+		_ = r.Pass(ctx, l.Name) // Pass logs how it went
 		every := l.Every()
 		r.setNext(l, r.clock().Add(every))
 		timer.Reset(every)
