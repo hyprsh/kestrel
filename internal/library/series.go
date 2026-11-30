@@ -238,7 +238,7 @@ func insertSeries(ctx context.Context, q *db.Queries, a AddSeries, nowT time.Tim
 		}
 	}
 
-	eps := append([]metadata.Episode(nil), a.TVDB.Episodes...)
+	eps := oncePerPlace(a.TVDB.Episodes)
 	sort.SliceStable(eps, func(i, j int) bool {
 		if eps[i].Season != eps[j].Season {
 			return eps[i].Season < eps[j].Season
@@ -272,6 +272,25 @@ func insertSeries(ctx context.Context, q *db.Queries, a AddSeries, nowT time.Tim
 		}
 	}
 	return id, seasons, nil
+}
+
+// oncePerPlace is the episodes TheTVDB lists with one per season and number:
+// where it lists two at the same place, the one with the lower TheTVDB id, so
+// every refresh keeps the same one.
+func oncePerPlace(eps []metadata.Episode) []metadata.Episode {
+	out := make([]metadata.Episode, 0, len(eps))
+	at := map[[2]int]int{}
+	for _, e := range eps {
+		ref := [2]int{e.Season, e.Number}
+		i, ok := at[ref]
+		if !ok {
+			at[ref] = len(out)
+			out = append(out, e)
+		} else if e.ID < out[i].ID {
+			out[i] = e
+		}
+	}
+	return out
 }
 
 // setSeriesAiring stores a Series' network (TMDB's, else TheTVDB's), its

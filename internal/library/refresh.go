@@ -152,11 +152,12 @@ func (s *Service) RefreshMovie(ctx context.Context, id int64, r MovieRefresh) (R
 // RefreshSeries replaces a Series' stored metadata with fresh details and
 // brings its episodes up to date: an episode is matched by its TheTVDB id (else
 // by season and number), takes the new name, air date and place, and an episode
-// TheTVDB has added is monitored by the Series' mode. Episodes TheTVDB no
-// longer lists stay, so files they hold are never orphaned. A Placeholder
-// Episode TheTVDB now lists is adopted; one a listed episode moves onto yields
-// to it (yieldPlaceholders); one that holds no file and is not among
-// r.Fetching is removed.
+// TheTVDB has added is monitored by the Series' mode. Where TheTVDB lists two
+// episodes at one place, only one is kept (oncePerPlace). Episodes TheTVDB no
+// longer lists stay, so files they hold are never orphaned, unless a listed
+// episode moves onto their place: then they yield to it (yieldUnlisted). A
+// Placeholder Episode TheTVDB now lists is adopted; one that holds no file and
+// is not among r.Fetching is removed.
 func (s *Service) RefreshSeries(ctx context.Context, id int64, r SeriesRefresh) (Refreshed, error) {
 	d := r.TMDB
 	primary := d.TitleIn(r.PrimaryLanguage)
@@ -192,6 +193,7 @@ func (s *Service) refreshEpisodes(ctx context.Context, q *db.Queries, id int64, 
 	if err != nil {
 		return err
 	}
+	fresh = oncePerPlace(fresh)
 	mode := Monitor(t.SeriesMonitor.String)
 	opts := optionsOf(t)
 	have, err := q.ListEpisodesOfTitle(ctx, id)
@@ -238,7 +240,7 @@ func (s *Service) refreshEpisodes(ctx context.Context, q *db.Queries, id int64, 
 	for _, c := range changes {
 		moves[[2]int64{int64(c.fresh.Season), int64(c.fresh.Number)}] = c.ep.ID
 	}
-	if err := yieldPlaceholders(ctx, q, have, seen, moves); err != nil {
+	if err := yieldUnlisted(ctx, q, have, seen, moves); err != nil {
 		return err
 	}
 	airOf := func(f metadata.Episode) sql.NullString {

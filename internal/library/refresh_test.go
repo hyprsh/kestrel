@@ -267,3 +267,73 @@ func TestAModeNoneSeriesWithOnlyAMonitoredEpisodeIsMonitored(t *testing.T) {
 		t.Errorf("list: rows = %+v", rows)
 	}
 }
+
+// TheTVDB sometimes lists two episodes at the same season and number. The
+// one with the lower TheTVDB id is kept, so every refresh picks the same one.
+func TestAddingASeriesKeepsOneEpisodeWhereTheTVDBListsTwoAtTheSamePlace(t *testing.T) {
+	lib, _ := newLibrary(t)
+	id, _ := addEpisodes(t, lib, listedFour(
+		metadata.Episode{ID: 26, Season: 2, Number: 5, Name: "Listed twice, second", Aired: aired(2026, 9, 29)},
+		metadata.Episode{ID: 25, Season: 2, Number: 5, Name: "Listed twice, first", Aired: aired(2026, 9, 29)},
+	)...)
+	eps, _ := lib.Episodes(context.Background(), id, library.View{Country: "US", Now: now})
+	if len(eps) != 6 {
+		t.Fatalf("episodes = %+v", eps)
+	}
+	if five, _ := episodeAt(t, lib, id, 2, 5, now); five.Name != "Listed twice, first" {
+		t.Errorf("S02E05 = %+v", five)
+	}
+}
+
+func TestARefreshKeepsOneEpisodeWhereTheTVDBListsTwoAtTheSamePlace(t *testing.T) {
+	lib, _ := newLibrary(t)
+	id, _ := fourEpisodes(t, lib)
+	refreshWith(t, lib, id, listedFour(
+		metadata.Episode{ID: 26, Season: 2, Number: 5, Name: "Listed twice, second", Aired: aired(2026, 9, 29)},
+		metadata.Episode{ID: 25, Season: 2, Number: 5, Name: "Listed twice, first", Aired: aired(2026, 9, 29)},
+		// Two at the place of an episode the Series has: neither is new.
+		metadata.Episode{ID: 27, Season: 2, Number: 4, Name: "Two four, again", Aired: aired(2026, 9, 22)},
+	))
+	eps, _ := lib.Episodes(context.Background(), id, library.View{Country: "US", Now: now})
+	if len(eps) != 6 {
+		t.Fatalf("episodes = %+v", eps)
+	}
+	if five, _ := episodeAt(t, lib, id, 2, 5, now); five.Name != "Listed twice, first" {
+		t.Errorf("S02E05 = %+v", five)
+	}
+	if four, _ := episodeAt(t, lib, id, 2, 4, now); four.Name != "Two four" {
+		t.Errorf("S02E04 = %+v", four)
+	}
+}
+
+// TheTVDB deletes S02E02 and moves the episodes after it up one place. The
+// deleted episode yields its place, and its file, to the one moving there.
+// An episode TheTVDB no longer lists that nothing moves onto stays.
+func TestAnEpisodeTheTVDBNoLongerListsYieldsToAListedEpisodeMovedOntoIt(t *testing.T) {
+	lib, _ := newLibrary(t)
+	id, ver := fourEpisodes(t, lib)
+	fileFor(t, lib, id, ver, "One", now, "/tv/S01E01.mkv")
+	fileFor(t, lib, id, ver, "Two two", now, "/tv/S02E02.mkv")
+	three, _ := episodeAt(t, lib, id, 2, 3, now)
+
+	refreshWith(t, lib, id, []metadata.Episode{
+		{ID: 21, Season: 2, Number: 1, Name: "Two one", Aired: aired(2026, 9, 1)},
+		{ID: 23, Season: 2, Number: 2, Name: "Two three, now two", Aired: aired(2026, 9, 15)},
+		{ID: 24, Season: 2, Number: 3, Name: "Two four, now three", Aired: aired(2026, 9, 22)},
+	})
+
+	eps, _ := lib.Episodes(context.Background(), id, library.View{Country: "US", Now: now})
+	if len(eps) != 4 {
+		t.Fatalf("episodes = %+v", eps)
+	}
+	two, _ := episodeAt(t, lib, id, 2, 2, now)
+	if two.ID != three.ID {
+		t.Fatalf("S02E02 = %+v, want the moved episode %d", two, three.ID)
+	}
+	if c := two.Cells[slot.Standard]; c.File == nil || c.File.Path != "/tv/S02E02.mkv" {
+		t.Errorf("S02E02's file = %+v", c.File)
+	}
+	if one, ok := episodeAt(t, lib, id, 1, 1, now); !ok || one.Cells[slot.Standard].File == nil {
+		t.Errorf("S01E01 = %+v, %v", one, ok)
+	}
+}
