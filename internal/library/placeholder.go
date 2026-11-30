@@ -72,16 +72,17 @@ func UnlistedOf(d Detail, eps []Episode, season int, numbers []int, now time.Tim
 	return out, why
 }
 
-// yieldPlaceholders clears the way for listed episodes a refresh moves onto a
-// Placeholder Episode's season and number (moves maps each target to the
-// episode moving there; seen are the episodes the refresh matched). The listed
-// episode wins: in each Version where it holds no file it takes the
-// placeholder's; where it holds one, the placeholder's file is dropped from the
-// Library and stays on disk as an Unmanaged file. The placeholder is removed.
-func yieldPlaceholders(ctx context.Context, q *db.Queries, have []db.Episode, seen map[int64]bool, moves map[[2]int64]int64) error {
+// yieldUnlisted clears the way for listed episodes a refresh moves onto the
+// season and number of an episode TheTVDB does not list, such as a Placeholder
+// Episode or one TheTVDB deleted (moves maps each target to the episode moving
+// there; seen are the episodes the refresh matched). The listed episode wins:
+// in each Version where it holds no file it takes the unlisted one's; where it
+// holds one, the unlisted one's file is dropped from the Library and stays on
+// disk as an Unmanaged file. The unlisted episode is removed.
+func yieldUnlisted(ctx context.Context, q *db.Queries, have []db.Episode, seen map[int64]bool, moves map[[2]int64]int64) error {
 	for _, p := range have {
 		winner, ok := moves[[2]int64{p.Season, p.Number}]
-		if !p.PlaceholderAt.Valid || seen[p.ID] || !ok || winner == p.ID {
+		if seen[p.ID] || !ok || winner == p.ID {
 			continue
 		}
 		held, err := q.ListFileEpisodesOfEpisode(ctx, p.ID)
