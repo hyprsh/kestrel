@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -132,6 +134,8 @@ type Deps struct {
 	Pause GrabPause
 	// Slots reads the stored Slots, whose labels the Log and the Activity name them by; nil names a Slot by its id.
 	Slots SlotLabels
+	// Logger gets the debug lines on each search's decision and each Grab a poll moved; nil logs to slog.Default.
+	Logger *slog.Logger
 }
 
 // SlotLabels reads the stored Slots (ADR 0024). *slots.Service satisfies it.
@@ -165,12 +169,16 @@ type Service struct {
 	// searching admits one search of a Version at a time; granting serialises the check-and-record of a Version's
 	// Grabs. See keyedLock for the lock order.
 	searching, granting *keyedLock
+	log                 *slog.Logger
 }
 
 // New returns a Service.
 func New(d Deps) (*Service, error) {
 	if d.Clock == nil {
 		d.Clock = time.Now
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
 	}
 	if d.Scoring == nil {
 		if d.Snapshot == nil {
@@ -185,7 +193,7 @@ func New(d Deps) (*Service, error) {
 	svc := &Service{
 		st: d.Store, clock: d.Clock, lib: d.Library, prof: d.Profiles, idx: d.Indexers, dl: d.Downloads,
 		snap: d.Scoring, cache: newCache(), live: &liveSet{m: map[int64]Live{}}, hist: d.History, misses: &missCount{m: map[int64]int{}},
-		pause: d.Pause, slots: d.Slots, searches: newBackground(2), searching: newKeyedLock(), granting: newKeyedLock(),
+		pause: d.Pause, slots: d.Slots, searches: newBackground(2), searching: newKeyedLock(), granting: newKeyedLock(), log: d.Logger,
 	}
 	d.Scoring.OnSwap(func() {
 		svc.cache.reset()
@@ -716,6 +724,8 @@ func (s *Service) Releases(ctx context.Context, versionID int64, scope library.S
 	if rec != nil && rec.hits > 0 {
 		out.Cached, out.SearchedAt = true, rec.oldest
 	}
+	// Each Release is logged at debug, for a search a person started only.
+	debug := s.log.Enabled(ctx, slog.LevelDebug)
 	for _, e := range entries {
 		v := e.cand.Verdicts[slot]
 		f := Found{
@@ -736,8 +746,17 @@ func (s *Service) Releases(ctx context.Context, versionID int64, scope library.S
 		for _, l := range v.Languages {
 			f.Languages = append(f.Languages, l.Name)
 		}
+		var rejections []string
 		for _, code := range slices.Concat(reasonsFor(e, slot), unlistedReasons(sub.detail, eps, e.cand.Parsed, s.clock())) {
 			f.Rejections = append(f.Rejections, Reason{Code: code, Overridable: Overridable(code)})
+			rejections = append(rejections, string(code))
+		}
+		if debug {
+			verdict := []any{"fits", true}
+			if len(rejections) > 0 {
+				verdict = []any{"rejections", strings.Join(rejections, ",")}
+			}
+			s.log.DebugContext(ctx, "acquire: release", append([]any{"release", f.Name, "indexer", f.Indexer, "score", f.Score}, verdict...)...)
 		}
 		out.Items = append(out.Items, f)
 	}

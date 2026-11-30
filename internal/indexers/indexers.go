@@ -9,6 +9,7 @@
 package indexers
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -147,7 +148,26 @@ type Result struct {
 // are done or ctx ends, whichever is first; lanes that ended with ctx report
 // an unavailable Failure.
 func (s *Service) Search(ctx context.Context, q Query) Result {
-	return s.fan(ctx, true, nil, func(inst instances.Instance) ([]Release, *Failure) { return s.lane(ctx, inst, q) })
+	return s.fan(ctx, true, nil, q.asked(), func(inst instances.Instance) ([]Release, *Failure) { return s.lane(ctx, inst, q) })
+}
+
+// asked says what q asks, for the debug line of each indexer's lane: its media and the fields that are set.
+func (q Query) asked() []any {
+	out := []any{"media", string(q.Media)}
+	for _, f := range []struct {
+		key string
+		val any
+		set bool
+	}{
+		{"imdb", q.IMDBID, q.IMDBID != ""}, {"tmdb", q.TMDBID, q.TMDBID != 0}, {"tvdb", q.TVDBID, q.TVDBID != 0},
+		{"titles", q.Titles, len(q.Titles) > 0}, {"year", q.Year, q.Year != 0},
+		{"season", q.Season, q.Season != ""}, {"episode", q.Episode, q.Episode != ""},
+	} {
+		if f.set {
+			out = append(out, f.key, f.val)
+		}
+	}
+	return out
 }
 
 // SearchGroup is Search over the enabled indexers whose Indexer Priority is
@@ -155,7 +175,7 @@ func (s *Service) Search(ctx context.Context, q Query) Result {
 // none and returns an empty Result.
 func (s *Service) SearchGroup(ctx context.Context, q Query, priority int) Result {
 	in := func(inst instances.Instance) bool { return inst.Priority == priority }
-	return s.fan(ctx, true, in, func(inst instances.Instance) ([]Release, *Failure) { return s.lane(ctx, inst, q) })
+	return s.fan(ctx, true, in, q.asked(), func(inst instances.Instance) ([]Release, *Failure) { return s.lane(ctx, inst, q) })
 }
 
 // Priorities are the Indexer Priorities of the enabled indexers, lowest
@@ -180,7 +200,7 @@ func (s *Service) Priorities(ctx context.Context) []int {
 // indexer, one request per kind of media (Movie, then Series) and no paging,
 // so a pass costs next to nothing. Each Release says which feed it came from.
 func (s *Service) RSS(ctx context.Context) Result {
-	return s.fan(ctx, false, nil, func(inst instances.Instance) ([]Release, *Failure) { return s.rssLane(ctx, inst) })
+	return s.fan(ctx, false, nil, []any{"media", "rss"}, func(inst instances.Instance) ([]Release, *Failure) { return s.rssLane(ctx, inst) })
 }
 
 // rssLane reads one indexer's feed for each media. A feed that fails does not
@@ -222,8 +242,8 @@ func (s *Service) Enabled(ctx context.Context) int {
 
 // fan runs one lane per enabled indexer (only those keep holds, when it is set), in parallel, and gathers the
 // answers. With record, each lane that really asked its indexer is kept in indexer_searches (the Overview's Hit
-// and Answer columns).
-func (s *Service) fan(ctx context.Context, record bool, keep func(instances.Instance) bool, lane func(instances.Instance) ([]Release, *Failure)) Result {
+// and Answer columns). Each lane logs a debug line with what was asked (asked, as slog key-value pairs).
+func (s *Service) fan(ctx context.Context, record bool, keep func(instances.Instance) bool, asked []any, lane func(instances.Instance) ([]Release, *Failure)) Result {
 	enabled, err := s.inst.Enabled(ctx, indexer.Contract.ID)
 	if err != nil {
 		return Result{Failures: []Failure{{Code: plugin.CodeUnavailable, Message: err.Error()}}}
@@ -254,6 +274,12 @@ func (s *Service) fan(ctx context.Context, record bool, keep func(instances.Inst
 	s.mu.Unlock()
 	var out Result
 	for i, l := range lanes {
+		line := append([]any{"indexer", enabled[i].Name}, asked...)
+		line = append(line, "releases", len(l.releases), "took", l.took)
+		if l.failure != nil {
+			line = append(line, "err", cmp.Or(l.failure.Message, string(l.failure.Code)))
+		}
+		s.log.DebugContext(ctx, "indexers: query", line...)
 		if f := l.failure; observe != nil && (f == nil || (f.Limit == "" && f.Code != plugin.CodeRateLimited)) {
 			observe(ctx, enabled[i].ID, enabled[i].Name, f)
 		}

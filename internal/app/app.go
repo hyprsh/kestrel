@@ -217,7 +217,7 @@ func New(opts Options) *App {
 	pause := acquire.NewPause(appSettings, opts.Clock)
 	acq, err := acquire.New(acquire.Deps{
 		Store: st, Clock: opts.Clock, Library: lib, Profiles: profs,
-		Indexers: indexerHost, Downloads: downloadHost, History: hist, Scoring: live, Pause: pause, Slots: slotSvc,
+		Indexers: indexerHost, Downloads: downloadHost, History: hist, Scoring: live, Pause: pause, Slots: slotSvc, Logger: opts.Logger,
 	})
 	if err != nil {
 		panic("app: acquire cannot start: " + err.Error())

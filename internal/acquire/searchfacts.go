@@ -3,12 +3,14 @@ package acquire
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"slices"
 	"time"
 
 	"github.com/hyprsh/kestrel/internal/acquire/db"
 	"github.com/hyprsh/kestrel/internal/library"
 	"github.com/hyprsh/kestrel/internal/scoring"
+	"github.com/hyprsh/kestrel/internal/slot"
 )
 
 // SearchEnd is how a search of a Version ended.
@@ -105,12 +107,20 @@ func (s *Service) noteSearched(ctx context.Context, titleID int64, upgrade bool,
 	}
 	q := db.New(s.st.Write())
 	now := ts(s.clock())
+	debug := s.log.Enabled(ctx, slog.LevelDebug)
+	var stored []slot.Record
+	if debug {
+		stored = s.storedSlots(ctx)
+	}
 	for _, vid := range out.Searched {
 		slot, ok := slots[vid]
 		if !ok {
 			continue
 		}
 		end := string(s.endOf(ctx, out, vid, err))
+		if debug {
+			s.logDecision(ctx, d.Title, stored, slot, vid, end, out)
+		}
 		// A search narrowed to a season or episodes of a Series saw only part of the Version: it leaves the
 		// Version's own record alone and writes the episodes' records.
 		if !out.scoped {
