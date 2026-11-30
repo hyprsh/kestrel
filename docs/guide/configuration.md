@@ -41,7 +41,7 @@ Logs go to stdout as text. Each level shows what the one above it shows, and mor
 - `error`: what failed, such as a background job's pass or a failed Grab.
 - `warn`: also what wants a look, such as a stalled Import or a Needs attention row. This is how quiet the log was before Kestrel logged its jobs and the events it adds to the Log.
 - `info`: also every finished pass of a background job, with how long it took, and every event added to the Log, with its kind, trigger, reason and IDs.
-- `debug`: also the download poll and Import passes that found nothing to do, and the routine events, such as searches and finished downloads.
+- `debug`: also the download poll and Import passes that found nothing to do, and the routine events, such as searches and finished downloads. On top of those: each indexer query, with what was asked, the Releases returned and how long it took; one line per search of a Version, with the Releases weighed, the rejections per code and the Release picked with its Score; for a manual search, each Release with its Score and rejections; and each Grab a download poll moved, with its old and new state and why it failed.
 
 ### Provider keys
 

@@ -106,6 +106,11 @@ func (s *Service) poll(ctx context.Context, lostThreshold int) (PollResult, erro
 			return err
 		}
 		res.Changed++
+		why := []any{"failure", failure}
+		if message != "" {
+			why = append(why, "message", message)
+		}
+		s.logMove(ctx, g, "failed", why...)
 		retried, err := s.healFailed(ctx, g, failure == FailureLost, block, reason)
 		if len(retried) > 0 {
 			res.Active = true
@@ -157,6 +162,7 @@ func (s *Service) poll(ctx context.Context, lostThreshold int) (PollResult, erro
 				return res, err
 			}
 			res.Changed++
+			s.logMove(ctx, g, state)
 			s.recordMove(ctx, g, state, "", "")
 			if err := s.stampDownload(ctx, g.ID, state, now); err != nil {
 				return res, err
@@ -176,6 +182,11 @@ func (s *Service) poll(ctx context.Context, lostThreshold int) (PollResult, erro
 		s.live.set(g.ID, live, from, s.clock())
 	}
 	return res, errors.Join(errs...)
+}
+
+// logMove logs at debug a Grab a poll moved to state, with more key-value pairs in why.
+func (s *Service) logMove(ctx context.Context, g db.Grab, state string, why ...any) {
+	s.log.DebugContext(ctx, "acquire: poll moved a Grab", append([]any{"grab", g.ID, "release", g.ReleaseName, "from", g.State, "to", state}, why...)...)
 }
 
 // stampDownload keeps when the download client started and finished a Grab, for the Overview's statistics.

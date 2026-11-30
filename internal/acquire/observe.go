@@ -83,6 +83,32 @@ func targetOf(d library.Detail, in Input, stored []slot.Record) Target {
 	return t
 }
 
+// logDecision logs at debug how the search of one Version decided: how many Releases it weighed and rejected, the
+// rejections per code, and the Releases it grabbed with their Scores or how it ended without one.
+func (s *Service) logDecision(ctx context.Context, title string, stored []slot.Record, sl Slot, versionID int64, end string, out Outcome) {
+	rejected := 0
+	for _, e := range out.entries {
+		if len(reasonsFor(e, sl)) > 0 {
+			rejected++
+		}
+	}
+	var reasons, picked []string
+	for _, rc := range reasonCounts(out.entries, sl) {
+		code := string(rc.Code)
+		if rc.Detail != "" {
+			code += "(" + rc.Detail + ")"
+		}
+		reasons = append(reasons, fmt.Sprintf("%s=%d", code, rc.Count))
+	}
+	for _, g := range out.Grabbed {
+		if slices.Contains(g.VersionIDs, versionID) {
+			picked = append(picked, fmt.Sprintf("%s (score %d)", g.ReleaseName, g.Score))
+		}
+	}
+	s.log.DebugContext(ctx, "acquire: search decided", "title", title, "slot", slot.Label(stored, sl), "releases", len(out.entries),
+		"rejected", rejected, "reasons", strings.Join(reasons, " "), "outcome", end, "picked", strings.Join(picked, ", "))
+}
+
 // storedSlots are the Slots the Log and the Activity name by label; none when
 // they cannot be read, which leaves the ids to name them.
 func (s *Service) storedSlots(ctx context.Context) []slot.Record {
