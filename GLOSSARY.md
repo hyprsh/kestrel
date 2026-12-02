@@ -7,7 +7,7 @@ Kestrel finds, downloads and files movies and series for one household's media l
 ### Library
 
 **Title**:
-A movie or a series that Kestrel tracks. The shared concept behind both kinds wherever they behave alike.
+A movie, a series or an album that Kestrel tracks. The shared concept behind all kinds wherever they behave alike.
 _Avoid_: Media, item, show (for both kinds)
 
 **Movie**:
@@ -17,6 +17,26 @@ _Avoid_: Film
 **Series**:
 A Title made of seasons and episodes.
 _Avoid_: Show, TV show
+
+**Album**:
+A Title that is one record as MusicBrainz groups it (a release group), whatever its **Pressings**. It belongs to one **Artist**, the first its credit names, or to Various Artists for a compilation. The Album is the smallest thing Kestrel monitors, wants, grabs or upgrades in music.
+_Avoid_: Record, release (that is a Release), LP
+
+**Artist**:
+A performer or group whose **Albums** Kestrel tracks. Following an Artist adds its Albums, and every Album has its folder under its Artist's; the Artist is not a Title and has no Version of its own. An Album credited to several Artists belongs to the first and is only listed under the others.
+_Avoid_: Band, performer
+
+**Pressing**:
+One concrete edition of an **Album** as MusicBrainz lists it (a release), with its date, country, format and track list. Any official Pressing can fill an Album; which one a Version holds is read from its files on Import or Adoption, never chosen beforehand.
+_Avoid_: Edition (sounds like Version), release (that is a Release)
+
+**Disc**:
+One medium of a **Pressing**, such as a CD or a digital disc. A Disc is never followed, wanted or grabbed on its own.
+_Avoid_: Medium, CD (for every kind)
+
+**Track**:
+One song on a **Pressing**, at its place on a **Disc**. A music Version holds one file per Track and is filled and upgraded as a whole **Album**; a Track has no monitoring of its own.
+_Avoid_: Song, recording
 
 **Placeholder Episode**:
 An episode Kestrel added itself because a Release named it before TheTVDB listed it. It has a season and number but no name or air date until a metadata refresh adopts it.
