@@ -11,5 +11,6 @@ Music's kind of Title is the Album, a MusicBrainz release group. It carries the 
 
 - An Album belongs to one Artist, the first in its MusicBrainz credit, or to Various Artists for a compilation. Other credited Artists only list it.
 - No Pressing is chosen ahead of time. Any official Pressing fills the Album, and the one a Version holds is the best match for its files on Import or Adoption. That Pressing sets which Tracks and Discs the Version should hold. Bootlegs and pseudo-releases never fill an Album.
-- A Disc and a Track are never monitored, wanted or grabbed on their own. A music Version holds one file per Track.
+- A Disc and a Track are never monitored, wanted or grabbed on their own. A music Version holds one file per Track. Single-song downloads are out of v1. Each Track keeps its MusicBrainz recording ID, so a Song kind of Title can be added later next to the Album and can tell which imported Albums already hold it.
+- SoulSeek and yt-dlp plugins (#547, #72) are further sources for a Wanted Album, not for single songs.
 - A Grab still fills Versions of one Title, so v1 rejects discography packs; backfill comes from searching per Album and from Adoption.
