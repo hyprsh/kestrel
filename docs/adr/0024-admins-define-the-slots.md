@@ -2,6 +2,8 @@
 
 Supersedes ADR 0012. Amends ADRs 0003 and 0004.
 
+Note: ADR 0028 keeps Music out of Slots; an Album holds exactly one Version.
+
 The admin adds, renames, orders and removes a library's Slots, up to four. Kestrel seeds the two it had, `standard` ("Standard", on for new Titles) and `4k` ("4K", opt-in), and gives neither a special role: a Title needs at least one Version in some Slot, at least one Slot must exist and at least one must be on for new Titles. A Slot has a fixed slug id, an editable label that names its files, a default Profile per kind, an "on for new Titles" switch and a position in the order. We reopened ADR 0012 because two households' needs can't be met by Silo's quality ceilings and device caps: a lossless Remux archive next to a streaming copy at the same resolution, and a dub Version next to the Original Language Version at the same resolution. Both need a second Version at a resolution another Slot already covers. One-Slot libraries come for free. Kids and Mobile copies may live in a Slot, but Silo's request routes and per-device caps stay the recommended way to serve those audiences.
 
 Slots stay separate from Profiles. A Profile says which Release to grab; a Slot says which copy a Version is, and what its file is called. A Title can switch a Version's Profile (HD to Any for a film with no HD release) without the Version moving or its file being renamed, and Silo tiers, Requests and "on for new Titles" point at the copy, not at a rule.

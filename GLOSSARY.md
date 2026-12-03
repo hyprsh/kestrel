@@ -19,7 +19,7 @@ A Title made of seasons and episodes.
 _Avoid_: Show, TV show
 
 **Album**:
-A Title that is one record as MusicBrainz groups it (a release group), whatever its **Pressings**. It belongs to one **Artist**, the first its credit names, or to Various Artists for a compilation. The Album is the smallest thing Kestrel monitors, wants, grabs or upgrades in music.
+A Title that is one record as MusicBrainz groups it (a release group), whatever its **Pressings**. It belongs to one **Artist**, the first its credit names, or to Various Artists for a compilation. The Album is the smallest thing Kestrel monitors, wants, grabs or upgrades in music, and it holds exactly one Version.
 _Avoid_: Record, release (that is a Release), LP
 
 **Artist**:
@@ -58,7 +58,7 @@ _Avoid_: Upgrade until (for the quality), cutoff unmet (for Wanted)
 The smallest and largest size a Profile accepts, per Movie or per episode of a Series (a pack or multi-episode Release is judged per episode). A Release outside it is rejected as `size`, "over" or "under" the limit; "Grab anyway" overrides it, and the file imports as usual.
 
 **Slot**:
-A named place in every Title that holds at most one Version, such as Standard or 4K. A library has at most four Slots, so a Title has at most four Versions, and Settings and the API refuse a fifth. The admin adds, renames, orders and removes Slots; a Slot's label names its files, and each Slot has a default Profile per kind and says whether new Titles get it. No Slot is special: a Title needs at least one Version in some Slot. Which Version a viewer plays is the media server's choice, not Kestrel's.
+A named place in every Movie and Series that holds at most one Version, such as Standard or 4K. Music has no Slots. A library has at most four Slots, so a Title has at most four Versions, and Settings and the API refuse a fifth. The admin adds, renames, orders and removes Slots; a Slot's label names its files, and each Slot has a default Profile per kind and says whether new Titles get it. No Slot is special: a Movie or Series needs at least one Version in some Slot. Which Version a viewer plays is the media server's choice, not Kestrel's.
 _Avoid_: Tier (TRaSH uses it for release groups), Profile (for the place a Version fills)
 
 **Primary Language**:
@@ -70,7 +70,7 @@ The language a Title was made in, as its metadata states. A Profile can require 
 _Avoid_: O-Ton, VO, English (when the Original Language is meant)
 
 **Version**:
-A Title's wanted copy in one Slot, under its own Profile, kept as its own file. Each Version is filled and upgraded on its own: a Release only ever replaces the file of the Version whose Profile it matches, never another Version's. All Versions of a Title live side by side in its folder. A Series Version holds one file per episode and is filled episode by episode.
+A Title's wanted copy in one Slot, under its own Profile, kept as its own file. Each Version is filled and upgraded on its own: a Release only ever replaces the file of the Version whose Profile it matches, never another Version's. All Versions of a Title live side by side in its folder. A Series Version holds one file per episode and is filled episode by episode. An Album has exactly one Version, in no Slot, under a Profile that can be switched at any time.
 _Avoid_: Edition, copy, quality (as a noun for the Slot)
 
 **Dual-Language Release**:
