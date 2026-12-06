@@ -498,11 +498,11 @@ func (s *Service) resolveTitle(ctx context.Context, in Input) (target, Reason, e
 	if err != nil {
 		return t, "", err
 	}
-	known := sd.TVDBID
-	if known == 0 {
-		known = in.TVDBID
+	bridge := sd
+	if bridge.TVDBID == 0 {
+		bridge.TVDBID = in.TVDBID
 	}
-	tvdbID, err := metadata.TVDBIDOf(ctx, s.d.TVDB, known, sd.IMDbID)
+	tvdbID, err := metadata.TVDBIDOf(ctx, s.d.TVDB, bridge)
 	if err != nil {
 		return t, "", err
 	}
@@ -985,7 +985,7 @@ func (s *Service) viewWith(ctx context.Context, row db.Request, c *cache) (Reque
 func reasonLabel(r Reason) string {
 	switch r {
 	case NotOnTVDB:
-		return "Not on TheTVDB"
+		return "Not found on TheTVDB"
 	case UnknownTitle:
 		return "Unknown title"
 	case NoEnabledProfile:

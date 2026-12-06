@@ -3466,7 +3466,7 @@ type LookupResult struct {
 	// a search, which are not described further.
 	Network *string `json:"network"`
 
-	// NotAddableReason `not_on_tvdb` for a Series TheTVDB does not have; `null` when addable. Clients tolerate new values.
+	// NotAddableReason `not_on_tvdb` for a Series Kestrel cannot find on TheTVDB; `null` when addable. Clients tolerate new values.
 	NotAddableReason *string `json:"not_addable_reason"`
 
 	// OriginCountry The ISO 3166-1 country it comes from; `null` when unknown or not described (see `network`).

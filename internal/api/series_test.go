@@ -223,6 +223,18 @@ func TestASeriesWithoutATVDBMatchIsRefused(t *testing.T) {
 	}
 }
 
+func TestASeriesWithNoTVDBOrIMDbIDIsAddedThroughATitleMatch(t *testing.T) {
+	t.Parallel()
+	l := newLibraryInstance(t, metadatatest.Key)
+	r := l.valid("POST", "/titles", `{"kind":"series","tmdb_id":342798,"versions":[{"slot":"standard","profile":"hd-primary"}]}`)
+	if r.Status != 201 {
+		t.Fatalf("add = %d %s", r.Status, r.Body)
+	}
+	if got := decode[seriesTitleJSON](t, r); got.TVDBID == nil || *got.TVDBID != 485709 {
+		t.Errorf("tvdb id = %v", got.TVDBID)
+	}
+}
+
 func TestASeriesTheTVDBOnlyKnowsByIMDbIDIsAddedThroughTheBridge(t *testing.T) {
 	t.Parallel()
 	l := newLibraryInstance(t, metadatatest.Key)

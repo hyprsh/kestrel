@@ -658,8 +658,9 @@ export interface paths {
          *     them apart (network or studio, country, seasons, runtime) from a light TMDB details call each,
          *     cached for a day and given up on after two seconds; the votes behind a TMDB rating are in
          *     `ratings`. A Series needs a TheTVDB id (from TMDB's external
-         *     ids, else a TheTVDB remote-id search by IMDb id); one without is `addable: false` with
-         *     `not_addable_reason: not_on_tvdb`, and `POST /titles` refuses it.
+         *     ids, else a TheTVDB remote-id search by IMDb id, else the one TheTVDB series a title search
+         *     finds with the same name, first-air year (give or take one) and country); one without is
+         *     `addable: false` with `not_addable_reason: not_on_tvdb`, and `POST /titles` refuses it.
          *     `502 upstream_unavailable` means TMDB could not be reached or refused the key.
          */
         get: operations["lookup"];
@@ -713,8 +714,8 @@ export interface paths {
          * @description The add panel's Series overview: whether it is running or ended, its network, its first and
          *     last air dates and every season with its episode count and air dates. It reads TMDB and
          *     TheTVDB, so it can take longer than `GET /lookup/{kind}/{tmdb_id}`; the add panel loads it
-         *     on its own. `404 not_found` when TMDB has no such Series, `404 not_on_tvdb` when TheTVDB does
-         *     not have it (it cannot be added either), `502` when a provider fails.
+         *     on its own. `404 not_found` when TMDB has no such Series, `404 not_on_tvdb` when Kestrel cannot
+         *     find it on TheTVDB (it cannot be added either), `502` when a provider fails.
          */
         get: operations["lookupSeriesOverview"];
         put?: never;
@@ -753,7 +754,7 @@ export interface paths {
          *     (not one of the kind's Root folders) or `required` (none configured), `series_monitor` /
          *     `invalid`, `seasons` / `invalid` (a negative season), `unknown` (a season the Series does
          *     not have) or `not_a_series` (seasons for a Movie), and `tmdb_id` / `not_on_tvdb` (a Series
-         *     TheTVDB does not have).
+         *     Kestrel cannot find on TheTVDB).
          */
         post: operations["createTitle"];
         delete?: never;
@@ -3426,7 +3427,7 @@ export interface components {
              */
             in_library: number | null;
             addable: boolean;
-            /** @description `not_on_tvdb` for a Series TheTVDB does not have; `null` when addable. Clients tolerate new values. */
+            /** @description `not_on_tvdb` for a Series Kestrel cannot find on TheTVDB; `null` when addable. Clients tolerate new values. */
             not_addable_reason: string | null;
             /** @description Audience ratings of the Title from ratings sources; empty when none has one. */
             ratings: components["schemas"]["Rating"][];

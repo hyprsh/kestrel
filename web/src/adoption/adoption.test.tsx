@@ -284,12 +284,12 @@ describe('Adoption review', () => {
     const user = await openAdoption()
     await user.click(await screen.findByRole('button', { name: /scan for unmanaged files/i }))
 
-    expect(await screen.findByText('Not on TheTVDB, so Kestrel cannot manage it')).toBeInTheDocument()
+    expect(await screen.findByText('Kestrel could not find it on TheTVDB, so it cannot manage it')).toBeInTheDocument()
     const row = screen.getAllByRole('listitem').find((li) => li.textContent?.includes('Breaking Bad (2008)'))!
     expect(row).toHaveTextContent('Standard: 3 episodes, 4K: 1 episode')
     expect(row).toHaveTextContent('S01E02-E03')
     expect(row).toHaveTextContent('No matching episode, left in place')
-    expect(screen.getByText('Not on TheTVDB, so Kestrel cannot manage it')).toBeInTheDocument()
+    expect(screen.getByText('Kestrel could not find it on TheTVDB, so it cannot manage it')).toBeInTheDocument()
   })
 
   it('scans, shows matched, needs-choice and skipped rows, settles a choice and commits the plan it reviewed', async () => {

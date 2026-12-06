@@ -12,7 +12,7 @@ import { slotState } from '../requests/status'
 const kindLabel: Record<LookupResult['kind'], string> = { movie: 'Movie', series: 'Series' }
 
 /** Why a result can't be Requested, in words. The set grows, so an unknown reason gets a general line. */
-const notAddable: Record<string, string> = { not_on_tvdb: 'Not on TheTVDB' }
+const notAddable: Record<string, string> = { not_on_tvdb: 'Not found on TheTVDB' }
 
 /** The search field and its results: each says where the Title stands, or offers to Request it. */
 export function Search({ requests }: { requests: Request[] }) {

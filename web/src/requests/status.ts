@@ -9,7 +9,7 @@ type Slot = Request['slots'][number]
 
 /** Why Kestrel turned a Request down, in words, and the place that fixes it when there is one. */
 export const reasons: Record<NonNullable<Request['reject_reason']>, { text: string; fix?: { label: string; path: string } }> = {
-  not_on_tvdb: { text: 'TheTVDB does not list this Series' },
+  not_on_tvdb: { text: 'Kestrel could not find this Series on TheTVDB' },
   unknown_title: { text: 'TMDB does not know this Title' },
   no_enabled_profile: { text: 'No Profile is enabled for the Slot', fix: { label: 'Enable a Profile', path: '/settings/slots-profiles' } },
 }

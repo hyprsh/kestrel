@@ -37,12 +37,12 @@ func (s *server) createSeries(ctx context.Context, b *oapi.TitleCreate, specs []
 	if err != nil {
 		return nil, metaProblem(err)
 	}
-	tvdbID, err := metadata.TVDBIDOf(ctx, s.tvdb, details.TVDBID, details.IMDbID)
+	tvdbID, err := metadata.TVDBIDOf(ctx, s.tvdb, details)
 	if err != nil {
 		return nil, metaProblem(err)
 	}
 	if tvdbID == 0 {
-		return nil, invalid("tmdb_id", metadata.ReasonNotOnTVDB, "This Series is not on TheTVDB, so Kestrel cannot add it")
+		return nil, invalid("tmdb_id", metadata.ReasonNotOnTVDB, "Kestrel could not find this Series on TheTVDB, so it cannot add it")
 	}
 	region, _, err := s.profiles.Region(ctx)
 	if err != nil {

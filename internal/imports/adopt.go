@@ -54,7 +54,7 @@ const (
 	SkipInvalid          = "invalid"
 	SkipNoVideo          = "no_video"
 	SkipNoEnabledProfile = "no_enabled_profile"
-	// SkipNotOnTVDB: a Series TheTVDB does not know cannot be managed.
+	// SkipNotOnTVDB: a Series Kestrel cannot find on TheTVDB cannot be managed.
 	SkipNotOnTVDB = "not_on_tvdb"
 )
 

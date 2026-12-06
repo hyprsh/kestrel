@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
+
+	"golang.org/x/text/language"
 )
 
 // Reasons a Series has no TheTVDB id, for the lookup's `not_addable_reason`.
@@ -20,29 +23,76 @@ type Bridged struct {
 }
 
 // Bridge maps TMDB series to TheTVDB ones, which is where Series episodes
-// come from. TMDB's own external ids come first, then a TheTVDB remote-id
-// search by IMDb id; a series with neither is not on TheTVDB.
+// come from, the way TVDBIDOf does.
 type Bridge struct {
 	Meta Provider
 	TVDB TVDBProvider
 	Log  *slog.Logger
 }
 
-// TVDBIDOf is the TheTVDB id of a series: known (an id some source already
-// holds) if non-zero, else the remote-id search by IMDb id. 0 means TheTVDB
-// does not have it.
-func TVDBIDOf(ctx context.Context, tvdb TVDBProvider, known int, imdbID string) (int, error) {
-	if known != 0 {
-		return known, nil
+// TVDBIDOf is the TheTVDB id of a TMDB series: its TVDBID if TMDB (or the
+// caller) knows it, else the remote-id search by its IMDb id, else the one
+// TheTVDB series a title search finds by its name, year and country (see
+// titleMatch). 0 means Kestrel could not find it on TheTVDB.
+func TVDBIDOf(ctx context.Context, tvdb TVDBProvider, d SeriesDetails) (int, error) {
+	if d.TVDBID != 0 {
+		return d.TVDBID, nil
 	}
-	if imdbID == "" {
+	if d.IMDbID != "" {
+		id, ok, err := tvdb.SeriesByIMDb(ctx, d.IMDbID)
+		if err != nil || ok {
+			return id, err
+		}
+	}
+	query := d.OriginalTitle
+	if query == "" {
+		query = d.Title
+	}
+	if query == "" {
 		return 0, nil
 	}
-	id, ok, err := tvdb.SeriesByIMDb(ctx, imdbID)
-	if err != nil || !ok {
+	hits, err := tvdb.SearchSeries(ctx, query)
+	if err != nil {
 		return 0, err
 	}
-	return id, nil
+	return titleMatch(d, hits), nil
+}
+
+// titleMatch is the id of the only candidate that has one of the series'
+// names (its TheTVDB name or an alias or translation equals TMDB's name or
+// original name, ignoring case, accents and punctuation), first aired within
+// a year of it (both years known) and, when both name one, comes from the
+// same country. None or
+// several such candidates is 0: Kestrel never guesses.
+func titleMatch(d SeriesDetails, hits []TVDBCandidate) int {
+	names := map[string]bool{}
+	for _, n := range []string{d.Title, d.OriginalTitle} {
+		if f := fold(n); f != "" {
+			names[f] = true
+		}
+	}
+	found := 0
+	for _, c := range hits {
+		if c.ID == found || c.Year == 0 || c.Year < d.Year-1 || c.Year > d.Year+1 || !sameCountry(d.Country, c.Country) {
+			continue
+		}
+		if !names[fold(c.Name)] && !slices.ContainsFunc(c.Aliases, func(a string) bool { return names[fold(a)] }) {
+			continue
+		}
+		if found != 0 {
+			return 0
+		}
+		found = c.ID
+	}
+	return found
+}
+
+// sameCountry compares ISO 3166 codes of either length ("DE", "deu"); a
+// country missing on either side, or one that is no code, does not differ.
+func sameCountry(a, b string) bool {
+	ra, errA := language.ParseRegion(a)
+	rb, errB := language.ParseRegion(b)
+	return errA != nil || errB != nil || ra == rb
 }
 
 // Lookup bridges every series of a search in parallel. A TMDB series that has
@@ -63,14 +113,22 @@ func (b *Bridge) Lookup(ctx context.Context, tmdbIDs []int) (map[int]Bridged, er
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			var br Bridged
+			var d SeriesDetails
 			ext, err := b.Meta.SeriesExternalIDs(ctx, id)
+			if err == nil {
+				d.TVDBID = ext.TVDBID
+				if d.TVDBID == 0 {
+					// The IMDb id and title search need the names, year and country.
+					d, err = b.Meta.Series(ctx, id)
+				}
+			}
 			var me *Error
 			switch {
 			case errors.As(err, &me) && me.Code == CodeNotFound:
 				br, err = Bridged{Reason: ReasonNotOnTVDB}, nil
 			case err == nil:
 				var tvdbID int
-				if tvdbID, err = TVDBIDOf(ctx, b.TVDB, ext.TVDBID, ext.IMDbID); err != nil {
+				if tvdbID, err = TVDBIDOf(ctx, b.TVDB, d); err != nil {
 					b.warn("TheTVDB lookup failed", id, err)
 					br, err = Bridged{Reason: ReasonTVDBUnavailable}, nil
 				} else if tvdbID == 0 {

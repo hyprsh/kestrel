@@ -5,7 +5,7 @@ export const skipText: Record<string, string> = {
   invalid: 'No readable video file',
   no_video: 'No video file',
   no_enabled_profile: 'No enabled Profile for its Slot',
-  not_on_tvdb: 'Not on TheTVDB, so Kestrel cannot manage it',
+  not_on_tvdb: 'Kestrel could not find it on TheTVDB, so it cannot manage it',
 }
 
 /**
