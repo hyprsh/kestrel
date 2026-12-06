@@ -187,6 +187,10 @@ _Avoid_: User, Viewer, Person, Account (for the person)
 One account a media server knows a Member by: a Plex account, or a Silo user's profile. Each new Identity starts as a Member of its own, and only the admin puts two Identities under one Member. A Silo Request names a Silo user, not a profile, so it counts as asked by every Member holding one of that user's profiles.
 _Avoid_: Account, login
 
+**Play**:
+One viewing of a Movie or an Episode that a media server reports for an Identity. A Play counts as watched past the server's own completion point and as started otherwise; a viewing under two minutes is not a Play. Plays are never forgotten, and Kestrel keeps them even for a Title it no longer holds.
+_Avoid_: View, scrobble, watch event
+
 **Requester**:
 A Member who signs in to Kestrel with their Plex account, allowed while that account has access to the household's Plex server, to search Titles, make Requests and follow their own. A Requester reaches nothing else; the admin is not a Requester.
 _Avoid_: User, guest, Plex user (for the login)
