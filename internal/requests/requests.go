@@ -1042,7 +1042,7 @@ func (s *Service) derive(ctx context.Context, r *Request, st *SlotStatus, wasFil
 			if len(r.Seasons) == 0 && e.Season == 0 || len(r.Seasons) > 0 && !slices.Contains(r.Seasons, e.Season) {
 				continue
 			}
-			// The Library's released rule: aired, or for an undated episode a later one out.
+			// The Library's released rule: aired, held, or for an undated episode a later one out.
 			if e.Released == nil || e.Released.After(now) {
 				continue
 			}

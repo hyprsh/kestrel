@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hyprsh/kestrel/internal/app"
 	"github.com/hyprsh/kestrel/internal/jobs"
@@ -353,6 +354,37 @@ func TestASeriesRequestCountsAnUndatedEpisodeOnceALaterOneIsOut(t *testing.T) {
 	hold("number = 4")
 	if st, _, _, _ := decode[requestJSON](t, s.valid("GET", path, "")).slot(t, "standard"); st != "completed" {
 		t.Errorf("hd = %s, want completed once E04 is held too", st)
+	}
+}
+
+func TestASeriesRequestHeldInFullBeforeItsAirDateIsCompleted(t *testing.T) {
+	t.Parallel()
+	tvdb := metadatatest.NewTVDB(t)
+	s := newSearchBare(t, func(o *app.Options) {
+		o.TVDB = metadata.NewTVDB(metadata.TVDBOptions{BaseURL: tvdb.APIBase(), Keys: metadata.StaticTVDBKey(metadatatest.TVDBKey)})
+		// Its one episode airs on 2026-12-28; a streaming service had it earlier.
+		o.Clock = func() time.Time { return time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC) }
+	})
+	req := decode[requestJSON](t, s.valid("POST", "/requests", requestBody("r-1", "series", 342798, `[{"slot":"standard"}]`, "null")))
+	_, _, _, hd := req.slot(t, "standard")
+	st := s.in.st.Write()
+	var ep int64
+	if err := st.QueryRow(`SELECT id FROM episodes WHERE title_id = ? AND season = 1 AND number = 1`, *req.TitleID).Scan(&ep); err != nil {
+		t.Fatal(err)
+	}
+	res, err := st.Exec(`INSERT INTO files (version_id, path, size, release_name, imported_at) VALUES (?, '/tv/e1.mkv', 1, 'x', '2026-12-06T11:00:00Z')`, hd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, _ := res.LastInsertId()
+	if _, err := st.Exec(`INSERT INTO file_episodes (file_id, version_id, episode_id) VALUES (?, ?, ?)`, file, hd, ep); err != nil {
+		t.Fatal(err)
+	}
+
+	got := decode[requestJSON](t, s.valid("GET", fmt.Sprintf("/requests/%d", req.ID), ""))
+
+	if status, label, _, _ := got.slot(t, "standard"); status != "completed" {
+		t.Errorf("hd = %s %q, want completed once every episode is held", status, label)
 	}
 }
 

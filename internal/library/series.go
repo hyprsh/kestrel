@@ -84,7 +84,8 @@ type Episode struct {
 	PrimaryName string
 	AirDate     *time.Time // the TheTVDB air date; nil when it has none
 	// Released is when it counts as released (releasedOf): the air date, or for
-	// an undated episode when a later one was first out. nil while it is not.
+	// an undated episode when a later one was first out, or its first file's
+	// import if that came first. nil while it is not.
 	Released  *time.Time
 	Monitored bool
 	// Placeholder is set for a Placeholder Episode: one Kestrel added because a
