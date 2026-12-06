@@ -6066,9 +6066,11 @@ export interface components {
             /**
              * @description Whose numbering `season` and `episode` follow, such as `tvdb` or `tmdb`; empty when the source cannot
              *     tell. Kestrel numbers episodes as TheTVDB does: an episode numbered another way is found by
-             *     `episode_air_date`.
+             *     `episode_tvdb_id`, else by `episode_air_date`.
              */
             numbering?: string;
+            /** @description TheTVDB's id of the episode, when the source knows it. */
+            episode_tvdb_id?: number | null;
             /** Format: date */
             episode_air_date?: string | null;
             /** @description The resolution of the file played, such as `2160p`; empty when unknown. It picks the Version when the Title has several. */

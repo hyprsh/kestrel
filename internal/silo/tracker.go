@@ -36,18 +36,19 @@ func (t *Tracker) client(c *pluginv1.TrackerConnection) (*client, error) {
 // Wire shapes of the Report API, the parts the plugin reads and writes.
 
 type reportCreate struct {
-	Source     string       `json:"source"`
-	SourceRef  string       `json:"source_ref"`
-	Title      requestTitle `json:"title"`
-	Target     string       `json:"target"`
-	Season     *int         `json:"season,omitempty"`
-	Episode    *int         `json:"episode,omitempty"`
-	Numbering  string       `json:"numbering,omitempty"`
-	AirDate    string       `json:"episode_air_date,omitempty"`
-	Resolution string       `json:"resolution,omitempty"`
-	Category   string       `json:"category"`
-	Reporter   string       `json:"reporter"`
-	Message    string       `json:"message,omitempty"`
+	Source      string       `json:"source"`
+	SourceRef   string       `json:"source_ref"`
+	Title       requestTitle `json:"title"`
+	Target      string       `json:"target"`
+	Season      *int         `json:"season,omitempty"`
+	Episode     *int         `json:"episode,omitempty"`
+	Numbering   string       `json:"numbering,omitempty"`
+	EpisodeTVDB *int         `json:"episode_tvdb_id,omitempty"`
+	AirDate     string       `json:"episode_air_date,omitempty"`
+	Resolution  string       `json:"resolution,omitempty"`
+	Category    string       `json:"category"`
+	Reporter    string       `json:"reporter"`
+	Message     string       `json:"message,omitempty"`
 }
 
 type kestrelReport struct {
@@ -74,7 +75,7 @@ func reportOf(i *pluginv1.TrackerIssue) reportCreate {
 	out := reportCreate{
 		Source: source, SourceRef: filingRef(i),
 		Title:  requestTitle{Kind: kind, TMDBID: intID(ids["tmdb"]), TVDBID: intID(ids["tvdb"])},
-		Target: i.GetTargetKind(), Numbering: i.GetNumbering(), AirDate: i.GetEpisodeAirDate(),
+		Target: i.GetTargetKind(), Numbering: i.GetNumbering(), EpisodeTVDB: intID(i.GetEpisodeIds()["tvdb"]), AirDate: i.GetEpisodeAirDate(),
 		Resolution: i.GetVersion().GetResolution(), Category: i.GetCategory(), Reporter: i.GetReporter().GetDisplayName(), Message: i.GetMessage(),
 	}
 	if imdb := ids["imdb"]; imdb != "" {
@@ -106,6 +107,9 @@ func (t *Tracker) CreateIssue(ctx context.Context, in *pluginv1.CreateTrackerIss
 	switch {
 	case errors.As(err, &ae) && ae.Code == "unsupported_target":
 		return &pluginv1.CreateTrackerIssueResponse{Outcome: "unsupported_target", Message: ae.Detail}, nil
+	case errors.As(err, &ae) && ae.Code == "validation":
+		// Sending it again cannot help: the admin's Retry can, after an upgrade.
+		return &pluginv1.CreateTrackerIssueResponse{Outcome: "held", Message: ae.Error(), NothingFiled: true}, nil
 	case errors.As(err, &ae) && ae.Status/100 == 4:
 		return &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: ae.Error(), NothingFiled: true}, nil
 	case err != nil:
@@ -201,14 +205,12 @@ func (t *Tracker) SetIssueStatus(ctx context.Context, in *pluginv1.SetTrackerIss
 
 // TestConnection authenticates with the API key and compares the API major.
 func (t *Tracker) TestConnection(ctx context.Context, in *pluginv1.TestTrackerConnectionRequest) (*pluginv1.TestTrackerConnectionResponse, error) {
-	c := in.GetConnection()
-	res, err := (&Router{opts: t.opts}).TestConnection(ctx, &pluginv1.TestConnectionRequest{Connection: &pluginv1.RouterConnection{
-		Id: c.GetId(), BaseUrl: c.GetBaseUrl(), ApiKey: c.GetApiKey(),
-	}})
+	cl, err := t.client(in.GetConnection())
 	if err != nil {
-		return nil, err
+		return &pluginv1.TestTrackerConnectionResponse{Message: err.Error()}, nil
 	}
-	return &pluginv1.TestTrackerConnectionResponse{Ok: res.GetOk(), Message: res.GetMessage()}, nil
+	ok, msg := testConnection(ctx, cl)
+	return &pluginv1.TestTrackerConnectionResponse{Ok: ok, Message: msg}, nil
 }
 
 // Validate checks the address without contacting Kestrel. Reports live in one

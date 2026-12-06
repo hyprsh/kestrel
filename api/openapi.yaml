@@ -8662,7 +8662,11 @@ components:
           description: |
             Whose numbering `season` and `episode` follow, such as `tvdb` or `tmdb`; empty when the source cannot
             tell. Kestrel numbers episodes as TheTVDB does: an episode numbered another way is found by
-            `episode_air_date`.
+            `episode_tvdb_id`, else by `episode_air_date`.
+        episode_tvdb_id:
+          type: integer
+          nullable: true
+          description: TheTVDB's id of the episode, when the source knows it.
         episode_air_date:
           type: string
           format: date

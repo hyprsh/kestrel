@@ -4606,12 +4606,15 @@ type ReportCreate struct {
 	Episode        *int                `json:"episode,omitempty"`
 	EpisodeAirDate *openapi_types.Date `json:"episode_air_date,omitempty"`
 
+	// EpisodeTvdbId TheTVDB's id of the episode, when the source knows it.
+	EpisodeTvdbId *int `json:"episode_tvdb_id,omitempty"`
+
 	// Message What the reporter said.
 	Message *string `json:"message,omitempty"`
 
 	// Numbering Whose numbering `season` and `episode` follow, such as `tvdb` or `tmdb`; empty when the source cannot
 	// tell. Kestrel numbers episodes as TheTVDB does: an episode numbered another way is found by
-	// `episode_air_date`.
+	// `episode_tvdb_id`, else by `episode_air_date`.
 	Numbering *string `json:"numbering,omitempty"`
 
 	// Reporter Who reported it, by name.

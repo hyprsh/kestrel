@@ -57,6 +57,9 @@ func (s *server) CreateReport(ctx context.Context, r oapi.CreateReportRequestObj
 	if b.Episode != nil {
 		in.Episode = *b.Episode
 	}
+	if b.EpisodeTvdbId != nil {
+		in.EpisodeTVDBID = *b.EpisodeTvdbId
+	}
 	if b.EpisodeAirDate != nil {
 		in.AirDate = b.EpisodeAirDate.String()
 	}
@@ -65,8 +68,8 @@ func (s *server) CreateReport(ctx context.Context, r oapi.CreateReportRequestObj
 		return nil, invalid("source_ref", "required", "source and source_ref are required")
 	case in.Target != reports.Movie && in.Target != reports.Series && b.Season == nil:
 		return nil, invalid("season", "required", "a season or an episode target names its season")
-	case in.Target == reports.Episode && b.Episode == nil && b.EpisodeAirDate == nil:
-		return nil, invalid("episode", "required", "an episode target names its episode or its air date")
+	case in.Target == reports.Episode && b.Episode == nil && b.EpisodeTvdbId == nil && b.EpisodeAirDate == nil:
+		return nil, invalid("episode", "required", "an episode target names its episode, its TheTVDB id or its air date")
 	}
 	rep, created, err := s.reports.Submit(ctx, in)
 	if err != nil {

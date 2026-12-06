@@ -9,6 +9,7 @@ import { usePhone } from '../responsive'
 import { span, until } from '../time'
 import { barColor, StateBar } from './StateBar'
 import { codeRuns, expandCodes } from './cellDetail'
+import { episodeCode, seasonName } from './episodes'
 import { OriginalOfferNote } from './OriginalOfferNote'
 import { useSlotNames } from './slots'
 import type { SlotDownloads } from './TitleDownloads'
@@ -89,17 +90,15 @@ export function OriginalOfferTag({ version: v }: { version: Version }) {
 
 type Report = NonNullable<Version['reports']>[number]
 
-const two = (n: number) => String(n).padStart(2, '0')
-
 /** What a Report is about, in words: "S02E05", "Season 2", or "" for a Movie. */
 function reportScope(r: Report): string {
-  if (r.target === 'episode' && r.season !== null && r.episode !== null) return `S${two(r.season)}E${two(r.episode)}`
-  if (r.season !== null) return `Season ${r.season}`
-  return ''
+  if (r.season === null) return ''
+  return r.episode !== null ? episodeCode({ season: r.season, number: r.episode }) : seasonName(r.season)
 }
 
 /** The tag of a Version's open Reports on its card: it opens what was reported and what Kestrel did about it. */
 export function ReportTag({ version: v }: { version: Version }) {
+  const slots = useSlotNames()
   const reports = v.reports ?? []
   if (reports.length === 0) return null
   return (
@@ -109,7 +108,7 @@ export function ReportTag({ version: v }: { version: Version }) {
           {reports.length === 1 ? 'Reported' : `${reports.length} Reports`}
         </Pill>
       }
-      label={`${v.slot} Reports`}
+      label={`${slots.name(v.slot)} Reports`}
       position="bottom-start"
       width={380}
     >

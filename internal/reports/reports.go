@@ -63,9 +63,10 @@ type Input struct {
 	TMDBID, TVDBID    int
 	Target            Target
 	// Season and Episode name a season or an episode, in the numbering Numbering names ("tvdb", "tmdb"; "" when the
-	// source cannot tell). AirDate (YYYY-MM-DD) finds an episode whose numbering differs from TheTVDB's.
+	// source cannot tell). EpisodeTVDBID, else AirDate (YYYY-MM-DD), finds an episode numbered another way.
 	Season, Episode int
 	Numbering       string
+	EpisodeTVDBID   int
 	AirDate         string
 	// Resolution is the resolution of the file played, such as "2160p", when the source knows it: it picks the
 	// Version when the Title has several.
@@ -132,12 +133,8 @@ type unit struct {
 // another one. A retry of a stored (source, source_ref) returns the stored Report with created false. A Report
 // Kestrel cannot act on is an *Unsupported error.
 func (s *Service) Submit(ctx context.Context, in Input) (r Report, created bool, err error) {
-	q := db.New(s.d.Store.Read())
-	if row, err := q.GetReportBySource(ctx, db.GetReportBySourceParams{Source: in.Source, SourceRef: in.SourceRef}); err == nil {
-		r, err := s.view(ctx, db.GetReportRow(row))
+	if r, err := s.Find(ctx, in.Source, in.SourceRef); !errors.Is(err, ErrNotFound) {
 		return r, false, err
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return Report{}, false, err
 	}
 	if in.Target == Series {
 		return Report{}, false, unsupported("Kestrel replaces the file of a movie, a season or an episode; report the season or the episode instead of the whole series.")
@@ -150,6 +147,15 @@ func (s *Service) Submit(ctx context.Context, in Input) (r Report, created bool,
 		return Report{}, false, unsupported("Kestrel does not have this title.")
 	}
 	versionID, units, err := s.pick(ctx, titleID, in)
+	if err != nil {
+		return Report{}, false, err
+	}
+	plain := make([]unit, len(units))
+	for i, u := range units {
+		plain[i] = u.unit
+	}
+	// Blocklisted before the Report is stored, so a retry that finds the Report finds its Releases blocked too.
+	blocked, err := s.block(ctx, titleID, versionID, in.Category, plain)
 	if err != nil {
 		return Report{}, false, err
 	}
@@ -171,7 +177,7 @@ func (s *Service) Submit(ctx context.Context, in Input) (r Report, created bool,
 	}
 	id, err := w.InsertReport(ctx, db.InsertReportParams{
 		Source: in.Source, SourceRef: in.SourceRef, VersionID: versionID, Target: string(in.Target), Season: season, Episode: episode,
-		Category: in.Category, Reporter: in.Reporter, Message: in.Message, Note: "", CreatedAt: ts(now), UpdatedAt: ts(now),
+		Category: in.Category, Reporter: in.Reporter, Message: in.Message, Note: blockedNote("", blocked, searching), CreatedAt: ts(now), UpdatedAt: ts(now),
 	})
 	if err != nil {
 		return Report{}, false, err
@@ -184,11 +190,7 @@ func (s *Service) Submit(ctx context.Context, in Input) (r Report, created bool,
 	if err := tx.Commit(); err != nil {
 		return Report{}, false, err
 	}
-	plain := make([]unit, len(units))
-	for i, u := range units {
-		plain[i] = u.unit
-	}
-	if err := s.replace(ctx, id, titleID, versionID, in.Category, plain, ""); err != nil {
+	if err := s.search(ctx, id, versionID, plain, "", blocked); err != nil {
 		return Report{}, false, err
 	}
 	r, err = s.Get(ctx, id)
@@ -278,6 +280,12 @@ func episodesOf(eps []library.Episode, in Input) ([]library.Episode, error) {
 				out = append(out, ep)
 			}
 		}
+	case in.EpisodeTVDBID != 0:
+		for _, ep := range eps {
+			if ep.TVDBID == in.EpisodeTVDBID {
+				out = append(out, ep)
+			}
+		}
 	case in.AirDate != "":
 		for _, ep := range eps {
 			if ep.AirDate != nil && ep.AirDate.Format(time.DateOnly) == in.AirDate {
@@ -314,47 +322,55 @@ func probeClass(snapshot string) (resolution.Class, bool) {
 
 func nullID(id int64) sql.NullInt64 { return sql.NullInt64{Int64: id, Valid: id != 0} }
 
-// replace blocklists the Release of each unit's file and starts a search for another one. lead starts the note, as
-// "Reopened. ".
-func (s *Service) replace(ctx context.Context, id, titleID, versionID int64, category string, units []unit, lead string) error {
-	reason := "Reported: " + category
+// What a Report's note says after its Releases were blocklisted.
+const (
+	searching   = "Searching for another release."
+	notFound    = "No other acceptable release found yet; Kestrel keeps looking."
+	notSearched = "Kestrel searches for another release once the Title is monitored and nothing is downloading for it."
+)
+
+// blockedNote is the note of a Report whose Releases were blocklisted; lead starts it, as "Reopened. ".
+func blockedNote(lead string, blocked []string, then string) string {
+	return lead + "Blocklisted " + strings.Join(blocked, ", ") + ". " + then
+}
+
+// block blocklists the Release of each unit's file and returns their names.
+func (s *Service) block(ctx context.Context, titleID, versionID int64, category string, units []unit) ([]string, error) {
 	var blocked []string
 	for _, u := range units {
 		if u.fileID == 0 {
 			continue
 		}
-		name, err := s.d.Acquire.BlockFile(ctx, titleID, versionID, u.fileID, reason)
+		name, err := s.d.Acquire.BlockFile(ctx, titleID, versionID, u.fileID, "Reported: "+category)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !slices.Contains(blocked, name) {
 			blocked = append(blocked, name)
 		}
 	}
+	return blocked, nil
+}
+
+// search starts a search for another Release for the units and keeps the Report's note on what came of it.
+func (s *Service) search(ctx context.Context, id, versionID int64, units []unit, lead string, blocked []string) error {
 	var scope library.Scope
 	for _, u := range units {
 		if u.episodeID != 0 {
 			scope.EpisodeIDs = append(scope.EpisodeIDs, u.episodeID)
 		}
 	}
-	note := lead + "Blocklisted " + strings.Join(blocked, ", ") + ". Searching for another release."
-	if err := s.setNote(ctx, id, note); err != nil {
-		return err
-	}
 	started, err := s.d.Acquire.StartUpgradeSearch(ctx, versionID, scope, func(f acquire.Finished) {
-		note := lead + "Blocklisted " + strings.Join(blocked, ", ") + ". No other acceptable release found yet; Kestrel keeps looking."
+		note := blockedNote(lead, blocked, notFound)
 		if len(f.Grabbed) > 0 {
 			note = "Grabbed " + strings.Join(f.Grabbed, ", ") + ". It replaces the reported file once it is imported."
 		}
 		_ = s.setNote(context.WithoutCancel(ctx), id, note)
 	})
-	if err != nil {
+	if err != nil || started {
 		return err
 	}
-	if !started {
-		return s.setNote(ctx, id, lead+"Blocklisted "+strings.Join(blocked, ", ")+". Kestrel searches for another release once the Title is monitored and nothing is downloading for it.")
-	}
-	return nil
+	return s.setNote(ctx, id, blockedNote(lead, blocked, notSearched))
 }
 
 func (s *Service) setNote(ctx context.Context, id int64, note string) error {
@@ -505,6 +521,11 @@ func (s *Service) reopen(ctx context.Context, r Report) error {
 	if err != nil {
 		return err
 	}
+	blocked, err := s.block(ctx, r.TitleID, r.VersionID, r.Category, units)
+	if err != nil {
+		return err
+	}
+	const lead = "Reopened. "
 	tx, err := s.d.Store.Write().BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -516,13 +537,13 @@ func (s *Service) reopen(ctx context.Context, r Report) error {
 			return err
 		}
 	}
-	if err := w.SetReportStatus(ctx, db.SetReportStatusParams{Status: string(Open), Note: "Reopened.", UpdatedAt: ts(s.d.Clock()), ID: r.ID}); err != nil {
+	if err := w.SetReportStatus(ctx, db.SetReportStatusParams{Status: string(Open), Note: blockedNote(lead, blocked, searching), UpdatedAt: ts(s.d.Clock()), ID: r.ID}); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return s.replace(ctx, r.ID, r.TitleID, r.VersionID, r.Category, units, "Reopened. ")
+	return s.search(ctx, r.ID, r.VersionID, units, lead, blocked)
 }
 
 func parseTime(s string) time.Time {

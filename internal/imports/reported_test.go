@@ -73,3 +73,18 @@ func TestAnyAcceptableFileReplacesAReportedEpisodeFileWhateverItsScore(t *testin
 		t.Errorf("cell = %+v (file %+v), want the new, unreported file", c, c.File)
 	}
 }
+
+func TestAReportNumberedAnotherWayFindsItsEpisodeByTheTVDBID(t *testing.T) {
+	s := newSeriesRig(t)
+	first := s.download(t, "Night.Show.S01E02.1080p.WEB-DL.H264-GRP", 1, []string{"show.mkv"})
+	if res := s.svc.Import(context.Background(), first); resultOf(t, res, 1, 2).Status != imports.Imported {
+		t.Fatalf("first import = %+v", res)
+	}
+
+	report(t, s.rig, reports.Input{Kind: library.Series, TVDBID: 5001, Target: reports.Episode, Season: 1, Episode: 1, Numbering: "tmdb", EpisodeTVDBID: 2})
+
+	eps := s.episodes(t)
+	if !eps[1].Cells[slot.Standard].Reported || eps[0].Cells[slot.Standard].Reported {
+		t.Errorf("reported: S01E01 %v, S01E02 %v; want S01E02, TheTVDB's episode 2, whatever TMDB calls it", eps[0].Cells[slot.Standard].Reported, eps[1].Cells[slot.Standard].Reported)
+	}
+}

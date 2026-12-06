@@ -605,17 +605,24 @@ func (r *Router) TestConnection(ctx context.Context, in *pluginv1.TestConnection
 	if err != nil {
 		return &pluginv1.TestConnectionResponse{Message: err.Error()}, nil
 	}
+	ok, msg := testConnection(ctx, cl)
+	return &pluginv1.TestConnectionResponse{Ok: ok, Message: msg}, nil
+}
+
+// testConnection is a Test connection of either capability: it authenticates with the API key and compares the API
+// major, and says how that went for the admin.
+func testConnection(ctx context.Context, cl *client) (ok bool, message string) {
 	major, version, err := cl.system(ctx)
 	var ae *apiError
 	switch {
 	case errors.As(err, &ae) && ae.Status == http.StatusUnauthorized:
-		return &pluginv1.TestConnectionResponse{Message: "Kestrel rejected the API key"}, nil
+		return false, "Kestrel rejected the API key"
 	case err != nil:
-		return &pluginv1.TestConnectionResponse{Message: "Could not reach Kestrel: " + err.Error()}, nil
+		return false, "Could not reach Kestrel: " + err.Error()
 	case major != APIMajor:
-		return &pluginv1.TestConnectionResponse{Message: majorMismatch(version, major)}, nil
+		return false, majorMismatch(version, major)
 	}
-	return &pluginv1.TestConnectionResponse{Ok: true, Message: "Connected to Kestrel " + version}, nil
+	return true, "Connected to Kestrel " + version
 }
 
 // majorMismatch is the message for a Kestrel whose API major differs from

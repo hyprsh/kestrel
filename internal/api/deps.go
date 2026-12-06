@@ -238,7 +238,6 @@ type Acquire interface {
 	DismissOffer(ctx context.Context, versionID int64) error
 }
 
-// Requests is Request records and their semantics.
 // Reports are the problems reported with files (reports).
 type Reports interface {
 	Submit(ctx context.Context, in reports.Input) (reports.Report, bool, error)
@@ -248,6 +247,7 @@ type Reports interface {
 	OpenOfTitle(ctx context.Context, titleID int64) ([]reports.Report, error)
 }
 
+// Requests is Request records and their semantics.
 type Requests interface {
 	Submit(ctx context.Context, in requests.Input) (requests.Result, error)
 	OriginsOf(ctx context.Context, titleID int64) ([]requests.Origin, error)
