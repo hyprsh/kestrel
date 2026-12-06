@@ -88,6 +88,19 @@ func TestASeriesNotOnTheTVDBIsSkippedWithTheReason(t *testing.T) {
 	}
 }
 
+func TestASeriesTheTVDBListsOnlyUnderItsTitleIsAdoptable(t *testing.T) {
+	t.Parallel()
+	a := newAdopting(t)
+	folder := "Die falsche Tochter (2026) {tmdb-342798}"
+	a.putTV(t, folder+"/Season 01/Die.falsche.Tochter.S01E01.1080p.WEB-DL-GRP.mkv", "x")
+
+	plan := a.scan(t)
+
+	if row := a.rowOf(t, folder); plan.Summary.Matched != 1 || row.Status != "matched" || row.SkipReason != nil {
+		t.Fatalf("plan = %+v, row = %+v", plan.Summary, row)
+	}
+}
+
 func TestASeriesIsMatchedByNameWithinAYearAndOtherwiseNeedsAChoice(t *testing.T) {
 	t.Parallel()
 	a := newAdopting(t)

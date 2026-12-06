@@ -32,8 +32,8 @@ type Bridge struct {
 
 // TVDBIDOf is the TheTVDB id of a TMDB series: its TVDBID if TMDB (or the
 // caller) knows it, else the remote-id search by its IMDb id, else the one
-// TheTVDB series a title search finds by its name, year and country (see
-// titleMatch). 0 means Kestrel could not find it on TheTVDB.
+// TheTVDB series a title search by its original name and its name finds with
+// the same name, year and country (see titleMatch). 0 means Kestrel could not find it on TheTVDB.
 func TVDBIDOf(ctx context.Context, tvdb TVDBProvider, d SeriesDetails) (int, error) {
 	if d.TVDBID != 0 {
 		return d.TVDBID, nil
@@ -44,16 +44,16 @@ func TVDBIDOf(ctx context.Context, tvdb TVDBProvider, d SeriesDetails) (int, err
 			return id, err
 		}
 	}
-	query := d.OriginalTitle
-	if query == "" {
-		query = d.Title
-	}
-	if query == "" {
-		return 0, nil
-	}
-	hits, err := tvdb.SearchSeries(ctx, query)
-	if err != nil {
-		return 0, err
+	var hits []TVDBCandidate
+	for i, query := range []string{d.OriginalTitle, d.Title} {
+		if query == "" || i == 1 && query == d.OriginalTitle {
+			continue
+		}
+		found, err := tvdb.SearchSeries(ctx, query)
+		if err != nil {
+			return 0, err
+		}
+		hits = append(hits, found...)
 	}
 	return titleMatch(d, hits), nil
 }

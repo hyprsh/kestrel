@@ -23,7 +23,7 @@ func TestTheBridgeFindsATVDBIdFromTMDBsOwnIdsThenFromAnIMDbSearch(t *testing.T) 
 	b := newBridge(t)
 	ctx := context.Background()
 
-	if id, err := metadata.TVDBIDOf(ctx, b.TVDB, metadata.SeriesDetails{TVDBID: 81189, Title: "Die falsche Tochter", Year: 2026}); err != nil || id != 81189 {
+	if id, err := metadata.TVDBIDOf(ctx, b.TVDB, metadata.SeriesDetails{TVDBID: 81189}); err != nil || id != 81189 {
 		t.Errorf("known id: %d, %v", id, err)
 	}
 	if id, err := metadata.TVDBIDOf(ctx, b.TVDB, metadata.SeriesDetails{}); err != nil || id != 0 {
@@ -35,6 +35,14 @@ func TestTheBridgeFindsATVDBIdFromTMDBsOwnIdsThenFromAnIMDbSearch(t *testing.T) 
 	}
 	if id, err := metadata.TVDBIDOf(ctx, b.TVDB, d); err != nil || id != 300001 {
 		t.Errorf("IMDb bridge: %d, %v", id, err)
+	}
+	// Neither a known id nor an IMDb match makes a title search.
+	noSearch := searchlessTVDB{b.TVDB}
+	if id, err := metadata.TVDBIDOf(ctx, noSearch, metadata.SeriesDetails{TVDBID: 81189, Title: "Breaking Bad", Year: 2008}); err != nil || id != 81189 {
+		t.Errorf("known id searched: %d, %v", id, err)
+	}
+	if id, err := metadata.TVDBIDOf(ctx, noSearch, d); err != nil || id != 300001 {
+		t.Errorf("IMDb match searched: %d, %v", id, err)
 	}
 }
 
@@ -76,16 +84,21 @@ func TestATVDBOutageGreysAResultOutInsteadOfFailingTheLookup(t *testing.T) {
 	}
 }
 
-// searchTVDB is a TheTVDB with no IMDb links whose title search finds hits.
+// searchTVDB is a TheTVDB with no IMDb links whose title search finds hits,
+// for any query or, with query set, for that one only.
 type searchTVDB struct {
 	metadata.TVDBProvider
-	hits []metadata.TVDBCandidate
-	err  error
+	hits  []metadata.TVDBCandidate
+	query string
+	err   error
 }
 
 func (searchTVDB) SeriesByIMDb(context.Context, string) (int, bool, error) { return 0, false, nil }
 
-func (s searchTVDB) SearchSeries(context.Context, string) ([]metadata.TVDBCandidate, error) {
+func (s searchTVDB) SearchSeries(_ context.Context, query string) ([]metadata.TVDBCandidate, error) {
+	if s.query != "" && query != s.query {
+		return nil, s.err
+	}
 	return s.hits, s.err
 }
 
@@ -132,6 +145,13 @@ func TestATitleSearchNeverGuesses(t *testing.T) {
 				t.Errorf("got %d, %v; want %d", id, err, c.want)
 			}
 		})
+	}
+}
+
+func TestATitleSearchAlsoAsksByTMDBsNameWhenTheOriginalNameFindsNothing(t *testing.T) {
+	tvdb := searchTVDB{query: "The Wrong Daughter", hits: []metadata.TVDBCandidate{{ID: 485709, Name: "The Wrong Daughter", Year: 2026, Country: "deu"}}}
+	if id, err := metadata.TVDBIDOf(context.Background(), tvdb, falscheTochter()); err != nil || id != 485709 {
+		t.Errorf("got %d, %v; want 485709", id, err)
 	}
 }
 

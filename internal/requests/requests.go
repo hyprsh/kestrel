@@ -498,11 +498,11 @@ func (s *Service) resolveTitle(ctx context.Context, in Input) (target, Reason, e
 	if err != nil {
 		return t, "", err
 	}
-	bridge := sd
-	if bridge.TVDBID == 0 {
-		bridge.TVDBID = in.TVDBID
+	linked := sd // with the TheTVDB id the Request names when TMDB has none
+	if linked.TVDBID == 0 {
+		linked.TVDBID = in.TVDBID
 	}
-	tvdbID, err := metadata.TVDBIDOf(ctx, s.d.TVDB, bridge)
+	tvdbID, err := metadata.TVDBIDOf(ctx, s.d.TVDB, linked)
 	if err != nil {
 		return t, "", err
 	}

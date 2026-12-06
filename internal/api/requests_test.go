@@ -208,6 +208,18 @@ func TestAnUnknownTitleIsRejected(t *testing.T) {
 	}
 }
 
+func TestARequestForASeriesTheTVDBListsOnlyUnderItsTitleIsAccepted(t *testing.T) {
+	t.Parallel()
+	tvdb := metadatatest.NewTVDB(t)
+	s := newSearchBare(t, func(o *app.Options) {
+		o.TVDB = metadata.NewTVDB(metadata.TVDBOptions{BaseURL: tvdb.APIBase(), Keys: metadata.StaticTVDBKey(metadatatest.TVDBKey)})
+	})
+	req := decode[requestJSON](t, s.valid("POST", "/requests", requestBody("r-1", "series", 342798, `[{"slot":"standard"}]`, "null")))
+	if req.Outcome != "accepted" || req.TitleID == nil {
+		t.Errorf("request = %+v", req)
+	}
+}
+
 func TestMalformedRequestsAre422(t *testing.T) {
 	t.Parallel()
 	s := newSearchBare(t)
