@@ -176,11 +176,19 @@ _Avoid_: Task, scheduled job, queue entry
 ### Requests
 
 **Request**:
-An ask from someone other than the admin, such as a Silo user or a Requester, for a Title in one or more Slots, each optionally under a named Profile. It adds the Title or its missing Versions, never changes existing ones, and carries who asked. The admin adding a Title or Version is not a Request.
+An ask from someone other than the admin, such as a Silo user or a Requester, for a Title in one or more Slots, each optionally under a named Profile. It adds the Title or its missing Versions, never changes existing ones, and carries the Member who asked. The admin adding a Title or Version is not a Request.
 _Avoid_: Add (for Requests), order
 
+**Member**:
+A person in the household as Kestrel knows them: the one who watches and, when they ask for a Title, the one a Request names. Kestrel learns Members from the Identities it sees and never creates one by hand; the admin names, merges, splits and marks them gone, and a gone Member keeps their past plays but is no longer waited on. The admin's own Plex account is a Member, and so is a shared account such as a living-room device.
+_Avoid_: User, Viewer, Person, Account (for the person)
+
+**Identity**:
+One account a media server knows a Member by: a Plex account, or a Silo user's profile. Each new Identity starts as a Member of its own, and only the admin puts two Identities under one Member. A Silo Request names a Silo user, not a profile, so it counts as asked by every Member holding one of that user's profiles.
+_Avoid_: Account, login
+
 **Requester**:
-Someone who signs in to Kestrel with their Plex account, allowed while that account has access to the household's Plex server, to search Titles, make Requests and follow their own. A Requester reaches nothing else; the admin is not a Requester.
+A Member who signs in to Kestrel with their Plex account, allowed while that account has access to the household's Plex server, to search Titles, make Requests and follow their own. A Requester reaches nothing else; the admin is not a Requester.
 _Avoid_: User, guest, Plex user (for the login)
 
 **Watchlist**:
