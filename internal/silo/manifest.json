@@ -10,9 +10,9 @@
   ],
   "presentation": {
     "display_name": "Kestrel",
-    "summary": "Sends approved Requests to Kestrel, reports download progress back, and tells Silo Autoscan which Title folders Kestrel changed.",
-    "description_markdown": "Hands each approved Silo Request to Kestrel. Each Silo tier fills one Kestrel Slot: a 1080p tier the Standard Slot and a 2160p tier the 4K Slot, unless the Slot for that tier is changed. A Slot no tier maps to cannot be requested from Silo. Each of the tier Profiles (Standard Profile and 4K Profile are older names for them) and Root folder can be left on the Kestrel default or set per request route in Silo. A Root folder only applies to a Title Kestrel does not have yet: if the Standard and 4K tiers of one request name different folders, the first to create the Title wins and the other is ignored. A Series requested whole starts with season 1 and Kestrel adds the next season as people watch (Watch-ahead); a request naming seasons gets those seasons. Status and download progress come back to Silo.\n\nThe Kestrel Title folders scan source tells Silo Autoscan which Title folders Kestrel created, changed or deleted, so Silo scans a new Import without the Silo media-server instance in Kestrel.",
-    "setup_markdown": "1. Install the plugin.\n2. In Kestrel, open Settings and generate an API key.\n3. Add a Kestrel connection here with Kestrel's address and that key.\n4. Optionally map the 1080p and 2160p tiers to other Kestrel Slots, then pick a Profile per tier and a Root folder, or leave them on the Kestrel default. Silo request routes can override each per audience.\n5. Choose whether Series requested whole use Watch-ahead: they start with season 1 and Kestrel adds the next season as people watch. A request naming seasons gets those seasons, and Silo request routes can override this per audience.\n6. To have Silo scan new Imports, open Admin > Libraries > Autoscan, enable Autoscan and choose Add source > Kestrel Title folders. Bind the Kestrel connection from step 3. If Silo mounts the media at a different path than Kestrel, add a path rewrite from Kestrel's Root folder to Silo's library path. Silo polls on its Autoscan interval (600 seconds unless changed), so an Import reaches Silo within one interval.",
+    "summary": "Sends approved Requests to Kestrel, reports download progress back, replaces files people report problems with, and tells Silo Autoscan which Title folders Kestrel changed.",
+    "description_markdown": "Hands each approved Silo Request to Kestrel. Each Silo tier fills one Kestrel Slot: a 1080p tier the Standard Slot and a 2160p tier the 4K Slot, unless the Slot for that tier is changed. A Slot no tier maps to cannot be requested from Silo. Each of the tier Profiles (Standard Profile and 4K Profile are older names for them) and Root folder can be left on the Kestrel default or set per request route in Silo. A Root folder only applies to a Title Kestrel does not have yet: if the Standard and 4K tiers of one request name different folders, the first to create the Title wins and the other is ignored. A Series requested whole starts with season 1 and Kestrel adds the next season as people watch (Watch-ahead); a request naming seasons gets those seasons. Status and download progress come back to Silo.\n\nThe Kestrel issue tracker replaces a file someone reports a video, audio, subtitles or wrong-version problem with: Kestrel blocklists the release the file came from and downloads another one, keeping the old file until the new one is imported. It takes a report about a movie, a season or an episode, in the Version whose file was played, and resolves the issue in Silo once the new file is in. Resolving or dismissing the issue in Silo stops the search; reopening it replaces the new file too. Metadata and other reports stay in Silo.\n\nThe Kestrel Title folders scan source tells Silo Autoscan which Title folders Kestrel created, changed or deleted, so Silo scans a new Import without the Silo media-server instance in Kestrel.",
+    "setup_markdown": "1. Install the plugin.\n2. In Kestrel, open Settings and generate an API key.\n3. Add a Kestrel connection here with Kestrel's address and that key.\n4. Optionally map the 1080p and 2160p tiers to other Kestrel Slots, then pick a Profile per tier and a Root folder, or leave them on the Kestrel default. Silo request routes can override each per audience.\n5. Choose whether Series requested whole use Watch-ahead: they start with season 1 and Kestrel adds the next season as people watch. A request naming seasons gets those seasons, and Silo request routes can override this per audience.\n6. To have Kestrel replace reported files, add an issue tracker connection of type Kestrel in Silo's issue settings with the same address and key (or reuse the request server's), and make it the active tracker.\n7. To have Silo scan new Imports, open Admin > Libraries > Autoscan, enable Autoscan and choose Add source > Kestrel Title folders. Bind the Kestrel connection from step 3. If Silo mounts the media at a different path than Kestrel, add a path rewrite from Kestrel's Root folder to Silo's library path. Silo polls on its Autoscan interval (600 seconds unless changed), so an Import reaches Silo within one interval.",
     "homepage_url": "https://github.com/hyprsh/kestrel",
     "source_url": "https://github.com/hyprsh/kestrel",
     "support_url": "https://github.com/hyprsh/kestrel/issues",
@@ -61,6 +61,23 @@
               {"key": "series", "title": "Series", "field_keys": ["watch_ahead"]}
             ]
           }
+        }
+      ]
+    },
+    {
+      "type": "issue_tracker.v1",
+      "id": "kestrel-reports",
+      "display_name": "Kestrel",
+      "description": "Replaces a file someone reports a problem with: Kestrel blocklists its release and downloads another one.",
+      "issue_tracker": {
+        "categories": ["video", "audio", "subtitles", "version"]
+      },
+      "config_schema": [
+        {
+          "key": "connection",
+          "title": "Kestrel",
+          "json_schema": "{\"type\":\"object\",\"properties\":{}}",
+          "admin_form": {"fields": []}
         }
       ]
     },

@@ -15,6 +15,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/metadata"
 	"github.com/hyprsh/kestrel/internal/plugin"
 	"github.com/hyprsh/kestrel/internal/plugin/instances"
+	"github.com/hyprsh/kestrel/internal/reports"
 	"github.com/hyprsh/kestrel/internal/requests"
 	"github.com/hyprsh/kestrel/internal/scoring"
 	"github.com/hyprsh/kestrel/internal/scoring/profiles"
@@ -43,6 +44,7 @@ type Deps struct {
 	Library     Library
 	Acquire     Acquire
 	Requests    Requests
+	Reports     Reports
 	Adoption    Adoption
 	// SlotRenames are the background jobs renaming a Slot's files; nil shows none.
 	SlotRenames SlotRenames
@@ -234,6 +236,15 @@ type Acquire interface {
 	OffersOfTitle(ctx context.Context, titleID int64) (map[int64]acquire.Offer, error)
 	AcceptOffer(ctx context.Context, versionID int64) (acquire.Accepted, error)
 	DismissOffer(ctx context.Context, versionID int64) error
+}
+
+// Reports are the problems reported with files (reports).
+type Reports interface {
+	Submit(ctx context.Context, in reports.Input) (reports.Report, bool, error)
+	Get(ctx context.Context, id int64) (reports.Report, error)
+	Find(ctx context.Context, source, ref string) (reports.Report, error)
+	SetStatus(ctx context.Context, id int64, status reports.Status) (reports.Report, error)
+	OpenOfTitle(ctx context.Context, titleID int64) ([]reports.Report, error)
 }
 
 // Requests is Request records and their semantics.

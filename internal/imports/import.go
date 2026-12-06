@@ -491,9 +491,9 @@ func (s *Service) importGrab(ctx context.Context, g Grab) Result {
 	if !probe.DurationPlausible(info.Duration, runtime, probe.MovieFloor) {
 		return rejected(ReasonInvalid)
 	}
-	// A misfit file is replaced by any fitting Release, whatever its Score, and
-	// so is an Original by any that is not one.
-	if ver.File != nil && !ver.File.Misfit && !replacesOriginal(ver.File.Original, verdict) && ver.File.Score != nil && verdict.Score <= *ver.File.Score {
+	// A misfit or a reported file is replaced by any fitting Release, whatever
+	// its Score, and so is an Original by any that is not one.
+	if ver.File != nil && !ver.File.Misfit && !ver.File.Reported && !replacesOriginal(ver.File.Original, verdict) && ver.File.Score != nil && verdict.Score <= *ver.File.Score {
 		return rejected(ReasonNotUpgrade)
 	}
 

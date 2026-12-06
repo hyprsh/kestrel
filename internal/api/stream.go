@@ -184,6 +184,8 @@ var apiHints = map[string][]hint{
 	"DismissOriginalOffer":  {hintOf(resTitle, 0), hintOf(resAttention, 0)},
 	"DeleteBlocklistEntry":  {hintOf(resBlocklist, 0)},
 	"CreateBlocklistEntry":  {hintOf(resBlocklist, 0)},
+	"CreateReport":          {hintOf(resTitle, 0), hintOf(resBlocklist, 0), hintOf(resQueue, 0)},
+	"PatchReport":           {hintOf(resTitle, 0), hintOf(resBlocklist, 0), hintOf(resQueue, 0)},
 }
 
 // emitHints is a strict-server middleware that publishes an operation's hints

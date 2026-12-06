@@ -390,11 +390,11 @@ func (in *seriesImport) file(ctx context.Context, video string, out *Result) {
 		}
 		return
 	}
-	// Only episodes with no file yet, or one this beats, take the file.
+	// Only episodes with no file yet, a reported one, or one this beats, take the file.
 	var take []library.Episode
 	for _, ep := range wanted {
 		c := ep.Cells[in.ver.Slot]
-		if c != nil && c.State == library.Filled && !replacesOriginal(c.File != nil && c.File.Original, verdict) && c.Score != nil && verdict.Score <= *c.Score {
+		if c != nil && c.State == library.Filled && !c.Reported && !replacesOriginal(c.File != nil && c.File.Original, verdict) && c.Score != nil && verdict.Score <= *c.Score {
 			add(ep, Rejected, ReasonNotUpgrade, "", 0)
 			continue
 		}

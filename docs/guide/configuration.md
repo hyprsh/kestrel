@@ -427,6 +427,21 @@ A Silo Series Request that names no seasons then starts with season 1. Kestrel a
 - **Per request:** `watch_ahead` is the default. The Silo plugin's Watch-ahead option (Kestrel default, On or Off, also per Silo request route) sends `watch_ahead` with the Request and overrides it. The same field in `POST /requests` works for any source. Left out, every source but Silo asks for the whole Series.
 - **Seasons asked for in Silo:** a Silo user who requests the remaining seasons themselves gets them at once.
 
+## Replacing a file someone reports in Silo
+
+Someone who hits a broken file in Silo can report it there ("Report an issue"). The Silo plugin's Kestrel issue tracker hands each report about the file itself (video, audio, subtitles or the wrong version) to Kestrel as a Report. Metadata and other reports stay in Silo.
+
+1. Install the Silo plugin and add its Kestrel connection, as in the plugin's setup steps.
+2. In Silo's issue settings, add an issue tracker connection of type Kestrel with Kestrel's address and an API key (or reuse the request server's), and make it the active tracker.
+
+For each Report Kestrel:
+
+- **Finds the file** that was played: the movie's, the episode's or every episode file of the season, in the Version whose file was played. With several Versions it goes by the resolution Silo reports. A report about a whole series, a Title Kestrel doesn't have or a file it can't tell apart stays in Silo, with the reason.
+- **Blocklists its Release** and searches for another one at once. The old file stays until the new one is imported, and while the Report is open any acceptable Release replaces it, whatever its Score or the Cutoff. If nothing is found, the regular searches keep looking.
+- **Reports back to Silo**: the issue's admin timeline says what Kestrel did, and the issue is resolved once the new file is in. The Title page shows an open Report on its Version.
+
+Resolving or dismissing the issue in Silo stops the search; nothing comes off the Blocklist. Reopening it means the new file is bad too: Kestrel blocklists that one and replaces it in turn.
+
 ## Telling Silo about changed Title folders through Autoscan
 
 The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel changed, so Silo scans a new Import without the Silo media-server instance. The plugin's Kestrel Title folders scan source polls Kestrel's folder changes and hands Silo Autoscan the folders as paths. Kestrel keeps 30 days of changes and the plugin keeps no state: Silo stores the marker it polled up to, so a change Kestrel has recorded is still there after a restart of Kestrel or Silo. Kestrel records a Title folder's change once it settles, about 10 seconds after the last change to it, the same moment it tells the media servers.

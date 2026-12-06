@@ -54,6 +54,10 @@ type EpisodeCell struct {
 	// LongMissing is true for a Wanted cell that has been Wanted for more than
 	// LongMissingAfter. A cell a Grab in flight covers is Downloading, not this.
 	LongMissing bool
+	// Reported says an open Report names the episode's file for this episode:
+	// any acceptable Release replaces it whatever its Score or Cutoff. A file
+	// holding several episodes is reported only for the ones a Report covers.
+	Reported bool
 }
 
 // EpisodeFile is a file holding one or more episodes of a Version.
@@ -79,6 +83,8 @@ type Episode struct {
 	Season int
 	Number int
 	Name   string // the original title; "" for a Placeholder Episode
+	// TVDBID is TheTVDB's id of the episode; 0 for a Placeholder Episode.
+	TVDBID int
 	// PrimaryName is the title in the Primary Language, Name where TheTVDB has
 	// no translation or none was fetched yet.
 	PrimaryName string
@@ -412,13 +418,17 @@ func (s *Service) Episodes(ctx context.Context, titleID int64, view View) ([]Epi
 	if err != nil {
 		return nil, err
 	}
+	reported, err := reportedSet(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	for _, f := range files {
 		sort.Slice(f.EpisodeIDs, func(i, j int) bool { return order[f.EpisodeIDs[i]] < order[f.EpisodeIDs[j]] })
 		f.Original = originals[f.ID]
 	}
 	out := make([]Episode, 0, len(eps))
 	for _, e := range eps {
-		ep := Episode{ID: e.ID, Season: int(e.Season), Number: int(e.Number), Name: e.Name, PrimaryName: e.PrimaryName, AirDate: parseDate(e.AirDate), Released: released[e.ID], Monitored: e.Monitored == 1,
+		ep := Episode{ID: e.ID, Season: int(e.Season), Number: int(e.Number), TVDBID: int(e.TvdbID.Int64), Name: e.Name, PrimaryName: e.PrimaryName, AirDate: parseDate(e.AirDate), Released: released[e.ID], Monitored: e.Monitored == 1,
 			Placeholder: e.PlaceholderAt.Valid}
 		if ep.PrimaryName == "" {
 			ep.PrimaryName = ep.Name
@@ -437,7 +447,9 @@ func (s *Service) Episodes(ctx context.Context, titleID int64, view View) ([]Epi
 			if ep.Cells == nil {
 				ep.Cells = map[slot.Slot]*EpisodeCell{}
 			}
-			ep.Cells[slotOf(v.Slot)] = &EpisodeCell{State: st, Score: score, HasFile: f != nil, File: f, LongMissing: long}
+			cell := &EpisodeCell{State: st, Score: score, HasFile: f != nil, File: f, LongMissing: long}
+			cell.Reported = f != nil && reported[[2]int64{f.ID, e.ID}]
+			ep.Cells[slotOf(v.Slot)] = cell
 		}
 		out = append(out, ep)
 	}

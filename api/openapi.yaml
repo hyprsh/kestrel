@@ -2946,6 +2946,114 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /reports:
+    post:
+      operationId: createReport
+      summary: Report a problem with a file, so Kestrel replaces it
+      description: |
+        Silo's issue tracker plugin calls this when someone reports a problem with a movie, a season or an episode.
+        Kestrel finds the one Version whose file was played (the only one with a file there, else the one whose
+        files have the `resolution` reported), blocklists the Release of each file the Report covers and searches
+        for another one at once. The files stay until new ones are imported; while the Report is open any acceptable
+        Release replaces them, whatever its Score or the Cutoff.
+
+        `201` for a new Report. A retry of the same `(source, source_ref)` changes nothing and returns the stored
+        Report with `200`. `422 unsupported_target` when Kestrel cannot act on it, with the reason in `detail`: a
+        whole series, a Title Kestrel does not have, no file to replace, an episode it cannot find, or several
+        Versions it cannot tell apart. Nothing is stored then.
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportCreate"
+      responses:
+        "200":
+          description: A retry, so the Report stored earlier, with its current status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "201":
+          description: The new Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "422":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    get:
+      operationId: listReports
+      summary: The named Reports, or the one stored for a source's reference
+      description: |
+        `id` may repeat (at most 100) to read those Reports in one call, as the Silo plugin does; a Report that is
+        gone (its Version was removed) is left out. `source` with `source_ref` reads the Report stored for that
+        reference, or none. Reading an open Report whose units all hold new files resolves it.
+      tags: [reports]
+      parameters:
+        - name: id
+          in: query
+          schema:
+            type: array
+            maxItems: 100
+            items:
+              type: integer
+              format: int64
+        - name: source
+          in: query
+          schema:
+            type: string
+        - name: source_ref
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The Reports found, with their current status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportList"
+        "422":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /reports/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      operationId: patchReport
+      summary: Open or resolve a Report
+      description: |
+        `resolved` closes an open Report: Kestrel stops looking for another release and takes nothing off the
+        Blocklist. `open` on a resolved Report means its new files are bad too: Kestrel blocklists their Releases
+        and replaces them in turn. Setting the status a Report already has changes nothing.
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportPatch"
+      responses:
+        "200":
+          description: The Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /my/requests:
     get:
       operationId: listMyRequests
@@ -5484,6 +5592,11 @@ components:
           allOf:
             - $ref: "#/components/schemas/OriginalOffer"
           nullable: true
+        reports:
+          type: array
+          description: The Version's open Reports, oldest first; absent when it has none.
+          items:
+            $ref: "#/components/schemas/Report"
         last_search:
           description: |
             What the last search that asked the indexers for this Version found; null when it was never
@@ -8513,6 +8626,123 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RequestSlot"
+    ReportTarget:
+      type: string
+      enum: [movie, series, season, episode]
+      x-enum-varnames: [ReportTargetMovie, ReportTargetSeries, ReportTargetSeason, ReportTargetEpisode]
+      description: What a Report is about. Kestrel takes no Report about a whole `series`.
+    ReportStatus:
+      type: string
+      enum: [open, resolved]
+      x-enum-varnames: [ReportStatusOpen, ReportStatusResolved]
+    ReportCreate:
+      type: object
+      required: [source, source_ref, title, target, category, reporter]
+      properties:
+        source:
+          type: string
+          example: silo
+        source_ref:
+          type: string
+          description: The source's own reference; the key that makes a retry idempotent.
+        title:
+          $ref: "#/components/schemas/RequestTitle"
+        target:
+          $ref: "#/components/schemas/ReportTarget"
+        season:
+          type: integer
+          nullable: true
+          description: The season of a `season` or `episode` target, in the `numbering` named.
+        episode:
+          type: integer
+          nullable: true
+          description: The episode of an `episode` target, in the `numbering` named.
+        numbering:
+          type: string
+          description: |
+            Whose numbering `season` and `episode` follow, such as `tvdb` or `tmdb`; empty when the source cannot
+            tell. Kestrel numbers episodes as TheTVDB does: an episode numbered another way is found by
+            `episode_tvdb_id`, else by `episode_air_date`.
+        episode_tvdb_id:
+          type: integer
+          nullable: true
+          description: TheTVDB's id of the episode, when the source knows it.
+        episode_air_date:
+          type: string
+          format: date
+          nullable: true
+        resolution:
+          type: string
+          description: The resolution of the file played, such as `2160p`; empty when unknown. It picks the Version when the Title has several.
+        category:
+          type: string
+          description: The kind of problem, such as `video`, `audio`, `subtitles` or `version`.
+        reporter:
+          type: string
+          description: Who reported it, by name.
+        message:
+          type: string
+          description: What the reporter said.
+    ReportPatch:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/ReportStatus"
+    Report:
+      type: object
+      required: [id, source, source_ref, title_id, version_id, slot, target, season, episode, category, reporter, message, status, note, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        source:
+          type: string
+        source_ref:
+          type: string
+        title_id:
+          type: integer
+          format: int64
+        version_id:
+          type: integer
+          format: int64
+        slot:
+          $ref: "#/components/schemas/SlotId"
+        target:
+          $ref: "#/components/schemas/ReportTarget"
+        season:
+          type: integer
+          nullable: true
+          description: TheTVDB's season number; null for a movie.
+        episode:
+          type: integer
+          nullable: true
+          description: TheTVDB's episode number; null unless the target is an episode.
+        category:
+          type: string
+        reporter:
+          type: string
+        message:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReportStatus"
+        note:
+          type: string
+          description: What Kestrel did last, in a sentence or two, such as the Release it blocklisted or grabbed.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ReportList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
     RequestList:
       type: object
       required: [items, next_cursor, total]

@@ -2325,6 +2325,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The named Reports, or the one stored for a source's reference
+         * @description `id` may repeat (at most 100) to read those Reports in one call, as the Silo plugin does; a Report that is
+         *     gone (its Version was removed) is left out. `source` with `source_ref` reads the Report stored for that
+         *     reference, or none. Reading an open Report whose units all hold new files resolves it.
+         */
+        get: operations["listReports"];
+        put?: never;
+        /**
+         * Report a problem with a file, so Kestrel replaces it
+         * @description Silo's issue tracker plugin calls this when someone reports a problem with a movie, a season or an episode.
+         *     Kestrel finds the one Version whose file was played (the only one with a file there, else the one whose
+         *     files have the `resolution` reported), blocklists the Release of each file the Report covers and searches
+         *     for another one at once. The files stay until new ones are imported; while the Report is open any acceptable
+         *     Release replaces them, whatever its Score or the Cutoff.
+         *
+         *     `201` for a new Report. A retry of the same `(source, source_ref)` changes nothing and returns the stored
+         *     Report with `200`. `422 unsupported_target` when Kestrel cannot act on it, with the reason in `detail`: a
+         *     whole series, a Title Kestrel does not have, no file to replace, an episode it cannot find, or several
+         *     Versions it cannot tell apart. Nothing is stored then.
+         */
+        post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Open or resolve a Report
+         * @description `resolved` closes an open Report: Kestrel stops looking for another release and takes nothing off the
+         *     Blocklist. `open` on a resolved Report means its new files are bad too: Kestrel blocklists their Releases
+         *     and replaces them in turn. Setting the status a Report already has changes nothing.
+         */
+        patch: operations["patchReport"];
+        trace?: never;
+    };
     "/my/requests": {
         parameters: {
             query?: never;
@@ -3912,6 +3971,8 @@ export interface components {
             coverage?: components["schemas"]["VersionCoverage"];
             /** @description The Version's Original Offer, dismissed or not; null or absent when it has none. */
             original_offer?: components["schemas"]["OriginalOffer"] | null;
+            /** @description The Version's open Reports, oldest first; absent when it has none. */
+            reports?: components["schemas"]["Report"][];
             /**
              * @description What the last search that asked the indexers for this Version found; null when it was never
              *     searched (or not since Kestrel began recording it).
@@ -5983,6 +6044,75 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             slots: components["schemas"]["RequestSlot"][];
+        };
+        /**
+         * @description What a Report is about. Kestrel takes no Report about a whole `series`.
+         * @enum {string}
+         */
+        ReportTarget: "movie" | "series" | "season" | "episode";
+        /** @enum {string} */
+        ReportStatus: "open" | "resolved";
+        ReportCreate: {
+            /** @example silo */
+            source: string;
+            /** @description The source's own reference; the key that makes a retry idempotent. */
+            source_ref: string;
+            title: components["schemas"]["RequestTitle"];
+            target: components["schemas"]["ReportTarget"];
+            /** @description The season of a `season` or `episode` target, in the `numbering` named. */
+            season?: number | null;
+            /** @description The episode of an `episode` target, in the `numbering` named. */
+            episode?: number | null;
+            /**
+             * @description Whose numbering `season` and `episode` follow, such as `tvdb` or `tmdb`; empty when the source cannot
+             *     tell. Kestrel numbers episodes as TheTVDB does: an episode numbered another way is found by
+             *     `episode_tvdb_id`, else by `episode_air_date`.
+             */
+            numbering?: string;
+            /** @description TheTVDB's id of the episode, when the source knows it. */
+            episode_tvdb_id?: number | null;
+            /** Format: date */
+            episode_air_date?: string | null;
+            /** @description The resolution of the file played, such as `2160p`; empty when unknown. It picks the Version when the Title has several. */
+            resolution?: string;
+            /** @description The kind of problem, such as `video`, `audio`, `subtitles` or `version`. */
+            category: string;
+            /** @description Who reported it, by name. */
+            reporter: string;
+            /** @description What the reporter said. */
+            message?: string;
+        };
+        ReportPatch: {
+            status: components["schemas"]["ReportStatus"];
+        };
+        Report: {
+            /** Format: int64 */
+            id: number;
+            source: string;
+            source_ref: string;
+            /** Format: int64 */
+            title_id: number;
+            /** Format: int64 */
+            version_id: number;
+            slot: components["schemas"]["SlotId"];
+            target: components["schemas"]["ReportTarget"];
+            /** @description TheTVDB's season number; null for a movie. */
+            season: number | null;
+            /** @description TheTVDB's episode number; null unless the target is an episode. */
+            episode: number | null;
+            category: string;
+            reporter: string;
+            message: string;
+            status: components["schemas"]["ReportStatus"];
+            /** @description What Kestrel did last, in a sentence or two, such as the Release it blocklisted or grabbed. */
+            note: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ReportList: {
+            items: components["schemas"]["Report"][];
         };
         RequestList: {
             items: components["schemas"]["Request"][];
@@ -8726,6 +8856,95 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listReports: {
+        parameters: {
+            query?: {
+                id?: number[];
+                source?: string;
+                source_ref?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Reports found, with their current status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description A retry, so the Report stored earlier, with its current status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description The new Report. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    patchReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPatch"];
+            };
+        };
+        responses: {
+            /** @description The Report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

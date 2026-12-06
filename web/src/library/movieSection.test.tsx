@@ -126,4 +126,40 @@ describe("a Movie's Versions on its Title page", () => {
     await userEvent.click(await within(pane).findByRole('button', { name: 'Add Version' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
+
+  it('tags a Version with an open Report, which opens what was reported and what Kestrel did about it', async () => {
+    const r = row(1, 'Paddington', 'Paddington')
+    fakeLibrary([r])
+    const report = {
+      id: 3,
+      source: 'silo',
+      source_ref: 'ref-1',
+      title_id: 1,
+      version_id: 11,
+      slot: 'standard',
+      target: 'movie' as const,
+      season: null,
+      episode: null,
+      category: 'audio',
+      reporter: 'anna',
+      message: 'No sound after ten minutes.',
+      status: 'open' as const,
+      note: 'Grabbed Paddington.2014.1080p.BluRay.x264-GRP. It replaces the reported file once it is imported.',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    server.use(
+      http.get('/titles/{id}', ({ response }) => {
+        const d = detail(r)
+        return response(200).json({ ...d, versions: d.versions.map((v) => ({ ...v, state: 'filled', file, reports: [{ ...report, version_id: v.id }] })) })
+      }),
+    )
+    const pane = await openPaddington()
+
+    await userEvent.click(within(await card(pane)).getByRole('button', { name: 'Reported' }))
+
+    const dialog = await screen.findByRole('dialog', { name: /Reports/ })
+    expect(dialog).toHaveTextContent('Audio problem, reported by anna')
+    expect(dialog).toHaveTextContent(report.note)
+  })
 })

@@ -20,7 +20,7 @@ import { MovieFileDetails } from './MovieFileDetails'
 import { slotsOf, useSlotNames } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
 import { useTitleDownloads, type SlotDownloads } from './TitleDownloads'
-import { OriginalOfferTag } from './VersionCards'
+import { OriginalOfferTag, ReportTag } from './VersionCards'
 import { VersionActions, type Version } from './VersionActions'
 import { lastSearchText } from './WantedLine'
 
@@ -132,6 +132,7 @@ function VersionCard({
         <span className="heading-16">{name}</span>
         <span className="label-13 min-w-0 flex-1 truncate text-gray-900">{profileName(v.profile)}</span>
         <OriginalOfferTag version={v} />
+        <ReportTag version={v} />
         {phone && <span className="label-13 text-gray-900 tabular-nums">{sizeText}</span>}
       </span>
       <span className={`label-14 max-sm:label-13 ${line.tone}`}>{summary}</span>

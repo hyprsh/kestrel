@@ -165,6 +165,22 @@ func (q *Queries) FinishGrab(ctx context.Context, arg FinishGrabParams) error {
 	return err
 }
 
+const getFileOrigin = `-- name: GetFileOrigin :one
+SELECT release_name, grab_id FROM files WHERE id = ?
+`
+
+type GetFileOriginRow struct {
+	ReleaseName string
+	GrabID      sql.NullInt64
+}
+
+func (q *Queries) GetFileOrigin(ctx context.Context, id int64) (GetFileOriginRow, error) {
+	row := q.db.QueryRowContext(ctx, getFileOrigin, id)
+	var i GetFileOriginRow
+	err := row.Scan(&i.ReleaseName, &i.GrabID)
+	return i, err
+}
+
 const getGrab = `-- name: GetGrab :one
 SELECT id, title_id, version_id, release_guid, release_name, indexer_id, indexer_name, protocol, size, published_at, score, parsed, verdict, overridden, is_upgrade, client_instance_id, client_id, state, failure, stalled_reason, stalled_since, next_import_at, created_at, updated_at, download_started_at, download_done_at, covers_wanted, replaces_files, score_delta, import_checking, import_replaced, failure_message FROM grabs WHERE id = ?
 `

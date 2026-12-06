@@ -296,6 +296,29 @@ type Profile struct {
 	EpisodeMaxSize     sql.NullInt64
 }
 
+type Report struct {
+	ID        int64
+	Source    string
+	SourceRef string
+	VersionID int64
+	Target    string
+	Season    sql.NullInt64
+	Episode   sql.NullInt64
+	Category  string
+	Reporter  string
+	Message   string
+	Status    string
+	Note      string
+	CreatedAt string
+	UpdatedAt string
+}
+
+type ReportUnit struct {
+	ReportID  int64
+	EpisodeID sql.NullInt64
+	FileID    sql.NullInt64
+}
+
 type Request struct {
 	ID               int64
 	Source           string

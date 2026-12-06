@@ -7,7 +7,7 @@ import { cellOf } from './slots'
 const two = (n: number) => String(n).padStart(2, '0')
 
 /** "S01E03": how an episode reads in a scope label or the Log. */
-export const episodeCode = (e: Episode) => `S${two(e.season)}E${two(e.number)}`
+export const episodeCode = (e: Pick<Episode, 'season' | 'number'>) => `S${two(e.season)}E${two(e.number)}`
 
 /** "Specials" or "Season 2". */
 export const seasonName = (n: number) => (n === 0 ? 'Specials' : `Season ${n}`)

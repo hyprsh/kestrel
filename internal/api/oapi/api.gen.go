@@ -1210,6 +1210,48 @@ func (e ReleaseDateEntryType) Valid() bool {
 	}
 }
 
+// Defines values for ReportStatus.
+const (
+	ReportStatusOpen     ReportStatus = "open"
+	ReportStatusResolved ReportStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the ReportStatus enum.
+func (e ReportStatus) Valid() bool {
+	switch e {
+	case ReportStatusOpen:
+		return true
+	case ReportStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportTarget.
+const (
+	ReportTargetEpisode ReportTarget = "episode"
+	ReportTargetMovie   ReportTarget = "movie"
+	ReportTargetSeason  ReportTarget = "season"
+	ReportTargetSeries  ReportTarget = "series"
+)
+
+// Valid indicates whether the value is a known member of the ReportTarget enum.
+func (e ReportTarget) Valid() bool {
+	switch e {
+	case ReportTargetEpisode:
+		return true
+	case ReportTargetMovie:
+		return true
+	case ReportTargetSeason:
+		return true
+	case ReportTargetSeries:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RequestOutcome.
 const (
 	RequestOutcomeAccepted RequestOutcome = "accepted"
@@ -4520,6 +4562,99 @@ type ReleaseSizeLimit struct {
 	PerEpisode bool `json:"per_episode"`
 }
 
+// Report defines model for Report.
+type Report struct {
+	Category  string    `json:"category"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Episode TheTVDB's episode number; null unless the target is an episode.
+	Episode *int   `json:"episode"`
+	Id      int64  `json:"id"`
+	Message string `json:"message"`
+
+	// Note What Kestrel did last, in a sentence or two, such as the Release it blocklisted or grabbed.
+	Note     string `json:"note"`
+	Reporter string `json:"reporter"`
+
+	// Season TheTVDB's season number; null for a movie.
+	Season *int `json:"season"`
+
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
+	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// where a request sends it, and clients show an id they do not know.
+	//
+	//
+	// Example: standard
+	Slot      SlotId       `json:"slot"`
+	Source    string       `json:"source"`
+	SourceRef string       `json:"source_ref"`
+	Status    ReportStatus `json:"status"`
+
+	// Target What a Report is about. Kestrel takes no Report about a whole `series`.
+	Target    ReportTarget `json:"target"`
+	TitleId   int64        `json:"title_id"`
+	UpdatedAt time.Time    `json:"updated_at"`
+	VersionId int64        `json:"version_id"`
+}
+
+// ReportCreate defines model for ReportCreate.
+type ReportCreate struct {
+	// Category The kind of problem, such as `video`, `audio`, `subtitles` or `version`.
+	Category string `json:"category"`
+
+	// Episode The episode of an `episode` target, in the `numbering` named.
+	Episode        *int                `json:"episode,omitempty"`
+	EpisodeAirDate *openapi_types.Date `json:"episode_air_date,omitempty"`
+
+	// EpisodeTvdbId TheTVDB's id of the episode, when the source knows it.
+	EpisodeTvdbId *int `json:"episode_tvdb_id,omitempty"`
+
+	// Message What the reporter said.
+	Message *string `json:"message,omitempty"`
+
+	// Numbering Whose numbering `season` and `episode` follow, such as `tvdb` or `tmdb`; empty when the source cannot
+	// tell. Kestrel numbers episodes as TheTVDB does: an episode numbered another way is found by
+	// `episode_tvdb_id`, else by `episode_air_date`.
+	Numbering *string `json:"numbering,omitempty"`
+
+	// Reporter Who reported it, by name.
+	Reporter string `json:"reporter"`
+
+	// Resolution The resolution of the file played, such as `2160p`; empty when unknown. It picks the Version when the Title has several.
+	Resolution *string `json:"resolution,omitempty"`
+
+	// Season The season of a `season` or `episode` target, in the `numbering` named.
+	Season *int `json:"season,omitempty"`
+
+	// Source Example: silo
+	Source string `json:"source"`
+
+	// SourceRef The source's own reference; the key that makes a retry idempotent.
+	SourceRef string `json:"source_ref"`
+
+	// Target What a Report is about. Kestrel takes no Report about a whole `series`.
+	Target ReportTarget `json:"target"`
+
+	// Title The Title asked for. Kestrel needs `tmdb_id`, or a `tvdb_id` of a Series already in the Library.
+	Title RequestTitle `json:"title"`
+}
+
+// ReportList defines model for ReportList.
+type ReportList struct {
+	Items []Report `json:"items"`
+}
+
+// ReportPatch defines model for ReportPatch.
+type ReportPatch struct {
+	Status ReportStatus `json:"status"`
+}
+
+// ReportStatus defines model for ReportStatus.
+type ReportStatus string
+
+// ReportTarget What a Report is about. Kestrel takes no Report about a whole `series`.
+type ReportTarget string
+
 // Request defines model for Request.
 type Request struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -6166,6 +6301,9 @@ type VersionDetail struct {
 	OriginalOffer *OriginalOffer `json:"original_offer,omitempty"`
 	Profile       string         `json:"profile"`
 
+	// Reports The Version's open Reports, oldest first; absent when it has none.
+	Reports *[]Report `json:"reports,omitempty"`
+
 	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
 	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
@@ -6395,6 +6533,13 @@ type TestPluginInstanceJSONBody struct {
 	Config *PluginConfigPatch `json:"config,omitempty"`
 }
 
+// ListReportsParams defines parameters for ListReports.
+type ListReportsParams struct {
+	Id        *[]int64 `form:"id,omitempty" json:"id,omitempty"`
+	Source    *string  `form:"source,omitempty" json:"source,omitempty"`
+	SourceRef *string  `form:"source_ref,omitempty" json:"source_ref,omitempty"`
+}
+
 // ListRequestsParams defines parameters for ListRequests.
 type ListRequestsParams struct {
 	// Source Where the Request came from, such as `silo`.
@@ -6549,6 +6694,12 @@ type CreateProfileJSONRequestBody = ProfileCreate
 
 // PatchProfileJSONRequestBody defines body for PatchProfile for application/json ContentType.
 type PatchProfileJSONRequestBody = ProfilePatch
+
+// CreateReportJSONRequestBody defines body for CreateReport for application/json ContentType.
+type CreateReportJSONRequestBody = ReportCreate
+
+// PatchReportJSONRequestBody defines body for PatchReport for application/json ContentType.
+type PatchReportJSONRequestBody = ReportPatch
 
 // CreateRequestJSONRequestBody defines body for CreateRequest for application/json ContentType.
 type CreateRequestJSONRequestBody = RequestCreate
@@ -7124,6 +7275,15 @@ type ServerInterface interface {
 	// ListRecentlyAdded Recently added
 	// (GET /recent)
 	ListRecentlyAdded(w http.ResponseWriter, r *http.Request)
+	// ListReports The named Reports, or the one stored for a source's reference
+	// (GET /reports)
+	ListReports(w http.ResponseWriter, r *http.Request, params ListReportsParams)
+	// CreateReport Report a problem with a file, so Kestrel replaces it
+	// (POST /reports)
+	CreateReport(w http.ResponseWriter, r *http.Request)
+	// PatchReport Open or resolve a Report
+	// (PATCH /reports/{id})
+	PatchReport(w http.ResponseWriter, r *http.Request, id int64)
 	// ListRequests Requests, newest first, or the named ones
 	// (GET /requests)
 	ListRequests(w http.ResponseWriter, r *http.Request, params ListRequestsParams)
@@ -9085,6 +9245,105 @@ func (siw *ServerInterfaceWrapper) ListRecentlyAdded(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListReports operation middleware
+func (siw *ServerInterfaceWrapper) ListReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReportsParams
+
+	// ------------- Optional query parameter "id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "id", r.URL.Query(), &params.Id, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "source" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source", r.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "source_ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source_ref", r.URL.Query(), &params.SourceRef, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source_ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source_ref", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReports(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateReport operation middleware
+func (siw *ServerInterfaceWrapper) CreateReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchReport operation middleware
+func (siw *ServerInterfaceWrapper) PatchReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchReport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRequests operation middleware
 func (siw *ServerInterfaceWrapper) ListRequests(w http.ResponseWriter, r *http.Request) {
 
@@ -10645,6 +10904,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/requests", wrapper.CreateRequest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/requests/{id}", wrapper.GetRequest)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/requests/{id}/end", wrapper.EndRequest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports", wrapper.ListReports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reports", wrapper.CreateReport)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/reports/{id}", wrapper.PatchReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/my/requests", wrapper.ListMyRequests)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/my/requests", wrapper.CreateMyRequest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/plugins", wrapper.ListPlugins)
@@ -14444,6 +14706,186 @@ func (response ListRecentlyAddeddefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListReportsRequestObject struct {
+	Params ListReportsParams
+}
+
+type ListReportsResponseObject interface {
+	VisitListReportsResponse(w http.ResponseWriter) error
+}
+
+type ListReports200JSONResponse ReportList
+
+func (response ListReports200JSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReports422ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListReports422ApplicationProblemPlusJSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReportsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListReportsdefaultApplicationProblemPlusJSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReportRequestObject struct {
+	Body *CreateReportJSONRequestBody
+}
+
+type CreateReportResponseObject interface {
+	VisitCreateReportResponse(w http.ResponseWriter) error
+}
+
+type CreateReport200JSONResponse Report
+
+func (response CreateReport200JSONResponse) VisitCreateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReport201JSONResponse Report
+
+func (response CreateReport201JSONResponse) VisitCreateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReport422ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateReport422ApplicationProblemPlusJSONResponse) VisitCreateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateReportdefaultApplicationProblemPlusJSONResponse) VisitCreateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchReportRequestObject struct {
+	Id   int64 `json:"id"`
+	Body *PatchReportJSONRequestBody
+}
+
+type PatchReportResponseObject interface {
+	VisitPatchReportResponse(w http.ResponseWriter) error
+}
+
+type PatchReport200JSONResponse Report
+
+func (response PatchReport200JSONResponse) VisitPatchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchReport404ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PatchReport404ApplicationProblemPlusJSONResponse) VisitPatchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PatchReportdefaultApplicationProblemPlusJSONResponse) VisitPatchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRequestsRequestObject struct {
 	Params ListRequestsParams
 }
@@ -17627,6 +18069,15 @@ type StrictServerInterface interface {
 	// ListRecentlyAdded Recently added
 	// (GET /recent)
 	ListRecentlyAdded(ctx context.Context, request ListRecentlyAddedRequestObject) (ListRecentlyAddedResponseObject, error)
+	// ListReports The named Reports, or the one stored for a source's reference
+	// (GET /reports)
+	ListReports(ctx context.Context, request ListReportsRequestObject) (ListReportsResponseObject, error)
+	// CreateReport Report a problem with a file, so Kestrel replaces it
+	// (POST /reports)
+	CreateReport(ctx context.Context, request CreateReportRequestObject) (CreateReportResponseObject, error)
+	// PatchReport Open or resolve a Report
+	// (PATCH /reports/{id})
+	PatchReport(ctx context.Context, request PatchReportRequestObject) (PatchReportResponseObject, error)
 	// ListRequests Requests, newest first, or the named ones
 	// (GET /requests)
 	ListRequests(ctx context.Context, request ListRequestsRequestObject) (ListRequestsResponseObject, error)
@@ -19606,6 +20057,96 @@ func (sh *strictHandler) ListRecentlyAdded(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRecentlyAddedResponseObject); ok {
 		if err := validResponse.VisitListRecentlyAddedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListReports operation middleware
+func (sh *strictHandler) ListReports(w http.ResponseWriter, r *http.Request, params ListReportsParams) {
+	var request ListReportsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListReports(ctx, request.(ListReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListReportsResponseObject); ok {
+		if err := validResponse.VisitListReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateReport operation middleware
+func (sh *strictHandler) CreateReport(w http.ResponseWriter, r *http.Request) {
+	var request CreateReportRequestObject
+
+	var body CreateReportJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateReport(ctx, request.(CreateReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateReportResponseObject); ok {
+		if err := validResponse.VisitCreateReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PatchReport operation middleware
+func (sh *strictHandler) PatchReport(w http.ResponseWriter, r *http.Request, id int64) {
+	var request PatchReportRequestObject
+
+	request.Id = id
+
+	var body PatchReportJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PatchReport(ctx, request.(PatchReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PatchReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PatchReportResponseObject); ok {
+		if err := validResponse.VisitPatchReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

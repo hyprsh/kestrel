@@ -1897,6 +1897,40 @@ func (q *Queries) ListReleaseDatesOfTitles(ctx context.Context, titleIds []int64
 	return items, nil
 }
 
+const listReportedUnits = `-- name: ListReportedUnits :many
+SELECT u.file_id, u.episode_id FROM report_units u JOIN reports r ON r.id = u.report_id
+WHERE r.status = 'open' AND u.file_id IS NOT NULL
+`
+
+type ListReportedUnitsRow struct {
+	FileID    sql.NullInt64
+	EpisodeID sql.NullInt64
+}
+
+// The units an open Report holds reported, with the file reported for each: episode_id is NULL for a Movie.
+func (q *Queries) ListReportedUnits(ctx context.Context) ([]ListReportedUnitsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReportedUnits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReportedUnitsRow
+	for rows.Next() {
+		var i ListReportedUnitsRow
+		if err := rows.Scan(&i.FileID, &i.EpisodeID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSearchStates = `-- name: ListSearchStates :many
 SELECT id, version_id, season, next_missing_at, last_missing_at, next_upgrade_at, last_upgrade_at, fresh, requested_by, missing_failures, retry_count, retry_not_before FROM search_state ORDER BY id
 `
