@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.16.0](https://github.com/hyprsh/kestrel/compare/v0.15.1...v0.16.0) (2026-12-06)
+
+> Someone who reports a broken file in Silo now gets it fixed without you: Kestrel blocklists the release and downloads another one, and Silo shows the issue resolved once the new file is in. Kestrel also finds Series that TMDB doesn't link to TheTVDB, and its container logs now show what it is doing.
+
+### Upgrade Steps
+
+* **[ACTION REQUIRED]** To have Silo's issue reports replace files, update the Kestrel plugin in Silo. Then add an issue tracker connection of type Kestrel in Silo's issue settings, with the same address and key as the request connection, and make it the active tracker. See [Replacing a file someone reports in Silo](https://hyprsh.github.io/kestrel/guide/configuration#replacing-a-file-someone-reports-in-silo).
+
+### New Features
+
+* **silo:** a video, audio, subtitles or wrong-version report in Silo about a movie, a season or an episode becomes a Report in Kestrel:
+  * Kestrel blocklists the release and searches for another one at once. With several Versions, it picks the one whose resolution matches the file reported.
+  * The old file stays until a new one is imported, and while the Report is open any acceptable release replaces it, whatever its Score or the Cutoff. If nothing turns up, RSS picks up a new release as soon as one is posted.
+  * The Version shows a Reported tag on the Title page, and Silo's admin timeline shows what Kestrel did.
+  * Closing the issue in Silo stops the search. Reopening it replaces the new file too.
+  * Reports about metadata, or about a whole series, stay in Silo.
+
+  ([#575](https://github.com/hyprsh/kestrel/pull/575)), closes [#574](https://github.com/hyprsh/kestrel/issues/574)
+* **metadata:** a Series that TMDB and IMDb don't link to TheTVDB is now found by searching TheTVDB for its title. Kestrel takes a match only if exactly one series matches on name, year and country. Such Series can now be added, requested and adopted. When TheTVDB can't be reached, Kestrel says so instead of "not on TheTVDB" ([#571](https://github.com/hyprsh/kestrel/pull/571)), closes [#567](https://github.com/hyprsh/kestrel/issues/567)
+* **log:** the container logs now show every background job's pass and every Log event:
+  * failures at `error`, warnings at `warn`, the rest at `info`;
+  * routine events, and polls that changed nothing, only at `debug`.
+
+  ([#519](https://github.com/hyprsh/kestrel/pull/519)), closes [#516](https://github.com/hyprsh/kestrel/issues/516)
+* **log:** `KESTREL_LOG_LEVEL=debug` also shows each indexer query, why a search rejected Releases and what it picked, and which Grabs a poll moved. Use it when a search doesn't grab what you expect ([#522](https://github.com/hyprsh/kestrel/pull/522)), closes [#517](https://github.com/hyprsh/kestrel/issues/517)
+
+### Bug Fixes
+
+* **library:** a Series that TheTVDB lists with two episodes at one place, or with an episode it deleted and renumbered around, now adds and refreshes. Before, it failed with a database error. A deleted episode's file moves to the episode that takes its place ([#521](https://github.com/hyprsh/kestrel/pull/521)), closes [#520](https://github.com/hyprsh/kestrel/issues/520)
+* **library:** an episode imported before its air date now counts as released:
+  * a Series Request holding every episode reads Completed, in Kestrel and in Silo;
+  * the episode's other Versions are searched from then on;
+  * a season whose episodes are all held counts as finished.
+
+  ([#573](https://github.com/hyprsh/kestrel/pull/573)), closes [#572](https://github.com/hyprsh/kestrel/issues/572)
+
 ## [0.15.1](https://github.com/hyprsh/kestrel/compare/v0.15.0...v0.15.1) (2026-11-07)
 
 > A failed download now says why: Kestrel keeps SABnzbd's own message and shows it in History, the Log and the Blocklist, instead of only "the download failed".
