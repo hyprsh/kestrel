@@ -7,6 +7,9 @@ RETURNING *;
 -- name: GetGrab :one
 SELECT * FROM grabs WHERE id = ?;
 
+-- name: GetFileOrigin :one
+SELECT release_name, grab_id FROM files WHERE id = ?;
+
 -- name: FindBlocklisted :many
 SELECT * FROM blocklist WHERE (indexer_id = ? AND guid = ?) OR release_name = ?;
 

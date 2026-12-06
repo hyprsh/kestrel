@@ -177,6 +177,10 @@ type File struct {
 	// accepted Original Offer): it fills the Version, but any acceptable
 	// Release replaces it whatever its Score.
 	Original bool
+	// Reported says an open Report names the file (see EpisodeCell.Reported):
+	// it fills the Version, but any acceptable Release replaces it whatever
+	// its Score or Cutoff. Set by Get only.
+	Reported bool
 	// GrabID is the Grab the file came from; 0 for an adopted file.
 	GrabID int64
 }
@@ -793,6 +797,10 @@ func (s *Service) Get(ctx context.Context, id int64, view View) (Detail, error) 
 	if err != nil {
 		return Detail{}, err
 	}
+	reported, err := reportedSet(ctx, q)
+	if err != nil {
+		return Detail{}, err
+	}
 	fileOfVersion := map[int64]*File{}
 	versionSize := map[int64]int64{}
 	for _, f := range files {
@@ -800,6 +808,7 @@ func (s *Service) Get(ctx context.Context, id int64, view View) (Detail, error) 
 		fl := fileOf(f)
 		fl.Misfit = misfits[f.ID]
 		fl.Original = originals[f.ID]
+		fl.Reported = reported[[2]int64{f.ID, 0}]
 		fileOfVersion[f.VersionID] = &fl
 	}
 	var epsOf []db.Episode

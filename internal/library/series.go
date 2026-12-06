@@ -54,6 +54,10 @@ type EpisodeCell struct {
 	// LongMissing is true for a Wanted cell that has been Wanted for more than
 	// LongMissingAfter. A cell a Grab in flight covers is Downloading, not this.
 	LongMissing bool
+	// Reported says an open Report names the episode's file for this episode:
+	// any acceptable Release replaces it whatever its Score or Cutoff. A file
+	// holding several episodes is reported only for the ones a Report covers.
+	Reported bool
 }
 
 // EpisodeFile is a file holding one or more episodes of a Version.
@@ -412,6 +416,10 @@ func (s *Service) Episodes(ctx context.Context, titleID int64, view View) ([]Epi
 	if err != nil {
 		return nil, err
 	}
+	reported, err := reportedSet(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	for _, f := range files {
 		sort.Slice(f.EpisodeIDs, func(i, j int) bool { return order[f.EpisodeIDs[i]] < order[f.EpisodeIDs[j]] })
 		f.Original = originals[f.ID]
@@ -437,7 +445,9 @@ func (s *Service) Episodes(ctx context.Context, titleID int64, view View) ([]Epi
 			if ep.Cells == nil {
 				ep.Cells = map[slot.Slot]*EpisodeCell{}
 			}
-			ep.Cells[slotOf(v.Slot)] = &EpisodeCell{State: st, Score: score, HasFile: f != nil, File: f, LongMissing: long}
+			cell := &EpisodeCell{State: st, Score: score, HasFile: f != nil, File: f, LongMissing: long}
+			cell.Reported = f != nil && reported[[2]int64{f.ID, e.ID}]
+			ep.Cells[slotOf(v.Slot)] = cell
 		}
 		out = append(out, ep)
 	}

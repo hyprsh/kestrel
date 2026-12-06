@@ -10,7 +10,7 @@ tool (
 )
 
 require (
-	github.com/Silo-Server/silo-plugin-sdk v0.28.0
+	github.com/Silo-Server/silo-plugin-sdk v0.40.0
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/getkin/kin-openapi v0.151.0
 	github.com/oapi-codegen/runtime v1.7.0

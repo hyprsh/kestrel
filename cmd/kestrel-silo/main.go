@@ -1,6 +1,6 @@
-// Command kestrel-silo is Kestrel's Silo plugin, with a request_router.v1 and a
-// scan_source.v1 capability: a second binary from this repo, released with the
-// same version as Kestrel (ADR 0004).
+// Command kestrel-silo is Kestrel's Silo plugin, with a request_router.v1, a
+// scan_source.v1 and an issue_tracker.v1 capability: a second binary from this
+// repo, released with the same version as Kestrel (ADR 0004).
 // Silo starts it over gRPC; running it by hand only prints its manifest.
 package main
 
@@ -18,8 +18,8 @@ func main() {
 	if v == "dev" {
 		v = "0.0.0"
 	}
-	runtime.ServeManifest(silo.ManifestJSON(), v, runtime.CapabilityServers{
+	runtime.ServeManifestWithOptions(silo.ManifestJSON(), v, runtime.CapabilityServers{
 		RequestRouter: silo.NewRouter(silo.Options{}),
 		ScanSource:    silo.NewScanSource(silo.Options{}),
-	})
+	}, runtime.WithIssueTracker(silo.NewTracker(silo.Options{})))
 }

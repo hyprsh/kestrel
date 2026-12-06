@@ -10,7 +10,7 @@ import (
 
 // fileHeld is a Movie Version's file as Decide sees it, under the Version's Profile.
 func fileHeld(f *library.File, p *scoring.Profile) *Held {
-	return held(f.Score, !f.Misfit, f.Original, f.ParsedRelease, p, release.KindMovie)
+	return held(f.Score, !f.Misfit, f.Original || f.Reported, f.ParsedRelease, p, release.KindMovie)
 }
 
 // cellHeld is the file of a Filled episode cell as Decide sees it: a misfit
@@ -20,9 +20,11 @@ func cellHeld(c *library.EpisodeCell, p *scoring.Profile) *Held {
 	if c.File != nil {
 		parsed = c.File.ParsedRelease
 	}
-	return held(c.Score, true, c.File != nil && c.File.Original, parsed, p, release.KindSeries)
+	return held(c.Score, true, c.File != nil && c.File.Original || c.Reported, parsed, p, release.KindSeries)
 }
 
+// held is a file as Decide sees it. original is set for an Original and for a
+// reported file: any acceptable Release replaces either.
 func held(score *int, fits, original bool, parsed string, p *scoring.Profile, kind release.Kind) *Held {
 	h := &Held{Fits: fits, Original: original}
 	if score != nil {

@@ -2,6 +2,7 @@ package acquire
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"time"
@@ -165,4 +166,35 @@ func abs(n int64) int64 {
 		return -n
 	}
 	return n
+}
+
+// BlockFile puts the Release a file of the Version came from on the Blocklist, unless it is there already: the Grab's
+// Release when the file came from one that is still known, else the file's release name alone. It returns that name.
+func (s *Service) BlockFile(ctx context.Context, titleID, versionID, fileID int64, reason string) (string, error) {
+	q := db.New(s.st.Read())
+	f, err := q.GetFileOrigin(ctx, fileID)
+	if err != nil {
+		return "", err
+	}
+	e := BlockEntry{ReleaseName: f.ReleaseName, Reason: reason, TitleID: titleID, VersionID: versionID}
+	if f.GrabID.Valid {
+		g, err := q.GetGrab(ctx, f.GrabID.Int64)
+		switch {
+		case err == nil:
+			e.ReleaseName, e.IndexerID, e.GUID, e.PublishedAt, e.Size, e.GrabID = g.ReleaseName, g.IndexerID, g.ReleaseGuid, parseTime(g.PublishedAt), g.Size, g.ID
+		case !errors.Is(err, sql.ErrNoRows):
+			return "", err
+		}
+	}
+	found, err := q.FindBlocklisted(ctx, db.FindBlocklistedParams{IndexerID: e.IndexerID, Guid: e.GUID, ReleaseName: e.ReleaseName})
+	if err != nil {
+		return "", err
+	}
+	for _, b := range found {
+		// An entry without a GUID matches every other one on (0, ""): only its name counts.
+		if b.ReleaseName == e.ReleaseName || e.GUID != "" {
+			return e.ReleaseName, nil
+		}
+	}
+	return e.ReleaseName, s.Block(ctx, e)
 }

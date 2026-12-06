@@ -40,8 +40,8 @@ type Held struct {
 	Fits bool
 	// Score is the file's Score under the Version's Profile. Unused when !Fits.
 	Score int
-	// Original is a fitting file from an accepted Original Offer: any
-	// acceptable Release replaces it whatever the Scores.
+	// Original is a fitting file from an accepted Original Offer, or one an
+	// open Report names: any acceptable Release replaces it whatever the Scores.
 	Original bool
 	// Done is a fitting file that has reached its Profile's cutoff (quality and
 	// Upgrade-until Score): no Release upgrades it, however high it scores, and

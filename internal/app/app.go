@@ -28,6 +28,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/plugin"
 	"github.com/hyprsh/kestrel/internal/plugin/instances"
 	"github.com/hyprsh/kestrel/internal/probe"
+	"github.com/hyprsh/kestrel/internal/reports"
 	"github.com/hyprsh/kestrel/internal/requests"
 	"github.com/hyprsh/kestrel/internal/scoring"
 	"github.com/hyprsh/kestrel/internal/scoring/profiles"
@@ -305,6 +306,7 @@ func New(opts Options) *App {
 		Store: st, Clock: opts.Clock, Library: lib, Profiles: profs, RootFolders: roots, Slots: slotSvc,
 		Meta: meta, TVDB: tvdb, Grabs: acq,
 	})
+	reps := reports.New(reports.Deps{Store: st, Clock: opts.Clock, Library: lib, Acquire: acq})
 	refresher := jobs.NewRefresher(jobs.RefresherDeps{
 		Library: lib, Grabs: acq, Meta: meta, TVDB: tvdb, Renamer: imp, State: appSettings,
 		Primary: func(ctx context.Context) (string, error) {
@@ -331,7 +333,7 @@ func New(opts Options) *App {
 
 	deps := api.Deps{
 		Plugins: pluginInstances, Profiles: profs, Slots: slotSvc, Presets: presets.New(st, profs, slotSvc), RootFolders: roots, Settings: settingsTx{roots, profs, trash, pause, disp}, Display: disp, Pause: pause, Updates: upd,
-		Library: lib, Acquire: acq, Requests: reqs, Adoption: adoption, Cleanup: cleanup, Remover: remover, SlotRenames: slotRenamer, Imports: imp, Files: imp, FolderChanges: folderFeed,
+		Library: lib, Acquire: acq, Requests: reqs, Reports: reps, Adoption: adoption, Cleanup: cleanup, Remover: remover, SlotRenames: slotRenamer, Imports: imp, Files: imp, FolderChanges: folderFeed,
 		Jobs: runner, Refresher: refresher, Indexers: indexerHost, Health: healthSvc, History: hist, Scoring: live, Trash: trashAPI{trash, trashUpdates}, Keys: keys,
 		Meta: meta, TVDB: tvdb, Bridge: &metadata.Bridge{Meta: meta, TVDB: tvdb, Log: opts.Logger}, Posters: posters, PlexTV: plexTV,
 	}

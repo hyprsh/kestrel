@@ -151,8 +151,12 @@ A Release with the Title's Original Language but no Primary-Language audio that 
 _Avoid_: Original fallback, O-Ton offer, pending original
 
 **Blocklist**:
-Releases that failed and are never grabbed again.
+Releases that failed, or whose file someone reported, and are never grabbed again.
 _Avoid_: Blacklist
+
+**Report**:
+A problem someone reported with a Version's file, such as from Silo's "Report an issue": bad video, audio or subtitles, or the wrong version or edition. It covers a Movie's file, a season's files or an episode's file, in the one Version whose file was played. Kestrel blocklists the Release each file came from and searches for another one at once; the reported file stays until the new one is imported, and while the Report is open any acceptable Release replaces it, whatever its Score or the Cutoff. A Report is resolved once each file it covers is replaced, or when it is closed where it was made.
+_Avoid_: Issue (for Kestrel's side), complaint
 
 **Import**:
 Moving a completed download into the library under its Title's folder and naming scheme.

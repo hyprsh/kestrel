@@ -440,6 +440,9 @@ func (s *server) GetTitle(ctx context.Context, r oapi.GetTitleRequestObject) (oa
 	if err := s.withOffers(ctx, &out); err != nil {
 		return nil, err
 	}
+	if err := s.withReports(ctx, &out); err != nil {
+		return nil, err
+	}
 	if err := s.withSearches(ctx, &out); err != nil {
 		return nil, err
 	}

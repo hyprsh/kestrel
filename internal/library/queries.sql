@@ -405,3 +405,8 @@ UPDATE titles SET root_folder = ? WHERE id = ?;
 SELECT f.version_id, f.imported_at, CAST(coalesce(fe.episode_id, 0) AS INTEGER) AS episode_id
 FROM files f JOIN grabs g ON g.id = f.grab_id LEFT JOIN file_episodes fe ON fe.file_id = f.id
 WHERE g.is_upgrade = 0 AND f.imported_at >= sqlc.arg(from_at) AND f.imported_at < sqlc.arg(to_at);
+
+-- The units an open Report holds reported, with the file reported for each: episode_id is NULL for a Movie.
+-- name: ListReportedUnits :many
+SELECT u.file_id, u.episode_id FROM report_units u JOIN reports r ON r.id = u.report_id
+WHERE r.status = 'open' AND u.file_id IS NOT NULL;

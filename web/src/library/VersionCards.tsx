@@ -1,9 +1,9 @@
 // chrome: domain-visual
 // A Series' Version cards, above the season table (VersionTable.tsx). A card says the Slot with its Profile, one line of state
 // ("Downloading S05E09–E10 · 40% · 13 min left", "6 Wanted · next search in 1 d"), a bar of the Version's episodes with their count,
-// and its actions (VersionActions.tsx). An Original Offer is a tag.
+// and its actions (VersionActions.tsx). An Original Offer is a tag, and so are the Version's open Reports.
 import { Pill, Popover } from '@hyprsh/design'
-import { Languages } from 'lucide-react'
+import { Flag, Languages } from 'lucide-react'
 import { plural } from '../format'
 import { usePhone } from '../responsive'
 import { span, until } from '../time'
@@ -87,6 +87,47 @@ export function OriginalOfferTag({ version: v }: { version: Version }) {
   )
 }
 
+type Report = NonNullable<Version['reports']>[number]
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** What a Report is about, in words: "S02E05", "Season 2", or "" for a Movie. */
+function reportScope(r: Report): string {
+  if (r.target === 'episode' && r.season !== null && r.episode !== null) return `S${two(r.season)}E${two(r.episode)}`
+  if (r.season !== null) return `Season ${r.season}`
+  return ''
+}
+
+/** The tag of a Version's open Reports on its card: it opens what was reported and what Kestrel did about it. */
+export function ReportTag({ version: v }: { version: Version }) {
+  const reports = v.reports ?? []
+  if (reports.length === 0) return null
+  return (
+    <Popover
+      trigger={
+        <Pill size="sm" icon={<Flag aria-hidden className="size-3" />} onClick={() => {}} className="shrink-0 whitespace-nowrap">
+          {reports.length === 1 ? 'Reported' : `${reports.length} Reports`}
+        </Pill>
+      }
+      label={`${v.slot} Reports`}
+      position="bottom-start"
+      width={380}
+    >
+      <ul className="flex flex-col gap-3">
+        {reports.map((r) => {
+          const scope = reportScope(r)
+          return (
+            <li key={r.id} className="flex flex-col gap-1" title={r.message || undefined}>
+              <span className="label-13">{`${r.category.charAt(0).toUpperCase()}${r.category.slice(1)} problem${scope ? ` with ${scope}` : ''}, reported by ${r.reporter}`}</span>
+              {r.note && <span className="label-12 text-gray-900">{r.note}</span>}
+            </li>
+          )
+        })}
+      </ul>
+    </Popover>
+  )
+}
+
 /**
  * A Version's card, in a grid of two per row on a wide screen and one per row on a phone (the Movie page's layout): its Slot (with the
  * short label its column carries in the table below, on a phone only) and Profile, its state line, the reason for the last search, the bar
@@ -112,6 +153,7 @@ export function VersionCard({ version: v, downloads, now, marked, ...rest }: Ver
         <span className="heading-14 truncate">{name}</span>
         <span className="label-12 min-w-0 flex-1 truncate text-gray-900">{rest.profileName(v.profile)}</span>
         <OriginalOfferTag version={v} />
+        <ReportTag version={v} />
       </span>
       {(line.text || why) && (
         <span className="flex flex-col gap-0.5">
