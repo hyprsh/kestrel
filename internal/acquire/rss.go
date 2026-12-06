@@ -372,7 +372,7 @@ func (s *Service) coveredEpisodes(ctx context.Context) (map[[2]int64]bool, error
 }
 
 // seasonsFinished marks the seasons whose every episode is released (the
-// Library's rule: aired, or for an undated episode a later one out).
+// Library's rule: aired, held, or for an undated episode a later one out).
 func seasonsFinished(eps []library.Episode, now time.Time) map[int]bool {
 	finished := map[int]bool{}
 	for _, ep := range eps {

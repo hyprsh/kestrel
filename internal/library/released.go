@@ -63,7 +63,8 @@ func (c airClock) airOf(e db.Episode) *time.Time {
 // nil while it is not. An episode with an air date is released at it. One
 // without is released once a later episode of the Series (by season, then
 // number; Specials neither count nor are counted) is out, at the earliest such
-// moment. An air date is read on the Series' air clock: the air time in the
+// moment. A file for the episode itself releases it at its import when that
+// came first: a file proves the episode is out, even ahead of its air date. An air date is read on the Series' air clock: the air time in the
 // network's zone, else the start of the day. filed holds the import time of each episode's earliest file in any
 // Version.
 func releasedOf(eps []db.Episode, filed map[int64]time.Time, clock airClock) map[int64]*time.Time {
@@ -79,10 +80,15 @@ func releasedOf(eps []db.Episode, filed map[int64]time.Time, clock airClock) map
 	var later *time.Time // the earliest moment an episode after this one was out
 	for i := len(order) - 1; i >= 0; i-- {
 		e := order[i]
-		if own := ownRelease(e, clock); own != nil {
-			out[e.ID] = own
-		} else if e.Season > 0 {
-			out[e.ID] = later
+		rel := ownRelease(e, clock)
+		if rel == nil && e.Season > 0 {
+			rel = later
+		}
+		if f, ok := filed[e.ID]; ok {
+			rel = earliest(rel, &f)
+		}
+		if rel != nil {
+			out[e.ID] = rel
 		}
 		if e.Season > 0 {
 			later = earliest(later, outAt(e, filed, clock))

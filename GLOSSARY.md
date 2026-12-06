@@ -85,7 +85,7 @@ The state of a monitored Version, or episode of a Series Version, that has no fi
 _Avoid_: Unreleased, Not released yet (in anything a person reads)
 
 **Wanted**:
-A monitored, released Version, or episode of a Series Version, that has no file or whose file no longer fits its Profile. An episode counts as released once it has aired (at its air time in its network's time zone, else from the start of its air date), once it is a Placeholder Episode, or, without an air date, once a later episode of its Series is out. A Movie with no release date anywhere counts as released once a Release for it has been seen. Unmonitored and unreleased ones are not Wanted, and a filled Version waiting for an Upgrade is not Wanted either.
+A monitored, released Version, or episode of a Series Version, that has no file or whose file no longer fits its Profile. An episode counts as released once it has aired (at its air time in its network's time zone, else from the start of its air date), once it is a Placeholder Episode, once a file for it is imported (even ahead of its air date: a file proves it is out), or, without an air date, once a later episode of its Series is out. A Movie with no release date anywhere counts as released once a Release for it has been seen. Unmonitored and unreleased ones are not Wanted, and a filled Version waiting for an Upgrade is not Wanted either.
 _Avoid_: Missing (for the whole set), cutoff unmet
 
 **Long Missing**:

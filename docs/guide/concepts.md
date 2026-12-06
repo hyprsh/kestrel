@@ -63,7 +63,7 @@ Example: for the HD Profile, a 1080p Release from a top release group matches a 
 
 A Version, or an episode of a Series Version, that Kestrel should have and doesn't, or whose file no longer fits its Profile. It has to be monitored and released.
 
-Example: _Paddington in Peru_ is in your Library, but its Standard Version has no file yet. It is Wanted from its release date on, and Kestrel keeps searching for it until it finds a Release, closely at first and then less and less often (see below). An episode counts as released once it has aired, so next Tuesday's episode of a Series isn't Wanted until Tuesday. An unmonitored Title or episode is never Wanted. A file waiting for an Upgrade isn't Wanted either: it is already filled.
+Example: _Paddington in Peru_ is in your Library, but its Standard Version has no file yet. It is Wanted from its release date on, and Kestrel keeps searching for it until it finds a Release, closely at first and then less and less often (see below). An episode counts as released once it has aired, so next Tuesday's episode of a Series isn't Wanted until Tuesday, unless a file for it arrives earlier, for example from a streaming service that has it ahead of the broadcast. An unmonitored Title or episode is never Wanted. A file waiting for an Upgrade isn't Wanted either: it is already filled.
 
 The Library filter `is:wanted` lists everything Wanted.
 
