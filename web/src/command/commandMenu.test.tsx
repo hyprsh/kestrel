@@ -257,7 +257,7 @@ describe('the command menu', () => {
     const menu = await search('lost show')
     const option = await within(menu).findByRole('option', { name: /lost show/i })
     expect(option).toHaveAttribute('aria-disabled', 'true')
-    expect(option).toHaveTextContent('Not on TheTVDB')
+    expect(option).toHaveTextContent('Not Found on TheTVDB')
   })
 
   it('offers the best result as the query when it differs a lot from what was typed', async () => {

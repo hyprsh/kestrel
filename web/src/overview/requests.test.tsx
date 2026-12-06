@@ -95,7 +95,7 @@ describe('Recent requests on the Overview', () => {
     expect(profile).toHaveTextContent('Rejected')
     expect(profile).toHaveTextContent('No Profile is enabled for the Slot')
     expect(tvdb).toHaveTextContent('Obscure Show')
-    expect(tvdb).toHaveTextContent('TheTVDB does not list this Series')
+    expect(tvdb).toHaveTextContent('Kestrel could not find this Series on TheTVDB')
     expect(unknown).toHaveTextContent('Unknown title')
     expect(unknown).toHaveTextContent('TMDB does not know this Title')
   })

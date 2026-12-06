@@ -1,0 +1,7 @@
+{
+  "data": {"series": {"id": 485709, "name": "Die falsche Tochter"}, "episodes": [
+    {"id": 12110026, "seriesId": 485709, "name": "Folge 1", "aired": "2026-12-28", "number": 1, "seasonNumber": 1}
+  ]},
+  "links": {"prev": null, "self": "", "next": null},
+  "status": "success"
+}

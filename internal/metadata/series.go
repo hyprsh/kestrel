@@ -30,6 +30,7 @@ type SeriesDetails struct {
 	Translations []Translation
 	Genres       []string // TMDB's genre names, in its order
 	Network      string   // the first network it aired on; "" when unknown
+	Country      string   // the first origin country, ISO 3166-1 alpha-2; "" when unknown
 }
 
 // TitleIn is the Series' title in a language (ISO 639-1), or "" when TMDB has
@@ -53,15 +54,16 @@ type ExternalIDs struct {
 // translations and content ratings in one call.
 func (c *TMDB) Series(ctx context.Context, id int) (SeriesDetails, error) {
 	var r struct {
-		ID               int    `json:"id"`
-		Name             string `json:"name"`
-		OriginalName     string `json:"original_name"`
-		OriginalLanguage string `json:"original_language"`
-		FirstAirDate     string `json:"first_air_date"`
-		EpisodeRunTime   []int  `json:"episode_run_time"`
-		Overview         string `json:"overview"`
-		PosterPath       string `json:"poster_path"`
-		Genres           genres `json:"genres"`
+		ID               int      `json:"id"`
+		Name             string   `json:"name"`
+		OriginalName     string   `json:"original_name"`
+		OriginalLanguage string   `json:"original_language"`
+		FirstAirDate     string   `json:"first_air_date"`
+		EpisodeRunTime   []int    `json:"episode_run_time"`
+		Overview         string   `json:"overview"`
+		PosterPath       string   `json:"poster_path"`
+		Genres           genres   `json:"genres"`
+		OriginCountry    []string `json:"origin_country"`
 		Networks         []struct {
 			Name string `json:"name"`
 		} `json:"networks"`
@@ -104,7 +106,7 @@ func (c *TMDB) Series(ctx context.Context, id int) (SeriesDetails, error) {
 		TMDBID: r.ID, IMDbID: r.ExternalIDs.IMDbID, Title: r.Name, OriginalTitle: r.OriginalName,
 		OriginalLanguage: r.OriginalLanguage, Year: year(r.FirstAirDate), Overview: r.Overview, PosterPath: r.PosterPath,
 		Rating: AudienceRating{Average: r.VoteAverage, Votes: r.VoteCount},
-		Genres: r.Genres.names(),
+		Genres: r.Genres.names(), Country: first(r.OriginCountry),
 	}
 	if len(r.Networks) > 0 {
 		d.Network = r.Networks[0].Name

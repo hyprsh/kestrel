@@ -231,12 +231,12 @@ func (s *server) LookupSeriesOverview(ctx context.Context, r oapi.LookupSeriesOv
 	if err != nil {
 		return nil, metaProblem(err)
 	}
-	tvdbID, err := metadata.TVDBIDOf(ctx, s.tvdb, d.TVDBID, d.IMDbID)
+	tvdbID, err := metadata.TVDBIDOf(ctx, s.tvdb, d)
 	if err != nil {
 		return nil, metaProblem(err)
 	}
 	if tvdbID == 0 {
-		return nil, problem(http.StatusNotFound, metadata.ReasonNotOnTVDB, "This Series is not on TheTVDB")
+		return nil, problem(http.StatusNotFound, metadata.ReasonNotOnTVDB, "Kestrel could not find this Series on TheTVDB")
 	}
 	tv, err := s.tvdb.Series(ctx, tvdbID)
 	if err != nil {

@@ -59,7 +59,7 @@ type seriesFacts struct {
 	RootFolder     string
 	// Detail is the tracked Title; nil when adopting adds it.
 	Detail *library.Detail
-	// NotOnTVDB says TheTVDB does not know the Series.
+	// NotOnTVDB says Kestrel could not find the Series on TheTVDB.
 	NotOnTVDB bool
 	eps       map[library.EpisodeRef]epInfo
 }
@@ -110,7 +110,7 @@ func (a *Adoption) seriesFacts(ctx context.Context, e *env, tmdbID int) (seriesF
 		TMDBID: tmdbID, Title: d.Title, OriginalTitle: d.OriginalTitle, Year: d.Year, Runtime: d.Runtime,
 		OriginalISO: d.OriginalLanguage, Rel: d.Ratings, eps: map[library.EpisodeRef]epInfo{},
 	}
-	f.TVDBID, err = metadata.TVDBIDOf(ctx, a.d.TVDB, d.TVDBID, d.IMDbID)
+	f.TVDBID, err = metadata.TVDBIDOf(ctx, a.d.TVDB, d)
 	if err != nil {
 		return seriesFacts{}, err
 	}

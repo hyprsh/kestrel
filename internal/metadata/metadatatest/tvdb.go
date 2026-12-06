@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -12,7 +13,8 @@ import (
 const TVDBKey = "fixture-tvdb-key"
 
 // TVDBServer is the fake TheTVDB v4: login, series, aired-order episodes (two
-// pages for series 81189) and remote-id search, from fixtures under testdata/.
+// pages for series 81189), remote-id search and title search, from fixtures
+// under testdata/.
 // The fixtures follow the v4 swagger's response shapes and are written by hand.
 type TVDBServer struct {
 	*httptest.Server
@@ -118,6 +120,15 @@ func (s *TVDBServer) helperServer(t testing.TB) {
 		name := "tvdb_remoteid_" + r.PathValue("remote") + ".json"
 		if _, err := fixtures.ReadFile("testdata/" + name); err != nil {
 			name = "tvdb_remoteid_empty.json"
+		}
+		writeFixture(w, name, http.StatusOK)
+	}))
+	// The title search answers from tvdb_search_<query>.json, the query
+	// lower-cased with "_" for spaces; any other query finds nothing.
+	mux.HandleFunc("GET /v4/search", authed(func(w http.ResponseWriter, r *http.Request) {
+		name := "tvdb_search_" + strings.ReplaceAll(strings.ToLower(r.URL.Query().Get("query")), " ", "_") + ".json"
+		if _, err := fixtures.ReadFile("testdata/" + name); err != nil {
+			name = "tvdb_search_empty.json"
 		}
 		writeFixture(w, name, http.StatusOK)
 	}))

@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "objectID": "series-485709",
+      "id": "series-485709",
+      "tvdb_id": "485709",
+      "type": "series",
+      "name": "Die falsche Tochter",
+      "aliases": ["Falsche Tochter"],
+      "translations": {"deu": "Die falsche Tochter", "eng": "The Wrong Daughter"},
+      "country": "deu",
+      "year": "2026",
+      "first_air_time": "2026-12-28",
+      "primary_language": "deu"
+    },
+    {
+      "objectID": "series-401234",
+      "id": "series-401234",
+      "tvdb_id": "401234",
+      "type": "series",
+      "name": "Die Tochter",
+      "country": "deu",
+      "year": "2019"
+    }
+  ],
+  "status": "success"
+}

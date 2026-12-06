@@ -220,6 +220,12 @@ func (o observedTVDB) SeriesByIMDb(ctx context.Context, imdbID string) (int, boo
 	return id, ok, err
 }
 
+func (o observedTVDB) SearchSeries(ctx context.Context, query string) ([]metadata.TVDBCandidate, error) {
+	r, err := o.TVDBProvider.SearchSeries(ctx, query)
+	observe(ctx, o.h, providerTVDB, err)
+	return r, err
+}
+
 func (o observedMeta) Changes(ctx context.Context, kind metadata.Kind, since time.Time) ([]int, error) {
 	r, err := o.Provider.Changes(ctx, kind, since)
 	observe(ctx, o.h, providerTMDB, err)

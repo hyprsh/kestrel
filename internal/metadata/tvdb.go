@@ -55,12 +55,24 @@ type TVDBSeries struct {
 	AirsTimezone string
 }
 
+// TVDBCandidate is a series TheTVDB's title search found.
+type TVDBCandidate struct {
+	ID   int
+	Name string
+	// Aliases are the series' other names on TheTVDB, its translations included.
+	Aliases []string
+	Year    int    // first aired; 0 when unknown
+	Country string // original country, ISO 3166 alpha-3 lower-case ("deu"); "" when unknown
+}
+
 // TVDBProvider is what callers need of TheTVDB; *TVDB satisfies it and tests can swap it.
 type TVDBProvider interface {
 	// Series fetches a Series with all episodes of the official (aired) order.
 	Series(ctx context.Context, id int) (TVDBSeries, error)
 	// SeriesByIMDb resolves an IMDb id to a TheTVDB series id; ok is false when TheTVDB has none.
 	SeriesByIMDb(ctx context.Context, imdbID string) (id int, ok bool, err error)
+	// SearchSeries searches TheTVDB's series by title.
+	SearchSeries(ctx context.Context, query string) ([]TVDBCandidate, error)
 	// Updates lists the ids of the Series changed since a time.
 	Updates(ctx context.Context, since time.Time) ([]int, error)
 	// EpisodeNames fetches the official (aired) order's episode titles in a
@@ -434,6 +446,37 @@ func (c *TVDB) SeriesByIMDb(ctx context.Context, imdbID string) (int, bool, erro
 		}
 	}
 	return 0, false, nil
+}
+
+// SearchSeries searches TheTVDB's series by title, in TheTVDB's order.
+func (c *TVDB) SearchSeries(ctx context.Context, query string) ([]TVDBCandidate, error) {
+	var res struct {
+		Data []struct {
+			TVDBID       string            `json:"tvdb_id"`
+			Name         string            `json:"name"`
+			Aliases      []string          `json:"aliases"`
+			Translations map[string]string `json:"translations"`
+			Year         string            `json:"year"`
+			Country      string            `json:"country"`
+		} `json:"data"`
+	}
+	q := url.Values{"query": {query}, "type": {"series"}}
+	if err := c.get(ctx, "/search?"+q.Encode(), &res); err != nil {
+		return nil, err
+	}
+	out := []TVDBCandidate{}
+	for _, d := range res.Data {
+		id := atoi(d.TVDBID)
+		if id == 0 {
+			continue
+		}
+		c := TVDBCandidate{ID: id, Name: d.Name, Aliases: d.Aliases, Year: atoi(d.Year), Country: d.Country}
+		for _, t := range d.Translations {
+			c.Aliases = append(c.Aliases, t)
+		}
+		out = append(out, c)
+	}
+	return out, nil
 }
 
 // Updates lists the ids of the Series TheTVDB changed since a time, following the pages.

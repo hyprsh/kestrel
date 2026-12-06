@@ -167,7 +167,7 @@ export function CommandMenu({
         title={r.title}
         year={r.year}
         sub={resultLine(r)}
-        trail={inLibrary ? 'In Library' : !r.addable ? (r.not_addable_reason === 'tvdb_unavailable' ? 'TheTVDB Unreachable' : 'Not on TheTVDB') : undefined}
+        trail={inLibrary ? 'In Library' : !r.addable ? (r.not_addable_reason === 'tvdb_unavailable' ? 'TheTVDB Unreachable' : 'Not Found on TheTVDB') : undefined}
         disabled={!r.addable && !inLibrary}
         closes={inLibrary}
         run={() => (inLibrary ? onOpenTitle(r.in_library!) : startFlow(r))}

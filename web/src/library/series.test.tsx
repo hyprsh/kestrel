@@ -40,7 +40,7 @@ function fakeSeriesLookup() {
       }),
     ),
     http.get('/lookup/series/{tmdb_id}/overview', ({ response }) =>
-      response(404).json({ type: 'about:blank', title: 'not found', status: 404, detail: 'This Series is not on TheTVDB', code: 'not_on_tvdb' }),
+      response(404).json({ type: 'about:blank', title: 'not found', status: 404, detail: 'Kestrel could not find this Series on TheTVDB', code: 'not_on_tvdb' }),
     ),
     http.get('/lookup/{kind}/{tmdb_id}', ({ params, response }) =>
       response(200).json({
@@ -86,7 +86,7 @@ describe('adding a Series from the command menu', () => {
 
     const orphan = await within(menu).findByRole('option', { name: /orphan show/i })
     expect(orphan).toHaveAttribute('aria-disabled', 'true')
-    expect(orphan).toHaveTextContent('Not on TheTVDB')
+    expect(orphan).toHaveTextContent('Not Found on TheTVDB')
     await userEvent.click(orphan)
     expect(within(menu).queryByText(/^Add Orphan Show/)).not.toBeInTheDocument()
     expect(f.sent).toHaveLength(0)

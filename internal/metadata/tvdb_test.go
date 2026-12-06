@@ -3,6 +3,7 @@ package metadata_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -138,6 +139,28 @@ func TestTVDBResolvesAnIMDbIDToASeries(t *testing.T) {
 	}
 	if _, ok, err := tv.SeriesByIMDb(context.Background(), "tt0000000"); err != nil || ok {
 		t.Fatalf("an unknown id is not found, not an error: %v %v", ok, err)
+	}
+}
+
+func TestTVDBSearchesSeriesByTitle(t *testing.T) {
+	tv, srv := newTVDB(t, metadatatest.TVDBKey)
+	got, err := tv.SearchSeries(context.Background(), "Die falsche Tochter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("candidates = %+v", got)
+	}
+	c := got[0]
+	if c.ID != 485709 || c.Name != "Die falsche Tochter" || c.Year != 2026 || c.Country != "deu" ||
+		!slices.Contains(c.Aliases, "Falsche Tochter") || !slices.Contains(c.Aliases, "The Wrong Daughter") {
+		t.Errorf("candidate = %+v", c)
+	}
+	if last := srv.Requests()[len(srv.Requests())-1]; last != "GET /v4/search?query=Die+falsche+Tochter&type=series" {
+		t.Errorf("request = %q", last)
+	}
+	if got, err := tv.SearchSeries(context.Background(), "Nothing Like It"); err != nil || len(got) != 0 {
+		t.Errorf("no hits: %+v, %v", got, err)
 	}
 }
 
