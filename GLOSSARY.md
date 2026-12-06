@@ -188,7 +188,7 @@ One account a media server knows a Member by: a Plex account, or a Silo user's p
 _Avoid_: Account, login
 
 **Play**:
-One viewing of a Movie or an Episode that a media server reports for an Identity. A Play counts as watched past the server's own completion point and as started otherwise; a viewing under two minutes is not a Play. Plays are never forgotten, and Kestrel keeps them even for a Title it no longer holds.
+One viewing of a Movie or an Episode that a media server reports for an Identity. A Play counts as watched past the server's own completion point and as started otherwise; a viewing under two minutes is not a Play. Plays are never forgotten, and Kestrel keeps them even for a Title it no longer holds. With no Play, an item is unwatched only as far back as the household's history reaches; before the oldest Play Kestrel holds, it is unknown.
 _Avoid_: View, scrobble, watch event
 
 **Requester**:
