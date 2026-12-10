@@ -44,7 +44,7 @@ function Form({ saved, instances }: { saved: Silo; instances: string[] }) {
         <SettingRow
           label="Watch-ahead"
           changed={dirty('watchAhead')}
-          help="Series requested whole in Silo start with season 1, and Kestrel adds the next season once 2 episodes of the newest one have been watched in Plex or Silo. The Kestrel plugin in Silo can override this per request route."
+          help="Series requested whole in Silo start with season 1, and Kestrel adds the next season once 2 episodes of the newest one have been watched in Silo. The Kestrel plugin in Silo can override this per request route."
         >
           <Toggle aria-label="Watch-ahead for Series requested in Silo" checked={draft.watchAhead} disabled={declared} onChange={(watchAhead) => set({ watchAhead })} />
         </SettingRow>

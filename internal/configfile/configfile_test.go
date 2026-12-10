@@ -46,19 +46,6 @@ reverse_proxy:
   enabled: true
   trusted_proxies: [10.0.0.0/8]
   header: X-Remote-User
-plex_sign_in:
-  enabled: true
-  instance: Plex
-  users: [anna, Ben Smith]
-  watchlist: true
-  watch_ahead: true
-  labels: true
-  poster_badge: true
-  poster_badge_days: 14
-  user_root_folders:
-    anna: {movies: /data/kids/movies}
-    ben:
-      series: /data/kids/tv
 silo:
   watch_ahead: true
   instance: Silo
@@ -84,17 +71,6 @@ check_github_updates: false
 	wantProxy := &configfile.ReverseProxy{Enabled: ptr(true), TrustedProxies: []string{"10.0.0.0/8"}, Header: "X-Remote-User"}
 	if !reflect.DeepEqual(f.ReverseProxy, wantProxy) {
 		t.Errorf("reverse_proxy = %+v", f.ReverseProxy)
-	}
-	wantPlex := &configfile.PlexSignIn{
-		Enabled: ptr(true), Instance: "Plex", Users: []string{"anna", "Ben Smith"},
-		Watchlist: true, WatchAhead: true, Labels: true, PosterBadge: true, PosterBadgeDays: ptr(14),
-		UserRootFolders: map[string]configfile.PlexUserRootFolders{
-			"anna": {Movies: ptr("/data/kids/movies")},
-			"ben":  {Series: ptr("/data/kids/tv")},
-		},
-	}
-	if !reflect.DeepEqual(f.PlexSignIn, wantPlex) || !f.Declares(configfile.SectionPlexSignIn) {
-		t.Errorf("plex_sign_in = %+v", f.PlexSignIn)
 	}
 	if wantSilo := (&configfile.Silo{WatchAhead: true, Instance: "Silo"}); !reflect.DeepEqual(f.Silo, wantSilo) || !f.Declares(configfile.SectionSilo) {
 		t.Errorf("silo = %+v", f.Silo)
@@ -127,52 +103,6 @@ func TestSiloNeedsNothingAndTakesOnlyItsKeys(t *testing.T) {
 	}
 }
 
-func TestPlexSignInNeedsOnlyEnabled(t *testing.T) {
-	f, err := configfile.Load(write(t, "plex_sign_in:\n  enabled: false\n"), env())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p := f.PlexSignIn; p == nil || p.Enabled == nil || *p.Enabled || p.Instance != "" || p.Users != nil || p.UserRootFolders != nil ||
-		p.Watchlist || p.WatchAhead || p.Labels || p.PosterBadge || p.PosterBadgeDays != nil {
-		t.Errorf("plex_sign_in = %+v", p)
-	}
-}
-
-func TestPlexSwitchesAreBoolsAndABadgeLifeOfAtLeastADay(t *testing.T) {
-	for _, c := range []struct{ body, want string }{
-		{"plex_sign_in:\n  enabled: true\n  poster_badge_days: 0\n", "plex_sign_in.poster_badge_days: must be at least 1"},
-		{"plex_sign_in:\n  enabled: true\n  poster_badge_days: -3\n", "plex_sign_in.poster_badge_days: must be at least 1"},
-		{"plex_sign_in:\n  enabled: true\n  poster_badge_days: soon\n", "line 3"},
-		{"plex_sign_in:\n  enabled: true\n  watchlist: maybe\n", "line 3"},
-		{"plex_sign_in:\n  enabled: true\n  watch_ahead: 1\n", "line 3"},
-	} {
-		_, err := configfile.Load(write(t, c.body), env())
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%q: err = %v, want one with %q", c.body, err, c.want)
-		}
-	}
-	f, err := configfile.Load(write(t, "plex_sign_in:\n  enabled: false\n  poster_badge_days: 1\n"), env())
-	if err != nil || f.PlexSignIn.PosterBadgeDays == nil || *f.PlexSignIn.PosterBadgeDays != 1 {
-		t.Errorf("a day: %+v, %v", f, err)
-	}
-}
-
-func TestAPlexUserIsDeclaredOnceAndItsKindsAreKnown(t *testing.T) {
-	for _, c := range []struct{ body, want string }{
-		{"plex_sign_in:\n  enabled: true\n  user_root_folders:\n    anna: {movies: /a}\n    anna: {movies: /b}\n", "line 5"},
-		{"plex_sign_in:\n  enabled: true\n  user_root_folders:\n    anna: {anime: /a}\n", "line 4: unknown key plex_sign_in.user_root_folders.anna.anime"},
-		{"plex_sign_in:\n  enabled: true\n  token: secret-token\n", "line 3: unknown key plex_sign_in.token"},
-		{"plex_sign_in:\n  enabled: true\n  users: anna\n", "line 3"},
-	} {
-		_, err := configfile.Load(write(t, c.body), env())
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%q: err = %v, want one with %q", c.body, err, c.want)
-		} else if strings.Contains(err.Error(), "secret-token") {
-			t.Errorf("the error repeats a value: %v", err)
-		}
-	}
-}
-
 func TestEverySectionIsOptional(t *testing.T) {
 	for _, body := range []string{"", "# nothing declared\n", "{}\n"} {
 		f, err := configfile.Load(write(t, body), env())
@@ -180,7 +110,7 @@ func TestEverySectionIsOptional(t *testing.T) {
 			t.Fatalf("%q: %v", body, err)
 		}
 		if f.Account != nil || f.LanguageRegion != nil || f.RootFolders != nil || f.Profiles != nil ||
-			f.PluginInstances != nil || f.ReverseProxy != nil || f.PlexSignIn != nil || f.Silo != nil || f.Display != nil || f.CheckGitHubUpdates != nil {
+			f.PluginInstances != nil || f.ReverseProxy != nil || f.Silo != nil || f.Display != nil || f.CheckGitHubUpdates != nil {
 			t.Errorf("%q declares %+v", body, f)
 		}
 	}
@@ -241,7 +171,6 @@ func TestADeclaredSectionNamesEveryField(t *testing.T) {
 		{"reverse_proxy:\n  trusted_proxies: []\n  header: Remote-User\n", "reverse_proxy.enabled"},
 		{"reverse_proxy:\n  enabled: false\n  header: Remote-User\n", "reverse_proxy.trusted_proxies"},
 		{"reverse_proxy:\n  enabled: false\n  trusted_proxies: []\n", "reverse_proxy.header"},
-		{"plex_sign_in:\n  instance: Plex\n", "plex_sign_in.enabled"},
 		{"check_github_updates:\n", "check_github_updates"},
 		{"profiles:\n  4k-primary:\n", "profiles.4k-primary.enabled"},
 		{"profiles:\n  4k-primary:\n    enabled: true\n", "profiles.4k-primary.original_language"},

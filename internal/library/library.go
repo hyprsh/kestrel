@@ -14,7 +14,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -147,6 +146,9 @@ type Row struct {
 	Monitored bool
 
 	originalTitle string // for the filter's text
+	lowerTitle    string
+	lowerPrimary  string
+	lowerOriginal string
 }
 
 // WantedEpisodes is how many of a Series' episodes are Wanted in any of its
@@ -322,8 +324,24 @@ type Service struct {
 	country func(context.Context) string
 	// listed is the last full list; see List.
 	listed listCache
+	// aliases caches title_aliases for text search, keyed by table generation.
+	aliases aliasCache
+	// sweep caches whole-library DueMissing and per-Title NextSearches by table generation.
+	sweep sweepCache
 	// history is the Log changes are written to; see WithHistory.
 	history *history.Service
+}
+
+type aliasEntry struct {
+	titleID int64
+	lower   string
+}
+
+type aliasCache struct {
+	mu      sync.Mutex
+	version uint64
+	valid   bool
+	entries []aliasEntry
 }
 
 // listCache keeps the Library list as built for one state of the tables it reads, moment and country.
@@ -347,7 +365,36 @@ func New(st *store.Store, clock func() time.Time) *Service {
 
 func ts(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
+func parse2Digits(s string, i int) (int, bool) {
+	a, b := s[i]-'0', s[i+1]-'0'
+	if a > 9 || b > 9 {
+		return 0, false
+	}
+	return int(a)*10 + int(b), true
+}
+
+func parse4Digits(s string, i int) (int, bool) {
+	hi, ok1 := parse2Digits(s, i)
+	lo, ok2 := parse2Digits(s, i+2)
+	if !ok1 || !ok2 {
+		return 0, false
+	}
+	return hi*100 + lo, true
+}
+
 func parseTime(s string) time.Time {
+	// Fast path for standard UTC RFC3339: "2006-01-02T15:04:05Z"
+	if len(s) == 20 && s[4] == '-' && s[7] == '-' && s[10] == 'T' && s[13] == ':' && s[16] == ':' && s[19] == 'Z' {
+		y, ok1 := parse4Digits(s, 0)
+		mo, ok2 := parse2Digits(s, 5)
+		d, ok3 := parse2Digits(s, 8)
+		h, ok4 := parse2Digits(s, 11)
+		mi, ok5 := parse2Digits(s, 14)
+		sc, ok6 := parse2Digits(s, 17)
+		if ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && h <= 23 && mi <= 59 && sc <= 59 {
+			return time.Date(y, time.Month(mo), d, h, mi, sc, 0, time.UTC)
+		}
+	}
 	t, _ := time.Parse(time.RFC3339, s)
 	return t
 }
@@ -390,14 +437,10 @@ func (s *Service) AddMovie(ctx context.Context, a AddMovie) (int64, error) {
 	defer tx.Rollback()
 	q := db.New(tx)
 
-	existing, err := q.FindTitlesByTMDB(ctx, string(Movie))
-	if err != nil {
+	if existingID, err := q.FindTitleByKindTMDB(ctx, db.FindTitleByKindTMDBParams{Kind: string(Movie), TmdbID: nullInt(d.TMDBID)}); err == nil {
+		return 0, &ExistsError{ID: existingID}
+	} else if !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
-	}
-	for _, e := range existing {
-		if e.TmdbID.Int64 == int64(d.TMDBID) {
-			return 0, &ExistsError{ID: e.ID}
-		}
 	}
 	id, err := insertMovie(ctx, q, a, primary, now)
 	if err != nil {
@@ -463,19 +506,20 @@ func insertMovie(ctx context.Context, q *db.Queries, a AddMovie, primary, now st
 
 // InLibrary maps the TMDB ids that are already Titles of kind to their Title ids.
 func (s *Service) InLibrary(ctx context.Context, kind Kind, tmdbIDs []int) (map[int]int64, error) {
-	rows, err := db.New(s.st.Read()).FindTitlesByTMDB(ctx, string(kind))
+	out := map[int]int64{}
+	if len(tmdbIDs) == 0 {
+		return out, nil
+	}
+	ids := make([]sql.NullInt64, len(tmdbIDs))
+	for i, id := range tmdbIDs {
+		ids[i] = sql.NullInt64{Int64: int64(id), Valid: true}
+	}
+	rows, err := db.New(s.st.Read()).FindTitlesByKindTMDBs(ctx, db.FindTitlesByKindTMDBsParams{Kind: string(kind), TmdbIds: ids})
 	if err != nil {
 		return nil, err
 	}
-	want := map[int64]bool{}
-	for _, id := range tmdbIDs {
-		want[int64(id)] = true
-	}
-	out := map[int]int64{}
 	for _, r := range rows {
-		if want[r.TmdbID.Int64] {
-			out[int(r.TmdbID.Int64)] = r.ID
-		}
+		out[int(r.TmdbID.Int64)] = r.ID
 	}
 	return out, nil
 }
@@ -504,6 +548,29 @@ const listFreshness = time.Minute
 // queries buildList runs: add a table here when a query starts reading it.
 var listTables = []string{"titles", "episodes", "versions", "files", "title_release_dates", "file_episodes", "file_misfits", "search_state", "seasons"}
 
+func (s *Service) listAliasesCached(ctx context.Context) ([]aliasEntry, error) {
+	version, err := s.st.Generation(ctx, "title_aliases")
+	if err != nil {
+		return nil, err
+	}
+	c := &s.aliases
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.valid && c.version == version {
+		return c.entries, nil
+	}
+	rows, err := db.New(s.st.Read()).ListAliasesForSearch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]aliasEntry, len(rows))
+	for i, a := range rows {
+		entries[i] = aliasEntry{titleID: a.TitleID, lower: strings.ToLower(a.Alias)}
+	}
+	c.version, c.entries, c.valid = version, entries, true
+	return entries, nil
+}
+
 // List returns the Library's Titles, newest first, as compact rows. Building every row reads the Library's tables, which
 // costs most of a second at thousands of Titles, so the unfiltered list is kept until something is committed to one of
 // the tables it reads or a minute passes; the filter then runs over the kept rows, which callers must not change.
@@ -512,17 +579,22 @@ func (s *Service) List(ctx context.Context, view View, f Filter) ([]Row, error) 
 	if err != nil {
 		return nil, err
 	}
+	if f == (Filter{}) {
+		return all, nil
+	}
 	var aliasMatch map[int64]bool
 	text := strings.ToLower(f.Text)
 	if f.Text != "" {
-		aliases, err := db.New(s.st.Read()).ListAliasesForSearch(ctx)
+		aliases, err := s.listAliasesCached(ctx)
 		if err != nil {
 			return nil, err
 		}
-		aliasMatch = map[int64]bool{}
-		for _, a := range aliases {
-			if strings.Contains(strings.ToLower(a.Alias), text) {
-				aliasMatch[a.TitleID] = true
+		if len(aliases) > 0 {
+			aliasMatch = map[int64]bool{}
+			for _, a := range aliases {
+				if strings.Contains(a.lower, text) {
+					aliasMatch[a.titleID] = true
+				}
 			}
 		}
 	}
@@ -532,15 +604,33 @@ func (s *Service) List(ctx context.Context, view View, f Filter) ([]Row, error) 
 			continue
 		}
 		if f.Text != "" && !aliasMatch[row.ID] &&
-			!strings.Contains(strings.ToLower(row.Title), text) && !strings.Contains(strings.ToLower(row.PrimaryTitle), text) &&
-			!strings.Contains(strings.ToLower(row.originalTitle), text) {
+			!strings.Contains(row.lowerTitle, text) && !strings.Contains(row.lowerPrimary, text) &&
+			!strings.Contains(row.lowerOriginal, text) {
 			continue
 		}
-		if f.Wanted && !slices.ContainsFunc(slices.Collect(maps.Values(row.Slots)), func(sl *SlotState) bool { return sl != nil && sl.State == Wanted }) {
-			continue
+		if f.Wanted {
+			has := false
+			for _, sl := range row.Slots {
+				if sl != nil && sl.State == Wanted {
+					has = true
+					break
+				}
+			}
+			if !has {
+				continue
+			}
 		}
-		if f.LongMissing && !slices.ContainsFunc(slices.Collect(maps.Values(row.Slots)), func(sl *SlotState) bool { return sl != nil && sl.LongMissing }) {
-			continue
+		if f.LongMissing {
+			has := false
+			for _, sl := range row.Slots {
+				if sl != nil && sl.LongMissing {
+					has = true
+					break
+				}
+			}
+			if !has {
+				continue
+			}
 		}
 		out = append(out, row)
 	}
@@ -665,8 +755,12 @@ func (s *Service) buildList(ctx context.Context, view View, conn db.DBTX) ([]Row
 	var out []Row
 	for _, t := range titles {
 		rel := releaseDatesOf(datesOf[t.ID])
-		row := Row{ID: t.ID, Kind: Kind(t.Kind), Title: t.Title, PrimaryTitle: t.PrimaryTitle, Year: int(t.Year.Int64), HasPoster: t.PosterPath.String != "", AddedAt: parseTime(t.AddedAt),
-			Monitored: titleMonitored(t, monitoredSeason[t.ID], epsOf[t.ID]), originalTitle: t.OriginalTitle}
+		row := Row{
+			ID: t.ID, Kind: Kind(t.Kind), Title: t.Title, PrimaryTitle: t.PrimaryTitle, Year: int(t.Year.Int64),
+			HasPoster: t.PosterPath.String != "", AddedAt: parseTime(t.AddedAt),
+			Monitored: titleMonitored(t, monitoredSeason[t.ID], epsOf[t.ID]), originalTitle: t.OriginalTitle,
+			lowerTitle: strings.ToLower(t.Title), lowerPrimary: strings.ToLower(t.PrimaryTitle), lowerOriginal: strings.ToLower(t.OriginalTitle),
+		}
 		var released map[int64]*time.Time
 		var wantedEps map[int64]bool // Wanted episodes, true when Long Missing in any Version
 		if row.Kind == Series {

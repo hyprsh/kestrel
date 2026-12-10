@@ -24,7 +24,6 @@ import (
 	"github.com/hyprsh/kestrel/internal/jobs"
 	"github.com/hyprsh/kestrel/internal/library"
 	"github.com/hyprsh/kestrel/internal/metadata"
-	"github.com/hyprsh/kestrel/internal/plextv"
 	"github.com/hyprsh/kestrel/internal/plugin"
 	"github.com/hyprsh/kestrel/internal/plugin/instances"
 	"github.com/hyprsh/kestrel/internal/probe"
@@ -42,11 +41,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/store"
 	"github.com/hyprsh/kestrel/internal/updates"
 	"github.com/hyprsh/kestrel/internal/watchahead"
-	"github.com/hyprsh/kestrel/internal/watchlist"
 )
-
-// plexPageDelay is the pause between two pages of a friend's Watchlist, which Plex asks for.
-const plexPageDelay = 5 * time.Second
 
 // Options configures a Kestrel. The embedded api.Options is the HTTP side: the
 // version, the routing prefix, the store, the SPA, the logger, the clock and
@@ -73,10 +68,6 @@ type Options struct {
 	TMDBAPIURL   string
 	TMDBImageURL string
 	TVDBAPIURL   string
-	// PlexTVURL and PlexAppURL are KESTREL_PLEX_TV_URL and KESTREL_PLEX_APP_URL:
-	// plex.tv's API and the Plex web app's sign-in page. Empty means the real ones.
-	PlexTVURL  string
-	PlexAppURL string
 	// TVDB is the TheTVDB client; nil means the real one, with the key chosen by
 	// the same precedence as TMDB's. Tests inject a client pointed at fixtures.
 	TVDB metadata.TVDBProvider
@@ -193,8 +184,6 @@ func New(opts Options) *App {
 	if posters == nil {
 		posters = metadata.NewPosters(metadata.PostersOptions{ConfigDir: opts.ConfigDir, ImageBase: opts.TMDBImageURL})
 	}
-
-	plexTV := plextv.New(plextv.Options{BaseURL: opts.PlexTVURL, AppURL: opts.PlexAppURL, Version: opts.Version, PageDelay: plexPageDelay})
 
 	indexerHost := indexers.New(pluginInstances, st, opts.Clock)
 	indexerHost.SetLogger(opts.Logger)
@@ -327,7 +316,7 @@ func New(opts Options) *App {
 		Refresher: refresher, Updates: upd, Acquire: acq, Library: lib, History: hist, LastRun: appSettings,
 		Sessions:      func(ctx context.Context) error { _, err := api.PruneSessions(ctx, st, opts.Clock()); return err },
 		FolderChanges: folderFeed.Prune,
-		Health:        healthSvc, Marks: newPlexMarks(st, reqs, appSettings, pluginInstances, opts.Clock, opts.Logger), Importer: imp, ImportSource: acq, Trash: trashUpdates, Clock: opts.Clock, Logger: opts.Logger,
+		Health:        healthSvc, Importer: imp, ImportSource: acq, Trash: trashUpdates, Clock: opts.Clock, Logger: opts.Logger,
 		WatchAhead: watchAhead,
 	})
 
@@ -335,11 +324,9 @@ func New(opts Options) *App {
 		Plugins: pluginInstances, Profiles: profs, Slots: slotSvc, Presets: presets.New(st, profs, slotSvc), RootFolders: roots, Settings: settingsTx{roots, profs, trash, pause, disp}, Display: disp, Pause: pause, Updates: upd,
 		Library: lib, Acquire: acq, Requests: reqs, Reports: reps, Adoption: adoption, Cleanup: cleanup, Remover: remover, SlotRenames: slotRenamer, Imports: imp, Files: imp, FolderChanges: folderFeed,
 		Jobs: runner, Refresher: refresher, Indexers: indexerHost, Health: healthSvc, History: hist, Scoring: live, Trash: trashAPI{trash, trashUpdates}, Keys: keys,
-		Meta: meta, TVDB: tvdb, Bridge: &metadata.Bridge{Meta: meta, TVDB: tvdb, Log: opts.Logger}, Posters: posters, PlexTV: plexTV,
+		Meta: meta, TVDB: tvdb, Bridge: &metadata.Bridge{Meta: meta, TVDB: tvdb, Log: opts.Logger}, Posters: posters,
 	}
-	watchlistSync := watchlist.New(watchlist.Deps{Store: st, TV: plexTV, Host: api.NewWatchlistHost(opts.Options, deps), Clock: opts.Clock, Logger: opts.Logger})
 	trashUpdates.OnRequest(func() { runner.Kick(jobs.Trash) })
-	runner.Add(jobs.WatchlistLoop(watchlistSync.Run))
 	runner.Add(jobs.BackupLoop(opts.Clock, func() time.Time { return newestScheduledBackup(st) }, func(ctx context.Context) error {
 		_, err := st.Backup(ctx, store.ScheduledBackups)
 		return err

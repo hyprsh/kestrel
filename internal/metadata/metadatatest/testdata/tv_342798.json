@@ -1,16 +1,1 @@
-{
-  "id": 342798,
-  "name": "The Wrong Daughter",
-  "original_name": "Die falsche Tochter",
-  "original_language": "de",
-  "origin_country": ["DE"],
-  "first_air_date": "2026-12-28",
-  "episode_run_time": [45],
-  "overview": "A show jumper's past catches up with her.",
-  "poster_path": null,
-  "networks": [{"id": 31, "name": "ZDF", "origin_country": "DE"}],
-  "external_ids": {"imdb_id": null, "tvdb_id": null},
-  "alternative_titles": {"results": []},
-  "translations": {"translations": []},
-  "content_ratings": {"results": []}
-}
+{"id":342798,"name":"The Wrong Daughter","original_name":"Die falsche Tochter","original_language":"de","origin_country":["DE"],"first_air_date":"2026-12-28","episode_run_time":[45],"overview":"A show jumper's past catches up with her.","poster_path":null,"networks":[{"id":31,"name":"ZDF","origin_country":"DE"}],"external_ids":{"imdb_id":null,"tvdb_id":null},"alternative_titles":{"results":[]},"translations":{"translations":[]},"content_ratings":{"results":[]}}

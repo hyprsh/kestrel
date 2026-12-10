@@ -131,9 +131,11 @@ func newRigOf(t *testing.T, details metadata.MovieDetails, specs ...library.Vers
 		versions[v.Slot] = v.ID
 	}
 
+	ixSvc := indexers.New(inst, st, clk.Now)
+	ixSvc.SetSleep(func(ctx context.Context, _ time.Duration) error { return ctx.Err() })
 	deps := acquire.Deps{
 		Store: st, Clock: clk.Now, Library: lib, Profiles: profiles.New(st, settings.New(st)),
-		Indexers: indexers.New(inst, st, clk.Now), Downloads: downloads.New(inst), Slots: slots.New(st),
+		Indexers: ixSvc, Downloads: downloads.New(inst), Slots: slots.New(st),
 	}
 	svc, err := acquire.New(deps)
 	if err != nil {

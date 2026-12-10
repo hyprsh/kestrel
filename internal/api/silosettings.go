@@ -8,6 +8,7 @@ import (
 
 	"github.com/hyprsh/kestrel/internal/api/oapi"
 	"github.com/hyprsh/kestrel/internal/configfile"
+	"github.com/hyprsh/kestrel/internal/plugin/instances"
 	"github.com/hyprsh/kestrel/internal/settings"
 )
 
@@ -70,8 +71,16 @@ func siloFromFile(p configfile.Silo) oapi.SiloSettings {
 	return normalizeSilo(in)
 }
 
+func instanceKinds(list []instances.Instance) map[string]string {
+	out := make(map[string]string, len(list))
+	for _, i := range list {
+		out[i.Name] = i.PluginID
+	}
+	return out
+}
+
 func (s *server) siloBody(ctx context.Context) (oapi.Silo, error) {
-	cfg, err := loadSilo(ctx, s.plex.settings)
+	cfg, err := loadSilo(ctx, s.auth.settings)
 	if err != nil {
 		return oapi.Silo{}, err
 	}
@@ -101,9 +110,9 @@ func (s *server) PutSiloSettings(ctx context.Context, req oapi.PutSiloSettingsRe
 	if perr := validateSilo(in, instanceKinds(list)); perr != nil {
 		return nil, perr
 	}
-	before, _ := loadSilo(ctx, s.plex.settings)
+	before, _ := loadSilo(ctx, s.auth.settings)
 	raw, _ := json.Marshal(in)
-	if err := s.plex.settings.Put(ctx, siloKey, raw); err != nil {
+	if err := s.auth.settings.Put(ctx, siloKey, raw); err != nil {
 		return nil, err
 	}
 	s.recordSettingsPut(ctx, "silo", before, in)

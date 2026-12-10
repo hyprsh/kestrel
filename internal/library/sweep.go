@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/hyprsh/kestrel/internal/history"
@@ -105,12 +106,34 @@ func (s *Service) sweepRows(ctx context.Context, now time.Time) ([]sweepRow, err
 	return s.sweepRowsOf(ctx, now, nil)
 }
 
+var (
+	sweepTables      = []string{"titles", "versions", "files", "file_misfits", "file_episodes", "title_release_dates", "episodes", "search_state"}
+	dueMissingTables = []string{"titles", "versions", "files", "file_misfits", "file_episodes", "title_release_dates", "episodes", "search_state", "request_slots"}
+)
+
+type sweepCache struct {
+	mu          sync.Mutex
+	dueGen      uint64
+	dueCountry  string
+	dueNow      time.Time
+	dueValid    bool
+	due         []Due
+	nextGen     uint64
+	nextCountry string
+	nextNow     time.Time
+	nextByTitle map[int64]map[int64]NextSearch
+}
+
+type fileRef struct {
+	id, versionID int64
+}
+
 // sweepData is what sweepRowsOf works from: the rows of the tables, of every Title or only of some.
 type sweepData struct {
 	states     []db.SearchState
 	titles     []db.Title
 	versions   []db.Version
-	files      []db.File
+	files      []fileRef
 	dates      []db.TitleReleaseDate
 	eps        []db.Episode
 	fileEps    []fileEp
@@ -118,7 +141,7 @@ type sweepData struct {
 }
 
 // readSweepData reads the tables for the Titles `only` (every Title when nil), so a Title page or a list of Wanted rows does
-// not read the whole Library. The scoped queries have the unscoped ones' columns and order.
+// not read the whole Library. Uses slim projections that omit overviews, episode names, and parsed_release/probe JSON.
 func readSweepData(ctx context.Context, q *db.Queries, only []int64) (d sweepData, err error) {
 	if only != nil {
 		if len(only) == 0 {
@@ -127,68 +150,103 @@ func readSweepData(ctx context.Context, q *db.Queries, only []int64) (d sweepDat
 		if d.states, err = q.ListSearchStatesOfTitles(ctx, only); err != nil || len(d.states) == 0 {
 			return d, err
 		}
-		if d.titles, err = q.ListTitlesByIDs(ctx, only); err != nil {
+		titleRows, err := q.ListTitlesByIDsForList(ctx, only)
+		if err != nil {
 			return d, err
+		}
+		d.titles = make([]db.Title, len(titleRows))
+		for i, t := range titleRows {
+			d.titles[i] = db.Title(t)
 		}
 		if d.versions, err = q.ListVersionsOfTitles(ctx, only); err != nil {
 			return d, err
 		}
-		fs, err := q.ListFilesOfTitles(ctx, only)
+		fs, err := q.ListFileSizesOfTitles(ctx, only)
 		if err != nil {
 			return d, err
 		}
-		for _, f := range fs {
-			d.files = append(d.files, db.File(f))
+		d.files = make([]fileRef, len(fs))
+		for i, f := range fs {
+			d.files[i] = fileRef{id: f.ID, versionID: f.VersionID}
 		}
 		if d.dates, err = q.ListReleaseDatesOfTitles(ctx, only); err != nil {
 			return d, err
 		}
-		if d.eps, err = q.ListEpisodesOfTitles(ctx, only); err != nil {
-			return d, err
-		}
-		fe, err := q.ListFileEpisodesOfTitles(ctx, only)
+		epRows, err := q.ListEpisodesOfTitlesForList(ctx, only)
 		if err != nil {
 			return d, err
 		}
-		for _, r := range fe {
-			d.fileEps = append(d.fileEps, fileEp{r.VersionID, r.EpisodeID, r.Score})
+		d.eps = make([]db.Episode, len(epRows))
+		for i, e := range epRows {
+			d.eps[i] = db.Episode(e)
 		}
-		ff, err := q.ListFirstFiledOfTitles(ctx, only)
-		if err != nil {
-			return d, err
-		}
-		for _, r := range ff {
-			d.firstFiled = append(d.firstFiled, db.ListFirstFiledRow(r))
+		if len(d.files) > 0 && len(d.eps) > 0 {
+			fe, err := q.ListFileEpisodesOfTitles(ctx, only)
+			if err != nil {
+				return d, err
+			}
+			d.fileEps = make([]fileEp, len(fe))
+			for i, r := range fe {
+				d.fileEps[i] = fileEp{r.VersionID, r.EpisodeID, r.Score}
+			}
+			ff, err := q.ListFirstFiledOfTitles(ctx, only)
+			if err != nil {
+				return d, err
+			}
+			d.firstFiled = make([]db.ListFirstFiledRow, len(ff))
+			for i, r := range ff {
+				d.firstFiled[i] = db.ListFirstFiledRow(r)
+			}
 		}
 		return d, nil
 	}
 	if d.states, err = q.ListSearchStates(ctx); err != nil || len(d.states) == 0 {
 		return d, err
 	}
-	if d.titles, err = q.ListTitles(ctx); err != nil {
+	titleRows, err := q.ListTitlesForList(ctx)
+	if err != nil {
 		return d, err
+	}
+	d.titles = make([]db.Title, len(titleRows))
+	for i, t := range titleRows {
+		d.titles[i] = db.Title(t)
 	}
 	if d.versions, err = q.ListVersions(ctx); err != nil {
 		return d, err
 	}
-	if d.files, err = q.ListFiles(ctx); err != nil {
+	fs, err := q.ListFileSizes(ctx)
+	if err != nil {
 		return d, err
+	}
+	d.files = make([]fileRef, len(fs))
+	for i, f := range fs {
+		d.files[i] = fileRef{id: f.ID, versionID: f.VersionID}
 	}
 	if d.dates, err = q.ListAllReleaseDates(ctx); err != nil {
 		return d, err
 	}
-	if d.eps, err = q.ListEpisodes(ctx); err != nil {
-		return d, err
-	}
-	fe, err := q.ListFileEpisodes(ctx)
+	epRows, err := q.ListEpisodesForList(ctx)
 	if err != nil {
 		return d, err
 	}
-	for _, r := range fe {
-		d.fileEps = append(d.fileEps, fileEp{r.VersionID, r.EpisodeID, r.Score})
+	d.eps = make([]db.Episode, len(epRows))
+	for i, e := range epRows {
+		d.eps[i] = db.Episode(e)
 	}
-	d.firstFiled, err = q.ListFirstFiled(ctx)
-	return d, err
+	if len(d.files) > 0 && len(d.eps) > 0 {
+		fe, err := q.ListFileEpisodes(ctx)
+		if err != nil {
+			return d, err
+		}
+		d.fileEps = make([]fileEp, len(fe))
+		for i, r := range fe {
+			d.fileEps[i] = fileEp{r.VersionID, r.EpisodeID, r.Score}
+		}
+		if d.firstFiled, err = q.ListFirstFiled(ctx); err != nil {
+			return d, err
+		}
+	}
+	return d, nil
 }
 
 // sweepRowsOf is sweepRows for the monitored Titles among `only`, or for every Title when `only` is nil.
@@ -202,40 +260,52 @@ func (s *Service) sweepRowsOf(ctx context.Context, now time.Time, only []int64) 
 		return nil, nil
 	}
 	states, titles, versions, files, dates, allEps := d.states, d.titles, d.versions, d.files, d.dates, d.eps
-	misfits, err := misfitSet(ctx, q)
-	if err != nil {
-		return nil, err
+	var misfits map[int64]bool
+	if len(files) > 0 {
+		if misfits, err = misfitSet(ctx, q); err != nil {
+			return nil, err
+		}
 	}
 	country := ""
 	if s.country != nil {
 		country = s.country(ctx)
 	}
 
-	titleOf := map[int64]db.Title{}
+	titleOf := make(map[int64]db.Title, len(titles))
 	for _, t := range titles {
 		titleOf[t.ID] = t
 	}
-	versionOf := map[int64]db.Version{}
+	versionOf := make(map[int64]db.Version, len(versions))
 	for _, v := range versions {
 		versionOf[v.ID] = v
 	}
-	hasFile := map[int64]bool{}
+	hasFile := make(map[int64]bool, len(files))
 	for _, f := range files {
-		hasFile[f.VersionID] = hasFile[f.VersionID] || !misfits[f.ID]
+		if !misfits[f.id] {
+			hasFile[f.versionID] = true
+		}
 	}
-	datesOf := map[int64][]db.TitleReleaseDate{}
-	for _, d := range dates {
-		datesOf[d.TitleID] = append(datesOf[d.TitleID], d)
+	datesOf := make(map[int64][]db.TitleReleaseDate, len(titles))
+	for _, rd := range dates {
+		datesOf[rd.TitleID] = append(datesOf[rd.TitleID], rd)
 	}
-	epsOf := map[int64][]db.Episode{}
+	type titleSeason struct {
+		titleID, season int64
+	}
+	epsOf := make(map[int64][]db.Episode, len(titles)/4+1)
+	epsBySeason := make(map[titleSeason][]db.Episode, len(states))
 	for _, e := range allEps {
 		epsOf[e.TitleID] = append(epsOf[e.TitleID], e)
+		tsKey := titleSeason{e.TitleID, e.Season}
+		epsBySeason[tsKey] = append(epsBySeason[tsKey], e)
 	}
 	heldBy := heldOf(d.fileEps)
 	filed := filedOf(d.firstFiled)
-	releasedBy := map[int64]map[int64]*time.Time{} // per Title: releasedOf over all its episodes
+	releasedBy := make(map[int64]map[int64]*time.Time, len(epsOf))
+	versionFilled := make(map[int64]bool, len(versions))
+	versionFilledSet := make(map[int64]bool, len(versions))
 
-	var out []sweepRow
+	out := make([]sweepRow, 0, len(states))
 	for _, st := range states {
 		v, ok := versionOf[st.VersionID]
 		if !ok {
@@ -271,12 +341,7 @@ func (s *Service) sweepRowsOf(ctx context.Context, now time.Time, only []int64) 
 				released = releasedOf(epsOf[t.ID], filed, airClockOf(t))
 				releasedBy[t.ID] = released
 			}
-			var season []db.Episode
-			for _, e := range epsOf[t.ID] {
-				if e.Season == st.Season.Int64 {
-					season = append(season, e)
-				}
-			}
+			season := epsBySeason[titleSeason{t.ID, st.Season.Int64}]
 			for _, u := range unitsOf(season, released, heldBy[v.ID], added) {
 				if u.Released != nil && !u.Released.After(now) && u.Released.After(r.aired) {
 					r.aired = *u.Released
@@ -289,8 +354,12 @@ func (s *Service) sweepRowsOf(ctx context.Context, now time.Time, only []int64) 
 					r.wantedEps++
 				}
 			}
-			state, _ := SeriesState(unitsOf(epsOf[t.ID], released, heldBy[v.ID], added), now)
-			r.versionFilled = state == Filled
+			if !versionFilledSet[v.ID] {
+				state, _ := SeriesState(unitsOf(epsOf[t.ID], released, heldBy[v.ID], added), now)
+				versionFilled[v.ID] = state == Filled
+				versionFilledSet[v.ID] = true
+			}
+			r.versionFilled = versionFilled[v.ID]
 		}
 		out = append(out, r)
 	}
@@ -332,6 +401,23 @@ func (r sweepRow) dueAt() (time.Time, bool) {
 // A Series Version has a search_state row per season and is listed once,
 // however many seasons are due.
 func (s *Service) DueMissing(ctx context.Context, now time.Time) ([]Due, error) {
+	gen, err := s.st.Generation(ctx, dueMissingTables...)
+	if err != nil {
+		return nil, err
+	}
+	country := ""
+	if s.country != nil {
+		country = s.country(ctx)
+	}
+	c := &s.sweep
+	c.mu.Lock()
+	if c.dueValid && c.dueGen == gen && c.dueCountry == country && c.dueNow.Equal(now) {
+		hit := slices.Clone(c.due)
+		c.mu.Unlock()
+		return hit, nil
+	}
+	c.mu.Unlock()
+
 	rows, err := s.sweepRows(ctx, now)
 	if err != nil {
 		return nil, err
@@ -348,12 +434,12 @@ func (s *Service) DueMissing(ctx context.Context, now time.Time) ([]Due, error) 
 		by        string
 	}
 	// A Series Version's search covers every Wanted episode it has, due season or not.
-	episodes := map[int64]int{}
+	episodes := make(map[int64]int, len(rows))
 	for _, r := range rows {
 		episodes[r.versionID] += r.wantedEps
 	}
-	var found []entry
-	index := map[int64]int{}
+	found := make([]entry, 0, len(rows))
+	index := make(map[int64]int, len(rows))
 	for _, r := range rows {
 		at, ok := r.dueAt()
 		if !ok || at.After(now) {
@@ -387,6 +473,9 @@ func (s *Service) DueMissing(ctx context.Context, now time.Time) ([]Due, error) 
 		out[i].Fresh = f.fresh
 		out[i].RequestedBy = f.by
 	}
+	c.mu.Lock()
+	c.dueGen, c.dueCountry, c.dueNow, c.dueValid, c.due = gen, country, now, true, slices.Clone(out)
+	c.mu.Unlock()
 	return out, nil
 }
 

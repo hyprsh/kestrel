@@ -16,7 +16,6 @@ import { MediaServers } from '../plugins/MediaServers'
 import { ProviderKeysForm } from '../metadata/ProviderKeys'
 import { TrashForm } from '../trash/Trash'
 import { RootFoldersForm } from '../rootfolders/RootFolders'
-import { PlexSignInForm } from './PlexSignIn'
 import { SiloSettingsForm } from './SiloSettings'
 import { ProfilesSection } from '../profiles/ProfilesSection'
 import { SlotsSection } from '../slots/SlotsSection'
@@ -101,10 +100,7 @@ const pages: Page[] = [
     title: 'Security & Access',
     group: 'System',
     icon: <Shield />,
-    parts: [
-      { id: 'plex', title: 'Plex sign-in', rows: ['Let people sign in', 'Plex sign-in'] },
-      { id: 'reverse-proxy', title: 'Reverse proxy', rows: ['Header login', 'Trusted proxies', 'Header', 'Reverse proxy'] },
-    ],
+    parts: [{ id: 'reverse-proxy', title: 'Reverse proxy', rows: ['Header login', 'Trusted proxies', 'Header', 'Reverse proxy'] }],
   },
   {
     id: 'about',
@@ -256,11 +252,6 @@ export function Settings({
       </SettingsCard>
     ),
     security: <ApiKeyRow />,
-    plex: (
-      <SettingsCard>
-        <PlexSignInRow />
-      </SettingsCard>
-    ),
     'reverse-proxy': <ReverseProxyRow />,
     about: <About />,
   }
@@ -614,17 +605,6 @@ function ApiKeyRow() {
 function ReverseProxyRow() {
   const { data } = useReverseProxy()
   return data ? <ReverseProxyForm saved={data} /> : <SkeletonForm rows={2} />
-}
-
-function PlexSignInRow() {
-  return (
-    <StackedSetting
-      label="Let people sign in"
-      help="Let the people you share your Plex server with sign in with their Plex account to search for Titles, make Requests and follow their own. They can reach nothing else."
-    >
-      <PlexSignInForm />
-    </StackedSetting>
-  )
 }
 
 /** Reverse proxy: three settings kept as a draft and saved with the page's one Save bar. */

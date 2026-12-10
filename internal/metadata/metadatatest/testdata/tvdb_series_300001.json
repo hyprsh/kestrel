@@ -1,4 +1,1 @@
-{
-  "data": {"id": 300001, "name": "Bridge Show", "slug": "bridge-show", "firstAired": "2015-05-05", "year": "2015", "originalLanguage": "eng", "aliases": []},
-  "status": "success"
-}
+{"data":{"id":300001,"name":"Bridge Show","slug":"bridge-show","firstAired":"2015-05-05","year":"2015","originalLanguage":"eng","aliases":[]},"status":"success"}

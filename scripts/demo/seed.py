@@ -110,7 +110,6 @@ call("POST", "/plugin-instances", {"plugin_id": "sabnzbd", "name": "SABnzbd",
                                    "config": {"url": FAKE + "/sab", "api_key": "demo-key", "movie_category": "movies", "tv_category": "tv"}})
 call("POST", "/plugin-instances", {"plugin_id": "plex", "name": "Plex",
                                    "config": {"url": FAKE + "/plex", "token": "demo-owner-token"}})
-call("PUT", "/settings/plex-sign-in", {"enabled": True, "instance": "Plex", "users": [], "user_root_folders": []})
 call("POST", "/setup/complete")
 
 profiles = call("GET", "/profiles")

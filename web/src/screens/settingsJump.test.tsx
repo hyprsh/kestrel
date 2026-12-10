@@ -55,7 +55,6 @@ describe('Settings jump list', () => {
     await userEvent.click(within(jump).getByRole('link', { name: 'Security & Access' }))
     expect(location.hash).toBe('#settings-access')
     expect(screen.getByRole('heading', { name: 'Security & Access', level: 2 })).toHaveFocus()
-    expect(screen.getByRole('heading', { name: 'Plex sign-in' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Reverse proxy' })).toBeInTheDocument()
 
     await userEvent.click(within(jump).getByRole('link', { name: 'Media servers' }))

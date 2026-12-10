@@ -80,7 +80,7 @@ func (s *server) CreateRequest(ctx context.Context, r oapi.CreateRequestRequestO
 	case b.WatchAhead != nil:
 		in.WatchAhead = *b.WatchAhead
 	case b.Source == siloSource:
-		on, err := siloWatchAhead(ctx, s.plex.settings)
+		on, err := siloWatchAhead(ctx, s.auth.settings)
 		if err != nil {
 			return nil, err
 		}

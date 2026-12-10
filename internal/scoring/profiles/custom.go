@@ -157,11 +157,13 @@ type cutoffCache struct {
 	val   Cutoffs
 	valid bool
 	scans atomic.Int64
-	// version and snap are the database's data version and the scoring snapshot of the last fingerprint: while both stand
+	// version and snap are the generation of cutoffTables and the scoring snapshot of the last fingerprint: while both stand
 	// nothing it reads has changed, and the key is not computed again.
-	version int64
+	version uint64
 	snap    any
 }
+
+var cutoffTables = []string{"files", "file_misfits", "file_episodes", "versions", "titles", "profiles", "settings"}
 
 // CutoffScans is how many times BelowCutoff has scanned the library's files rather than answered from its cache.
 func (s *Service) CutoffScans() int64 { return s.cutoffs.scans.Load() }
@@ -200,7 +202,7 @@ func (s *Service) cutoffKey(ctx context.Context) (string, error) {
 // recomputed on the next call after a file is imported, replaced or deleted, a Version changes Profile, or a Profile, its
 // cutoff or Upgrade-until Score, the Primary Language or the scoring snapshot changes (see cutoffKey). It must be read, not changed.
 func (s *Service) BelowCutoff(ctx context.Context) (Cutoffs, error) {
-	version, err := s.st.DataVersion(ctx)
+	version, err := s.st.Generation(ctx, cutoffTables...)
 	if err != nil {
 		return Cutoffs{}, err
 	}
@@ -260,17 +262,23 @@ func (s *Service) scanCutoffs(ctx context.Context) (Cutoffs, error) {
 		if !p.UpgradesLimited(kind) {
 			continue
 		}
-		var parsed struct {
-			Quality struct {
-				Quality struct {
-					Name string `json:"name"`
-				} `json:"quality"`
-			} `json:"quality"`
-		}
+		var qname string
 		if r.ParsedRelease.Valid {
-			_ = json.Unmarshal([]byte(r.ParsedRelease.String), &parsed)
+			if q, ok := fastParsedQualityName(r.ParsedRelease.String); ok {
+				qname = q
+			} else {
+				var parsed struct {
+					Quality struct {
+						Quality struct {
+							Name string `json:"name"`
+						} `json:"quality"`
+					} `json:"quality"`
+				}
+				_ = json.Unmarshal([]byte(r.ParsedRelease.String), &parsed)
+				qname = parsed.Quality.Quality.Name
+			}
 		}
-		if !p.AtCutoff(kind, parsed.Quality.Quality.Name, int(r.Score.Int64)) {
+		if !p.AtCutoff(kind, qname, int(r.Score.Int64)) {
 			out.ByProfile[r.ProfileKey]++
 			out.Total++
 			n := int(r.Episodes)
@@ -281,4 +289,33 @@ func (s *Service) scanCutoffs(ctx context.Context) (Cutoffs, error) {
 		}
 	}
 	return out, nil
+}
+
+func fastParsedQualityName(s string) (string, bool) {
+	const prefix = `"quality":{"quality":{`
+	i := strings.Index(s, prefix)
+	if i < 0 {
+		return "", false
+	}
+	sub := s[i+len(prefix):]
+	endObj := strings.IndexByte(sub, '}')
+	if endObj < 0 {
+		return "", false
+	}
+	sub = sub[:endObj]
+	const key = `"name":"`
+	k := strings.Index(sub, key)
+	if k < 0 {
+		return "", false
+	}
+	rest := sub[k+len(key):]
+	for j := 0; j < len(rest); j++ {
+		if rest[j] == '\\' {
+			return "", false
+		}
+		if rest[j] == '"' {
+			return rest[:j], true
+		}
+	}
+	return "", false
 }

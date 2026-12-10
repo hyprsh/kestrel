@@ -1,10 +1,11 @@
+import { Toast } from '@hyprsh/design'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { components } from '../api/schema.gen'
 import type { SiloSettings } from '../api/silo'
 import { http } from '../test/handlers'
-import { plexInstance, problem } from '../test/plex'
 import { server } from '../test/server'
 import { DraftProvider } from '../settings/draft'
 import { SiloSettingsForm } from './SiloSettings'
@@ -12,16 +13,34 @@ import { actionBar, queryActionBar } from '../test/actionBar'
 
 type Saved = SiloSettings & { from_config_file: boolean }
 
+const problem = (status: number, code: string) => ({ type: 'about:blank', title: code, status, code, detail: code })
+
+const mediaInstance = (plugin_id: string, name: string, id: number): components['schemas']['PluginInstance'] => ({
+  id,
+  contract: 'media_server.v1',
+  plugin_id,
+  name,
+  enabled: true,
+  priority: 0,
+  config: {},
+  secrets_set: ['token'],
+  from_config_file: false,
+  enabled_declared: false,
+  last_check: null,
+})
+
 const renderCard = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Toast />
       <DraftProvider>
         <SiloSettingsForm />
       </DraftProvider>
     </QueryClientProvider>,
   )
 
-const siloInstance = (name: string, id: number) => ({ ...plexInstance(name, id), plugin_id: 'silo' })
+const plexInstance = (name: string, id: number) => mediaInstance('plex', name, id)
+const siloInstance = (name: string, id: number) => mediaInstance('silo', name, id)
 
 /** Two Silo instances (and a Plex one that must not be offered) and the given Silo settings. */
 function fakeSiloSettings(

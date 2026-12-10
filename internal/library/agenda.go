@@ -3,7 +3,6 @@ package library
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"sort"
 	"time"
 
@@ -156,19 +155,22 @@ type UpcomingOptions struct {
 	Unmonitored bool
 }
 
-// AgendaData is everything Upcoming reads from the database, grouped for building agendas. It is read-only once loaded, so
-// one load serves any number of windows (the Upcoming screen asks for a month at a time, all at once) until the database changes.
+// AgendaData holds the title-level tables Upcoming builds from across windows.
+// Episodes, season bounds, and file links are queried per window so opening
+// Upcoming on a large library never scans tens of thousands of historical episodes.
 type AgendaData struct {
-	titles   []db.Title
-	versions map[int64][]db.Version
-	hasFile  map[int64]bool
-	dates    map[int64][]db.TitleReleaseDate
-	eps      map[int64][]db.Episode
-	held     heldMap
-	filed    map[int64]time.Time
+	titles      []db.Title
+	titleByID   map[int64]db.Title
+	versions    map[int64][]db.Version
+	hasFile     map[int64]bool
+	dates       map[int64][]db.TitleReleaseDate
+	noDateByID  map[int64][]db.Episode
+	noDateHeld  heldMap
+	noDateFiled map[int64]time.Time
+	noDateRel   map[int64]map[int64]*time.Time
 }
 
-// LoadAgenda reads the tables Upcoming builds from.
+// LoadAgenda reads the title-level tables Upcoming builds from.
 func (s *Service) LoadAgenda(ctx context.Context) (*AgendaData, error) {
 	q := db.New(s.st.Read())
 	titles, err := q.ListTitles(ctx)
@@ -179,11 +181,7 @@ func (s *Service) LoadAgenda(ctx context.Context) (*AgendaData, error) {
 	if err != nil {
 		return nil, err
 	}
-	files, err := q.ListFileSizes(ctx)
-	if err != nil {
-		return nil, err
-	}
-	misfits, err := misfitSet(ctx, q)
+	filledMovies, err := q.ListMovieFilledVersions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -191,26 +189,23 @@ func (s *Service) LoadAgenda(ctx context.Context) (*AgendaData, error) {
 	if err != nil {
 		return nil, err
 	}
-	allEps, err := q.ListEpisodes(ctx)
-	if err != nil {
-		return nil, err
-	}
-	fileEps, err := q.ListFileEpisodes(ctx)
-	if err != nil {
-		return nil, err
-	}
-	firstFiled, err := q.ListFirstFiled(ctx)
+	undatedEps, err := q.ListUndatedEpisodes(ctx)
 	if err != nil {
 		return nil, err
 	}
 	d := &AgendaData{
-		titles: titles, versions: map[int64][]db.Version{}, hasFile: map[int64]bool{},
-		dates: map[int64][]db.TitleReleaseDate{}, eps: map[int64][]db.Episode{},
+		titles:     titles,
+		titleByID:  make(map[int64]db.Title, len(titles)),
+		versions:   make(map[int64][]db.Version, len(titles)),
+		hasFile:    make(map[int64]bool, len(filledMovies)),
+		dates:      make(map[int64][]db.TitleReleaseDate, len(titles)),
+		noDateByID: map[int64][]db.Episode{},
 	}
-	for _, f := range files {
-		if !misfits[f.ID] {
-			d.hasFile[f.VersionID] = true
-		}
+	for _, t := range titles {
+		d.titleByID[t.ID] = t
+	}
+	for _, vid := range filledMovies {
+		d.hasFile[vid] = true
 	}
 	for _, v := range versions {
 		d.versions[v.TitleID] = append(d.versions[v.TitleID], v)
@@ -218,15 +213,52 @@ func (s *Service) LoadAgenda(ctx context.Context) (*AgendaData, error) {
 	for _, r := range dates {
 		d.dates[r.TitleID] = append(d.dates[r.TitleID], r)
 	}
-	for _, e := range allEps {
-		d.eps[e.TitleID] = append(d.eps[e.TitleID], e)
+	if len(undatedEps) > 0 {
+		var noDateTitles []int64
+		seen := map[int64]bool{}
+		for _, e := range undatedEps {
+			if parseDate(e.AirDate) != nil {
+				continue
+			}
+			d.noDateByID[e.TitleID] = append(d.noDateByID[e.TitleID], e)
+			if !seen[e.TitleID] {
+				seen[e.TitleID] = true
+				noDateTitles = append(noDateTitles, e.TitleID)
+			}
+		}
+		if len(noDateTitles) > 0 {
+			allEps, err := q.ListEpisodesOfTitlesForList(ctx, noDateTitles)
+			if err != nil {
+				return nil, err
+			}
+			fes, err := q.ListFileEpisodesOfTitles(ctx, noDateTitles)
+			if err != nil {
+				return nil, err
+			}
+			ffs, err := q.ListFirstFiledOfTitles(ctx, noDateTitles)
+			if err != nil {
+				return nil, err
+			}
+			fe := make([]fileEp, len(fes))
+			for i, r := range fes {
+				fe[i] = fileEp{r.VersionID, r.EpisodeID, r.Score}
+			}
+			d.noDateHeld = heldOf(fe)
+			ffRows := make([]db.ListFirstFiledRow, len(ffs))
+			for i, r := range ffs {
+				ffRows[i] = db.ListFirstFiledRow(r)
+			}
+			d.noDateFiled = filedOf(ffRows)
+			epsByTitle := make(map[int64][]db.Episode, len(noDateTitles))
+			for _, e := range allEps {
+				epsByTitle[e.TitleID] = append(epsByTitle[e.TitleID], db.Episode(e))
+			}
+			d.noDateRel = make(map[int64]map[int64]*time.Time, len(noDateTitles))
+			for _, tid := range noDateTitles {
+				d.noDateRel[tid] = releasedOf(epsByTitle[tid], d.noDateFiled, airClockOf(d.titleByID[tid]))
+			}
+		}
 	}
-	var fe []fileEp
-	for _, r := range fileEps {
-		fe = append(fe, fileEp{r.VersionID, r.EpisodeID, r.Score})
-	}
-	d.held = heldOf(fe)
-	d.filed = filedOf(firstFiled)
 	return d, nil
 }
 
@@ -239,41 +271,124 @@ func (s *Service) UpcomingWith(ctx context.Context, view View, from, to time.Tim
 	return s.UpcomingFrom(ctx, data, view, from, to, opts)
 }
 
+func episodeMarkers(e db.Episode, first, last map[int64]int64) []Marker {
+	if e.PlaceholderAt.Valid {
+		return nil
+	}
+	var ms []Marker
+	switch {
+	case e.Season == 0:
+		ms = append(ms, Special)
+	case e.Season == 1 && e.Number == first[1]:
+		ms = append(ms, SeriesPremiere)
+	case e.Number == first[e.Season]:
+		ms = append(ms, SeasonPremiere)
+	}
+	if e.Season > 0 && e.Number == last[e.Season] && last[e.Season] != first[e.Season] {
+		ms = append(ms, SeasonFinale)
+	}
+	return ms
+}
+
 // UpcomingFrom is UpcomingWith over tables already loaded.
 func (s *Service) UpcomingFrom(ctx context.Context, data *AgendaData, view View, from, to time.Time, opts UpcomingOptions) (Agenda, error) {
 	from, to = dayOf(from), dayOf(to)
 	today := dayOf(view.Now)
 	q := db.New(s.st.Read())
-	titles, hasFile, versionsOf, datesOf, epsOf, heldBy, filed := data.titles, data.hasFile, data.versions, data.dates, data.eps, data.held, data.filed
+	titles, hasFile, versionsOf, datesOf := data.titles, data.hasFile, data.versions, data.dates
 
-	// What each Filled entry carries is a parse of up to a kilobyte of JSON: asked for when the entry is made, since a
-	// Library of thousands holds far more files than the agenda shows.
-	var parseErr error
-	asked := func(r sql.NullString, err error) string {
-		if err != nil && !errors.Is(err, sql.ErrNoRows) && parseErr == nil {
-			parseErr = err
+	// Query only the episodes airing in [from, to], plus season bounds and file links for just those episodes.
+	windowEps, err := q.ListEpisodesInWindow(ctx, db.ListEpisodesInWindowParams{
+		FromDate: sql.NullString{String: from.Format("2006-01-02"), Valid: true},
+		ToDate:   sql.NullString{String: to.Format("2006-01-02"), Valid: true},
+	})
+	if err != nil {
+		return Agenda{}, err
+	}
+	type veKey struct{ versionID, episodeID int64 }
+	epRel := map[veKey]string{}
+	epHeld := map[veKey]bool{}
+	epFiled := map[int64]time.Time{}
+	seasonFirst := map[int64]map[int64]int64{}
+	seasonLast := map[int64]map[int64]int64{}
+
+	var filteredEps []db.Episode
+	if len(windowEps) > 0 {
+		var winTitles []int64
+		seenTitle := map[int64]bool{}
+		var winEpIDs []int64
+		for _, e := range windowEps {
+			t, ok := data.titleByID[e.TitleID]
+			if !ok {
+				continue
+			}
+			titleMonitored := t.Monitored == 1
+			if !titleMonitored && !opts.Unmonitored {
+				continue
+			}
+			monitored := titleMonitored && e.Monitored == 1
+			if !monitored && !opts.Unmonitored {
+				continue
+			}
+			if parseDate(e.AirDate) == nil {
+				continue
+			}
+			filteredEps = append(filteredEps, e)
+			winEpIDs = append(winEpIDs, e.ID)
+			if !seenTitle[e.TitleID] {
+				seenTitle[e.TitleID] = true
+				winTitles = append(winTitles, e.TitleID)
+			}
 		}
-		return r.String
-	}
-	movieFile := func(versionID int64) string { return asked(q.GetVersionFileRelease(ctx, versionID)) }
-	parsedOf := func(versionID, episodeID int64) string {
-		return asked(q.GetFileEpisodeRelease(ctx, db.GetFileEpisodeReleaseParams{VersionID: versionID, EpisodeID: episodeID}))
+		const chunk = 500
+		for start := 0; start < len(winTitles); start += chunk {
+			bounds, err := q.ListSeasonBoundsOfTitles(ctx, winTitles[start:min(start+chunk, len(winTitles))])
+			if err != nil {
+				return Agenda{}, err
+			}
+			for _, b := range bounds {
+				if seasonFirst[b.TitleID] == nil {
+					seasonFirst[b.TitleID] = map[int64]int64{}
+					seasonLast[b.TitleID] = map[int64]int64{}
+				}
+				seasonFirst[b.TitleID][b.Season] = b.FirstNum
+				seasonLast[b.TitleID][b.Season] = b.LastNum
+			}
+		}
+		for start := 0; start < len(winEpIDs); start += chunk {
+			sl := winEpIDs[start:min(start+chunk, len(winEpIDs))]
+			rels, err := q.ListFileEpisodeReleasesOfEpisodes(ctx, sl)
+			if err != nil {
+				return Agenda{}, err
+			}
+			for _, r := range rels {
+				k := veKey{r.VersionID, r.EpisodeID}
+				epHeld[k] = true
+				epRel[k] = r.ParsedRelease.String
+			}
+			ffs, err := q.ListFirstFiledOfEpisodes(ctx, sl)
+			if err != nil {
+				return Agenda{}, err
+			}
+			for _, f := range ffs {
+				epFiled[f.EpisodeID] = parseTime(f.ImportedAt)
+			}
+		}
 	}
 
-	// slotOfState turns a Unit's state at now into an entry's.
-	slotOfState := func(v db.Version, st State, since *time.Time, long bool, parsed func() string) EntrySlot {
+	slotOfState := func(v db.Version, st State, since *time.Time, long bool) EntrySlot {
 		es := EntrySlot{Slot: slotOf(v.Slot), VersionID: v.ID, State: EntryNotOut}
 		switch st {
 		case Filled:
 			es.State = EntryImported
-			if parsed != nil {
-				es.ParsedRelease = parsed()
-			}
 		case Wanted:
 			es.State, es.WantedSince, es.LongMissing = EntryWanted, since, long
 		}
 		return es
 	}
+
+	var movieNeedVersions []int64
+	movieNeedSeen := map[int64]bool{}
 
 	var out Agenda
 	for _, t := range titles {
@@ -292,12 +407,17 @@ func (s *Service) UpcomingFrom(ctx context.Context, data *AgendaData, view View,
 		vs := versionsOf[t.ID]
 		if base.Kind == Movie {
 			rel := releaseDatesOf(datesOf[t.ID])
-			movieSlots := func() []EntrySlot {
-				var slots []EntrySlot
+			movieSlots := func(trackImported bool) []EntrySlot {
+				slots := make([]EntrySlot, 0, len(vs))
 				for _, v := range vs {
 					u := Unit{Monitored: titleMonitored, HasFile: hasFile[v.ID], AddedAt: parseTime(v.AddedAt), Released: movieReleased(rel, view.Country, t.ReleaseSeenAt)}
 					st, since := StateAt(u, view.Now)
-					slots = append(slots, slotOfState(v, st, since, IsLongMissing(u, view.Now), func() string { return movieFile(v.ID) }))
+					es := slotOfState(v, st, since, IsLongMissing(u, view.Now))
+					if trackImported && es.State == EntryImported && !movieNeedSeen[v.ID] {
+						movieNeedSeen[v.ID] = true
+						movieNeedVersions = append(movieNeedVersions, v.ID)
+					}
+					slots = append(slots, es)
 				}
 				return slots
 			}
@@ -309,7 +429,7 @@ func (s *Service) UpcomingFrom(ctx context.Context, data *AgendaData, view View,
 				if !titleMonitored {
 					continue
 				}
-				undated.Reason, undated.Slots = NoReleaseDate, movieSlots()
+				undated.Reason, undated.Slots = NoReleaseDate, movieSlots(true)
 				out.Undated = append(out.Undated, undated)
 				continue
 			}
@@ -343,77 +463,127 @@ func (s *Service) UpcomingFrom(ctx context.Context, data *AgendaData, view View,
 				e := base
 				e.Date, e.ReleaseType, e.SearchableFrom, e.Released, e.Dates = day, r.typ, searchable, released, all
 				e.Searchable = r.typ != TheatricalRelease && !searchable.IsZero() && day.Equal(searchable)
-				e.Slots = movieSlots()
+				e.Slots = movieSlots(true)
 				out.Entries = append(out.Entries, e)
 			}
 			continue
 		}
 
-		// A Series.
-		clock := airClockOf(t)
-		eps := epsOf[t.ID]
-		released := releasedOf(eps, filed, clock)
-		markers := markersOf(eps)
-		var noDate []db.Episode
-		for _, e := range eps {
-			monitored := titleMonitored && e.Monitored == 1
-			if !monitored && !opts.Unmonitored {
-				continue
-			}
-			day := parseDate(e.AirDate)
-			if day == nil {
-				if monitored && e.Season > 0 && !e.PlaceholderAt.Valid {
-					noDate = append(noDate, e)
-				}
-				continue
-			}
-			if day.Before(from) || day.After(to) {
-				continue
-			}
-			ent := base
-			ent.Monitored = monitored
-			ent.Date, ent.Released = *day, true
-			ent.EpisodeID, ent.Season, ent.Episode, ent.EpisodeName = e.ID, int(e.Season), int(e.Number), e.Name
-			if e.Overview != "" {
-				ent.Overview = e.Overview
-			}
-			if clock.known() {
-				at := clock.moment(*day)
-				ent.AirAt = &at
-			}
-			ent.Markers = markers[e.ID]
-			for _, v := range vs {
-				_, held := heldBy[v.ID][e.ID]
-				u := Unit{Monitored: monitored, HasFile: held, AddedAt: parseTime(v.AddedAt), Released: released[e.ID]}
-				st, since := StateAt(u, view.Now)
-				ent.Slots = append(ent.Slots, slotOfState(v, st, since, IsLongMissing(u, view.Now), func() string { return parsedOf(v.ID, e.ID) }))
-			}
-			out.Entries = append(out.Entries, ent)
-		}
+		// A Series: emit Undated entry if it has monitored undated episodes or is announced.
 		if !titleMonitored {
 			continue
 		}
+		var noDate []db.Episode
+		for _, e := range data.noDateByID[t.ID] {
+			if e.Monitored == 1 {
+				noDate = append(noDate, e)
+			}
+		}
 		switch {
 		case len(noDate) > 0:
+			relMap := data.noDateRel[t.ID]
 			undated.Reason, undated.Episodes = NoAirDate, len(noDate)
 			for _, v := range vs {
 				units := make([]Unit, 0, len(noDate))
 				for _, e := range noDate {
-					_, held := heldBy[v.ID][e.ID]
-					units = append(units, Unit{Monitored: true, HasFile: held, AddedAt: parseTime(v.AddedAt), Released: released[e.ID]})
+					_, held := data.noDateHeld[v.ID][e.ID]
+					units = append(units, Unit{Monitored: true, HasFile: held, AddedAt: parseTime(v.AddedAt), Released: relMap[e.ID]})
 				}
 				st, since := SeriesState(units, view.Now)
-				undated.Slots = append(undated.Slots, slotOfState(v, st, since, anyLongMissing(units, view.Now), nil))
+				undated.Slots = append(undated.Slots, slotOfState(v, st, since, anyLongMissing(units, view.Now)))
 			}
 			out.Undated = append(out.Undated, undated)
 		case t.TvdbStatus == "upcoming":
 			undated.Reason = Announced
 			for _, v := range vs {
-				undated.Slots = append(undated.Slots, slotOfState(v, Unreleased, nil, false, nil))
+				undated.Slots = append(undated.Slots, slotOfState(v, Unreleased, nil, false))
 			}
 			out.Undated = append(out.Undated, undated)
 		}
 	}
+
+	// Build dated episode entries from the window-scoped episodes.
+	clockCache := make(map[int64]airClock, len(seasonFirst))
+	for _, e := range filteredEps {
+		t := data.titleByID[e.TitleID]
+		clock, ok := clockCache[t.ID]
+		if !ok {
+			clock = airClockOf(t)
+			clockCache[t.ID] = clock
+		}
+		day := parseDate(e.AirDate)
+		monitored := t.Monitored == 1 && e.Monitored == 1
+		ent := UpcomingEntry{
+			Monitored: monitored,
+			Kind:      Series, TitleID: t.ID, Title: t.Title, Year: int(t.Year.Int64),
+			HasPoster: t.PosterPath.String != "", Network: t.Network, Overview: t.Overview,
+			Date: *day, Released: true,
+			EpisodeID: e.ID, Season: int(e.Season), Episode: int(e.Number), EpisodeName: e.Name,
+		}
+		if e.Overview != "" {
+			ent.Overview = e.Overview
+		}
+		if clock.known() {
+			at := clock.moment(*day)
+			ent.AirAt = &at
+		}
+		ent.Markers = episodeMarkers(e, seasonFirst[t.ID], seasonLast[t.ID])
+		rel := ownRelease(e, clock)
+		if f, ok := epFiled[e.ID]; ok {
+			rel = earliest(rel, &f)
+		}
+		vs := versionsOf[t.ID]
+		ent.Slots = make([]EntrySlot, 0, len(vs))
+		for _, v := range vs {
+			k := veKey{v.ID, e.ID}
+			u := Unit{Monitored: monitored, HasFile: epHeld[k], AddedAt: parseTime(v.AddedAt), Released: rel}
+			st, since := StateAt(u, view.Now)
+			es := slotOfState(v, st, since, IsLongMissing(u, view.Now))
+			if es.State == EntryImported {
+				es.ParsedRelease = epRel[k]
+			}
+			ent.Slots = append(ent.Slots, es)
+		}
+		out.Entries = append(out.Entries, ent)
+	}
+
+	// Bulk-fetch parsed_release for only the Imported Movie entries that landed in this window.
+	if len(movieNeedVersions) > 0 {
+		movieRel := make(map[int64]string, len(movieNeedVersions))
+		const chunk = 500
+		for start := 0; start < len(movieNeedVersions); start += chunk {
+			rows, err := q.ListVersionFileReleasesOfVersions(ctx, movieNeedVersions[start:min(start+chunk, len(movieNeedVersions))])
+			if err != nil {
+				return Agenda{}, err
+			}
+			for _, r := range rows {
+				if _, exists := movieRel[r.VersionID]; !exists {
+					movieRel[r.VersionID] = r.ParsedRelease.String
+				}
+			}
+		}
+		for i := range out.Entries {
+			if out.Entries[i].Kind != Movie {
+				continue
+			}
+			for j := range out.Entries[i].Slots {
+				if out.Entries[i].Slots[j].State == EntryImported {
+					out.Entries[i].Slots[j].ParsedRelease = movieRel[out.Entries[i].Slots[j].VersionID]
+				}
+			}
+		}
+		for i := range out.Undated {
+			if out.Undated[i].Kind != Movie {
+				continue
+			}
+			for j := range out.Undated[i].Slots {
+				if out.Undated[i].Slots[j].State == EntryImported {
+					out.Undated[i].Slots[j].ParsedRelease = movieRel[out.Undated[i].Slots[j].VersionID]
+				}
+			}
+		}
+	}
+
 	sort.SliceStable(out.Entries, func(i, j int) bool {
 		a, b := out.Entries[i], out.Entries[j]
 		if !a.Date.Equal(b.Date) {
@@ -428,45 +598,5 @@ func (s *Service) UpcomingFrom(ctx context.Context, data *AgendaData, view View,
 		return a.Episode < b.Episode
 	})
 	sort.SliceStable(out.Undated, func(i, j int) bool { return out.Undated[i].Title < out.Undated[j].Title })
-	if parseErr != nil {
-		return Agenda{}, parseErr
-	}
 	return out, nil
-}
-
-// markersOf is the markers of each episode of one Series, by episode id.
-// Placeholder Episodes are not listed by TheTVDB and neither start nor end a season.
-func markersOf(eps []db.Episode) map[int64][]Marker {
-	first, last := map[int64]int64{}, map[int64]int64{}
-	for _, e := range eps {
-		if e.PlaceholderAt.Valid {
-			continue
-		}
-		if n, ok := first[e.Season]; !ok || e.Number < n {
-			first[e.Season] = e.Number
-		}
-		if n, ok := last[e.Season]; !ok || e.Number > n {
-			last[e.Season] = e.Number
-		}
-	}
-	out := map[int64][]Marker{}
-	for _, e := range eps {
-		if e.PlaceholderAt.Valid {
-			continue
-		}
-		var ms []Marker
-		switch {
-		case e.Season == 0:
-			ms = append(ms, Special)
-		case e.Season == 1 && e.Number == first[1]:
-			ms = append(ms, SeriesPremiere)
-		case e.Number == first[e.Season]:
-			ms = append(ms, SeasonPremiere)
-		}
-		if e.Season > 0 && e.Number == last[e.Season] && last[e.Season] != first[e.Season] {
-			ms = append(ms, SeasonFinale)
-		}
-		out[e.ID] = ms
-	}
-	return out
 }

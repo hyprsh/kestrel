@@ -168,89 +168,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/plex": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Whether the login card offers Plex sign-in
-         * @description Unauthenticated. `enabled` is `true` while Plex sign-in is switched on and names a Plex
-         *     instance, so a Requester can sign in with their Plex account.
-         */
-        get: operations["getPlexSignIn"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/plex/pin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a Requester's Plex sign-in
-         * @description Unauthenticated. Creates a Plex PIN and answers the plex.tv URL to send the browser to. Plex
-         *     sends the browser back to Kestrel's login page with `?plex=1` once the account has
-         *     authorised it, and the SPA then calls `POST /auth/plex/login`. The PIN is bound to this
-         *     browser by the `kestrel_plex_pin` cookie (HttpOnly, SameSite=Lax, 15 minutes), so only the
-         *     browser that started a sign-in can finish it. `403 plex_sign_in_off` while Plex sign-in is
-         *     off; `502 upstream_unavailable` when plex.tv can't be reached.
-         */
-        post: operations["startPlexSignIn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/plex/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finish a Requester's Plex sign-in
-         * @description Unauthenticated. Reads the PIN from the `kestrel_plex_pin` cookie, asks plex.tv whether it
-         *     was authorised, learns the account with the token it carries (which is never stored), and
-         *     checks with the Plex instance's owner token that the account has access to that server:
-         *     the owner, a Plex Home member, or a friend whose share includes the server. When
-         *     `users` is not empty the account must also be on it. Then sets a 30-day sliding Requester
-         *     session cookie and clears the PIN cookie.
-         *
-         *     A Requester's session may call only `GET /auth/me`, `POST /auth/logout`, `GET /system`,
-         *     `GET /lookup`, `GET /titles/{id}/poster` and `/my/requests`; every other route answers
-         *     `403 forbidden`. It is re-checked against the owner's list at most once an hour and ends
-         *     (`401 unauthenticated`) when the account lost access, left `users`, or Plex sign-in was
-         *     switched off.
-         *
-         *     `409 pending` while Plex has not been authorised yet (try again shortly). `401 unauthenticated`
-         *     without a PIN cookie or once the PIN expired: start again. `403 plex_no_access` when the
-         *     account may not request; it counts as a failed login for the throttle (`429 rate_limited`).
-         *     `403 plex_sign_in_off` while Plex sign-in is off. `502 upstream_unavailable` when plex.tv or the
-         *     Plex server can't be reached.
-         */
-        post: operations["finishPlexSignIn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/account/password": {
         parameters: {
             query?: never;
@@ -344,33 +261,6 @@ export interface paths {
          *     declares `silo`.
          */
         put: operations["putSiloSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/plex-sign-in": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Plex sign-in for Requesters */
-        get: operations["getPlexSignInSettings"];
-        /**
-         * Change Plex sign-in for Requesters
-         * @description `enabled` needs `instance`, the name of a `plex` plugin instance: its server and its owner's
-         *     token decide who may sign in. `users` narrows who may request to those Plex accounts, by
-         *     username or, for a Plex Home user without one, by name, ignoring case; empty lets everyone
-         *     with access request. `user_root_folders` sends a user's Requests for new Titles to one of the
-         *     kind's Root folders instead of the first; each folder must be one of that kind's Root folders.
-         *     Switching sign-in off, or taking a user off `users`, ends the affected Requester sessions on
-         *     their next call. `409 conflict` while the Config File declares `plex_sign_in`.
-         */
-        put: operations["putPlexSignInSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2384,35 +2274,6 @@ export interface paths {
         patch: operations["patchReport"];
         trace?: never;
     };
-    "/my/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The signed-in Requester's own Requests, newest first
-         * @description Only for a Requester's session; any other caller gets `403 forbidden`. The Requests whose
-         *     source is `plex` and whose requester is this Plex account.
-         */
-        get: operations["listMyRequests"];
-        put?: never;
-        /**
-         * Request a Title as the signed-in Requester
-         * @description Only for a Requester's session; any other caller gets `403 forbidden`. Makes a Request as
-         *     `POST /requests` does, with the source `plex`, this Plex account as the requester, the
-         *     Slots that are on for new Titles, each with its default Profile, the whole Series for a Series, and the Requester's
-         *     Root folder from `user_root_folders` (else the kind's first) for a Title the Request creates.
-         *     Asking for the same Title again returns the Requester's stored Request with `200`.
-         */
-        post: operations["createMyRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/plugins": {
         parameters: {
             query?: never;
@@ -2693,43 +2554,6 @@ export interface components {
             /** @description Addresses that sent the header without being trusted, newest first. */
             readonly untrusted: components["schemas"]["UntrustedProxyHeader"][];
         };
-        PlexSignInAvailability: {
-            enabled: boolean;
-        };
-        PlexPin: {
-            /** @description The plex.tv page to send the browser to; it sends the browser back to Kestrel's login page. */
-            auth_url: string;
-        };
-        PlexUserRootFolders: {
-            /** @description A Plex username, or a Plex Home user's name, ignoring case. */
-            user: string;
-            /** @description One of the Movie Root folders; `null` keeps the first. */
-            movies: string | null;
-            /** @description One of the Series Root folders; `null` keeps the first. */
-            series: string | null;
-        };
-        PlexSignInSettings: {
-            enabled: boolean;
-            /** @description Turns Watchlist sync on, which makes a Watchlist Request for each title newly added to a Watchlist (ADR 0019). */
-            watchlist: boolean;
-            /** @description Turns Watch-ahead on, so a Requester's Series Request starts with season 1 and adds the next season as people watch (ADR 0019). */
-            watch_ahead: boolean;
-            /** @description Turns the `Requested` labels and collection in Plex on (ADR 0019). */
-            labels: boolean;
-            /** @description Turns the "Requested" badge on posters in Plex on (ADR 0019). */
-            poster_badge: boolean;
-            /** @description How many days the poster badge stays; `null` keeps the default, 30. */
-            poster_badge_days: number | null;
-            /** @description The name of the `plex` plugin instance whose server and owner token decide who may sign in. */
-            instance: string | null;
-            /** @description Who may request, by Plex username or Plex Home user name; empty for everyone with access to the server. */
-            users: string[];
-            user_root_folders: components["schemas"]["PlexUserRootFolders"][];
-        };
-        PlexSignIn: components["schemas"]["PlexSignInSettings"] & {
-            /** @description `true` while the Config File declares `plex_sign_in`, which can't be changed here then. */
-            from_config_file: boolean;
-        };
         SiloSettings: {
             /** @description Makes a Silo Series Request that names no seasons start with season 1 and add the next as people watch, unless the Request says otherwise (ADR 0020). */
             watch_ahead: boolean;
@@ -2739,10 +2563,6 @@ export interface components {
         Silo: components["schemas"]["SiloSettings"] & {
             /** @description `true` while the Config File declares `silo`, which can't be changed here then. */
             from_config_file: boolean;
-        };
-        MyRequestCreate: {
-            kind: components["schemas"]["TitleKind"];
-            tmdb_id: number;
         };
         UntrustedProxyHeader: {
             ip: string;
@@ -2757,20 +2577,17 @@ export interface components {
             password: string;
         };
         Me: {
-            /** @description The admin's username, or a Requester's Plex username (a Plex Home user's name when it has none). */
+            /** @description The admin's username. */
             username: string;
-            /**
-             * @description `requester` for someone signed in with Plex, who may only search, request and see their own Requests.
-             * @enum {string}
-             */
-            role: "admin" | "requester";
-            /** @description `true` while the Config File declares the account, whose password can't be changed here then. Always `false` for a Requester. */
+            /** @enum {string} */
+            role: "admin";
+            /** @description `true` while the Config File declares the account, whose password can't be changed here then. */
             from_config_file: boolean;
             /**
-             * @description How this request was authenticated; `plex` for a Requester's session.
+             * @description How this request was authenticated.
              * @enum {string}
              */
-            method: "session" | "proxy" | "api_key" | "plex";
+            method: "session" | "proxy" | "api_key";
             /** @description The reverse-proxy header value, when `method` is `proxy`. */
             proxy_user: string | null;
         };
@@ -4700,8 +4517,7 @@ export interface components {
             name: string;
             /**
              * @description `running` while a pass is in flight; `disabled` when a setting turns its work off (`updates`
-             *     without "Check GitHub for updates", `trash` without TRaSH auto-update, `watchlist` without
-             *     Watchlist Requests), though it still checks
+             *     without "Check GitHub for updates", `trash` without TRaSH auto-update), though it still checks
              *     hourly; otherwise `idle`.
              * @enum {string}
              */
@@ -4709,11 +4525,10 @@ export interface components {
             /**
              * @description The setting that turns a `disabled` loop's work off: `github_check` ("Check GitHub for
              *     updates", which `updates` and `trash` both need) or `trash_auto_update` (TRaSH's own daily
-             *     update switch) or `plex_watchlist` (Plex sign-in's "Make Requests from Watchlists", which
-             *     `watchlist` needs). `null` unless `status` is `disabled`; later versions may add settings.
+             *     update switch). `null` unless `status` is `disabled`; later versions may add settings.
              * @enum {string|null}
              */
-            disabled_by: "github_check" | "trash_auto_update" | "plex_watchlist" | null;
+            disabled_by: "github_check" | "trash_auto_update" | null;
             /** @description Whether `POST /jobs/{name}/run` runs it. */
             runnable: boolean;
             /** @description The last pass that finished since start; `null` before the first. */
@@ -6399,87 +6214,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getPlexSignIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Whether Plex sign-in is offered. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlexSignInAvailability"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    startPlexSignIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Where to send the browser. */
-            200: {
-                headers: {
-                    /** @description The `kestrel_plex_pin` cookie. */
-                    "Set-Cookie"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlexPin"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    finishPlexSignIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Signed in as a Requester; the PIN cookie is cleared. */
-            204: {
-                headers: {
-                    "Set-Cookie": components["headers"]["SetCookie"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            /** @description Too many failed attempts. */
-            429: {
-                headers: {
-                    /** @description Seconds until the next attempt is accepted. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            502: components["responses"]["Problem"];
-            default: components["responses"]["Problem"];
-        };
-    };
     changePassword: {
         parameters: {
             query?: never;
@@ -6640,54 +6374,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Silo"];
-                };
-            };
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    getPlexSignInSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlexSignIn"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    putPlexSignInSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlexSignInSettings"];
-            };
-        };
-        responses: {
-            /** @description The settings as saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlexSignIn"];
                 };
             };
             409: components["responses"]["Problem"];
@@ -8945,69 +8631,6 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    listMyRequests: {
-        parameters: {
-            query?: {
-                limit?: number;
-                cursor?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of the Requester's Requests with their current status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RequestList"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    createMyRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MyRequestCreate"];
-            };
-        };
-        responses: {
-            /** @description The Requester's Request for this Title, made earlier. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Request"];
-                };
-            };
-            /** @description The new Request. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Request"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

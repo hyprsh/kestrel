@@ -168,6 +168,7 @@ type formatSet struct {
 	// trashMinScore is the backing TRaSH profile's, before the household's replaces minScore.
 	trashMinScore int
 	formats       []scoredFormat
+	index         *cfIndex
 	qualities     []string // the accepted quality names, as the Profile has them
 	trash         []string // the quality names TRaSH accepts
 	ladder        []QualityPref
@@ -267,6 +268,7 @@ func (s *Snapshot) Profile(spec ProfileSpec) (*Profile, error) {
 		}
 		set := &formatSet{backing: name, backingID: bp.id, minScore: bp.minScore, trashMinScore: bp.minScore}
 		set.formats = d.formatsFor(bp)
+		set.index = buildCFIndex(set.formats)
 		set.trash = derivedQualities(spec, a.kind, bp.qualities)
 		ko := spec.Overlay.kind(a.kind)
 		set.ladder = p.buildLadder(a.kind, set.trash, ko.Qualities)

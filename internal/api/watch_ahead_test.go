@@ -3,84 +3,82 @@ package api_test
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"net/http/httputil"
-	"net/url"
 	"reflect"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/hyprsh/kestrel/internal/app"
 	"github.com/hyprsh/kestrel/internal/jobs"
+	"github.com/hyprsh/kestrel/internal/metadata"
+	"github.com/hyprsh/kestrel/internal/metadata/metadatatest"
+	"github.com/hyprsh/kestrel/internal/plugin"
+	mediaserver "github.com/hyprsh/kestrel/internal/plugin/mediaserver/v1"
+	"github.com/hyprsh/kestrel/internal/plugin/mediaserver/v1/fake"
 )
 
-const breakingBad = `{"kind":"series","tmdb_id":1396}`
-
-const switchesWith = `{"enabled":true,"watchlist":false,"watch_ahead":%t,"labels":false,"poster_badge":false,"poster_badge_days":null,"instance":"Plex","users":[],"user_root_folders":[]}`
-
-// playedOn is a Plex server whose play history the test writes: it answers the
-// history and show calls itself and hands every other call to plex.tv's stand-in.
-type playedOn struct {
+// siloPlayed is a fake Silo media server with recorded episode plays for Watch-ahead tests.
+type siloPlayed struct {
+	*fake.Server
 	mu    sync.Mutex
-	plays []string // JSON history entries, oldest first
+	plays []mediaserver.Play
 }
 
-func (p *playedOn) play(at time.Time, season, episode int) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.plays = append(p.plays, fmt.Sprintf(`{"type":"episode","grandparentKey":"/library/metadata/456","parentIndex":%d,"index":%d,"viewedAt":%d}`, season, episode, at.Unix()))
+var _ mediaserver.PlayHistory = (*siloPlayed)(nil)
+
+func (s *siloPlayed) Describe() plugin.Manifest {
+	m := fake.New("").Describe()
+	m.ID = "silo"
+	return m
 }
 
-func (p *playedOn) handler(rest http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/status/sessions/history/all":
-			from, _ := strconv.ParseInt(r.URL.Query().Get("viewedAt>"), 10, 64)
-			var out []string
-			p.mu.Lock()
-			for _, e := range p.plays {
-				var at int64
-				_, _ = fmt.Sscanf(e[strings.Index(e, `"viewedAt":`):], `"viewedAt":%d`, &at)
-				if at >= from {
-					out = append(out, e)
-				}
-			}
-			p.mu.Unlock()
-			_, _ = w.Write([]byte(`{"MediaContainer":{"Metadata":[` + strings.Join(out, ",") + `]}}`))
-		case "/library/metadata/456":
-			_, _ = w.Write([]byte(`{"MediaContainer":{"Metadata":[{"guid":"plex://show/1","Guid":[{"id":"tvdb://81189"}]}]}}`))
-		default:
-			rest.ServeHTTP(w, r)
-		}
-	})
+func (s *siloPlayed) play(at time.Time, season, episode int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.plays = append(s.plays, mediaserver.Play{ViewedAt: at, ShowKey: "show-456", Season: season, Episode: episode})
 }
 
-// watchAheadHousehold is a household whose Plex has the play history, with Watch-ahead switched as asked.
-func watchAheadHousehold(t *testing.T, on bool) (*plexHousehold, library, *playedOn) {
-	t.Helper()
-	h, l := requesterLibrary(t)
-	plays := &playedOn{}
-	target, _ := url.Parse(h.tv.URL)
-	srv := httptest.NewServer(plays.handler(httputil.NewSingleHostReverseProxy(target)))
-	t.Cleanup(srv.Close)
-	list := decode[struct {
-		Items []struct {
-			ID   int64  `json:"id"`
-			Name string `json:"name"`
-		} `json:"items"`
-	}](t, h.admin.valid("GET", "/plugin-instances", ""))
-	for _, i := range list.Items {
-		if i.Name == "Plex" {
-			if r := h.admin.valid("PATCH", fmt.Sprintf("/plugin-instances/%d", i.ID), `{"config":{"url":"`+srv.URL+`"}}`); r.Status != 200 {
-				t.Fatalf("PATCH instance = %d %s", r.Status, r.Body)
+func (s *siloPlayed) Plays(_ context.Context, _ plugin.Connection, since time.Time) (mediaserver.Plays, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out mediaserver.Plays
+	for _, p := range s.plays {
+		if !p.ViewedAt.Before(since) {
+			out.Items = append(out.Items, p)
+			if p.ViewedAt.After(out.Through) {
+				out.Through = p.ViewedAt
 			}
 		}
 	}
-	h.putSignIn(fmt.Sprintf(switchesWith, on))
-	return h, l, plays
+	return out, nil
+}
+
+func (*siloPlayed) ShowGuids(_ context.Context, _ plugin.Connection, _ string) ([]string, error) {
+	return []string{"tvdb://81189"}, nil
+}
+
+func siloWatchAheadInstance(t *testing.T, on bool) (*instance, library, *siloPlayed) {
+	t.Helper()
+	tmdb, tvdb := metadatatest.New(t), metadatatest.NewTVDB(t)
+	data, config := t.TempDir(), t.TempDir()
+	plays := &siloPlayed{Server: fake.New(siloToken)}
+	in := newInstance(t, "", func(o *app.Options) {
+		o.DataDir, o.ConfigDir = data, config
+		o.Metadata = metadata.NewTMDB(metadata.TMDBOptions{BaseURL: tmdb.APIBase(), ImageBase: tmdb.ImageBase(), Keys: metadata.StaticKey(metadatatest.Key)})
+		o.TVDB = metadata.NewTVDB(metadata.TVDBOptions{BaseURL: tvdb.APIBase(), Keys: metadata.StaticTVDBKey(metadatatest.TVDBKey)})
+		o.Posters = metadata.NewPosters(metadata.PostersOptions{ConfigDir: config, ImageBase: tmdb.ImageBase()})
+		o.Plugins = plugin.NewRegistry()
+		if err := o.Plugins.Register(mediaserver.Contract, plays); err != nil {
+			t.Fatal(err)
+		}
+	})
+	b := in.setUp()
+	mkdirs(t, data+"/media/movies", data+"/media/tv")
+	b.valid("PATCH", "/settings", fmt.Sprintf(`{"root_folders":{"movies":[%q],"series":[%q]}}`, data+"/media/movies", data+"/media/tv"))
+	addMediaInstance(t, b, "silo", "Silo", siloToken)
+	putSilo(t, b, fmt.Sprintf(`{"watch_ahead":%t,"instance":"Silo"}`, on))
+	return in, library{browser: b, tmdb: tmdb, tvdb: tvdb, config: config, data: data}, plays
 }
 
 func seasonsOf(t *testing.T, l library, id int64) (monitored []int) {
@@ -96,10 +94,10 @@ func seasonsOf(t *testing.T, l library, id int64) (monitored []int) {
 
 func TestAWatchAheadRequestAsksForSeasonOneAndTheNextOnceTwoEpisodesWerePlayed(t *testing.T) {
 	t.Parallel()
-	h, l, plex := watchAheadHousehold(t, true)
-	b := h.requester("anna-token")
+	in, l, plays := siloWatchAheadInstance(t, true)
 
-	req := decode[requestJSON](t, b.valid("POST", "/my/requests", breakingBad))
+	body := `{"source":"silo","source_request_id":"s-1","requester":{"id":"1","name":"anna"},"title":{"kind":"series","tmdb_id":1396},"slots":[{"slot":"standard"}]}`
+	req := decode[requestJSON](t, l.valid("POST", "/requests", body))
 	if !reflect.DeepEqual(req.Seasons, []int{1}) || req.TitleID == nil {
 		t.Fatalf("request = %+v, want season 1 alone", req)
 	}
@@ -109,18 +107,17 @@ func TestAWatchAheadRequestAsksForSeasonOneAndTheNextOnceTwoEpisodesWerePlayed(t
 
 	pass := func() {
 		t.Helper()
-		if err := h.app.Jobs.Pass(context.Background(), jobs.WatchAhead); err != nil {
+		if err := in.app.Jobs.Pass(context.Background(), jobs.WatchAhead); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Ben, another account, plays an episode; so does the household's owner.
-	plex.play(h.clock.Now().Add(time.Minute), 1, 1)
+	plays.play(in.clock.Now().Add(time.Minute), 1, 1)
 	pass()
 	if got := decode[requestJSON](t, l.valid("GET", fmt.Sprintf("/requests/%d", req.ID), "")); !reflect.DeepEqual(got.Seasons, []int{1}) {
 		t.Fatalf("seasons after one episode = %v", got.Seasons)
 	}
-	h.clock.Advance(time.Hour)
-	plex.play(h.clock.Now(), 1, 2)
+	in.clock.Advance(time.Hour)
+	plays.play(in.clock.Now(), 1, 2)
 	pass()
 	pass() // a second pass changes nothing
 
@@ -139,17 +136,17 @@ func TestAWatchAheadRequestAsksForSeasonOneAndTheNextOnceTwoEpisodesWerePlayed(t
 
 func TestAWatchAheadRequestIsTheWholeSeriesWhileTheSwitchIsOff(t *testing.T) {
 	t.Parallel()
-	h, l, plex := watchAheadHousehold(t, false)
-	b := h.requester("anna-token")
+	in, l, plays := siloWatchAheadInstance(t, false)
 
-	req := decode[requestJSON](t, b.valid("POST", "/my/requests", breakingBad))
+	body := `{"source":"silo","source_request_id":"s-1","requester":{"id":"1","name":"anna"},"title":{"kind":"series","tmdb_id":1396},"slots":[{"slot":"standard"}]}`
+	req := decode[requestJSON](t, l.valid("POST", "/requests", body))
 	if len(req.Seasons) != 0 {
 		t.Fatalf("seasons = %v, want the whole Series", req.Seasons)
 	}
 	whole := seasonsOf(t, l, *req.TitleID)
-	plex.play(h.clock.Now().Add(time.Minute), 1, 1)
-	plex.play(h.clock.Now().Add(2*time.Minute), 1, 2)
-	if err := h.app.Jobs.Pass(context.Background(), jobs.WatchAhead); err != nil {
+	plays.play(in.clock.Now().Add(time.Minute), 1, 1)
+	plays.play(in.clock.Now().Add(2*time.Minute), 1, 2)
+	if err := in.app.Jobs.Pass(context.Background(), jobs.WatchAhead); err != nil {
 		t.Fatal(err)
 	}
 	if got := seasonsOf(t, l, *req.TitleID); !reflect.DeepEqual(got, whole) {
@@ -174,9 +171,7 @@ func TestASeriesRequestFromASourceTakesItsWatchAheadDefaultAndTheRequestMayOverr
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			h, l, _ := watchAheadHousehold(t, true)
-			h.addSilo("Silo")
-			h.putSilo(fmt.Sprintf(`{"watch_ahead":%t,"instance":"Silo"}`, c.siloOn))
+			_, l, _ := siloWatchAheadInstance(t, c.siloOn)
 			body := `{"source":"` + c.source + `","source_request_id":"s-1","requester":{"id":"1","name":"kim"},"title":{"kind":"series","tmdb_id":1396},"slots":[{"slot":"standard"}]` + c.watchAhead + `}`
 			req := decode[requestJSON](t, l.valid("POST", "/requests", body))
 			if !reflect.DeepEqual(req.Seasons, c.wantSeasons) && (len(req.Seasons) != 0 || len(c.wantSeasons) != 0) {
@@ -188,9 +183,7 @@ func TestASeriesRequestFromASourceTakesItsWatchAheadDefaultAndTheRequestMayOverr
 
 func TestASilosWatchAheadRequestNamingSeasonsAsksForThem(t *testing.T) {
 	t.Parallel()
-	h, l, _ := watchAheadHousehold(t, false)
-	h.addSilo("Silo")
-	h.putSilo(`{"watch_ahead":true,"instance":"Silo"}`)
+	_, l, _ := siloWatchAheadInstance(t, true)
 	body := `{"source":"silo","source_request_id":"s-1","requester":{"id":"1","name":"kim"},"title":{"kind":"series","tmdb_id":1396},"slots":[{"slot":"standard"}],"seasons":[2],"watch_ahead":true}`
 	if req := decode[requestJSON](t, l.valid("POST", "/requests", body)); !reflect.DeepEqual(req.Seasons, []int{2}) {
 		t.Errorf("seasons = %v, want the season asked for", req.Seasons)

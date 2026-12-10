@@ -62,6 +62,7 @@ func (s *Snapshot) CommittedAt() time.Time { return s.committedAt }
 type appData struct {
 	kind     release.Kind
 	cfs      map[string]*customFormat // by trash_id
+	index    *cfIndex                 // compiled index of all CFs for MatchAll
 	groups   []*cfGroup
 	profiles map[string]*backingProfile // by file name without .json
 }
@@ -71,6 +72,7 @@ type customFormat struct {
 	name   string
 	scores map[string]int
 	specs  []*spec
+	groups []specGroup
 	// raw are the conditions as TRaSH wrote them, for saying what a TRaSH update changed.
 	raw []rawSpec
 }
@@ -130,8 +132,10 @@ func LoadSnapshot(fsys fs.FS) (*Snapshot, error) {
 	if b, err := fs.ReadFile(fsys, "COMMITTED_AT"); err == nil {
 		s.committedAt, _ = time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 	}
+	timeout := MatchTimeout
+	rxCache := make(map[string]*compiledRx, 1024)
 	for _, a := range apps {
-		d, err := loadApp(fsys, a.dir, a.kind)
+		d, err := loadApp(fsys, a.dir, a.kind, timeout, rxCache)
 		if err != nil {
 			return nil, err
 		}
@@ -166,15 +170,16 @@ func readJSON(fsys fs.FS, file string, v any) error {
 	return nil
 }
 
-func loadApp(fsys fs.FS, dir string, kind release.Kind) (*appData, error) {
+func loadApp(fsys fs.FS, dir string, kind release.Kind, timeout time.Duration, rxCache map[string]*compiledRx) (*appData, error) {
 	d := &appData{kind: kind, cfs: map[string]*customFormat{}, profiles: map[string]*backingProfile{}}
 
 	files, err := jsonFiles(fsys, dir+"/cf")
 	if err != nil {
 		return nil, fmt.Errorf("trash snapshot: %w", err)
 	}
+	allScored := make([]scoredFormat, 0, len(files))
 	for _, f := range files {
-		cf, err := loadCF(fsys, f, kind)
+		cf, err := loadCF(fsys, f, kind, timeout, rxCache)
 		if err != nil {
 			return nil, fmt.Errorf("trash snapshot: %w", err)
 		}
@@ -182,7 +187,9 @@ func loadApp(fsys fs.FS, dir string, kind release.Kind) (*appData, error) {
 			return nil, fmt.Errorf("trash snapshot: %s: trash_id %s is also used by %q", f, cf.id, prev.name)
 		}
 		d.cfs[cf.id] = cf
+		allScored = append(allScored, scoredFormat{cf: cf, score: cf.scoreIn("")})
 	}
+	d.index = buildCFIndex(allScored)
 
 	files, err = jsonFiles(fsys, dir+"/quality-profiles")
 	if err != nil {
@@ -217,7 +224,7 @@ type rawCF struct {
 	Specs   []rawSpec      `json:"specifications"`
 }
 
-func loadCF(fsys fs.FS, file string, kind release.Kind) (*customFormat, error) {
+func loadCF(fsys fs.FS, file string, kind release.Kind, timeout time.Duration, rxCache map[string]*compiledRx) (*customFormat, error) {
 	var raw rawCF
 	if err := readJSON(fsys, file, &raw); err != nil {
 		return nil, err
@@ -231,14 +238,15 @@ func loadCF(fsys fs.FS, file string, kind release.Kind) (*customFormat, error) {
 	if len(raw.Specs) == 0 {
 		return nil, fmt.Errorf("%s: custom format %q has no specifications", file, raw.Name)
 	}
-	cf := &customFormat{id: raw.TrashID, name: raw.Name, scores: raw.Scores, raw: raw.Specs}
+	cf := &customFormat{id: raw.TrashID, name: raw.Name, scores: raw.Scores, raw: raw.Specs, specs: make([]*spec, 0, len(raw.Specs))}
 	for i, rs := range raw.Specs {
-		sp, err := compileSpec(rs, kind)
+		sp, err := compileSpec(rs, kind, timeout, rxCache)
 		if err != nil {
 			return nil, fmt.Errorf("%s: custom format %q, specification %d: %w", file, raw.Name, i+1, err)
 		}
 		cf.specs = append(cf.specs, sp)
 	}
+	cf.finalize()
 	return cf, nil
 }
 

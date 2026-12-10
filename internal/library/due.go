@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"maps"
 	"time"
 
 	"github.com/hyprsh/kestrel/internal/library/db"
@@ -40,12 +41,42 @@ type NextSearch struct {
 
 // NextSearches returns, for each Version of a Title, when its next search is due.
 func (s *Service) NextSearches(ctx context.Context, titleID int64) (map[int64]NextSearch, error) {
+	gen, err := s.st.Generation(ctx, sweepTables...)
+	if err != nil {
+		return nil, err
+	}
+	country := ""
+	if s.country != nil {
+		country = s.country(ctx)
+	}
+	now := s.clock()
+	c := &s.sweep
+	c.mu.Lock()
+	if c.nextByTitle != nil && c.nextGen == gen && c.nextCountry == country && c.nextNow.Equal(now) {
+		if hit, ok := c.nextByTitle[titleID]; ok {
+			c.mu.Unlock()
+			return maps.Clone(hit), nil
+		}
+	}
+	c.mu.Unlock()
+
 	rows, err := db.New(s.st.Read()).ListSearchStatesOfTitle(ctx, titleID)
 	if err != nil {
 		return nil, err
 	}
 	out := nextSearchesOf(rows)
-	return out, s.sweepNextMissing(ctx, out, []int64{titleID}, func(r sweepRow) bool { return r.titleID == titleID })
+	if err := s.sweepNextMissing(ctx, out, []int64{titleID}, func(r sweepRow) bool { return r.titleID == titleID }); err != nil {
+		return nil, err
+	}
+
+	c.mu.Lock()
+	if c.nextGen != gen || c.nextCountry != country || !c.nextNow.Equal(now) || len(c.nextByTitle) >= 64 {
+		c.nextGen, c.nextCountry, c.nextNow = gen, country, now
+		c.nextByTitle = map[int64]map[int64]NextSearch{}
+	}
+	c.nextByTitle[titleID] = maps.Clone(out)
+	c.mu.Unlock()
+	return out, nil
 }
 
 // NextSearchesOf returns when each of the given Versions is next searched, reading only their Titles.

@@ -8,8 +8,7 @@ package api
 
 import (
 	"context"
-	"github.com/hyprsh/kestrel/internal/library"
-	"github.com/hyprsh/kestrel/internal/stats"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -21,6 +20,7 @@ import (
 	kapi "github.com/hyprsh/kestrel/api"
 	"github.com/hyprsh/kestrel/internal/api/oapi"
 	"github.com/hyprsh/kestrel/internal/configfile"
+	"github.com/hyprsh/kestrel/internal/library"
 	"github.com/hyprsh/kestrel/internal/metadata"
 	"github.com/hyprsh/kestrel/internal/store"
 )
@@ -84,8 +84,6 @@ func New(opts Options, d Deps) http.Handler {
 	}
 	// A Slot changed through the API or a Config File: the screens that name it refetch (the hub is the stream's).
 	s.slots.OnChange(func() { s.hub.publish(hintOf(resSlot, 0)) })
-	s.plex = &plexSignIn{settings: s.auth.settings, plugins: d.Plugins, tv: d.PlexTV, write: s.auth.write, clock: opts.Clock, log: opts.Logger}
-	s.auth.plex = s.plex
 	s.health.AddCheck("untrusted proxy header", s.checkUntrustedProxy)
 	if err := s.auth.dropGeneratedKey(context.Background()); err != nil {
 		panic("api: removing the generated API key: " + err.Error())
@@ -129,13 +127,14 @@ type server struct {
 	opts Options
 	// started is when this server was built, for the uptime in the system status.
 	started time.Time
-	// statsNow and agendas keep the slow answers of GET /stats and GET /upcoming; see dbCache.
-	statsNow dbCache[stats.Result]
-	agendas  dbCache[library.Agenda]
+	// Cached pre-encoded JSON responses for large read endpoints; see dbCache.
+	titlesResp    dbCache[rawJSONResponse]
+	statsResp     dbCache[rawJSONResponse]
+	upcomingResp  dbCache[rawJSONResponse]
+	attentionResp dbCache[rawJSONResponse]
 	// agendaData is the tables an agenda builds from, read once for every range asked for until the database changes.
 	agendaData dbCache[*library.AgendaData]
 	auth       *auth
-	plex       *plexSignIn
 	hub        *hub
 
 	plugins     PluginInstances
@@ -171,6 +170,13 @@ type server struct {
 	tvdb          metadata.TVDBProvider
 	bridge        Bridge
 	posters       Posters
+}
+
+func (s *server) scoringPtr() string {
+	if s.scoring == nil {
+		return ""
+	}
+	return fmt.Sprintf("%p", s.scoring.Current())
 }
 
 var _ oapi.StrictServerInterface = (*server)(nil)

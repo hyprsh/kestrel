@@ -119,6 +119,22 @@ func (q *Queries) DeleteVersion(ctx context.Context, id int64) error {
 	return err
 }
 
+const findTitleByKindTMDB = `-- name: FindTitleByKindTMDB :one
+SELECT id FROM titles WHERE kind = ? AND tmdb_id = ? LIMIT 1
+`
+
+type FindTitleByKindTMDBParams struct {
+	Kind   string
+	TmdbID sql.NullInt64
+}
+
+func (q *Queries) FindTitleByKindTMDB(ctx context.Context, arg FindTitleByKindTMDBParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, findTitleByKindTMDB, arg.Kind, arg.TmdbID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const findTitleByKindTVDB = `-- name: FindTitleByKindTVDB :one
 SELECT id FROM titles WHERE kind = ? AND tvdb_id = ?
 `
@@ -144,6 +160,54 @@ func (q *Queries) FindTitleByTVDB(ctx context.Context, tvdbID sql.NullInt64) (in
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const findTitlesByKindTMDBs = `-- name: FindTitlesByKindTMDBs :many
+SELECT id, tmdb_id FROM titles WHERE kind = ? AND tmdb_id IN (/*SLICE:tmdb_ids*/?)
+`
+
+type FindTitlesByKindTMDBsParams struct {
+	Kind    string
+	TmdbIds []sql.NullInt64
+}
+
+type FindTitlesByKindTMDBsRow struct {
+	ID     int64
+	TmdbID sql.NullInt64
+}
+
+func (q *Queries) FindTitlesByKindTMDBs(ctx context.Context, arg FindTitlesByKindTMDBsParams) ([]FindTitlesByKindTMDBsRow, error) {
+	query := findTitlesByKindTMDBs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Kind)
+	if len(arg.TmdbIds) > 0 {
+		for _, v := range arg.TmdbIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:tmdb_ids*/?", strings.Repeat(",?", len(arg.TmdbIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:tmdb_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FindTitlesByKindTMDBsRow
+	for rows.Next() {
+		var i FindTitlesByKindTMDBsRow
+		if err := rows.Scan(&i.ID, &i.TmdbID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const findTitlesByTMDB = `-- name: FindTitlesByTMDB :many
@@ -863,6 +927,53 @@ func (q *Queries) ListEpisodesForList(ctx context.Context) ([]ListEpisodesForLis
 	return items, nil
 }
 
+const listEpisodesInWindow = `-- name: ListEpisodesInWindow :many
+SELECT id, title_id, season, number, tvdb_id, name, air_date, monitored, primary_name, placeholder_at, overview
+FROM episodes
+WHERE air_date >= ?1 AND air_date <= ?2
+ORDER BY title_id, season, number
+`
+
+type ListEpisodesInWindowParams struct {
+	FromDate sql.NullString
+	ToDate   sql.NullString
+}
+
+func (q *Queries) ListEpisodesInWindow(ctx context.Context, arg ListEpisodesInWindowParams) ([]Episode, error) {
+	rows, err := q.db.QueryContext(ctx, listEpisodesInWindow, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Episode
+	for rows.Next() {
+		var i Episode
+		if err := rows.Scan(
+			&i.ID,
+			&i.TitleID,
+			&i.Season,
+			&i.Number,
+			&i.TvdbID,
+			&i.Name,
+			&i.AirDate,
+			&i.Monitored,
+			&i.PrimaryName,
+			&i.PlaceholderAt,
+			&i.Overview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEpisodesOfTitle = `-- name: ListEpisodesOfTitle :many
 SELECT id, title_id, season, number, tvdb_id, name, air_date, monitored, primary_name, placeholder_at, overview FROM episodes WHERE title_id = ? ORDER BY season, number
 `
@@ -951,6 +1062,70 @@ func (q *Queries) ListEpisodesOfTitles(ctx context.Context, titleIds []int64) ([
 	return items, nil
 }
 
+const listEpisodesOfTitlesForList = `-- name: ListEpisodesOfTitlesForList :many
+SELECT id, title_id, season, number, tvdb_id, '' AS name, air_date, monitored, '' AS primary_name, placeholder_at, '' AS overview
+FROM episodes WHERE title_id IN (/*SLICE:title_ids*/?) ORDER BY title_id, season, number
+`
+
+type ListEpisodesOfTitlesForListRow struct {
+	ID            int64
+	TitleID       int64
+	Season        int64
+	Number        int64
+	TvdbID        sql.NullInt64
+	Name          string
+	AirDate       sql.NullString
+	Monitored     int64
+	PrimaryName   string
+	PlaceholderAt sql.NullString
+	Overview      string
+}
+
+func (q *Queries) ListEpisodesOfTitlesForList(ctx context.Context, titleIds []int64) ([]ListEpisodesOfTitlesForListRow, error) {
+	query := listEpisodesOfTitlesForList
+	var queryParams []interface{}
+	if len(titleIds) > 0 {
+		for _, v := range titleIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", strings.Repeat(",?", len(titleIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEpisodesOfTitlesForListRow
+	for rows.Next() {
+		var i ListEpisodesOfTitlesForListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TitleID,
+			&i.Season,
+			&i.Number,
+			&i.TvdbID,
+			&i.Name,
+			&i.AirDate,
+			&i.Monitored,
+			&i.PrimaryName,
+			&i.PlaceholderAt,
+			&i.Overview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFileEpisodeRefs = `-- name: ListFileEpisodeRefs :many
 SELECT fe.file_id, e.season, e.number
 FROM file_episodes fe JOIN episodes e ON e.id = fe.episode_id JOIN files f ON f.id = fe.file_id JOIN versions v ON v.id = f.version_id
@@ -1008,6 +1183,51 @@ func (q *Queries) ListFileEpisodeReleases(ctx context.Context) ([]ListFileEpisod
 	var items []ListFileEpisodeReleasesRow
 	for rows.Next() {
 		var i ListFileEpisodeReleasesRow
+		if err := rows.Scan(&i.VersionID, &i.EpisodeID, &i.ParsedRelease); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFileEpisodeReleasesOfEpisodes = `-- name: ListFileEpisodeReleasesOfEpisodes :many
+SELECT fe.version_id, fe.episode_id, f.parsed_release
+FROM file_episodes fe JOIN files f ON f.id = fe.file_id
+WHERE fe.episode_id IN (/*SLICE:episode_ids*/?) AND f.id NOT IN (SELECT file_id FROM file_misfits)
+`
+
+type ListFileEpisodeReleasesOfEpisodesRow struct {
+	VersionID     int64
+	EpisodeID     int64
+	ParsedRelease sql.NullString
+}
+
+func (q *Queries) ListFileEpisodeReleasesOfEpisodes(ctx context.Context, episodeIds []int64) ([]ListFileEpisodeReleasesOfEpisodesRow, error) {
+	query := listFileEpisodeReleasesOfEpisodes
+	var queryParams []interface{}
+	if len(episodeIds) > 0 {
+		for _, v := range episodeIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:episode_ids*/?", strings.Repeat(",?", len(episodeIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:episode_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFileEpisodeReleasesOfEpisodesRow
+	for rows.Next() {
+		var i ListFileEpisodeReleasesOfEpisodesRow
 		if err := rows.Scan(&i.VersionID, &i.EpisodeID, &i.ParsedRelease); err != nil {
 			return nil, err
 		}
@@ -1189,6 +1409,50 @@ func (q *Queries) ListFileSizes(ctx context.Context) ([]ListFileSizesRow, error)
 	var items []ListFileSizesRow
 	for rows.Next() {
 		var i ListFileSizesRow
+		if err := rows.Scan(&i.ID, &i.VersionID, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFileSizesOfTitles = `-- name: ListFileSizesOfTitles :many
+SELECT f.id, f.version_id, f.size
+FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id IN (/*SLICE:title_ids*/?)
+`
+
+type ListFileSizesOfTitlesRow struct {
+	ID        int64
+	VersionID int64
+	Size      int64
+}
+
+func (q *Queries) ListFileSizesOfTitles(ctx context.Context, titleIds []int64) ([]ListFileSizesOfTitlesRow, error) {
+	query := listFileSizesOfTitles
+	var queryParams []interface{}
+	if len(titleIds) > 0 {
+		for _, v := range titleIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", strings.Repeat(",?", len(titleIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFileSizesOfTitlesRow
+	for rows.Next() {
+		var i ListFileSizesOfTitlesRow
 		if err := rows.Scan(&i.ID, &i.VersionID, &i.Size); err != nil {
 			return nil, err
 		}
@@ -1518,6 +1782,51 @@ func (q *Queries) ListFirstFiled(ctx context.Context) ([]ListFirstFiledRow, erro
 	return items, nil
 }
 
+const listFirstFiledOfEpisodes = `-- name: ListFirstFiledOfEpisodes :many
+SELECT fe.episode_id, CAST(MIN(f.imported_at) AS TEXT) AS imported_at
+FROM file_episodes fe JOIN files f ON f.id = fe.file_id
+WHERE fe.episode_id IN (/*SLICE:episode_ids*/?)
+GROUP BY fe.episode_id
+`
+
+type ListFirstFiledOfEpisodesRow struct {
+	EpisodeID  int64
+	ImportedAt string
+}
+
+func (q *Queries) ListFirstFiledOfEpisodes(ctx context.Context, episodeIds []int64) ([]ListFirstFiledOfEpisodesRow, error) {
+	query := listFirstFiledOfEpisodes
+	var queryParams []interface{}
+	if len(episodeIds) > 0 {
+		for _, v := range episodeIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:episode_ids*/?", strings.Repeat(",?", len(episodeIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:episode_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFirstFiledOfEpisodesRow
+	for rows.Next() {
+		var i ListFirstFiledOfEpisodesRow
+		if err := rows.Scan(&i.EpisodeID, &i.ImportedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFirstFiledOfTitle = `-- name: ListFirstFiledOfTitle :many
 SELECT fe.episode_id, CAST(MIN(f.imported_at) AS TEXT) AS imported_at
 FROM file_episodes fe JOIN files f ON f.id = fe.file_id JOIN versions v ON v.id = f.version_id
@@ -1689,6 +1998,36 @@ func (q *Queries) ListMisfitFileIDs(ctx context.Context) ([]int64, error) {
 			return nil, err
 		}
 		items = append(items, file_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMovieFilledVersions = `-- name: ListMovieFilledVersions :many
+SELECT DISTINCT f.version_id
+FROM files f JOIN versions v ON v.id = f.version_id JOIN titles t ON t.id = v.title_id
+WHERE t.kind = 'movie' AND f.id NOT IN (SELECT file_id FROM file_misfits)
+`
+
+// Window-scoped Upcoming queries: avoid scanning the entire episode and file_episodes tables.
+func (q *Queries) ListMovieFilledVersions(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listMovieFilledVersions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var version_id int64
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -2154,6 +2493,58 @@ func (q *Queries) ListSearchStatesOfVersions(ctx context.Context, versionIds []i
 	return items, nil
 }
 
+const listSeasonBoundsOfTitles = `-- name: ListSeasonBoundsOfTitles :many
+SELECT title_id, season, CAST(MIN(number) AS INTEGER) AS first_num, CAST(MAX(number) AS INTEGER) AS last_num
+FROM episodes
+WHERE title_id IN (/*SLICE:title_ids*/?) AND placeholder_at IS NULL
+GROUP BY title_id, season
+`
+
+type ListSeasonBoundsOfTitlesRow struct {
+	TitleID  int64
+	Season   int64
+	FirstNum int64
+	LastNum  int64
+}
+
+func (q *Queries) ListSeasonBoundsOfTitles(ctx context.Context, titleIds []int64) ([]ListSeasonBoundsOfTitlesRow, error) {
+	query := listSeasonBoundsOfTitles
+	var queryParams []interface{}
+	if len(titleIds) > 0 {
+		for _, v := range titleIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", strings.Repeat(",?", len(titleIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSeasonBoundsOfTitlesRow
+	for rows.Next() {
+		var i ListSeasonBoundsOfTitlesRow
+		if err := rows.Scan(
+			&i.TitleID,
+			&i.Season,
+			&i.FirstNum,
+			&i.LastNum,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSeasonNumbers = `-- name: ListSeasonNumbers :many
 SELECT number FROM seasons WHERE title_id = ?
 `
@@ -2369,6 +2760,108 @@ func (q *Queries) ListTitlesByIDs(ctx context.Context, titleIds []int64) ([]Titl
 	return items, nil
 }
 
+const listTitlesByIDsForList = `-- name: ListTitlesByIDsForList :many
+SELECT id, kind, tmdb_id, tvdb_id, imdb_id, title, original_title, primary_title, year, original_language, '' AS overview, runtime, poster_path, monitored,
+  series_monitor, metadata_frozen, root_folder, folder, added_at, refreshed_at, tmdb_vote_average, tmdb_vote_count, release_seen_at, network, tvdb_status,
+  air_time, air_timezone, monitor_new_seasons, monitor_specials
+FROM titles WHERE id IN (/*SLICE:title_ids*/?) ORDER BY added_at DESC, id DESC
+`
+
+type ListTitlesByIDsForListRow struct {
+	ID                int64
+	Kind              string
+	TmdbID            sql.NullInt64
+	TvdbID            sql.NullInt64
+	ImdbID            sql.NullString
+	Title             string
+	OriginalTitle     string
+	PrimaryTitle      string
+	Year              sql.NullInt64
+	OriginalLanguage  string
+	Overview          string
+	Runtime           sql.NullInt64
+	PosterPath        sql.NullString
+	Monitored         int64
+	SeriesMonitor     sql.NullString
+	MetadataFrozen    int64
+	RootFolder        string
+	Folder            sql.NullString
+	AddedAt           string
+	RefreshedAt       string
+	TmdbVoteAverage   sql.NullFloat64
+	TmdbVoteCount     sql.NullInt64
+	ReleaseSeenAt     sql.NullString
+	Network           string
+	TvdbStatus        string
+	AirTime           string
+	AirTimezone       string
+	MonitorNewSeasons int64
+	MonitorSpecials   int64
+}
+
+func (q *Queries) ListTitlesByIDsForList(ctx context.Context, titleIds []int64) ([]ListTitlesByIDsForListRow, error) {
+	query := listTitlesByIDsForList
+	var queryParams []interface{}
+	if len(titleIds) > 0 {
+		for _, v := range titleIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", strings.Repeat(",?", len(titleIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:title_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTitlesByIDsForListRow
+	for rows.Next() {
+		var i ListTitlesByIDsForListRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.TmdbID,
+			&i.TvdbID,
+			&i.ImdbID,
+			&i.Title,
+			&i.OriginalTitle,
+			&i.PrimaryTitle,
+			&i.Year,
+			&i.OriginalLanguage,
+			&i.Overview,
+			&i.Runtime,
+			&i.PosterPath,
+			&i.Monitored,
+			&i.SeriesMonitor,
+			&i.MetadataFrozen,
+			&i.RootFolder,
+			&i.Folder,
+			&i.AddedAt,
+			&i.RefreshedAt,
+			&i.TmdbVoteAverage,
+			&i.TmdbVoteCount,
+			&i.ReleaseSeenAt,
+			&i.Network,
+			&i.TvdbStatus,
+			&i.AirTime,
+			&i.AirTimezone,
+			&i.MonitorNewSeasons,
+			&i.MonitorSpecials,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTitlesForList = `-- name: ListTitlesForList :many
 SELECT id, kind, tmdb_id, tvdb_id, imdb_id, title, original_title, primary_title, year, original_language, '' AS overview, runtime, poster_path, monitored,
   series_monitor, metadata_frozen, root_folder, folder, added_at, refreshed_at, tmdb_vote_average, tmdb_vote_count, release_seen_at, network, tvdb_status,
@@ -2481,6 +2974,94 @@ func (q *Queries) ListTitlesWithMonitoredSeason(ctx context.Context) ([]int64, e
 			return nil, err
 		}
 		items = append(items, title_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUndatedEpisodes = `-- name: ListUndatedEpisodes :many
+SELECT id, title_id, season, number, tvdb_id, name, air_date, monitored, primary_name, placeholder_at, overview
+FROM episodes
+WHERE (air_date IS NULL OR air_date = '' OR length(air_date) != 10) AND season > 0 AND placeholder_at IS NULL
+ORDER BY title_id, season, number
+`
+
+func (q *Queries) ListUndatedEpisodes(ctx context.Context) ([]Episode, error) {
+	rows, err := q.db.QueryContext(ctx, listUndatedEpisodes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Episode
+	for rows.Next() {
+		var i Episode
+		if err := rows.Scan(
+			&i.ID,
+			&i.TitleID,
+			&i.Season,
+			&i.Number,
+			&i.TvdbID,
+			&i.Name,
+			&i.AirDate,
+			&i.Monitored,
+			&i.PrimaryName,
+			&i.PlaceholderAt,
+			&i.Overview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVersionFileReleasesOfVersions = `-- name: ListVersionFileReleasesOfVersions :many
+SELECT f.version_id, f.parsed_release
+FROM files f
+WHERE f.version_id IN (/*SLICE:version_ids*/?) AND f.id NOT IN (SELECT file_id FROM file_misfits)
+ORDER BY f.id DESC
+`
+
+type ListVersionFileReleasesOfVersionsRow struct {
+	VersionID     int64
+	ParsedRelease sql.NullString
+}
+
+// Bulk release lookups for the entries actually shown in an Upcoming window, replacing N+1 per-entry queries.
+func (q *Queries) ListVersionFileReleasesOfVersions(ctx context.Context, versionIds []int64) ([]ListVersionFileReleasesOfVersionsRow, error) {
+	query := listVersionFileReleasesOfVersions
+	var queryParams []interface{}
+	if len(versionIds) > 0 {
+		for _, v := range versionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:version_ids*/?", strings.Repeat(",?", len(versionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:version_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVersionFileReleasesOfVersionsRow
+	for rows.Next() {
+		var i ListVersionFileReleasesOfVersionsRow
+		if err := rows.Scan(&i.VersionID, &i.ParsedRelease); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

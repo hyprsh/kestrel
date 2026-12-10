@@ -8,6 +8,7 @@ package release
 // run through this one and Movie names through qualityparser.go.
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -29,16 +30,97 @@ var (
                                                                 (?<tvrip>TVRip)
                                                                 )(?:\b|$|[ .])`)
 
-	rawHDRegexSeries = ci(`\b(?<rawhd>RawHD|Raw[-_. ]HD)\b`)
+	rawHDRegexSeries = ci(`\b(?<rawhd>RawHD|Raw[-_. ]HD)\b`).withGuard(func(s string) bool { return hasCI(s, "raw") })
 
-	versionRegexSeries = ci(`\d[-._ ]?v(?<version>\d)[-._ ]|\[v(?<version>\d)\]|repack(?<version>\d)|rerip(?<version>\d)|(?:480|576|720|1080|2160)p[._ ]v(?<version>\d)`)
+	versionRegexSeries = ci(`\d[-._ ]?v(?<version>\d)[-._ ]|\[v(?<version>\d)\]|repack(?<version>\d)|rerip(?<version>\d)|(?:480|576|720|1080|2160)p[._ ]v(?<version>\d)`).withGuard(hasVDigitOrRepack)
 
 	resolutionRegexSeries = ci(`\b(?:(?<R360p>360p)|(?<R480p>480p|480i|640x480|848x480)|(?<R540p>540p)|(?<R576p>576p)|(?<R720p>720p|1280x720|960p)|(?<R1080p>1080p|1920x1080|1440p|FHD|1080i|4kto1080p)|(?<R2160p>2160p|3840x2160|4k[-_. ](?:UHD|HEVC|BD|H265)|(?:UHD|HEVC|BD|H265)[-_. ]4k))\b`)
 
-	codecRegexSeries = ci(`\b(?:(?<x264>x264)|(?<h264>h264)|(?<xvidhd>XvidHD)|(?<xvid>Xvid)|(?<divx>divx))\b`)
+	codecRegexSeries = ci(`\b(?:(?<x264>x264)|(?<h264>h264)|(?<xvidhd>XvidHD)|(?<xvid>Xvid)|(?<divx>divx))\b`).withGuard(func(s string) bool { return hasAnyCI(s, "264", "vid", "divx") })
 
-	remuxRegexSeries = ci(`(?:[_. ]|\d{4}p-|\bHybrid-)(?<remux>(?:(BD|UHD)[-_. ]?)?Remux)\b|(?<remux>(?:(BD|UHD)[-_. ]?)?Remux[_. ]\d{4}p)`)
+	remuxRegexSeries = ci(`(?:[_. ]|\d{4}p-|\bHybrid-)(?<remux>(?:(BD|UHD)[-_. ]?)?Remux)\b|(?<remux>(?:(BD|UHD)[-_. ]?)?Remux[_. ]\d{4}p)`).withGuard(func(s string) bool { return hasCI(s, "remux") })
+
+	sourceRegexSeriesASCII = regexp.MustCompile(`(?i)\b(?:` +
+		`(?P<bluray>BluRay|Blu-Ray|HD-?DVD|BDMux|BD)|` +
+		`(?P<webdl>WEB[-_. ]DL(?:mux)?|WEBDL|AmazonHD|AmazonSD|iTunesHD|MaxdomeHD|NetflixU?HD|WebHD|HBOMaxHD|DisneyHD|[. ]WEB[. ](?:[xh][ .]?26[45]|AVC|HEVC|DDP?5[. ]1)|[. ](?-i:WEB)$|(?:720|1080|2160)p[-. ]WEB[-. ]|[-. ]WEB[-. ](?:720|1080|2160)p|\b\s/\sWEB\s/\s\b|(?:AMZN|NF|DP)[. -]WEB[. -])|` +
+		`(?P<webrip>WebRip|Web-Rip|WEBMux)|` +
+		`(?P<hdtv>HDTV)|` +
+		`(?P<bdrip>BDRip|BDLight)|` +
+		`(?P<brrip>BRRip)|` +
+		`(?P<dvd>DVD|DVDRip|NTSC|PAL|xvidvd)|` +
+		`(?P<dsr>WS[-_. ]DSR|DSR)|` +
+		`(?P<pdtv>PDTV)|` +
+		`(?P<sdtv>SDTV)|` +
+		`(?P<tvrip>TVRip)` +
+		`)(?:\b|$|[ .])`)
+
+	sonarrSrcGroupIdxs []srcGroupIdx
 )
+
+func init() {
+	for _, g := range []struct {
+		name string
+		tag  srcGroupTag
+	}{
+		{"bluray", srcBluray}, {"webdl", srcWebDL}, {"webrip", srcWebRip}, {"hdtv", srcHDTV},
+		{"bdrip", srcBDRip}, {"brrip", srcBRRip}, {"dvd", srcDVD},
+		{"dsr", srcDSR}, {"pdtv", srcPDTV}, {"sdtv", srcSDTV}, {"tvrip", srcTVRip},
+	} {
+		if idx := sourceRegexSeriesASCII.SubexpIndex(g.name); idx > 0 {
+			sonarrSrcGroupIdxs = append(sonarrSrcGroupIdxs, srcGroupIdx{idx: idx, tag: g.tag})
+		}
+	}
+}
+
+func canUseSonarrSourceASCII(s string) bool {
+	if !isPlainASCII(s) {
+		return false
+	}
+	n := len(s)
+	if n >= 2 && (s[n-2]|0x20) == 'b' && (s[n-1]|0x20) == 'd' {
+		return false
+	}
+	if hasCI(s, "web") && hasCI(s, "rip") && hasAnyCI(s, "amzn", "nf", "dp") {
+		return false
+	}
+	return true
+}
+
+func matchLastSonarrSource(s string) srcGroupTag {
+	if canUseSonarrSourceASCII(s) {
+		all := sourceRegexSeriesASCII.FindAllStringSubmatchIndex(s, -1)
+		if len(all) == 0 {
+			return srcNone
+		}
+		last := all[len(all)-1]
+		for _, g := range sonarrSrcGroupIdxs {
+			if last[2*g.idx] >= 0 {
+				return g.tag
+			}
+		}
+		return srcNone
+	}
+	var sourceMatch *regexp2.Match
+	for _, m := range sourceRegexSeries.matchAll(s) {
+		sourceMatch = m
+	}
+	if sourceMatch == nil {
+		return srcNone
+	}
+	for _, g := range []struct {
+		name string
+		tag  srcGroupTag
+	}{
+		{"bluray", srcBluray}, {"webdl", srcWebDL}, {"webrip", srcWebRip}, {"hdtv", srcHDTV},
+		{"bdrip", srcBDRip}, {"brrip", srcBRRip}, {"dvd", srcDVD},
+		{"dsr", srcDSR}, {"pdtv", srcPDTV}, {"sdtv", srcSDTV}, {"tvrip", srcTVRip},
+	} {
+		if hasGroup(sourceMatch, g.name) {
+			return g.tag
+		}
+	}
+	return srcNone
+}
 
 // The remaining regexes of Sonarr's QualityParser are the same as Radarr's
 // (proper, repack, real, alternative resolution, other source, anime, high
@@ -88,34 +170,48 @@ func parseQualityNameSeries(name string) QualityModel {
 		return result
 	}
 
-	var sourceMatch *regexp2.Match
-	for _, m := range sourceRegexSeries.matchAll(normalizedName) {
-		sourceMatch = m
-	}
+	srcTag := matchLastSonarrSource(normalizedName)
 	resolution := parseResolutionSeries(normalizedName)
-	codec := codecRegexSeries.match(normalizedName)
-	remuxMatch := remuxRegexSeries.isMatch(normalizedName)
+	var (
+		codecDone, remuxDone bool
+		codecVal             *regexp2.Match
+		remuxVal             bool
+	)
+	getCodec := func() *regexp2.Match {
+		if !codecDone {
+			codecVal = codecRegexSeries.match(normalizedName)
+			codecDone = true
+		}
+		return codecVal
+	}
+	getRemux := func() bool {
+		if !remuxDone {
+			remuxVal = remuxRegexSeries.isMatch(normalizedName)
+			remuxDone = true
+		}
+		return remuxVal
+	}
 
 	if resolution != ResolutionUnknown {
 		result.ResolutionDetection = DetectedName
 	}
 
-	if sourceMatch != nil {
+	if srcTag != srcNone {
 		result.SourceDetection = DetectedName
 
-		switch {
-		case hasGroup(sourceMatch, "bluray"):
-			if hasGroup(codec, "xvid") || hasGroup(codec, "divx") {
+		switch srcTag {
+		case srcBluray:
+			if codec := getCodec(); hasGroup(codec, "xvid") || hasGroup(codec, "divx") {
 				result.Quality = sBluray480p
 				return result
 			}
 
 			switch resolution {
 			case Res2160p:
-				result.Quality = pick(remuxMatch, sBluray2160pRemux, sBluray2160p)
+				result.Quality = pick(getRemux(), sBluray2160pRemux, sBluray2160p)
 				return result
 			case Res1080p:
-				result.Quality = pick(remuxMatch, sBluray1080pRemux, sBluray1080p)
+				result.Quality = pick(getRemux(), sBluray1080pRemux, sBluray1080p)
 				return result
 			case Res576p:
 				result.Quality = sBluray576p
@@ -127,7 +223,7 @@ func parseQualityNameSeries(name string) QualityModel {
 
 			// Treat a remux without a source as 1080p, not 720p.
 			// 720p remux should fall back to 720p BluRay.
-			if remuxMatch && resolution != Res720p {
+			if getRemux() && resolution != Res720p {
 				result.Quality = sBluray1080pRemux
 				return result
 			}
@@ -135,7 +231,7 @@ func parseQualityNameSeries(name string) QualityModel {
 			result.Quality = sBluray720p
 			return result
 
-		case hasGroup(sourceMatch, "webdl"):
+		case srcWebDL:
 			switch resolution {
 			case Res2160p:
 				result.Quality = sWEBDL2160p
@@ -152,7 +248,7 @@ func parseQualityNameSeries(name string) QualityModel {
 			}
 			return result
 
-		case hasGroup(sourceMatch, "webrip"):
+		case srcWebRip:
 			switch resolution {
 			case Res2160p:
 				result.Quality = sWEBRip2160p
@@ -165,7 +261,7 @@ func parseQualityNameSeries(name string) QualityModel {
 			}
 			return result
 
-		case hasGroup(sourceMatch, "hdtv"):
+		case srcHDTV:
 			if mpeg2Regex.isMatch(normalizedName) {
 				result.Quality = sRAWHD
 				return result
@@ -187,7 +283,7 @@ func parseQualityNameSeries(name string) QualityModel {
 			}
 			return result
 
-		case hasGroup(sourceMatch, "bdrip"), hasGroup(sourceMatch, "brrip"):
+		case srcBDRip, srcBRRip:
 			switch resolution {
 			case Res720p:
 				result.Quality = sBluray720p
@@ -200,12 +296,11 @@ func parseQualityNameSeries(name string) QualityModel {
 			}
 			return result
 
-		case hasGroup(sourceMatch, "dvd"):
+		case srcDVD:
 			result.Quality = sDVD
 			return result
 
-		case hasGroup(sourceMatch, "pdtv"), hasGroup(sourceMatch, "sdtv"),
-			hasGroup(sourceMatch, "dsr"), hasGroup(sourceMatch, "tvrip"):
+		case srcPDTV, srcSDTV, srcDSR, srcTVRip:
 			if resolution == Res1080p || containsFold(normalizedName, "1080p") {
 				result.Quality = sHDTV1080p
 				return result
@@ -227,7 +322,7 @@ func parseQualityNameSeries(name string) QualityModel {
 		}
 	}
 
-	if sourceMatch == nil && remuxMatch && resolution != ResolutionUnknown {
+	if srcTag == srcNone && getRemux() && resolution != ResolutionUnknown {
 		result.SourceDetection = DetectedUnknown
 
 		switch resolution {
@@ -259,18 +354,18 @@ func parseQualityNameSeries(name string) QualityModel {
 
 		if resolution == Res1080p || containsFold(normalizedName, "1080p") {
 			result.ResolutionDetection = DetectedName
-			result.Quality = pick(remuxMatch, sBluray1080pRemux, sBluray1080p)
+			result.Quality = pick(getRemux(), sBluray1080pRemux, sBluray1080p)
 			return result
 		}
 
 		if resolution == Res2160p || containsFold(normalizedName, "2160p") {
 			result.ResolutionDetection = DetectedName
-			result.Quality = pick(remuxMatch, sBluray2160pRemux, sBluray2160p)
+			result.Quality = pick(getRemux(), sBluray2160pRemux, sBluray2160p)
 			return result
 		}
 
 		// Treat a remux without a source as 1080p, not 720p.
-		if remuxMatch && resolution != Res720p {
+		if getRemux() && resolution != Res720p {
 			result.Quality = sBluray1080pRemux
 			return result
 		}
@@ -308,7 +403,7 @@ func parseQualityNameSeries(name string) QualityModel {
 	if resolution != ResolutionUnknown {
 		source := SourceUnknown
 
-		if remuxMatch {
+		if getRemux() {
 			result.SourceDetection = DetectedName
 			source = SourceBlurayRaw
 		} else if q := sonarrQualityForExtension(lastDotExtension(name)); q != sUnknown {
@@ -343,7 +438,7 @@ func parseQualityNameSeries(name string) QualityModel {
 		}
 	}
 
-	if hasGroup(codec, "x264") {
+	if hasGroup(getCodec(), "x264") {
 		result.Quality = sSDTV
 		return result
 	}
@@ -420,31 +515,7 @@ func pick(cond bool, yes, no Quality) Quality {
 }
 
 func parseResolutionSeries(name string) Resolution {
-	match := resolutionRegexSeries.match(name)
-	alt := alternativeResolutionRegex.match(name)
-
-	if match == nil && alt == nil {
-		return ResolutionUnknown
-	}
-
-	switch {
-	case hasGroup(match, "R360p"):
-		return Res360p
-	case hasGroup(match, "R480p"):
-		return Res480p
-	case hasGroup(match, "R540p"):
-		return Res540p
-	case hasGroup(match, "R576p"):
-		return Res576p
-	case hasGroup(match, "R720p"):
-		return Res720p
-	case hasGroup(match, "R1080p"):
-		return Res1080p
-	case hasGroup(match, "R2160p"), hasGroup(alt, "R2160p"):
-		return Res2160p
-	}
-
-	return ResolutionUnknown
+	return parseResolutionWith(resolutionRegexSeries, sonarrResGroupIdxs, name)
 }
 
 func otherSourceMatchSeries(name string) Quality {

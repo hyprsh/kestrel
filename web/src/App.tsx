@@ -5,8 +5,7 @@ import { PageSkeleton } from './loading'
 import { Toast } from '@hyprsh/design'
 import { Shell } from './shell/Shell'
 
-// The login card, the wizard and the Requester app are separate chunks: a signed-in admin loads only the Shell.
-const RequesterApp = lazy(() => import('./requester/RequesterApp').then((m) => ({ default: m.RequesterApp })))
+// The login card and the wizard are separate chunks: a signed-in admin loads only the Shell.
 const Login = lazy(() => import('./screens/Login').then((m) => ({ default: m.Login })))
 const Wizard = lazy(() => import('./screens/Wizard').then((m) => ({ default: m.Wizard })))
 
@@ -28,8 +27,7 @@ export function App({ client }: { client?: QueryClient }) {
 /**
  * The instance is never open without a login: a fresh one shows the wizard's
  * Account section for every page, an existing one shows the login card until
- * the session is valid. A logged-in admin gets the Shell; a Requester (signed in
- * with Plex) gets the Requester app and nothing else.
+ * the session is valid.
  */
 function Gate() {
   const { data, isError } = useAuth()
@@ -41,7 +39,7 @@ function Gate() {
     case 'unauthenticated':
       return <Login />
     case 'ok':
-      return data.me.role === 'requester' ? <RequesterApp name={data.me.username} /> : <AdminGate />
+      return <AdminGate />
   }
 }
 

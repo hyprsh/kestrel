@@ -9,7 +9,6 @@ package scoring
 
 import (
 	"slices"
-	"sort"
 
 	"github.com/hyprsh/kestrel/internal/release"
 	"github.com/hyprsh/kestrel/internal/resolution"
@@ -122,13 +121,7 @@ func Evaluate(rel Release, title Title, p *Profile) Verdict {
 	v.Languages = resolveLanguages(rel, title)
 
 	in := newInput(rel, title, v.Languages)
-	for _, f := range set.formats {
-		if f.cf.matches(in) {
-			v.Matched = append(v.Matched, MatchedFormat{TrashID: f.cf.id, Name: f.cf.name, Score: f.score})
-			v.Score += f.score
-		}
-	}
-	sort.SliceStable(v.Matched, func(i, j int) bool { return v.Matched[i].Name < v.Matched[j].Name })
+	v.Matched, v.Score = set.index.eval(&in)
 
 	v.Rejections = rejections(rel, title, p, v)
 	v.Accepted = len(v.Rejections) == 0
@@ -148,13 +141,7 @@ func (s *Snapshot) MatchAll(rel Release, title Title) []MatchedFormat {
 		return nil
 	}
 	in := newInput(rel, title, resolveLanguages(rel, title))
-	var out []MatchedFormat
-	for _, cf := range d.cfs {
-		if cf.matches(in) {
-			out = append(out, MatchedFormat{TrashID: cf.id, Name: cf.name, Score: cf.scoreIn("")})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	out, _ := d.index.eval(&in)
 	return out
 }
 
@@ -252,9 +239,9 @@ func resolveLanguages(rel Release, title Title) []release.Language {
 	return langs
 }
 
-func newInput(rel Release, title Title, languages []release.Language) *input {
+func newInput(rel Release, title Title, languages []release.Language) input {
 	p := rel.Parsed
-	in := &input{
+	in := input{
 		kind:         p.Kind,
 		filename:     rel.Filename,
 		group:        p.ReleaseGroup,
@@ -276,6 +263,22 @@ func newInput(rel Release, title Title, languages []release.Language) *input {
 		in.releaseTitle = p.SimpleReleaseTitle
 	} else {
 		in.releaseTitle = p.ReleaseTitle
+	}
+	in.lowerTitle, in.titlePlainASCII, in.titleFoldSafe = toLowerInfo(in.releaseTitle)
+	if in.filename != "" {
+		in.lowerFilename, in.filePlainASCII, in.fileFoldSafe = toLowerInfo(in.filename)
+	} else {
+		in.filePlainASCII, in.fileFoldSafe = true, true
+	}
+	if in.group != "" {
+		in.lowerGroup, in.groupPlainASCII, in.groupFoldSafe = toLowerInfo(in.group)
+	} else {
+		in.groupPlainASCII, in.groupFoldSafe = true, true
+	}
+	if in.edition != "" {
+		in.lowerEdition, in.editionPlainASCII, in.editionFoldSafe = toLowerInfo(in.edition)
+	} else {
+		in.editionPlainASCII, in.editionFoldSafe = true, true
 	}
 	return in
 }

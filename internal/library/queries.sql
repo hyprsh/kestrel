@@ -65,6 +65,48 @@ WHERE fe.version_id = ? AND fe.episode_id = ? AND f.id NOT IN (SELECT file_id FR
 -- name: GetVersionFileRelease :one
 SELECT f.parsed_release FROM files f WHERE f.version_id = ? AND f.id NOT IN (SELECT file_id FROM file_misfits) ORDER BY f.id DESC LIMIT 1;
 
+-- Bulk release lookups for the entries actually shown in an Upcoming window, replacing N+1 per-entry queries.
+-- name: ListVersionFileReleasesOfVersions :many
+SELECT f.version_id, f.parsed_release
+FROM files f
+WHERE f.version_id IN (sqlc.slice('version_ids')) AND f.id NOT IN (SELECT file_id FROM file_misfits)
+ORDER BY f.id DESC;
+
+-- name: ListFileEpisodeReleasesOfEpisodes :many
+SELECT fe.version_id, fe.episode_id, f.parsed_release
+FROM file_episodes fe JOIN files f ON f.id = fe.file_id
+WHERE fe.episode_id IN (sqlc.slice('episode_ids')) AND f.id NOT IN (SELECT file_id FROM file_misfits);
+
+-- Window-scoped Upcoming queries: avoid scanning the entire episode and file_episodes tables.
+-- name: ListMovieFilledVersions :many
+SELECT DISTINCT f.version_id
+FROM files f JOIN versions v ON v.id = f.version_id JOIN titles t ON t.id = v.title_id
+WHERE t.kind = 'movie' AND f.id NOT IN (SELECT file_id FROM file_misfits);
+
+-- name: ListEpisodesInWindow :many
+SELECT id, title_id, season, number, tvdb_id, name, air_date, monitored, primary_name, placeholder_at, overview
+FROM episodes
+WHERE air_date >= sqlc.arg('from_date') AND air_date <= sqlc.arg('to_date')
+ORDER BY title_id, season, number;
+
+-- name: ListUndatedEpisodes :many
+SELECT id, title_id, season, number, tvdb_id, name, air_date, monitored, primary_name, placeholder_at, overview
+FROM episodes
+WHERE (air_date IS NULL OR air_date = '' OR length(air_date) != 10) AND season > 0 AND placeholder_at IS NULL
+ORDER BY title_id, season, number;
+
+-- name: ListSeasonBoundsOfTitles :many
+SELECT title_id, season, CAST(MIN(number) AS INTEGER) AS first_num, CAST(MAX(number) AS INTEGER) AS last_num
+FROM episodes
+WHERE title_id IN (sqlc.slice('title_ids')) AND placeholder_at IS NULL
+GROUP BY title_id, season;
+
+-- name: ListFirstFiledOfEpisodes :many
+SELECT fe.episode_id, CAST(MIN(f.imported_at) AS TEXT) AS imported_at
+FROM file_episodes fe JOIN files f ON f.id = fe.file_id
+WHERE fe.episode_id IN (sqlc.slice('episode_ids'))
+GROUP BY fe.episode_id;
+
 -- name: ListFilesOfTitle :many
 SELECT f.id, f.version_id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.score, f.grab_id, f.imported_at
 FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ?;
@@ -83,6 +125,12 @@ SELECT title_id, alias FROM title_aliases;
 
 -- name: FindTitlesByTMDB :many
 SELECT id, tmdb_id FROM titles WHERE kind = ? AND tmdb_id IS NOT NULL;
+
+-- name: FindTitleByKindTMDB :one
+SELECT id FROM titles WHERE kind = ? AND tmdb_id = ? LIMIT 1;
+
+-- name: FindTitlesByKindTMDBs :many
+SELECT id, tmdb_id FROM titles WHERE kind = ? AND tmdb_id IN (sqlc.slice('tmdb_ids'));
 
 -- name: FindTitleByTVDB :one
 SELECT id FROM titles WHERE kind = 'series' AND tvdb_id = ?;
@@ -178,6 +226,12 @@ SELECT DISTINCT title_id FROM versions WHERE id IN (sqlc.slice('version_ids')) O
 -- name: ListTitlesByIDs :many
 SELECT * FROM titles WHERE id IN (sqlc.slice('title_ids')) ORDER BY added_at DESC, id DESC;
 
+-- name: ListTitlesByIDsForList :many
+SELECT id, kind, tmdb_id, tvdb_id, imdb_id, title, original_title, primary_title, year, original_language, '' AS overview, runtime, poster_path, monitored,
+  series_monitor, metadata_frozen, root_folder, folder, added_at, refreshed_at, tmdb_vote_average, tmdb_vote_count, release_seen_at, network, tvdb_status,
+  air_time, air_timezone, monitor_new_seasons, monitor_specials
+FROM titles WHERE id IN (sqlc.slice('title_ids')) ORDER BY added_at DESC, id DESC;
+
 -- name: ListVersionsOfTitles :many
 SELECT id, title_id, slot, profile_key, added_at FROM versions WHERE title_id IN (sqlc.slice('title_ids')) ORDER BY title_id, id;
 
@@ -185,11 +239,19 @@ SELECT id, title_id, slot, profile_key, added_at FROM versions WHERE title_id IN
 SELECT f.id, f.version_id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.score, f.grab_id, f.imported_at
 FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id IN (sqlc.slice('title_ids'));
 
+-- name: ListFileSizesOfTitles :many
+SELECT f.id, f.version_id, f.size
+FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id IN (sqlc.slice('title_ids'));
+
 -- name: ListReleaseDatesOfTitles :many
 SELECT title_id, country, type, date, certification FROM title_release_dates WHERE title_id IN (sqlc.slice('title_ids'));
 
 -- name: ListEpisodesOfTitles :many
 SELECT id, title_id, season, number, tvdb_id, name, air_date, monitored, primary_name, placeholder_at, overview FROM episodes WHERE title_id IN (sqlc.slice('title_ids')) ORDER BY title_id, season, number;
+
+-- name: ListEpisodesOfTitlesForList :many
+SELECT id, title_id, season, number, tvdb_id, '' AS name, air_date, monitored, '' AS primary_name, placeholder_at, '' AS overview
+FROM episodes WHERE title_id IN (sqlc.slice('title_ids')) ORDER BY title_id, season, number;
 
 -- name: ListFileEpisodesOfTitles :many
 SELECT f.version_id, fe.episode_id, f.score
