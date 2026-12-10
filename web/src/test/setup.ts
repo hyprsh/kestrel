@@ -12,6 +12,9 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   Toast.toasts.clear() // a Toast from one test must not show in the next
+  if (document.querySelector('[data-hy-toaster]')) {
+    throw new Error('A test triggered useToasts() without mounting <Toast />; wrap the render with <Toast /> or <App />.')
+  }
   server.resetHandlers()
   sessionStorage.clear()
   localStorage.clear() // remembered UI state (open seasons, theme) must not leak into the next test
