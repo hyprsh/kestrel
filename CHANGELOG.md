@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.17.0](https://github.com/hyprsh/kestrel/compare/v0.16.0...v0.17.0) (2026-12-10)
+
+> Scoring Releases, loading large Libraries and filtering in the web UI are all much faster, using a fraction of the CPU and memory. Plex companion features (Plex sign-in, Watchlist sync, Marks/poster badges and Plex play history) have been removed; Plex library refresh and all Silo integrations (Requests, Reports, Watch-ahead and incremental scans) stay.
+
+### Upgrade Steps
+
+* **[ACTION REQUIRED]** If your [Config File](https://hyprsh.github.io/kestrel/guide/configuration#the-config-file) declares a `plex_sign_in` section, remove it before starting 0.17.0 — Kestrel rejects unknown keys on startup. If you set `KESTREL_PLEX_TV_URL` or `KESTREL_PLEX_APP_URL`, you can remove those environment variables as well. Existing databases upgrade automatically with no manual steps.
+* **Watch-ahead:** if you used Watch-ahead with Plex, configure a Silo media server under Settings → Media servers and select it under Watch-ahead instead. See [Watch-ahead for Silo](https://hyprsh.github.io/kestrel/guide/configuration#watch-ahead-for-silo).
+
+### Breaking Changes
+
+* **plex:** removed Plex Sign-In (and the Requester web UI, `/auth/plex*`, `/my/requests` and `/settings/plex-sign-in`), Plex Watchlist sync, Plex Marks and poster badges, Plex play history for Watch-ahead, and the `plex_sign_in` Config File section. Basic Plex library refresh after an Import stays; Requests, Reports, Watch-ahead and folder-change updates continue through Silo and the Kestrel admin UI ([#577](https://github.com/hyprsh/kestrel/pull/577))
+
+### Performance Improvements
+
+* **scoring:** precompiled TRaSH Custom Format matchers and accelerated movie and series Release parsing, making Custom Format matching up to 174x faster (53x–62x on full Profile evaluation) and Release parsing 11x–13x faster with over 90% fewer allocations ([#577](https://github.com/hyprsh/kestrel/pull/577))
+* **api:** added per-table response caching, window-scoped Upcoming queries and indexed search-sweep planning. On a 4,000-Title Library, Library list, Overview stats, search and Upcoming endpoints are 6x–200x faster and whole-Library search planning is over 3,800x faster ([#577](https://github.com/hyprsh/kestrel/pull/577))
+* **web:** added an ASCII fast path and prefix/length pruning to fuzzy search and cached folded names during Library filtering (5x–25x faster across 4,000 Titles), and consolidated SPA asset chunks for lighter page loads ([#577](https://github.com/hyprsh/kestrel/pull/577))
+
 ## [0.16.0](https://github.com/hyprsh/kestrel/compare/v0.15.1...v0.16.0) (2026-12-06)
 
 > Someone who reports a broken file in Silo now gets it fixed without you: Kestrel blocklists the release and downloads another one, and Silo shows the issue resolved once the new file is in. Kestrel also finds Series that TMDB doesn't link to TheTVDB, and its container logs now show what it is doing.
