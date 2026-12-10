@@ -18,7 +18,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pressly/goose/v3"
@@ -75,15 +77,18 @@ func Open(ctx context.Context, opts Options) (*Store, error) {
 	write := sql.OpenDB(hooked{base, gen})
 	write.SetMaxOpenConns(1)
 
-	migrations := opts.Migrations
-	if migrations == nil {
-		if migrations, err = fs.Sub(embedded, "migrations"); err != nil {
+	if opts.Migrations != nil || !atEmbeddedLatest(ctx, write) {
+		migrations := opts.Migrations
+		if migrations == nil {
+			if migrations, err = fs.Sub(embedded, "migrations"); err != nil {
+				write.Close()
+				return nil, err
+			}
+		}
+		if err := migrate(ctx, write, migrations, opts.Dir); err != nil {
+			write.Close()
 			return nil, err
 		}
-	}
-	if err := migrate(ctx, write, migrations, opts.Dir); err != nil {
-		write.Close()
-		return nil, err
 	}
 
 	read, err := sql.Open("sqlite", dsn(path, true))
@@ -132,6 +137,41 @@ func dsn(path string, readOnly bool) string {
 		q += "&_pragma=mmap_size(268435456)&_pragma=cache_size(-32768)"
 	}
 	return "file:" + esc + q
+}
+
+var (
+	embeddedLatestOnce sync.Once
+	embeddedLatestVer  int64
+)
+
+func atEmbeddedLatest(ctx context.Context, db *sql.DB) bool {
+	embeddedLatestOnce.Do(func() {
+		entries, err := fs.ReadDir(embedded, "migrations")
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if !strings.HasSuffix(name, ".sql") {
+				continue
+			}
+			prefix, _, ok := strings.Cut(name, "_")
+			if !ok {
+				continue
+			}
+			if v, err := strconv.ParseInt(prefix, 10, 64); err == nil && v > embeddedLatestVer {
+				embeddedLatestVer = v
+			}
+		}
+	})
+	if embeddedLatestVer == 0 {
+		return false
+	}
+	var current sql.NullInt64
+	if err := db.QueryRowContext(ctx, "SELECT MAX(version_id) FROM goose_db_version WHERE is_applied = 1").Scan(&current); err != nil {
+		return false
+	}
+	return current.Valid && current.Int64 == embeddedLatestVer
 }
 
 func migrate(ctx context.Context, db *sql.DB, migrations fs.FS, dir string) error {

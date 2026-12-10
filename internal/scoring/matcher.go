@@ -463,6 +463,13 @@ func (c *compiledRx) match(orig, lower string, plainASCII, foldSafe, present boo
 	}
 }
 
+type rxCacheKey struct {
+	pat     string
+	timeout time.Duration
+}
+
+var globalRxCache sync.Map // map[rxCacheKey]*compiledRx
+
 func compileRx(pat string, timeout time.Duration, cache map[string]*compiledRx) (*compiledRx, error) {
 	if pat == "" {
 		return nil, nil
@@ -472,10 +479,20 @@ func compileRx(pat string, timeout time.Duration, cache map[string]*compiledRx) 
 			return hit, nil
 		}
 	}
+	key := rxCacheKey{pat: pat, timeout: timeout}
+	if hit, ok := globalRxCache.Load(key); ok {
+		c := hit.(*compiledRx)
+		if cache != nil {
+			cache[pat] = c
+		}
+		return c, nil
+	}
 	c, err := buildCompiledRx(pat, timeout, 0)
 	if err != nil {
 		return nil, err
 	}
+	actual, _ := globalRxCache.LoadOrStore(key, c)
+	c = actual.(*compiledRx)
 	if cache != nil {
 		cache[pat] = c
 	}
@@ -1044,26 +1061,15 @@ func splitLeadingNegLookbehind(pat string) (neg, body string, ok bool) {
 }
 
 func hasBackref(p string) bool {
-	inClass := false
-	classStart := -1
 	for i := 0; i < len(p); i++ {
-		b := p[i]
-		if b == '\\' {
-			if !inClass && i+1 < len(p) && ((p[i+1] >= '1' && p[i+1] <= '9') || p[i+1] == 'k') {
+		switch p[i] {
+		case '\\':
+			if i+1 < len(p) && ((p[i+1] >= '1' && p[i+1] <= '9') || p[i+1] == 'k') {
 				return true
 			}
 			i++
-			continue
-		}
-		if inClass {
-			if b == ']' && !isClassFirstChar(p, classStart, i) {
-				inClass = false
-			}
-			continue
-		}
-		if b == '[' {
-			inClass = true
-			classStart = i
+		case '[':
+			i = skipCharClass(p, i)
 		}
 	}
 	return false
@@ -1072,10 +1078,7 @@ func hasBackref(p string) bool {
 // canSplitBranches ensures splitting A|B preserves exact semantics.
 func canSplitBranches(parts []string) bool {
 	for _, p := range parts {
-		if strings.Contains(p, "(?-") || strings.Contains(p, "(?s") || strings.Contains(p, "(?m") || strings.Contains(p, "(?x") {
-			return false
-		}
-		if hasBackref(p) {
+		if strings.Contains(p, "(?-") || strings.Contains(p, "(?s") || strings.Contains(p, "(?m") || strings.Contains(p, "(?x") || hasBackref(p) {
 			return false
 		}
 	}
@@ -1088,28 +1091,29 @@ func isClassFirstChar(pat string, classStart, i int) bool {
 	return i == classStart+1 || (i == classStart+2 && pat[classStart+1] == '^')
 }
 
-func splitTopLevelAlt(pat string) []string {
-	var parts []string
-	depth := 0
-	inClass := false
-	classStart := -1
-	start := 0
-	for i := 0; i < len(pat); i++ {
-		b := pat[i]
-		if b == '\\' {
+// skipCharClass returns the index of the closing ']' for the character class starting at '['.
+func skipCharClass(pat string, start int) int {
+	for i := start + 1; i < len(pat); i++ {
+		if pat[i] == '\\' {
 			i++
 			continue
 		}
-		if inClass {
-			if b == ']' && !isClassFirstChar(pat, classStart, i) {
-				inClass = false
-			}
-			continue
+		if pat[i] == ']' && !isClassFirstChar(pat, start, i) {
+			return i
 		}
-		switch b {
+	}
+	return len(pat) - 1
+}
+
+func splitTopLevelAlt(pat string) []string {
+	var parts []string
+	depth, start := 0, 0
+	for i := 0; i < len(pat); i++ {
+		switch pat[i] {
+		case '\\':
+			i++
 		case '[':
-			inClass = true
-			classStart = i
+			i = skipCharClass(pat, i)
 		case '(':
 			depth++
 		case ')':
@@ -1124,8 +1128,7 @@ func splitTopLevelAlt(pat string) []string {
 	if start == 0 {
 		return nil
 	}
-	parts = append(parts, pat[start:])
-	return parts
+	return append(parts, pat[start:])
 }
 
 func hasMultilineAnchor(re *syntax.Regexp) bool {
@@ -1219,42 +1222,25 @@ func extractRelaxedLiterals(pat string) []string {
 	}
 
 	// Scan top-level (depth 0): recurse into unquantified positive lookarounds AND plain groups.
-	inClass := false
-	classStart := -1
 	for i := 0; i < len(pat); {
-		b := pat[i]
-		if b == '\\' {
+		switch pat[i] {
+		case '\\':
 			i += 2
-			continue
-		}
-		if inClass {
-			if b == ']' && !isClassFirstChar(pat, classStart, i) {
-				inClass = false
-			}
-			i++
-			continue
-		}
-		if b == '[' {
-			inClass = true
-			classStart = i
-			i++
-			continue
-		}
-		if b == '(' {
+		case '[':
+			i = skipCharClass(pat, i) + 1
+		case '(':
 			end := findMatchingParen(pat, i)
 			if end < 0 {
-				break
+				return best
 			}
 			optional := end+1 < len(pat) && (pat[end+1] == '?' || pat[end+1] == '*' || pat[end+1] == '{')
 			if !optional {
 				var inner string
 				switch {
-				case strings.HasPrefix(pat[i:], "(?="):
+				case strings.HasPrefix(pat[i:], "(?="), strings.HasPrefix(pat[i:], "(?:"):
 					inner = pat[i+3 : end]
 				case strings.HasPrefix(pat[i:], "(?<="):
 					inner = pat[i+4 : end]
-				case strings.HasPrefix(pat[i:], "(?:"):
-					inner = pat[i+3 : end]
 				case i+1 < end && pat[i+1] != '?':
 					inner = pat[i+1 : end]
 				}
@@ -1263,9 +1249,9 @@ func extractRelaxedLiterals(pat string) []string {
 				}
 			}
 			i = end + 1
-			continue
+		default:
+			i++
 		}
-		i++
 	}
 	return best
 }
@@ -1412,13 +1398,13 @@ func expandCharClassASCII(re *syntax.Regexp, maxChars int) ([]byte, bool) {
 	return out, len(out) > 0
 }
 
-func expandFiniteStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
+func expandASTStrings(re *syntax.Regexp, maxCount int, strict bool) ([]string, bool) {
 	re = unwrapCapture(re)
 	switch re.Op {
 	case syntax.OpEmptyMatch:
 		return []string{""}, true
 	case syntax.OpLiteral:
-		if re.Flags&syntax.FoldCase == 0 {
+		if strict && re.Flags&syntax.FoldCase == 0 {
 			return nil, false
 		}
 		s, ok := asciiLowerRunes(re.Rune)
@@ -1431,9 +1417,11 @@ func expandFiniteStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
 		if !ok {
 			return nil, false
 		}
-		for _, b := range chars {
-			if b >= 'a' && b <= 'z' && !charClassHasBothCases(re.Rune, b) {
-				return nil, false
+		if strict {
+			for _, b := range chars {
+				if b >= 'a' && b <= 'z' && !charClassHasBothCases(re.Rune, b) {
+					return nil, false
+				}
 			}
 		}
 		out := make([]string, len(chars))
@@ -1442,7 +1430,7 @@ func expandFiniteStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
 		}
 		return out, true
 	case syntax.OpQuest:
-		sub, ok := expandFiniteStrings(re.Sub[0], maxCount-1)
+		sub, ok := expandASTStrings(re.Sub[0], maxCount-1, strict)
 		if !ok {
 			return nil, false
 		}
@@ -1450,7 +1438,7 @@ func expandFiniteStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
 	case syntax.OpAlternate:
 		var out []string
 		for _, s := range re.Sub {
-			ss, ok := expandFiniteStrings(s, maxCount)
+			ss, ok := expandASTStrings(s, maxCount, strict)
 			if !ok {
 				return nil, false
 			}
@@ -1470,7 +1458,7 @@ func expandFiniteStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
 	case syntax.OpConcat:
 		acc := []string{""}
 		for _, s := range re.Sub {
-			ss, ok := expandFiniteStrings(s, maxCount)
+			ss, ok := expandASTStrings(s, maxCount, strict)
 			if !ok || len(acc)*len(ss) > maxCount {
 				return nil, false
 			}
@@ -1485,6 +1473,10 @@ func expandFiniteStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
 		return dedupStrings(acc), true
 	}
 	return nil, false
+}
+
+func expandFiniteStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
+	return expandASTStrings(re, maxCount, true)
 }
 
 func charClassHasBothCases(runes []rune, lower byte) bool {
@@ -1502,12 +1494,12 @@ func charClassHasBothCases(runes []rune, lower byte) bool {
 	return hasLo && hasHi
 }
 
-func extractAnchoredExact(re *syntax.Regexp) ([]string, bool) {
+func extractBounded(re *syntax.Regexp, beginOp, endOp syntax.Op, valid func(string) bool) ([]string, bool) {
 	re = unwrapCapture(re)
 	if re.Op != syntax.OpConcat || len(re.Sub) < 3 {
 		return nil, false
 	}
-	if unwrapCapture(re.Sub[0]).Op != syntax.OpBeginText || unwrapCapture(re.Sub[len(re.Sub)-1]).Op != syntax.OpEndText {
+	if unwrapCapture(re.Sub[0]).Op != beginOp || unwrapCapture(re.Sub[len(re.Sub)-1]).Op != endOp {
 		return nil, false
 	}
 	mid := &syntax.Regexp{Op: syntax.OpConcat, Sub: re.Sub[1 : len(re.Sub)-1]}
@@ -1516,32 +1508,19 @@ func extractAnchoredExact(re *syntax.Regexp) ([]string, bool) {
 		return nil, false
 	}
 	for _, s := range lits {
-		if s == "" {
+		if !valid(s) {
 			return nil, false
 		}
 	}
 	return lits, true
 }
 
+func extractAnchoredExact(re *syntax.Regexp) ([]string, bool) {
+	return extractBounded(re, syntax.OpBeginText, syntax.OpEndText, func(s string) bool { return s != "" })
+}
+
 func extractWordBounded(re *syntax.Regexp) ([]string, bool) {
-	re = unwrapCapture(re)
-	if re.Op != syntax.OpConcat || len(re.Sub) < 3 {
-		return nil, false
-	}
-	if unwrapCapture(re.Sub[0]).Op != syntax.OpWordBoundary || unwrapCapture(re.Sub[len(re.Sub)-1]).Op != syntax.OpWordBoundary {
-		return nil, false
-	}
-	mid := &syntax.Regexp{Op: syntax.OpConcat, Sub: re.Sub[1 : len(re.Sub)-1]}
-	words, ok := expandFiniteStrings(mid, 256)
-	if !ok || len(words) == 0 {
-		return nil, false
-	}
-	for _, w := range words {
-		if !isASCIIWordString(w) {
-			return nil, false
-		}
-	}
-	return words, true
+	return extractBounded(re, syntax.OpWordBoundary, syntax.OpWordBoundary, isASCIIWordString)
 }
 
 func requiredLiterals(re *syntax.Regexp, maxSet int) ([]string, bool) {
@@ -1634,70 +1613,7 @@ func requiredLiterals(re *syntax.Regexp, maxSet int) ([]string, bool) {
 }
 
 func expandNecessaryStrings(re *syntax.Regexp, maxCount int) ([]string, bool) {
-	re = unwrapCapture(re)
-	switch re.Op {
-	case syntax.OpEmptyMatch:
-		return []string{""}, true
-	case syntax.OpLiteral:
-		s, ok := asciiLowerRunes(re.Rune)
-		if !ok {
-			return nil, false
-		}
-		return []string{s}, true
-	case syntax.OpCharClass:
-		chars, ok := expandCharClassASCII(re, maxCount)
-		if !ok {
-			return nil, false
-		}
-		out := make([]string, len(chars))
-		for i, b := range chars {
-			out[i] = string(b)
-		}
-		return out, true
-	case syntax.OpQuest:
-		sub, ok := expandNecessaryStrings(re.Sub[0], maxCount-1)
-		if !ok {
-			return nil, false
-		}
-		return dedupStrings(append(sub, "")), true
-	case syntax.OpAlternate:
-		var out []string
-		for _, s := range re.Sub {
-			ss, ok := expandNecessaryStrings(s, maxCount)
-			if !ok {
-				return nil, false
-			}
-			out = append(out, ss...)
-			if len(out) > maxCount*2 {
-				out = dedupStrings(out)
-				if len(out) > maxCount {
-					return nil, false
-				}
-			}
-		}
-		out = dedupStrings(out)
-		if len(out) > maxCount {
-			return nil, false
-		}
-		return out, true
-	case syntax.OpConcat:
-		acc := []string{""}
-		for _, s := range re.Sub {
-			ss, ok := expandNecessaryStrings(s, maxCount)
-			if !ok || len(acc)*len(ss) > maxCount {
-				return nil, false
-			}
-			next := make([]string, 0, len(acc)*len(ss))
-			for _, a := range acc {
-				for _, b := range ss {
-					next = append(next, a+b)
-				}
-			}
-			acc = next
-		}
-		return dedupStrings(acc), true
-	}
-	return nil, false
+	return expandASTStrings(re, maxCount, false)
 }
 
 func allMinLen(ss []string, n int) bool {
@@ -1730,60 +1646,50 @@ func dedupStrings(in []string) []string {
 func relaxForLiterals(pat string) (string, bool) {
 	var out strings.Builder
 	out.Grow(len(pat))
-	inClass := false
-	classStart := -1
 	for i := 0; i < len(pat); {
-		b := pat[i]
-		if b == '\\' && i+1 < len(pat) {
-			next := pat[i+1]
-			if !inClass && next >= '1' && next <= '9' {
-				out.WriteString(".*")
+		switch pat[i] {
+		case '\\':
+			if i+1 < len(pat) {
+				next := pat[i+1]
+				if next >= '1' && next <= '9' {
+					out.WriteString(".*")
+					i += 2
+					continue
+				}
+				if next == 'k' && i+2 < len(pat) && pat[i+2] == '<' {
+					if end := strings.IndexByte(pat[i+3:], '>'); end >= 0 {
+						out.WriteString(".*")
+						i += 3 + end + 1
+						continue
+					}
+				}
+				out.WriteString(pat[i : i+2])
 				i += 2
 				continue
 			}
-			if !inClass && next == 'k' && i+2 < len(pat) && pat[i+2] == '<' {
-				if end := strings.IndexByte(pat[i+3:], '>'); end >= 0 {
-					out.WriteString(".*")
-					i += 3 + end + 1
+		case '[':
+			end := skipCharClass(pat, i)
+			out.WriteString(pat[i : end+1])
+			i = end + 1
+			continue
+		case '(':
+			if i+2 < len(pat) && pat[i+1] == '?' {
+				if pat[i+2] == '=' || pat[i+2] == '!' || (pat[i+2] == '<' && i+3 < len(pat) && (pat[i+3] == '=' || pat[i+3] == '!')) {
+					end := findMatchingParen(pat, i)
+					if end < 0 {
+						return "", false
+					}
+					i = end + 1
+					continue
+				}
+				if pat[i+2] == '>' {
+					out.WriteString("(?:")
+					i += 3
 					continue
 				}
 			}
-			out.WriteByte(b)
-			out.WriteByte(next)
-			i += 2
-			continue
 		}
-		if inClass {
-			if b == ']' && !isClassFirstChar(pat, classStart, i) {
-				inClass = false
-			}
-			out.WriteByte(b)
-			i++
-			continue
-		}
-		if b == '[' {
-			inClass = true
-			classStart = i
-			out.WriteByte(b)
-			i++
-			continue
-		}
-		if b == '(' && i+2 < len(pat) && pat[i+1] == '?' {
-			if pat[i+2] == '=' || pat[i+2] == '!' || (pat[i+2] == '<' && i+3 < len(pat) && (pat[i+3] == '=' || pat[i+3] == '!')) {
-				end := findMatchingParen(pat, i)
-				if end < 0 {
-					return "", false
-				}
-				i = end + 1
-				continue
-			}
-			if pat[i+2] == '>' {
-				out.WriteString("(?:")
-				i += 3
-				continue
-			}
-		}
-		out.WriteByte(b)
+		out.WriteByte(pat[i])
 		i++
 	}
 	return out.String(), true
@@ -1791,24 +1697,12 @@ func relaxForLiterals(pat string) (string, bool) {
 
 func findMatchingParen(pat string, open int) int {
 	depth := 0
-	inClass := false
-	classStart := -1
 	for i := open; i < len(pat); i++ {
-		b := pat[i]
-		if b == '\\' {
+		switch pat[i] {
+		case '\\':
 			i++
-			continue
-		}
-		if inClass {
-			if b == ']' && !isClassFirstChar(pat, classStart, i) {
-				inClass = false
-			}
-			continue
-		}
-		switch b {
 		case '[':
-			inClass = true
-			classStart = i
+			i = skipCharClass(pat, i)
 		case '(':
 			depth++
 		case ')':
@@ -1825,24 +1719,12 @@ func findMatchingParen(pat string, open int) int {
 // the ')' at closeIdx (properly handling escapes and character classes).
 func findMatchingOpenParen(pat string, closeIdx int) int {
 	var stack []int
-	inClass := false
-	classStart := -1
 	for i := 0; i <= closeIdx; i++ {
-		b := pat[i]
-		if b == '\\' {
+		switch pat[i] {
+		case '\\':
 			i++
-			continue
-		}
-		if inClass {
-			if b == ']' && !isClassFirstChar(pat, classStart, i) {
-				inClass = false
-			}
-			continue
-		}
-		switch b {
 		case '[':
-			inClass = true
-			classStart = i
+			i = skipCharClass(pat, i)
 		case '(':
 			stack = append(stack, i)
 		case ')':

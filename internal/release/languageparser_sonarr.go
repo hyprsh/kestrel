@@ -181,27 +181,6 @@ func init() {
 	}
 }
 
-func hasUpperLangCodeSonarr(s string) bool {
-	n := len(s)
-	for i := 0; i+1 < n; i++ {
-		a, b := s[i], s[i+1]
-		if a < 'A' || a > 'Z' || b < 'A' || b > 'Z' {
-			continue
-		}
-		if (i > 0 && isASCIIWord(s[i-1])) || (i+2 < n && isASCIIWord(s[i+2])) {
-			continue
-		}
-		if (a == 'L' && b == 'T') ||
-			(a == 'C' && b == 'Z') ||
-			(a == 'P' && b == 'L') ||
-			(a == 'B' && b == 'G') ||
-			(a == 'S' && b == 'K') {
-			return true
-		}
-	}
-	return false
-}
-
 // parseLanguagesSeries ports Sonarr's LanguageParser.ParseLanguages.
 func parseLanguagesSeries(title string) []Language {
 	title = cleanSeriesTitleLangRegex.replace(title, "$1")
@@ -216,7 +195,7 @@ func parseLanguagesSeries(title string) []Language {
 		languages = append(languages, languageWordsSeries[i].lang)
 	}
 
-	if hasUpperLangCodeSonarr(title) || mask&(uint64(1)<<langRegexBit) != 0 || nonASCII {
+	if hasUpperLangCode(title, false) || mask&(uint64(1)<<langRegexBit) != 0 || nonASCII {
 		languages = append(languages, regexLanguagesSeriesFast(title, mask&(uint64(1)<<langRegexBit) != 0, nonASCII)...)
 	}
 
@@ -227,23 +206,14 @@ func parseLanguagesSeries(title string) []Language {
 	if len(languages) == 0 {
 		return []Language{LangUnknown}
 	}
-
-	if len(languages) == 1 && languages[0] == LangGerman {
-		if germanDualLanguageRegex.isMatch(title) {
-			languages = append(languages, LangOriginal)
-		} else if germanMultiLanguageRegex.isMatch(title) {
-			languages = append(languages, LangOriginal, LangEnglish)
-		}
-	}
-
-	return distinctLanguages(languages)
+	return appendGermanMulti(languages, title)
 }
 
 func regexLanguagesSeriesFast(title string, hasStem, nonASCII bool) []Language {
 	var languages []Language
 
 	// Case sensitive: Sonarr reads the first match only.
-	if hasUpperLangCodeSonarr(title) {
+	if hasUpperLangCode(title, false) {
 		if m := caseSensitiveLanguageRegexSeries.match(title); m != nil {
 			for _, g := range caseSensitiveGroupsSeries {
 				if hasGroup(m, g.group) {

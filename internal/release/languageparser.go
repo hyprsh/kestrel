@@ -230,9 +230,9 @@ func init() {
 	}
 }
 
-// hasUpperLangCodeRadarr reports whether s contains any uppercase word-bounded
-// 2-letter token in {EN, LT, CZ, PL, BG, SK, DE, ES}.
-func hasUpperLangCodeRadarr(s string) bool {
+// hasUpperLangCode reports whether s contains an uppercase word-bounded 2-letter
+// code in {LT, CZ, PL, BG, SK} (and {EN, DE, ES} when radarr is true).
+func hasUpperLangCode(s string, radarr bool) bool {
 	n := len(s)
 	for i := 0; i+1 < n; i++ {
 		a, b := s[i], s[i+1]
@@ -242,17 +242,23 @@ func hasUpperLangCodeRadarr(s string) bool {
 		if (i > 0 && isASCIIWord(s[i-1])) || (i+2 < n && isASCIIWord(s[i+2])) {
 			continue
 		}
-		if (a == 'E' && (b == 'N' || b == 'S')) ||
-			(a == 'L' && b == 'T') ||
-			(a == 'C' && b == 'Z') ||
-			(a == 'P' && b == 'L') ||
-			(a == 'B' && b == 'G') ||
-			(a == 'S' && b == 'K') ||
-			(a == 'D' && b == 'E') {
+		if (a == 'L' && b == 'T') || (a == 'C' && b == 'Z') || (a == 'P' && b == 'L') || (a == 'B' && b == 'G') || (a == 'S' && b == 'K') ||
+			(radarr && ((a == 'E' && (b == 'N' || b == 'S')) || (a == 'D' && b == 'E'))) {
 			return true
 		}
 	}
 	return false
+}
+
+func appendGermanMulti(languages []Language, title string) []Language {
+	if len(languages) == 1 && languages[0] == LangGerman {
+		if germanDualLanguageRegex.isMatch(title) {
+			languages = append(languages, LangOriginal)
+		} else if germanMultiLanguageRegex.isMatch(title) {
+			languages = append(languages, LangOriginal, LangEnglish)
+		}
+	}
+	return distinctLanguages(languages)
 }
 
 // ParseLanguages reads the languages named in a release title. Original is
@@ -271,7 +277,7 @@ func ParseLanguages(title string) []Language {
 	}
 
 	// Case-sensitive (skip completely unless an uppercase 2-letter code exists).
-	if hasUpperLangCodeRadarr(title) {
+	if hasUpperLangCode(title, true) {
 		for _, m := range caseSensitiveLanguageRegex.matchAll(title) {
 			for _, g := range caseSensitiveGroups {
 				if hasGroup(m, g.group) {
@@ -305,14 +311,5 @@ func ParseLanguages(title string) []Language {
 	if len(languages) == 0 {
 		return []Language{LangUnknown}
 	}
-
-	if len(languages) == 1 && languages[0] == LangGerman {
-		if germanDualLanguageRegex.isMatch(title) {
-			languages = append(languages, LangOriginal)
-		} else if germanMultiLanguageRegex.isMatch(title) {
-			languages = append(languages, LangOriginal, LangEnglish)
-		}
-	}
-
-	return distinctLanguages(languages)
+	return appendGermanMulti(languages, title)
 }
