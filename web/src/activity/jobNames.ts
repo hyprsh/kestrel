@@ -38,23 +38,11 @@ const jobs: Record<string, JobWords> = {
     short: 'Pruning the Log…',
   },
   refresh: { label: 'Metadata refresh', does: "Refreshes Titles' metadata", running: 'Refreshing metadata', short: 'Refreshing metadata…' },
-  marks: {
-    label: 'Marks in Plex',
-    does: 'Labels requested Titles in Plex and badges their posters',
-    running: 'Marking requested Titles in Plex',
-    short: 'Marking in Plex…',
-  },
   trash: {
     label: 'TRaSH sync',
     does: 'Checks for newer TRaSH Custom Formats and profiles',
     running: 'Updating the TRaSH snapshot',
     short: 'Updating TRaSH…',
-  },
-  watchlist: {
-    label: 'Watchlist',
-    does: 'Requests titles newly added to Plex Watchlists',
-    running: 'Reading Plex Watchlists',
-    short: 'Reading Watchlists…',
   },
   watch_ahead: {
     label: 'Watch-ahead',

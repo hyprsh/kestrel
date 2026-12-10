@@ -8,13 +8,11 @@ import (
 	"github.com/hyprsh/kestrel/internal/history"
 )
 
-// actorOf is who a call is for the Log: the signed-in person (the admin account, the header's user behind a
-// reverse proxy, or a Requester) or the API key, with the operation as the API call.
+// actorOf is who a call is for the Log: the signed-in person (the admin account
+// or the header's user behind a reverse proxy) or the API key, with the operation as the API call.
 func (s *server) actorOf(ctx context.Context, operationID string) history.Trigger {
 	info := requestFrom(ctx)
 	switch {
-	case info.requester != nil:
-		return history.Person(info.requester.name, operationID)
 	case info.method == oapi.ApiKey:
 		return history.APIKey(operationID)
 	case info.method == oapi.Proxy && info.proxyUser != "":

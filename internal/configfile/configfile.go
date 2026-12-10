@@ -44,7 +44,6 @@ type File struct {
 	// instances to the UI; an empty list declares none.
 	PluginInstances    []PluginInstance `yaml:"plugin_instances"`
 	ReverseProxy       *ReverseProxy    `yaml:"reverse_proxy"`
-	PlexSignIn         *PlexSignIn      `yaml:"plex_sign_in"`
 	Silo               *Silo            `yaml:"silo"`
 	CheckGitHubUpdates *bool            `yaml:"check_github_updates"`
 }
@@ -193,26 +192,6 @@ type ReverseProxy struct {
 	Header         string   `yaml:"header"`
 }
 
-// PlexSignIn is Plex sign-in for Requesters, declared as a whole like
-// PUT /settings/plex-sign-in. Only enabled is required: the instance is needed
-// once enabled is true, and the users, Root folders and switches default to none.
-type PlexSignIn struct {
-	Enabled *bool `yaml:"enabled"`
-	// Instance names the declared or UI-made `plex` plugin instance.
-	Instance string `yaml:"instance"`
-	// Users narrows who may request, by Plex username or name; empty lets everyone with access.
-	Users []string `yaml:"users"`
-	// UserRootFolders maps a Plex user to the Root folders that user's Requests go to.
-	UserRootFolders map[string]PlexUserRootFolders `yaml:"user_root_folders"`
-	// Watchlist, WatchAhead, Labels and PosterBadge switch the features of ADR 0019, each off until set.
-	Watchlist   bool `yaml:"watchlist"`
-	WatchAhead  bool `yaml:"watch_ahead"`
-	Labels      bool `yaml:"labels"`
-	PosterBadge bool `yaml:"poster_badge"`
-	// PosterBadgeDays is how long the badge stays, at least 1; unset means 30.
-	PosterBadgeDays *int `yaml:"poster_badge_days"`
-}
-
 // Silo is Watch-ahead for Silo (ADR 0020), declared as a whole like
 // PUT /settings/silo. Nothing is required: the instance is needed once
 // watch_ahead is true, and watch_ahead is off until set.
@@ -221,12 +200,6 @@ type Silo struct {
 	WatchAhead bool `yaml:"watch_ahead"`
 	// Instance names the declared or UI-made `silo` plugin instance whose playback history is read.
 	Instance string `yaml:"instance"`
-}
-
-// PlexUserRootFolders are one user's Root folders. A nil field keeps the kind's first.
-type PlexUserRootFolders struct {
-	Movies *string `yaml:"movies"`
-	Series *string `yaml:"series"`
 }
 
 // Section is one of the File's top-level keys.
@@ -242,7 +215,6 @@ const (
 	SectionSlots              Section = "slots"
 	SectionPluginInstances    Section = "plugin_instances"
 	SectionReverseProxy       Section = "reverse_proxy"
-	SectionPlexSignIn         Section = "plex_sign_in"
 	SectionSilo               Section = "silo"
 	SectionCheckGitHubUpdates Section = "check_github_updates"
 )
@@ -270,8 +242,6 @@ func (f *File) Declares(s Section) bool {
 		return f.PluginInstances != nil
 	case SectionReverseProxy:
 		return f.ReverseProxy != nil
-	case SectionPlexSignIn:
-		return f.PlexSignIn != nil
 	case SectionSilo:
 		return f.Silo != nil
 	case SectionCheckGitHubUpdates:
@@ -404,9 +374,6 @@ func (f *File) complete() error {
 		need(p.TrustedProxies != nil, "reverse_proxy.trusted_proxies")
 		need(p.Header != "", "reverse_proxy.header")
 	}
-	if p := f.PlexSignIn; p != nil {
-		need(p.Enabled != nil, "plex_sign_in.enabled")
-	}
 	for _, key := range slices.Sorted(maps.Keys(f.Profiles)) {
 		p, field := f.Profiles[key], "profiles."+key+"."
 		need(p.Enabled != nil, field+"enabled")
@@ -428,9 +395,6 @@ func (f *File) complete() error {
 		if _, err := scoring.OriginalChoiceOf(p.OriginalChoice, p.OriginalFallback); err != nil {
 			return fmt.Errorf("profiles.%s.original_language: %w; declare original_language only", key, err)
 		}
-	}
-	if p := f.PlexSignIn; p != nil && p.PosterBadgeDays != nil && *p.PosterBadgeDays < 1 {
-		return errors.New("plex_sign_in.poster_badge_days: must be at least 1")
 	}
 	seen := map[string]bool{}
 	for i, p := range f.PluginInstances {

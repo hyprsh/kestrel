@@ -288,22 +288,10 @@ func (d declarer) sections() []section {
 			apply: d.plugins.Undeclare,
 		})
 	}
-	if p := f.PlexSignIn; p != nil {
-		out = append(out, section{
-			check: func(ctx context.Context) error {
-				kinds, roots, err := d.plexSignInContext(ctx)
-				if err != nil {
-					return err
-				}
-				return d.api.CheckPlexSignIn(*p, kinds, roots)
-			},
-			apply: func(ctx context.Context) error { return d.api.DeclarePlexSignIn(ctx, *p) },
-		})
-	}
 	if p := f.Silo; p != nil {
 		out = append(out, section{
 			check: func(ctx context.Context) error {
-				kinds, _, err := d.plexSignInContext(ctx)
+				kinds, err := d.declaredInstanceKinds(ctx)
 				if err != nil {
 					return err
 				}
@@ -327,17 +315,15 @@ func (d declarer) sections() []section {
 	return out
 }
 
-// plexSignInContext is what plex_sign_in and silo are checked against: the plugin
-// instances and Root folders as they will stand once the file is applied,
-// which is before it is, because every section is checked before any is
-// written. A declared instance that leaves the file is deleted, so only the
-// ones the UI made count besides the file's own.
-func (d declarer) plexSignInContext(ctx context.Context) (kinds map[string]string, roots rootfolders.Folders, err error) {
+// declaredInstanceKinds maps the plugin instance names as they will stand once
+// the file is applied to their plugin ids, so `silo` can be validated before
+// anything is written.
+func (d declarer) declaredInstanceKinds(ctx context.Context) (map[string]string, error) {
 	stored, err := d.plugins.List(ctx)
 	if err != nil {
-		return nil, roots, err
+		return nil, err
 	}
-	kinds = map[string]string{}
+	kinds := map[string]string{}
 	for _, i := range stored {
 		if !i.Declared || d.file.PluginInstances == nil {
 			kinds[i.Name] = i.PluginID
@@ -346,11 +332,7 @@ func (d declarer) plexSignInContext(ctx context.Context) (kinds map[string]strin
 	for _, p := range d.file.PluginInstances {
 		kinds[strings.TrimSpace(p.Name)] = p.PluginID
 	}
-	if r := d.file.RootFolders; r != nil {
-		return kinds, rootfolders.Folders{Movies: r.Movies, Series: r.Series}, nil
-	}
-	roots, _, err = d.roots.Get(ctx)
-	return kinds, roots, err
+	return kinds, nil
 }
 
 // declareRegion saves the Primary Language and country when they differ. A

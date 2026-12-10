@@ -20,8 +20,6 @@ var (
 
 	normalizeRegex = ci(`((?:\b|_)(?<!^|[^a-zA-Z0-9_']\w[^a-zA-Z0-9_'])([aà](?!$|[^a-zA-Z0-9_']\w[^a-zA-Z0-9_'])|an|the|and|or|of)(?!$)(?:\b|_))|\W|_`)
 
-	fileExtensionRegex = ci(`\.[a-z0-9]{2,4}$`)
-
 	simpleTitleRegex = ci(`(?:(480|540|576|720|1080|2160)[ip]|[xh][\W_]?26[45]|DD\W?5\W1|[<>?*]|848x480|1280x720|1920x1080|3840x2160|4096x2160|(8|10)b(it)?|10-bit)\s*?(?![a-b0-9])`)
 
 	simpleReleaseTitleRegex = ci(`\s*(?:[<>?*|])`).withGuard(func(s string) bool { return strings.ContainsAny(s, "<>?*|") })

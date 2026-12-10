@@ -160,19 +160,6 @@ reverse_proxy: # all three fields, as in Settings > Security & Access > Reverse 
   trusted_proxies: [172.16.0.0/12]
   header: Remote-User
 
-plex_sign_in: # Requesters sign in with Plex; see "Requesters (Plex sign-in)"
-  enabled: true
-  instance: Plex # the name of a plex plugin instance, which holds the server and its owner's token
-  users: [anna, ben] # optional: only these Plex users may request; leave it out or empty for everyone with access
-  user_root_folders: # optional: where a user's Requests for new Titles go, instead of the first Root folder
-    anna: { movies: /data/media/movies-kids }
-    ben: { series: /data/media/tv }
-  watchlist: true # optional, off until set: Requests from Plex Watchlists
-  watch_ahead: true # optional, off until set: a Requester's Series Request starts with season 1
-  labels: true # optional, off until set: Requested labels and a collection in Plex
-  poster_badge: true # optional, off until set: a "Requested" badge on posters in Plex
-  poster_badge_days: 30 # optional: how long the badge stays, at least 1; 30 when left out
-
 silo: # Watch-ahead for Silo; see "Watch-ahead for Silo"
   watch_ahead: true # optional, off until set: the default for a Silo Series Request that names no seasons
   instance: Silo # the name of a silo plugin instance, whose playback history Watch-ahead reads; needed once watch_ahead is true

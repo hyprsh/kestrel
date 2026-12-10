@@ -1,8 +1,7 @@
 // What the Settings pages say about themselves: the one line under a page's title, and the line under each section on a phone.
 import { useAbout } from '../api/about'
 import { useStatus } from '../api/attention'
-import { useAuth, usePluginInstances, useProfiles, useSettings } from '../api/queries'
-import { usePlexSignIn } from '../api/plex'
+import { useAuth, usePluginInstances, useProfiles, useReverseProxy, useSettings } from '../api/queries'
 import { plural } from '../format'
 import { versionLabel } from '../about/versionLabel'
 
@@ -47,7 +46,7 @@ export function useSectionLines(): Record<string, Line> {
   const status = useStatus()
   const instances = usePluginInstances()
   const auth = useAuth()
-  const plex = usePlexSignIn()
+  const proxy = useReverseProxy()
   const about = useAbout()
   const failing = useFailingIndexers()
   const none: Line = { text: '', warn: false }
@@ -89,7 +88,7 @@ export function useSectionLines(): Record<string, Line> {
         : { text: media.length === 0 ? 'None set up' : media.length === 1 ? `${media[0].name} connected` : plural(media.length, 'media server'), warn: false }
   }
   if (auth.data?.state === 'ok') out.account = { text: auth.data.me.username ?? '', warn: false }
-  if (plex.data) out.access = { text: plex.data.enabled ? 'Plex sign-in on' : 'Plex sign-in off', warn: false }
+  if (proxy.data) out.access = { text: proxy.data.enabled ? 'Header login on' : 'Header login off', warn: false }
   if (about.data)
     out.about = status.data?.update
       ? { text: `Kestrel ${versionLabel(about.data.version, about.data.commit)} · ${status.data.update.version} available`, warn: true }
