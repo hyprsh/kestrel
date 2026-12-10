@@ -8,8 +8,7 @@ package api
 
 import (
 	"context"
-	"github.com/hyprsh/kestrel/internal/library"
-	"github.com/hyprsh/kestrel/internal/stats"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -21,6 +20,7 @@ import (
 	kapi "github.com/hyprsh/kestrel/api"
 	"github.com/hyprsh/kestrel/internal/api/oapi"
 	"github.com/hyprsh/kestrel/internal/configfile"
+	"github.com/hyprsh/kestrel/internal/library"
 	"github.com/hyprsh/kestrel/internal/metadata"
 	"github.com/hyprsh/kestrel/internal/store"
 )
@@ -129,9 +129,11 @@ type server struct {
 	opts Options
 	// started is when this server was built, for the uptime in the system status.
 	started time.Time
-	// statsNow and agendas keep the slow answers of GET /stats and GET /upcoming; see dbCache.
-	statsNow dbCache[stats.Result]
-	agendas  dbCache[library.Agenda]
+	// Cached pre-encoded JSON responses for large read endpoints; see dbCache.
+	titlesResp    dbCache[rawJSONResponse]
+	statsResp     dbCache[rawJSONResponse]
+	upcomingResp  dbCache[rawJSONResponse]
+	attentionResp dbCache[rawJSONResponse]
 	// agendaData is the tables an agenda builds from, read once for every range asked for until the database changes.
 	agendaData dbCache[*library.AgendaData]
 	auth       *auth
@@ -171,6 +173,13 @@ type server struct {
 	tvdb          metadata.TVDBProvider
 	bridge        Bridge
 	posters       Posters
+}
+
+func (s *server) scoringPtr() string {
+	if s.scoring == nil {
+		return ""
+	}
+	return fmt.Sprintf("%p", s.scoring.Current())
 }
 
 var _ oapi.StrictServerInterface = (*server)(nil)

@@ -15,6 +15,11 @@ import (
 // recentImports is how many Imports "Recently added" shows.
 const recentImports = 10
 
+var upcomingCacheTables = []string{
+	"titles", "versions", "files", "file_misfits", "file_episodes",
+	"title_release_dates", "episodes", "settings",
+}
+
 // ListUpcoming is the agenda: episodes airing and typed Movie release dates in a window.
 func (s *server) ListUpcoming(ctx context.Context, r oapi.ListUpcomingRequestObject) (oapi.ListUpcomingResponseObject, error) {
 	view, err := s.view(ctx)
@@ -33,53 +38,56 @@ func (s *server) ListUpcoming(ctx context.Context, r oapi.ListUpcomingRequestObj
 		return nil, invalid("to", "invalid", "to must not be before from")
 	}
 	opts := library.UpcomingOptions{Unmonitored: r.Params.Unmonitored != nil && *r.Params.Unmonitored}
-	agenda, err := s.agendas.get(ctx, s.opts.Store, view.Now, fmt.Sprintf("%s|%s|%s|%v", view.Country, from.Format("2006-01-02"), to.Format("2006-01-02"), opts.Unmonitored), func() (library.Agenda, error) {
-		data, err := s.agendaData.get(ctx, s.opts.Store, view.Now, "agenda", func() (*library.AgendaData, error) { return s.library.LoadAgenda(ctx) })
-		if err != nil {
-			return library.Agenda{}, err
-		}
-		return s.library.UpcomingFrom(ctx, data, view, from, to, opts)
-	})
-	if err != nil {
-		return nil, err
-	}
-	items := make([]oapi.UpcomingItem, 0, len(agenda.Entries))
-	for _, e := range agenda.Entries {
-		markers := make([]oapi.UpcomingItemMarkers, 0, len(e.Markers))
-		for _, m := range e.Markers {
-			markers = append(markers, oapi.UpcomingItemMarkers(m))
-		}
-		slots, dates := upcomingSlots(e.Slots), make([]oapi.UpcomingDate, 0, len(e.Dates))
-		item := oapi.UpcomingItem{
-			Date: openapi_types.Date{Time: e.Date}, Kind: oapi.TitleKind(e.Kind), TitleId: e.TitleID, Title: e.Title,
-			Year: intPtr(e.Year), Released: e.Released, HasPoster: &e.HasPoster, Network: strPtr(e.Network), Overview: strPtr(e.Overview),
-			Monitored: &e.Monitored, Slots: &slots, Searchable: &e.Searchable, AirAt: e.AirAt, Markers: &markers, Dates: &dates,
-		}
-		if e.Kind == library.Movie {
-			rt := oapi.UpcomingItemReleaseType(e.ReleaseType)
-			item.ReleaseType = &rt
-			if !e.SearchableFrom.IsZero() {
-				item.SearchableFrom = &openapi_types.Date{Time: e.SearchableFrom}
-			}
-			for _, d := range e.Dates {
-				dates = append(dates, oapi.UpcomingDate{ReleaseType: oapi.UpcomingDateReleaseType(d.Type), Date: openapi_types.Date{Time: d.Date}})
-			}
-		} else {
-			season, episode, name, id := e.Season, e.Episode, e.EpisodeName, e.EpisodeID
-			item.EpisodeId = &id
-			item.Season, item.Episode, item.EpisodeName = &season, &episode, &name
-		}
-		items = append(items, item)
-	}
-	undated := make([]oapi.UndatedItem, 0, len(agenda.Undated))
-	for _, u := range agenda.Undated {
-		undated = append(undated, oapi.UndatedItem{
-			Kind: oapi.TitleKind(u.Kind), TitleId: u.TitleID, Title: u.Title, Year: intPtr(u.Year), HasPoster: u.HasPoster,
-			Network: strPtr(u.Network), Reason: oapi.UndatedItemReason(u.Reason), Episodes: u.Episodes, Slots: upcomingSlots(u.Slots),
+	key := fmt.Sprintf("%s|%s|%s|%v", view.Country, from.Format("2006-01-02"), to.Format("2006-01-02"), opts.Unmonitored)
+	return s.upcomingResp.get(ctx, s.opts.Store, upcomingCacheTables, view.Now, key, func() (rawJSONResponse, error) {
+		data, err := s.agendaData.get(ctx, s.opts.Store, upcomingCacheTables, view.Now, "agenda", func() (*library.AgendaData, error) {
+			return s.library.LoadAgenda(ctx)
 		})
-	}
-	out := oapi.UpcomingList{From: openapi_types.Date{Time: from}, To: openapi_types.Date{Time: to}, Items: items, Undated: &undated}
-	return oapi.ListUpcoming200JSONResponse(out), nil
+		if err != nil {
+			return nil, err
+		}
+		agenda, err := s.library.UpcomingFrom(ctx, data, view, from, to, opts)
+		if err != nil {
+			return nil, err
+		}
+		items := make([]oapi.UpcomingItem, 0, len(agenda.Entries))
+		for _, e := range agenda.Entries {
+			markers := make([]oapi.UpcomingItemMarkers, 0, len(e.Markers))
+			for _, m := range e.Markers {
+				markers = append(markers, oapi.UpcomingItemMarkers(m))
+			}
+			slots, dates := upcomingSlots(e.Slots), make([]oapi.UpcomingDate, 0, len(e.Dates))
+			item := oapi.UpcomingItem{
+				Date: openapi_types.Date{Time: e.Date}, Kind: oapi.TitleKind(e.Kind), TitleId: e.TitleID, Title: e.Title,
+				Year: intPtr(e.Year), Released: e.Released, HasPoster: &e.HasPoster, Network: strPtr(e.Network), Overview: strPtr(e.Overview),
+				Monitored: &e.Monitored, Slots: &slots, Searchable: &e.Searchable, AirAt: e.AirAt, Markers: &markers, Dates: &dates,
+			}
+			if e.Kind == library.Movie {
+				rt := oapi.UpcomingItemReleaseType(e.ReleaseType)
+				item.ReleaseType = &rt
+				if !e.SearchableFrom.IsZero() {
+					item.SearchableFrom = &openapi_types.Date{Time: e.SearchableFrom}
+				}
+				for _, d := range e.Dates {
+					dates = append(dates, oapi.UpcomingDate{ReleaseType: oapi.UpcomingDateReleaseType(d.Type), Date: openapi_types.Date{Time: d.Date}})
+				}
+			} else {
+				season, episode, name, id := e.Season, e.Episode, e.EpisodeName, e.EpisodeID
+				item.EpisodeId = &id
+				item.Season, item.Episode, item.EpisodeName = &season, &episode, &name
+			}
+			items = append(items, item)
+		}
+		undated := make([]oapi.UndatedItem, 0, len(agenda.Undated))
+		for _, u := range agenda.Undated {
+			undated = append(undated, oapi.UndatedItem{
+				Kind: oapi.TitleKind(u.Kind), TitleId: u.TitleID, Title: u.Title, Year: intPtr(u.Year), HasPoster: u.HasPoster,
+				Network: strPtr(u.Network), Reason: oapi.UndatedItemReason(u.Reason), Episodes: u.Episodes, Slots: upcomingSlots(u.Slots),
+			})
+		}
+		out := oapi.UpcomingList{From: openapi_types.Date{Time: from}, To: openapi_types.Date{Time: to}, Items: items, Undated: &undated}
+		return marshalRawJSON(out)
+	})
 }
 
 // upcomingSlots is the state of each Version for the wire, with the quality of an Imported one's file.

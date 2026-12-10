@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -41,6 +42,7 @@ type account struct {
 
 // auth owns the admin account's login, the sessions and the request guard.
 type auth struct {
+	st       *store.Store
 	settings *settings.Settings
 	read     *db.Queries
 	write    *db.Queries
@@ -51,6 +53,16 @@ type auth struct {
 	cost     hashCost
 	dummy    string    // a hash to verify against when the username is wrong, so timing does not reveal it
 	fixedKey storedKey // the hashed KESTREL_API_KEY key; its Hash is empty when the variable is unset
+
+	guardMu       sync.RWMutex
+	settingsGen   uint64
+	settingsValid bool
+	accountExists bool
+	proxyCfg      proxyConfig
+
+	sessMu   sync.RWMutex
+	sessGen  uint64
+	sessions map[string]db.LiveSessionRow
 }
 
 func newAuth(st *store.Store, clock func() time.Time, baseURL string, cost hashCost, fixedAPIKey string) *auth {
@@ -64,6 +76,7 @@ func newAuth(st *store.Store, clock func() time.Time, baseURL string, cost hashC
 		fixed = newStoredKey(fixedAPIKey, clock())
 	}
 	return &auth{
+		st:       st,
 		settings: settings.New(st),
 		read:     db.New(st.Read()),
 		write:    db.New(st.Write()),
@@ -74,6 +87,41 @@ func newAuth(st *store.Store, clock func() time.Time, baseURL string, cost hashC
 		dummy:    dummy,
 		fixedKey: fixed,
 	}
+}
+
+func (a *auth) guardSettings(ctx context.Context) (exists bool, proxy proxyConfig, err error) {
+	if a.st != nil {
+		gen, gerr := a.st.Generation(ctx, "settings")
+		if gerr != nil {
+			return false, proxyConfig{}, gerr
+		}
+		a.guardMu.RLock()
+		if a.settingsValid && a.settingsGen == gen {
+			exists, proxy = a.accountExists, a.proxyCfg
+			a.guardMu.RUnlock()
+			return exists, proxy, nil
+		}
+		a.guardMu.RUnlock()
+
+		_, exists, err = loadAccount(ctx, a.settings)
+		if err != nil {
+			return false, proxyConfig{}, err
+		}
+		proxy, err = loadProxyConfig(ctx, a.settings)
+		if err != nil {
+			return false, proxyConfig{}, err
+		}
+		a.guardMu.Lock()
+		a.settingsGen, a.settingsValid, a.accountExists, a.proxyCfg = gen, true, exists, proxy
+		a.guardMu.Unlock()
+		return exists, proxy, nil
+	}
+	_, exists, err = loadAccount(ctx, a.settings)
+	if err != nil {
+		return false, proxyConfig{}, err
+	}
+	proxy, err = loadProxyConfig(ctx, a.settings)
+	return exists, proxy, err
 }
 
 func loadAccount(ctx context.Context, s *settings.Settings) (acc account, ok bool, err error) {
@@ -183,12 +231,7 @@ func (a *auth) guard(next http.Handler) http.Handler {
 		fail := func(p *problemError) { p.write(w) }
 		internal := func() { fail(problem(http.StatusInternalServerError, "internal", "internal error")) }
 
-		_, exists, err := loadAccount(r.Context(), a.settings)
-		if err != nil {
-			internal()
-			return
-		}
-		proxy, err := loadProxyConfig(r.Context(), a.settings)
+		exists, proxy, err := a.guardSettings(r.Context())
 		if err != nil {
 			internal()
 			return
@@ -312,13 +355,38 @@ func (a *auth) guard(next http.Handler) http.Handler {
 // slide extends a live session by another 30 days and reports whether it was live.
 func (a *auth) slide(ctx context.Context, id string) (db.LiveSessionRow, bool) {
 	now := a.clock()
-	row, err := a.read.LiveSession(ctx, db.LiveSessionParams{ID: id, ExpiresAt: now.Unix()})
+	nowUnix := now.Unix()
+	slideThreshold := now.Add(sessionLife - slideEvery).Unix()
+	var gen uint64
+	if a.st != nil {
+		if g, err := a.st.Generation(ctx, "sessions"); err == nil {
+			gen = g
+			a.sessMu.RLock()
+			if a.sessions != nil && a.sessGen == gen {
+				if cached, ok := a.sessions[id]; ok && cached.ExpiresAt > nowUnix && cached.ExpiresAt >= slideThreshold {
+					a.sessMu.RUnlock()
+					return cached, true
+				}
+			}
+			a.sessMu.RUnlock()
+		}
+	}
+	row, err := a.read.LiveSession(ctx, db.LiveSessionParams{ID: id, ExpiresAt: nowUnix})
 	if err != nil {
 		return row, false
 	}
 	// Sliding the expiry is a write, and a write per request would also tell every cache of the database that something
 	// changed: it moves only once the stored expiry has fallen an hour behind.
-	if row.ExpiresAt >= now.Add(sessionLife-slideEvery).Unix() {
+	if row.ExpiresAt >= slideThreshold {
+		if a.st != nil {
+			a.sessMu.Lock()
+			if a.sessions == nil || a.sessGen != gen || len(a.sessions) >= 256 {
+				a.sessGen = gen
+				a.sessions = map[string]db.LiveSessionRow{}
+			}
+			a.sessions[id] = row
+			a.sessMu.Unlock()
+		}
 		return row, true
 	}
 	return row, a.write.SlideSession(ctx, db.SlideSessionParams{ID: id, ExpiresAt: now.Add(sessionLife).Unix()}) == nil

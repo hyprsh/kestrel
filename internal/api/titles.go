@@ -279,6 +279,14 @@ func rowToAPI(r library.Row, order []slot.Record) oapi.TitleRow {
 	return out
 }
 
+// titlesCacheTables are all tables whose writes can change GET /titles output.
+// High-churn tables (events, health_issues, job_runs) are excluded so background traffic does not drop the cache.
+var titlesCacheTables = []string{
+	"titles", "title_aliases", "versions", "files", "file_misfits", "file_episodes",
+	"title_release_dates", "seasons", "episodes", "search_state", "slots", "profiles",
+	"settings", "version_searches",
+}
+
 func (s *server) ListTitles(ctx context.Context, r oapi.ListTitlesRequestObject) (oapi.ListTitlesResponseObject, error) {
 	limit := 100
 	if r.Params.Limit != nil {
@@ -314,34 +322,38 @@ func (s *server) ListTitles(ctx context.Context, r oapi.ListTitlesRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.library.List(ctx, view, f)
-	if err != nil {
-		return nil, err
-	}
-	order, err := s.slots.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := oapi.TitleList{Items: []oapi.TitleRow{}}
-	if offset > len(rows) {
-		offset = len(rows)
-	}
-	end := offset + limit
-	if end < len(rows) {
-		out.NextCursor = cursorOf(int64(end))
-	} else {
-		end = len(rows)
-	}
-	for _, row := range rows[offset:end] {
-		out.Items = append(out.Items, rowToAPI(row, order))
-	}
-	if err := s.withWantedSearches(ctx, out.Items); err != nil {
-		return nil, err
-	}
-	if err := s.withUpgrades(ctx, out.Items); err != nil {
-		return nil, err
-	}
-	return oapi.ListTitles200JSONResponse(out), nil
+	key := fmt.Sprintf("%s|%d|%d|%s|%s|%v|%v|%v|%s", view.Country, limit, offset, f.Kind, f.Text, f.Wanted, f.LongMissing, f.ByWantedSince, s.scoringPtr())
+	return s.titlesResp.get(ctx, s.opts.Store, titlesCacheTables, view.Now, key, func() (rawJSONResponse, error) {
+		rows, err := s.library.List(ctx, view, f)
+		if err != nil {
+			return nil, err
+		}
+		order, err := s.slots.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := oapi.TitleList{Items: []oapi.TitleRow{}}
+		if offset > len(rows) {
+			offset = len(rows)
+		}
+		end := offset + limit
+		if end < len(rows) {
+			out.NextCursor = cursorOf(int64(end))
+		} else {
+			end = len(rows)
+		}
+		out.Items = make([]oapi.TitleRow, 0, end-offset)
+		for _, row := range rows[offset:end] {
+			out.Items = append(out.Items, rowToAPI(row, order))
+		}
+		if err := s.withWantedSearches(ctx, out.Items); err != nil {
+			return nil, err
+		}
+		if err := s.withUpgrades(ctx, out.Items); err != nil {
+			return nil, err
+		}
+		return marshalRawJSON(out)
+	})
 }
 
 var releaseTypeNames = map[metadata.ReleaseType]oapi.ReleaseDateEntryType{

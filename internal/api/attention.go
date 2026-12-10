@@ -247,10 +247,10 @@ func (s *server) attention(ctx context.Context) (count int, severity *string, er
 	return len(rows), severity, nil
 }
 
-func (s *server) GetAttention(ctx context.Context, _ oapi.GetAttentionRequestObject) (oapi.GetAttentionResponseObject, error) {
+func (s *server) buildAttention(ctx context.Context) (oapi.Attention, error) {
 	rows, err := s.attentionRows(ctx)
 	if err != nil {
-		return nil, err
+		return oapi.Attention{}, err
 	}
 	out := oapi.Attention{Count: len(rows), Rows: rows}
 	if len(rows) > 0 {
@@ -259,16 +259,40 @@ func (s *server) GetAttention(ctx context.Context, _ oapi.GetAttentionRequestObj
 	}
 	lm, err := s.longMissing(ctx)
 	if err != nil {
-		return nil, err
+		return oapi.Attention{}, err
 	}
 	out.LongMissing = lm
 	if out.Originals, err = s.originals(ctx); err != nil {
-		return nil, err
+		return oapi.Attention{}, err
 	}
 	if err := s.withAttentionPosters(ctx, &out); err != nil {
+		return oapi.Attention{}, err
+	}
+	return out, nil
+}
+
+func (s *server) GetAttention(ctx context.Context, _ oapi.GetAttentionRequestObject) (oapi.GetAttentionResponseObject, error) {
+	// Stuck downloads live in memory and tick with wall time; bypass cache when any exist.
+	if stuck, err := s.stuckRows(ctx); err != nil {
+		return nil, err
+	} else if len(stuck) > 0 {
+		out, err := s.buildAttention(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return oapi.GetAttention200JSONResponse(out), nil
+	}
+	view, err := s.view(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return oapi.GetAttention200JSONResponse(out), nil
+	return s.attentionResp.get(ctx, s.opts.Store, nil, view.Now, view.Country, func() (rawJSONResponse, error) {
+		out, err := s.buildAttention(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return marshalRawJSON(out)
+	})
 }
 
 func (s *server) DismissAttention(ctx context.Context, r oapi.DismissAttentionRequestObject) (oapi.DismissAttentionResponseObject, error) {

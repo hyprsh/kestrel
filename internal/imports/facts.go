@@ -17,22 +17,61 @@ func LanguageName(code string) string {
 	return code
 }
 
+// fastQualityName extracts quality.quality.name from a marshaled release.ParsedRelease
+// without reflection when the JSON is unescaped compact form, falling back otherwise.
+func fastQualityName(s string) (string, bool) {
+	const prefix = `"quality":{"quality":{`
+	i := strings.Index(s, prefix)
+	if i < 0 {
+		return "", false
+	}
+	sub := s[i+len(prefix):]
+	endObj := strings.IndexByte(sub, '}')
+	if endObj < 0 {
+		return "", false
+	}
+	sub = sub[:endObj]
+	const key = `"name":"`
+	k := strings.Index(sub, key)
+	if k < 0 {
+		return "", false
+	}
+	rest := sub[k+len(key):]
+	for j := 0; j < len(rest); j++ {
+		if rest[j] == '\\' {
+			return "", false
+		}
+		if rest[j] == '"' {
+			return rest[:j], true
+		}
+	}
+	return "", false
+}
+
 // Facts reads the quality name and the probed audio languages (English names,
 // in track order) off the JSON snapshots stored on a file. Both are empty
 // when a snapshot is missing or unreadable.
 func Facts(parsedJSON, probeJSON string) (quality string, languages []string) {
 	languages = []string{}
-	var p release.ParsedRelease
-	if json.Unmarshal([]byte(parsedJSON), &p) == nil {
-		quality = p.Quality.Quality.Name
+	if parsedJSON != "" {
+		if q, ok := fastQualityName(parsedJSON); ok {
+			quality = q
+		} else {
+			var p release.ParsedRelease
+			if json.Unmarshal([]byte(parsedJSON), &p) == nil {
+				quality = p.Quality.Quality.Name
+			}
+		}
 	}
-	var info probe.Info
-	if json.Unmarshal([]byte(probeJSON), &info) == nil {
-		seen := map[string]bool{}
-		for _, a := range info.Audio {
-			if a.Language != "" && !seen[a.Language] {
-				seen[a.Language] = true
-				languages = append(languages, LanguageName(a.Language))
+	if probeJSON != "" {
+		var info probe.Info
+		if json.Unmarshal([]byte(probeJSON), &info) == nil {
+			seen := map[string]bool{}
+			for _, a := range info.Audio {
+				if a.Language != "" && !seen[a.Language] {
+					seen[a.Language] = true
+					languages = append(languages, LanguageName(a.Language))
+				}
 			}
 		}
 	}

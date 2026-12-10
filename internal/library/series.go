@@ -105,7 +105,17 @@ func parseDate(s sql.NullString) *time.Time {
 	if !s.Valid || s.String == "" {
 		return nil
 	}
-	t, err := time.Parse("2006-01-02", s.String)
+	v := s.String
+	if len(v) == 10 && v[4] == '-' && v[7] == '-' {
+		y, ok1 := parse4Digits(v, 0)
+		mo, ok2 := parse2Digits(v, 5)
+		d, ok3 := parse2Digits(v, 8)
+		if ok1 && ok2 && ok3 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 {
+			t := time.Date(y, time.Month(mo), d, 0, 0, 0, 0, time.UTC)
+			return &t
+		}
+	}
+	t, err := time.Parse("2006-01-02", v)
 	if err != nil {
 		return nil
 	}
