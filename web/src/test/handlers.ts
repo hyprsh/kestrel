@@ -80,6 +80,10 @@ export const handlers = [
   http.get('/titles', ({ response }) => response(200).json({ items: [], next_cursor: null })),
   http.get('/queue', ({ response }) => response(200).json({ items: [] })),
   http.get('/grabs', ({ response }) => response(200).json({ items: [], next_cursor: null })),
+  http.get('/grabs/summary', ({ response }) => response(200).json({ imported: 0, failed: 0, oldest: null })),
+  http.get('/about', ({ response }) =>
+    response(200).json({ version: '0.0.0-test', commit: '', license: 'GPL-3.0-only', trash_commit: 'abc1234', check_github_updates: true, update: null, checked_at: null }),
+  ),
   http.get('/events', ({ response }) => response(200).json({ items: [] })),
   http.get('/events/summary', ({ response }) => response(200).json({ counts: [], oldest: null, routine_days: 30 })),
   http.get('/events/histogram', ({ response }) => response(200).json({ bucket: '4h', buckets: [] })),
@@ -109,4 +113,16 @@ export const handlers = [
     }),
   ),
   http.get('/settings/reverse-proxy', ({ response }) => response(200).json({ enabled: false, trusted_proxies: [], header: 'Remote-User', untrusted: [], from_config_file: false })),
+  http.get('/adoption', ({ response }) =>
+    response(200).json({
+      state: 'idle',
+      progress: { done: 0, total: 0 },
+      summary: { adopting: 0, matched: 0, needs_choice: 0, skipped: 0, duplicate: 0, replacement: 0 },
+      revision: 0,
+      error: null,
+      scanned_at: null,
+      result: null,
+      monitor: 'all',
+    }),
+  ),
 ]

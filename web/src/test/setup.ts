@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { Toast } from '@hyprsh/design'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { server } from './server'
+
+// Lazy-loaded screens can take >1 s on their first dynamic import under full parallel load.
+configure({ asyncUtilTimeout: 5000 })
 
 // Unhandled requests fail the test: every call the SPA makes needs a handler typed from the spec.
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

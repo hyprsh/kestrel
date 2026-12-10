@@ -9,8 +9,6 @@ import { slotNamesOf, type SlotNames } from './slots'
 import { shownState } from '../ui/slotState'
 import { parseCode, splitCode } from './episodeCode'
 
-type Version = TitleRow['slot_states'][number]
-
 /** A Profile as the filter needs it: Versions name it by key, people by name. */
 type Profile = { key: string; name: string }
 
@@ -124,23 +122,35 @@ export function withTab(text: string, tab: StateTab, qualifiers: readonly Facet[
   return tab === 'all' ? out : withValue(out, 'is', tab, qualifiers)
 }
 
-const versions = (r: TitleRow): Version[] => r.slot_states.map((s) => ({ ...s, state: shownState(s.state, r.monitored) }))
-
 /** Whether a Title has one value of a qualifier. A `profile:` value is a name or a key, in any case. `grabbing` holds the Titles with a Grab on its way. */
 function has(r: TitleRow, name: string, v: string, profiles: readonly Profile[], grabbing: ReadonlySet<number>): boolean {
   switch (name) {
     case 'kind':
       return r.kind === v
-    case 'is':
+    case 'is': {
       if (v === 'downloading' && grabbing.has(r.id)) return true
       if (v === 'unmonitored') return !r.monitored // the Title's flag, whatever its files say
-      return versions(r).some((s) => (v === 'long_missing' ? s.long_missing : s.state === versionState(v)))
+      const slots = r.slot_states
+      if (v === 'long_missing') {
+        for (let i = 0; i < slots.length; i++) if (slots[i].long_missing) return true
+        return false
+      }
+      const want = versionState(v)
+      for (let i = 0; i < slots.length; i++) if (shownState(slots[i].state, r.monitored) === want) return true
+      return false
+    }
     case 'slot':
-      return r.slot_states.some((s) => s.slot === v)
+      for (let i = 0; i < r.slot_states.length; i++) if (r.slot_states[i].slot === v) return true
+      return false
     case 'profile': {
       const lower = v.toLowerCase()
-      const keys = profiles.filter((p) => p.name.toLowerCase() === lower).map((p) => p.key)
-      return versions(r).some((s) => s.profile.toLowerCase() === lower || keys.includes(s.profile))
+      const slots = r.slot_states
+      for (let i = 0; i < slots.length; i++) {
+        const key = slots[i].profile
+        if (key.toLowerCase() === lower) return true
+        for (let j = 0; j < profiles.length; j++) if (profiles[j].key === key && profiles[j].name.toLowerCase() === lower) return true
+      }
+      return false
     }
   }
   return true
@@ -159,6 +169,7 @@ function nullsLast<T>(a: T | null, b: T | null, cmp: (a: T, b: T) => number): nu
 }
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+const cmpAscii = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 function comparer({ key, dir }: Sort): (a: TitleRow, b: TitleRow) => number {
   const sign = dir === 'asc' ? 1 : -1
@@ -170,9 +181,9 @@ function comparer({ key, dir }: Sort): (a: TitleRow, b: TitleRow) => number {
     case 'size':
       return (a, b) => sign * (a.size - b.size)
     case 'wanted_since':
-      return (a, b) => nullsLast(a.wanted_since, b.wanted_since, (x, y) => sign * x.localeCompare(y))
+      return (a, b) => nullsLast(a.wanted_since, b.wanted_since, (x, y) => sign * cmpAscii(x, y))
     case 'added':
-      return (a, b) => sign * a.added_at.localeCompare(b.added_at)
+      return (a, b) => sign * cmpAscii(a.added_at, b.added_at)
   }
 }
 
@@ -190,7 +201,10 @@ function nameOf(text: string): string | null {
 const foldedNames = new WeakMap<TitleRow, FoldedText[]>()
 function namesOf(r: TitleRow): FoldedText[] {
   let f = foldedNames.get(r)
-  if (!f) foldedNames.set(r, (f = [foldText(r.title), foldText(r.primary_title)]))
+  if (!f) {
+    f = r.primary_title === r.title ? [foldText(r.title)] : [foldText(r.title), foldText(r.primary_title)]
+    foldedNames.set(r, f)
+  }
   return f
 }
 
@@ -200,9 +214,11 @@ function namesOf(r: TitleRow): FoldedText[] {
  */
 let lastNamed: { rows: readonly TitleRow[]; text: string; matches: Map<TitleRow, boolean> } | null = null
 function namesMatching(rows: readonly TitleRow[], text: string): (r: TitleRow) => boolean {
+  if (text === '') return () => true
   if (!lastNamed || lastNamed.rows !== rows || lastNamed.text !== text) lastNamed = { rows, text, matches: new Map() }
   const { matches } = lastNamed
   const folded = foldText(text)
+  if (folded.s === '') return () => true
   return (r) => {
     let m = matches.get(r)
     if (m === undefined) matches.set(r, (m = matchFolded(folded, namesOf(r))))
@@ -231,7 +247,31 @@ export function filterLibrary(rows: readonly TitleRow[], q: Query, profiles: rea
  */
 export function tabCounts(rows: readonly TitleRow[], q: Query, profiles: readonly Profile[], grabbing: ReadonlySet<number>): Record<StateTab, number> {
   const base = filterLibrary(rows, { ...q, terms: q.terms.filter((t) => t.name !== 'is' && t.name !== 'sort') }, profiles, grabbing)
-  const out = { all: base.length } as Record<StateTab, number>
-  for (const { value } of stateTabs) if (value !== 'all') out[value] = base.filter((r) => has(r, 'is', value, profiles, grabbing)).length
-  return out
+  let wanted = 0
+  let long_missing = 0
+  let downloading = 0
+  let not_out_yet = 0
+  let unmonitored = 0
+  for (let i = 0; i < base.length; i++) {
+    const r = base[i]
+    if (!r.monitored) unmonitored++
+    let hasW = false
+    let hasLM = false
+    let hasD = grabbing.has(r.id)
+    let hasNOY = false
+    const slots = r.slot_states
+    for (let j = 0; j < slots.length; j++) {
+      const s = slots[j]
+      if (s.long_missing) hasLM = true
+      const st = shownState(s.state, r.monitored)
+      if (st === 'wanted') hasW = true
+      else if (st === 'downloading') hasD = true
+      else if (st === 'unreleased') hasNOY = true
+    }
+    if (hasW) wanted++
+    if (hasLM) long_missing++
+    if (hasD) downloading++
+    if (hasNOY) not_out_yet++
+  }
+  return { all: base.length, wanted, long_missing, downloading, not_out_yet, unmonitored }
 }

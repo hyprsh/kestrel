@@ -27,7 +27,9 @@ export default defineConfig({
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
             { name: 'design', test: /node_modules[\\/]@hyprsh[\\/]design[\\/]/, priority: 20 },
+            { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 15 },
             { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/, priority: 10 },
+            { name: 'shared', test: /src[\\/](api|layout|ui|filter|display|grabs|fuzzy|selection)/, minShareCount: 2, priority: 5 },
           ],
         },
       },
@@ -44,6 +46,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    isolate: false,
     // A test is ~0.1-1 s alone but 5-10x that while `make check` runs every package's tests at once; the default 5 s timed out the first test of a file.
     testTimeout: 20_000,
   },
