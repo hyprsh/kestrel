@@ -7,6 +7,7 @@ package release
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -46,23 +47,28 @@ var (
 
 	seasonFolderRegexes = []*rx{cs(`^(Season[ ._-]*\d+|Specials)$`)}
 
-	reversedTitleRegexSeries = cs(`(?:^|[-._ ])(p027|p0801|\d{2,3}E\d{2}S)[-._ ]`)
+	reversedTitleRegexSeries = cs(`(?:^|[-._ ])(p027|p0801|\d{2,3}E\d{2}S)[-._ ]`).withGuard(func(s string) bool {
+		return strings.Contains(s, "p027") || strings.Contains(s, "p0801") || strings.Contains(s, "S")
+	})
 
 	normalizeSeriesRegex = ci(`((?:\b|_)(?<!^)([aà](?!$)|an|the|and|or|of)(?!$)(?:\b|_))|\W|_`)
 
-	percentRegex = cs(`(?<=\b\d+)%`)
+	percentRegex = cs(`(?<=\b\d+)%`).withGuard(func(s string) bool { return strings.IndexByte(s, '%') >= 0 })
 
-	simpleTitleRegexSeries = ci(`(?:(480|540|576|720|1080|2160)[ip]|[xh][\W_]?26[45]|DD\W?5\W1|[<>?*]|848x480|1280x720|1920x1080|3840x2160|4096x2160|(?<![a-f0-9])(8|10)(b(?![a-z0-9])|bit)|10-bit)\s*?`)
+	simpleTitleRegexSeries      = ci(`(?:(480|540|576|720|1080|2160)[ip]|[xh][\W_]?26[45]|DD\W?5\W1|[<>?*]|848x480|1280x720|1920x1080|3840x2160|4096x2160|(?<![a-f0-9])(8|10)(b(?![a-z0-9])|bit)|10-bit)\s*?`)
+	simpleTitleRegexSeriesASCII = regexp.MustCompile(`(?i)(?:(?:480|540|576|720|1080|2160)[ip]|[xh][^a-zA-Z0-9]?26[45]|DD[^a-zA-Z0-9_]?5[^a-zA-Z0-9_]1|[<>?*]|848x480|1280x720|1920x1080|3840x2160|4096x2160|10-bit)\s*?`)
 
-	sixDigitAirDateRegex = ci(`(?<=[_.-])(?<airdate>(?<!\d)(?<airyear>[1-9]\d{1})(?<airmonth>[0-1][0-9])(?<airday>[0-3][0-9]))(?=[_.-])`)
+	sixDigitAirDateRegex = ci(`(?<=[_.-])(?<airdate>(?<!\d)(?<airyear>[1-9]\d{1})(?<airmonth>[0-1][0-9])(?<airday>[0-3][0-9]))(?=[_.-])`).withGuard(hasSixConsecutiveDigits)
 
-	cleanReleaseGroupRegexSeries = ci(`^(.*?[-._ ](S\d+E\d+)[-._ ])|(-(RP|1|NZBGeek|Obfuscated|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST))+$`)
+	cleanReleaseGroupRegexSeries = ci(`^(.*?[-._ ](S\d+E\d+)[-._ ])|(-(RP|1|NZBGeek|Obfuscated|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST))+$`).withGuard(func(s string) bool { return strings.IndexByte(s, '-') >= 0 || hasCI(s, "s") })
 
-	releaseGroupRegexSeries = ci(`-(?<releasegroup>[a-z0-9]+(?<part2>-[a-z0-9]+)?(?!.+?(?:480p|576p|720p|1080p|2160p)))(?<!(?:WEB-DL|Blu-Ray|480p|576p|720p|1080p|2160p|DTS-HD|DTS-X|DTS-MA|DTS-ES|-ES|-EN|-CAT|[ ._]\d{4}-\d{2}|-\d{2})(?:\k<part2>)?)(?:\b|[-._ ]|$)|[-._ ]\[(?<releasegroup>[a-z0-9]+)\]$`)
+	releaseGroupRegexSeries = ci(`-(?<releasegroup>[a-z0-9]+(?<part2>-[a-z0-9]+)?(?!.+?(?:480p|576p|720p|1080p|2160p)))(?<!(?:WEB-DL|Blu-Ray|480p|576p|720p|1080p|2160p|DTS-HD|DTS-X|DTS-MA|DTS-ES|-ES|-EN|-CAT|[ ._]\d{4}-\d{2}|-\d{2})(?:\k<part2>)?)(?:\b|[-._ ]|$)|[-._ ]\[(?<releasegroup>[a-z0-9]+)\]$`).withGuard(func(s string) bool { return strings.IndexByte(s, '-') >= 0 || (len(s) > 2 && s[len(s)-1] == ']') })
 
-	exceptionReleaseGroupRegexExactSeries = ci(`(?<releasegroup>(?:D\-Z0N3|Fight-BB|VARYG|E\.N\.D|KRaLiMaRKo|BluDragon|DarQ|KCRT|BEN[_. ]THE[_. ]MEN)\b)`)
+	exceptionReleaseGroupRegexExactSeries = ci(`(?<releasegroup>(?:D\-Z0N3|Fight-BB|VARYG|E\.N\.D|KRaLiMaRKo|BluDragon|DarQ|KCRT|BEN[_. ]THE[_. ]MEN)\b)`).withGuard(func(s string) bool {
+		return hasAnyCI(s, "d-z0n3", "fight-bb", "varyg", "e.n.d", "kralimarko", "bludragon", "darq", "kcrt", "ben")
+	})
 
-	exceptionReleaseGroupRegexSeries = ci(`(?<=[._ \[])(?<releasegroup>(Silence|afm72|Panda|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|Project Angel|Hakata Ramen|HONE|Vyndros|SEV|Garshasp|Kappa|Natty|RCVR|SAMPA|YOGI|r00t|EDGE2020|RZeroX)(?=\]|\)))`)
+	exceptionReleaseGroupRegexSeries = ci(`(?<=[._ \[])(?<releasegroup>(Silence|afm72|Panda|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|Project Angel|Hakata Ramen|HONE|Vyndros|SEV|Garshasp|Kappa|Natty|RCVR|SAMPA|YOGI|r00t|EDGE2020|RZeroX)(?=\]|\)))`).withGuard(func(s string) bool { return strings.IndexByte(s, ']') >= 0 || strings.IndexByte(s, ')') >= 0 })
 
 	yearInTitleRegex = ci(`^(?<title>.+?)[-_. ]+?[\(\[]?(?<year>\d{4})[\]\)]?`)
 
@@ -214,10 +220,18 @@ func parseSeriesTitle(title string) (result ParsedRelease, ok bool) {
 	releaseTitle = strings.ReplaceAll(strings.ReplaceAll(releaseTitle, "【", "["), "】", "]")
 
 	for _, p := range preSubstitutions {
+		if p.re.guard != nil && !p.re.guard(releaseTitle) {
+			continue
+		}
 		releaseTitle = p.re.replace(releaseTitle, p.repl)
 	}
 
-	simpleTitle := simpleTitleRegexSeries.replace(releaseTitle, "")
+	var simpleTitle string
+	if isPlainASCII(releaseTitle) && !hasCI(releaseTitle, "8b") && !hasCI(releaseTitle, "10b") {
+		simpleTitle = simpleTitleRegexSeriesASCII.ReplaceAllString(releaseTitle, "")
+	} else {
+		simpleTitle = simpleTitleRegexSeries.replace(releaseTitle, "")
+	}
 
 	// TODO upstream: quick fix stripping [url] - prefixes and postfixes.
 	simpleTitle = websitePrefixRegex.replace(simpleTitle, "")
@@ -244,8 +258,12 @@ func parseSeriesTitle(title string) (result ParsedRelease, ok bool) {
 		}
 	}
 
-	for _, re := range reportTitleRegexSeries {
-		matches := re.matchAll(simpleTitle)
+	feats := scanSeriesFeatures(simpleTitle)
+	for _, pat := range reportTitleRegexSeries {
+		if pat.req != 0 && feats&pat.req != pat.req {
+			continue
+		}
+		matches := pat.re.matchAll(simpleTitle)
 		if len(matches) == 0 {
 			continue
 		}
@@ -555,11 +573,13 @@ func parseReleaseGroupSeries(title string) string {
 	title = strings.TrimSpace(title)
 	title = removeFileExtensionSeries(title)
 	for _, p := range preSubstitutions {
+		if p.re.guard != nil && !p.re.guard(title) {
+			continue
+		}
 		if p.re.isMatch(title) {
 			title = p.re.replace(title, p.repl)
 			break
 		}
-		title = p.re.replace(title, p.repl)
 	}
 
 	title = websitePrefixRegex.replace(title, "")
@@ -601,18 +621,11 @@ func parseReleaseGroupSeries(title string) string {
 
 // removeFileExtensionSeries strips a media file extension (and .par2, .nzb).
 func removeFileExtensionSeries(title string) string {
-	return fileExtensionRegex.replaceFunc(title, func(m *regexp2.Match) string {
-		ext := strings.ToLower(m.String())
-		if isSonarrMediaExtension(ext) || ext == ".par2" || ext == ".nzb" {
-			return ""
-		}
-		return m.String()
-	})
+	return stripKnownExtension(title, isSonarrMediaExtension)
 }
 
 func validateSeriesBeforeParsing(title string) bool {
-	lower := strings.ToLower(title)
-	if strings.Contains(lower, "password") && strings.Contains(lower, "yenc") {
+	if hasCI(title, "password") && hasCI(title, "yenc") {
 		return false
 	}
 
@@ -628,15 +641,19 @@ func validateSeriesBeforeParsing(title string) bool {
 	}
 
 	withoutExt := removeFileExtensionSeries(title)
-	for _, re := range rejectHashedReleasesRegexSeries {
-		if re.isMatch(withoutExt) {
-			return false
+	if maybeHashedRelease(withoutExt) {
+		for _, re := range rejectHashedReleasesRegexSeries {
+			if re.isMatch(withoutExt) {
+				return false
+			}
 		}
 	}
 
-	for _, re := range seasonFolderRegexes {
-		if re.isMatch(withoutExt) {
-			return false
+	if strings.HasPrefix(withoutExt, "Season") || withoutExt == "Specials" {
+		for _, re := range seasonFolderRegexes {
+			if re.isMatch(withoutExt) {
+				return false
+			}
 		}
 	}
 

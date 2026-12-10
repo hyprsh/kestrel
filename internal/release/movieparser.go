@@ -16,32 +16,32 @@ import (
 const editionPattern = `\(?\b(?<edition>(((Recut.|Extended.|Ultimate.)?(Director.?s|Collector.?s|Theatrical|Ultimate|Extended|Despecialized|(Special|Rouge|Final|Assembly|Imperial|Diamond|Signature|Hunter|Rekall)(?=(.(Cut|Edition|Version)))|\d{2,3}(th)?.Anniversary)(?:.(Cut|Edition|Version))?(.(Extended|Uncensored|Remastered|Unrated|Uncut|Open.?Matte|IMAX|Fan.?Edit))?|((Uncensored|Remastered|Unrated|Uncut|Open?.Matte|IMAX|Fan.?Edit|Restored|((2|3|4)in1))))))\b\)?`
 
 var (
-	reportEditionRegex = ci(`^.+?` + editionPattern)
+	reportEditionRegex = ci(`^.+?` + editionPattern).withGuard(maybeEdition)
 
 	reportMovieTitleRegex = []*rx{
 		// Anime [Subgroup] and Year
-		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+?)?(?:(?:[-_\W](?<![)\[!]))*(?<year>(1(8|9)|20)\d{2}(?!p|i|x|\d+|\]|\W\d+)))+.*?(?<hash>\[\w{8}\])?(?:$|\.)`),
+		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+?)?(?:(?:[-_\W](?<![)\[!]))*(?<year>(1(8|9)|20)\d{2}(?!p|i|x|\d+|\]|\W\d+)))+.*?(?<hash>\[\w{8}\])?(?:$|\.)`).withGuard(startsWithOpenBracket),
 
 		// Anime [Subgroup] no year, versioned title, hash
-		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+?)((v)(?:\d{1,2})(?:([-_. ])))(\[.*)?(?:[\[(][^])])?.*?(?<hash>\[\w{8}\])(?:$|\.)`),
+		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+?)((v)(?:\d{1,2})(?:([-_. ])))(\[.*)?(?:[\[(][^])])?.*?(?<hash>\[\w{8}\])(?:$|\.)`).withGuard(startsWithOpenBracket),
 
 		// Anime [Subgroup] no year, info in double sets of brackets, hash
-		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+?)(\[.*).*?(?<hash>\[\w{8}\])(?:$|\.)`),
+		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+?)(\[.*).*?(?<hash>\[\w{8}\])(?:$|\.)`).withGuard(startsWithOpenBracket),
 
 		// Anime [Subgroup] no year, info in parentheses or brackets, hash
-		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+)(?:[\[(][^])]).*?(?<hash>\[\w{8}\])(?:$|\.)`),
+		ci(`^(?:\[(?<subgroup>.+?)\][-_. ]?)(?<title>(?![(\[]).+)(?:[\[(][^])]).*?(?<hash>\[\w{8}\])(?:$|\.)`).withGuard(startsWithOpenBracket),
 
 		// Some german or french tracker formats (missing year, ...) (Only applies to german and TrueFrench releases) - see ParserFixture for examples and tests - french removed as it broke all movies w/ french titles
-		ci(`^(?<title>(?![(\[]).+?)((\W|_))(` + editionPattern + `.{1,3})?(?:(?<!(19|20)\d{2}.*?)(?<!(?:Good|The)[_ .-])(German|TrueFrench))(.+?)(?=((19|20)\d{2}|$))(?<year>(19|20)\d{2}(?!p|i|\d+|\]|\W\d+))?(\W+|_|$)(?!\\)`),
+		ci(`^(?<title>(?![(\[]).+?)((\W|_))(` + editionPattern + `.{1,3})?(?:(?<!(19|20)\d{2}.*?)(?<!(?:Good|The)[_ .-])(German|TrueFrench))(.+?)(?=((19|20)\d{2}|$))(?<year>(19|20)\d{2}(?!p|i|\d+|\]|\W\d+))?(\W+|_|$)(?!\\)`).withGuard(func(s string) bool { return hasAnyCI(s, "german", "truefrench") }),
 
 		// Special, Despecialized, etc. Edition Movies, e.g: Mission.Impossible.3.Special.Edition.2011
-		ci(`^(?<title>(?![(\[]).+?)?(?:(?:[-_\W](?<![)\[!]))*` + editionPattern + `.{1,3}(?<year>(1(8|9)|20)\d{2}(?!p|i|\d+|\]|\W\d+)))+(\W+|_|$)(?!\\)`),
+		ci(`^(?<title>(?![(\[]).+?)?(?:(?:[-_\W](?<![)\[!]))*` + editionPattern + `.{1,3}(?<year>(1(8|9)|20)\d{2}(?!p|i|\d+|\]|\W\d+)))+(\W+|_|$)(?!\\)`).withGuard(maybeEdition),
 
 		// Normal movie format, e.g: Mission.Impossible.3.2011
 		ci(`^(?<title>(?![(\[]).+?)?(?:(?:[-_\W](?<![)\[!]))*(?<year>(1(8|9)|20)\d{2}(?!p|i|(1(8|9)|20)\d{2}|\]|\W(1(8|9)|20)\d{2})))+(\W+|_|$)(?!\\)`),
 
 		// PassThePopcorn Torrent names: Star.Wars[PassThePopcorn]
-		ci(`^(?<title>.+?)?(?:(?:[-_\W](?<![()\[!]))*(?<year>(\[\w *\])))+(\W+|_|$)(?!\\)`),
+		ci(`^(?<title>.+?)?(?:(?:[-_\W](?<![()\[!]))*(?<year>(\[\w *\])))+(\W+|_|$)(?!\\)`).withGuard(func(s string) bool { return strings.IndexByte(s, '[') >= 0 }),
 
 		// That did not work? Maybe some tool uses [] for years. Who would do that?
 		ci(`^(?<title>(?![(\[]).+?)?(?:(?:[-_\W](?<![)!]))*(?<year>(1(8|9)|20)\d{2}(?!p|i|\d+|\W\d+)))+(\W+|_|$)(?!\\)`),
@@ -56,16 +56,31 @@ var (
 	}
 
 	// Regex to split movie titles that contain `AKA`.
-	alternativeTitleRegex = ci(`[ ]+(?:AKA|\/)[ ]+`)
+	alternativeTitleRegex = ci(`[ ]+(?:AKA|\/)[ ]+`).withGuard(func(s string) bool { return hasCI(s, "aka") || strings.IndexByte(s, '/') >= 0 })
 
 	// Regex to unbracket alternative titles.
-	bracketedAlternativeTitleRegex = ci(`(.*) \([ ]*AKA[ ]+(.*)\)`)
+	bracketedAlternativeTitleRegex = ci(`(.*) \([ ]*AKA[ ]+(.*)\)`).withGuard(func(s string) bool { return hasCI(s, "aka") && strings.IndexByte(s, '(') >= 0 })
 
-	normalizeAlternativeTitleRegex = ci(`[ ]+(?:A\.K\.A\.)[ ]+`)
+	normalizeAlternativeTitleRegex = ci(`[ ]+(?:A\.K\.A\.)[ ]+`).withGuard(func(s string) bool { return hasCI(s, "a.k.a.") })
 
 	// Multi-part Movies: CD1, CD2, Disc 2. Kestrel only; Radarr does not read this.
-	multiPartRegex = ci(`(?:^|[-_. \[(])(?:CD|Disc|Disk)[-_. ]?(?<part>\d{1,2})(?:$|[-_. \])])`)
+	multiPartRegex = ci(`(?:^|[-_. \[(])(?:CD|Disc|Disk)[-_. ]?(?<part>\d{1,2})(?:$|[-_. \])])`).withGuard(func(s string) bool { return hasAnyCI(s, "cd", "disc", "disk") })
 )
+
+func startsWithOpenBracket(s string) bool { return len(s) > 0 && s[0] == '[' }
+
+var editionAC = buildASCIIAC([]acPair{
+	{lit: "director"}, {lit: "collector"}, {lit: "theatrical"}, {lit: "ultimate"}, {lit: "extended"},
+	{lit: "despecialized"}, {lit: "special"}, {lit: "rouge"}, {lit: "final"}, {lit: "assembly"},
+	{lit: "imperial"}, {lit: "diamond"}, {lit: "signature"}, {lit: "hunter"}, {lit: "rekall"},
+	{lit: "anniversary"}, {lit: "uncensored"}, {lit: "remastered"}, {lit: "unrated"}, {lit: "uncut"},
+	{lit: "matte"}, {lit: "imax"}, {lit: "edit"}, {lit: "restored"}, {lit: "in1"},
+})
+
+func maybeEdition(s string) bool {
+	m, _ := editionAC.scanBitmask(s)
+	return m != 0
+}
 
 // parseMoviePath ports Parser.ParseMoviePath.
 func parseMoviePath(path string) (ParsedRelease, error) {
@@ -309,9 +324,11 @@ func validateBeforeParsing(title string) bool {
 	}
 
 	withoutExt := removeFileExtension(title)
-	for _, re := range rejectHashedReleasesRegex {
-		if re.isMatch(withoutExt) {
-			return false
+	if maybeHashedRelease(withoutExt) {
+		for _, re := range rejectHashedReleasesRegex {
+			if re.isMatch(withoutExt) {
+				return false
+			}
 		}
 	}
 

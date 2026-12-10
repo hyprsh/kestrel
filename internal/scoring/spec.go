@@ -3,10 +3,9 @@ package scoring
 import (
 	"encoding/json"
 	"fmt"
-	"log/slog"
+	"sort"
 	"time"
 
-	"github.com/dlclark/regexp2"
 	"github.com/hyprsh/kestrel/internal/release"
 )
 
@@ -65,6 +64,20 @@ type input struct {
 	size         int64
 	year         int
 	releaseType  releaseType
+
+	// Precomputed lowercase + ASCII/Unicode-fold-safe flags for fast compiledRx matching.
+	lowerTitle        string
+	titlePlainASCII   bool
+	titleFoldSafe     bool
+	lowerFilename     string
+	filePlainASCII    bool
+	fileFoldSafe      bool
+	lowerGroup        string
+	groupPlainASCII   bool
+	groupFoldSafe     bool
+	lowerEdition      string
+	editionPlainASCII bool
+	editionFoldSafe   bool
 }
 
 type rawSpec struct {
@@ -83,15 +96,29 @@ type rawFields struct {
 }
 
 // spec is one compiled condition. Conditions of the same implementation are
-// grouped when a Custom Format is evaluated.
+// pre-grouped at load time on customFormat.groups.
 type spec struct {
 	impl     string
 	negate   bool
 	required bool
+	// Metadata for cfIndex fast rejection & inverted indexing.
+	rx      *compiledRx
+	srcVal  release.Source
+	modVal  release.Modifier
+	resVal  int
+	flagVal Flags
+	typeVal releaseType
 	// test reports whether the condition holds before negation. ok is false
 	// when it could not be decided (a regex timed out): the condition then
 	// counts as not matched, negated or not.
 	test func(in *input) (matched, ok bool)
+}
+
+type specGroup struct {
+	impl     string
+	cost     int
+	required []*spec
+	optional []*spec
 }
 
 func (s *spec) satisfiedBy(in *input) bool {
@@ -102,39 +129,76 @@ func (s *spec) satisfiedBy(in *input) bool {
 	return m != s.negate
 }
 
+func implCost(impl string) int {
+	switch impl {
+	case "ResolutionSpecification", "SourceSpecification", "QualityModifierSpecification",
+		"IndexerFlagSpecification", "ReleaseTypeSpecification", "YearSpecification", "SizeSpecification":
+		return 1
+	case "LanguageSpecification":
+		return 2
+	case "ReleaseGroupSpecification":
+		return 3
+	case "EditionSpecification":
+		return 4
+	default: // ReleaseTitleSpecification
+		return 5
+	}
+}
+
+// finalize pre-groups c.specs by implementation, ordered cheapest-first, so
+// matches allocates nothing and short-circuits immediately.
+func (c *customFormat) finalize() {
+	byImpl := make(map[string]int, 4)
+	groups := make([]specGroup, 0, 4)
+	for _, s := range c.specs {
+		idx, ok := byImpl[s.impl]
+		if !ok {
+			idx = len(groups)
+			byImpl[s.impl] = idx
+			groups = append(groups, specGroup{impl: s.impl, cost: implCost(s.impl)})
+		}
+		if s.required {
+			groups[idx].required = append(groups[idx].required, s)
+		} else {
+			groups[idx].optional = append(groups[idx].optional, s)
+		}
+	}
+	sort.SliceStable(groups, func(i, j int) bool { return groups[i].cost < groups[j].cost })
+	c.groups = groups
+}
+
 // matches ports SpecificationMatchesGroup and CustomFormatCalculationService:
 // conditions are grouped by implementation, a group matches unless a required
 // condition is false or every condition is false, and the Custom Format
 // matches when every group does.
 func (c *customFormat) matches(in *input) bool {
-	type result struct {
-		anyTrue, requiredFalse bool
-	}
-	order := make([]string, 0, 4)
-	groups := map[string]*result{}
-	for _, s := range c.specs {
-		r, ok := groups[s.impl]
-		if !ok {
-			r = &result{}
-			groups[s.impl] = r
-			order = append(order, s.impl)
+	for i := range c.groups {
+		g := &c.groups[i]
+		if len(g.required) > 0 {
+			for _, s := range g.required {
+				if !s.satisfiedBy(in) {
+					return false
+				}
+			}
+			// Every required condition is true (so anyTrue is already true and
+			// no optional condition can set requiredFalse).
+			continue
 		}
-		if s.satisfiedBy(in) {
-			r.anyTrue = true
-		} else if s.required {
-			r.requiredFalse = true
+		anyTrue := false
+		for _, s := range g.optional {
+			if s.satisfiedBy(in) {
+				anyTrue = true
+				break
+			}
 		}
-	}
-	for _, impl := range order {
-		r := groups[impl]
-		if r.requiredFalse || !r.anyTrue {
+		if !anyTrue {
 			return false
 		}
 	}
 	return true
 }
 
-func compileSpec(rs rawSpec, kind release.Kind) (*spec, error) {
+func compileSpec(rs rawSpec, kind release.Kind, timeout time.Duration, rxCache map[string]*compiledRx) (*spec, error) {
 	var f rawFields
 	if len(rs.Fields) > 0 {
 		if err := json.Unmarshal(rs.Fields, &f); err != nil {
@@ -150,55 +214,55 @@ func compileSpec(rs rawSpec, kind release.Kind) (*spec, error) {
 		}
 		return v, nil
 	}
-	regexValue := func() (*regexp2.Regexp, error) {
+	regexValue := func() (*compiledRx, error) {
 		var pat string
 		if err := json.Unmarshal(f.Value, &pat); err != nil {
 			return nil, fmt.Errorf("%s needs a regex value, got %s", rs.Implementation, string(f.Value))
 		}
-		if pat == "" {
-			return nil, nil // Radarr never compiles an empty value: it matches nothing
-		}
-		re, err := regexp2.Compile(pat, regexp2.IgnoreCase)
-		if err != nil {
-			return nil, fmt.Errorf("regex %q does not compile: %w", pat, err)
-		}
-		re.MatchTimeout = MatchTimeout
-		return re, nil
+		return compileRx(pat, timeout, rxCache)
 	}
 
 	switch rs.Implementation {
 	case "ReleaseTitleSpecification":
-		re, err := regexValue()
+		rx, err := regexValue()
 		if err != nil {
 			return nil, err
 		}
+		sp.rx = rx
 		sp.test = func(in *input) (bool, bool) {
-			if m, ok := regexMatch(re, in.releaseTitle, true); m || !ok {
+			if m, ok := rx.match(in.releaseTitle, in.lowerTitle, in.titlePlainASCII, in.titleFoldSafe, true); m || !ok {
 				return m, ok
 			}
-			return regexMatch(re, in.filename, in.filename != "")
+			return rx.match(in.filename, in.lowerFilename, in.filePlainASCII, in.fileFoldSafe, in.filename != "")
 		}
 	case "ReleaseGroupSpecification":
-		re, err := regexValue()
+		rx, err := regexValue()
 		if err != nil {
 			return nil, err
 		}
-		sp.test = func(in *input) (bool, bool) { return regexMatch(re, in.group, in.group != "") }
+		sp.rx = rx
+		sp.test = func(in *input) (bool, bool) {
+			return rx.match(in.group, in.lowerGroup, in.groupPlainASCII, in.groupFoldSafe, in.group != "")
+		}
 	case "EditionSpecification":
 		if kind != release.KindMovie {
 			return nil, unknownCondition(rs.Implementation, kind)
 		}
-		re, err := regexValue()
+		rx, err := regexValue()
 		if err != nil {
 			return nil, err
 		}
-		sp.test = func(in *input) (bool, bool) { return regexMatch(re, in.edition, true) }
+		sp.rx = rx
+		sp.test = func(in *input) (bool, bool) {
+			return rx.match(in.edition, in.lowerEdition, in.editionPlainASCII, in.editionFoldSafe, true)
+		}
 	case "LanguageSpecification":
 		v, err := intValue()
 		if err != nil {
 			return nil, err
 		}
-		sp.test = func(in *input) (bool, bool) { return languageMatches(v, f.ExceptLanguage, in), true }
+		except := f.ExceptLanguage
+		sp.test = func(in *input) (bool, bool) { return languageMatches(v, except, in), true }
 	case "SourceSpecification":
 		v, err := intValue()
 		if err != nil {
@@ -208,12 +272,14 @@ func compileSpec(rs rawSpec, kind release.Kind) (*spec, error) {
 		if err != nil {
 			return nil, err
 		}
+		sp.srcVal = want
 		sp.test = func(in *input) (bool, bool) { return in.quality.Source == want, true }
 	case "ResolutionSpecification":
 		v, err := intValue()
 		if err != nil {
 			return nil, err
 		}
+		sp.resVal = v
 		sp.test = func(in *input) (bool, bool) { return in.quality.Resolution == v, true }
 	case "QualityModifierSpecification":
 		if kind != release.KindMovie {
@@ -226,6 +292,7 @@ func compileSpec(rs rawSpec, kind release.Kind) (*spec, error) {
 		if v < 0 || v > int(release.ModifierRemux) {
 			return nil, fmt.Errorf("invalid quality modifier condition value %d", v)
 		}
+		sp.modVal = release.Modifier(v)
 		sp.test = func(in *input) (bool, bool) { return int(in.quality.Modifier) == v, true }
 	case "IndexerFlagSpecification":
 		v, err := intValue()
@@ -233,16 +300,17 @@ func compileSpec(rs rawSpec, kind release.Kind) (*spec, error) {
 			return nil, err
 		}
 		mask := flagFor(kind, v)
+		sp.flagVal = mask
 		sp.test = func(in *input) (bool, bool) { return mask != 0 && in.flags&mask == mask, true }
 	case "SizeSpecification":
-		min, max := f.Min*gigabyte, f.Max*gigabyte
-		sp.test = func(in *input) (bool, bool) { return float64(in.size) > min && float64(in.size) <= max, true }
+		minSize, maxSize := f.Min*gigabyte, f.Max*gigabyte
+		sp.test = func(in *input) (bool, bool) { return float64(in.size) > minSize && float64(in.size) <= maxSize, true }
 	case "YearSpecification":
 		if kind != release.KindMovie {
 			return nil, unknownCondition(rs.Implementation, kind)
 		}
-		min, max := int(f.Min), int(f.Max)
-		sp.test = func(in *input) (bool, bool) { return in.year != 0 && in.year >= min && in.year <= max, true }
+		minYear, maxYear := int(f.Min), int(f.Max)
+		sp.test = func(in *input) (bool, bool) { return in.year != 0 && in.year >= minYear && in.year <= maxYear, true }
 	case "ReleaseTypeSpecification":
 		if kind != release.KindSeries {
 			return nil, unknownCondition(rs.Implementation, kind)
@@ -254,6 +322,7 @@ func compileSpec(rs rawSpec, kind release.Kind) (*spec, error) {
 		if v < 0 || v > int(releaseTypeSeasonPack) {
 			return nil, fmt.Errorf("invalid release type condition value %d", v)
 		}
+		sp.typeVal = releaseType(v)
 		sp.test = func(in *input) (bool, bool) { return int(in.releaseType) == v, true }
 	default:
 		return nil, unknownCondition(rs.Implementation, kind)
@@ -265,20 +334,6 @@ const gigabyte = 1024 * 1024 * 1024
 
 func unknownCondition(impl string, kind release.Kind) error {
 	return fmt.Errorf("unknown condition type %q for %s", impl, kind)
-}
-
-// regexMatch matches s, treating a missing value (present false) or an empty
-// pattern as no match. ok is false when the match timed out.
-func regexMatch(re *regexp2.Regexp, s string, present bool) (matched, ok bool) {
-	if re == nil || !present {
-		return false, true
-	}
-	m, err := re.MatchString(s)
-	if err != nil {
-		slog.Warn("custom format regex timed out, treating as no match", "pattern", re.String(), "error", err)
-		return false, false
-	}
-	return m, true
 }
 
 // languageMatches ports LanguageSpecification: the Original pseudo-language

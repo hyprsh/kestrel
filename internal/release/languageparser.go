@@ -6,7 +6,8 @@ package release
 // Kestrel.
 
 import (
-	"strings"
+	"math/bits"
+	"regexp"
 
 	"github.com/dlclark/regexp2"
 )
@@ -40,6 +41,36 @@ var (
                                                                             (?<georgian>\b(?:georgian|geo|ka|kat)\b)|
                                                                             (?<original>\b(?:orig|original)\b)`)
 
+	// Pure-ASCII Go RE2 equivalent of languageRegex (used when input is plain ASCII:
+	// omits only non-ASCII alternatives 简/繁/字幕/español/catalán/català which cannot match ASCII).
+	languageRegexASCII = regexp.MustCompile(`(?i)(?:[^a-zA-Z0-9]|^)(?P<english>\beng\b)|` +
+		`(?P<italian>\b(?:ita|italian)\b)|` +
+		`(?P<german>(?:swiss)?german\b|videomann|ger[. ]dub|\bger\b)|` +
+		`(?P<flemish>flemish)|` +
+		`(?P<bulgarian>bgaudio)|` +
+		`(?P<romanian>rodubbed)|` +
+		`(?P<brazilian>\b(?:dublado|pt-BR)\b)|` +
+		`(?P<greek>greek)|` +
+		`(?P<french>\b(?:FR|VO|VF|VFF|VFQ|VFI|VF2|TRUEFRENCH|FRENCH|FRE|FRA)\b)|` +
+		`(?P<russian>\b(?:rus|ru)\b)|` +
+		`(?P<hungarian>\b(?:HUNDUB|HUN)\b)|` +
+		`(?P<hebrew>\b(?:HebDub|HebDubbed)\b)|` +
+		`(?P<polish>\b(?:PL[^a-zA-Z0-9_]?DUB|DUB[^a-zA-Z0-9_]?PL|LEK[^a-zA-Z0-9_]?PL|PL[^a-zA-Z0-9_]?LEK)\b)|` +
+		`(?P<chinese>\[(?:CH[ST]|BIG5|GB)\])|` +
+		`(?P<ukrainian>(?:(?:\dx)?UKR))|` +
+		`(?P<spanish>\bcastellano\b)|` +
+		`(?P<catalan>\bcatalan?\b)|` +
+		`(?P<latvian>\b(?:lat|lav|lv)\b)|` +
+		`(?P<telugu>\btel\b)|` +
+		`(?P<vietnamese>\bVIE\b)|` +
+		`(?P<japanese>\bJAP\b)|` +
+		`(?P<korean>\bKOR\b)|` +
+		`(?P<urdu>\burdu\b)|` +
+		`(?P<romansh>\b(?:romansh|rumantsch|romansch)\b)|` +
+		`(?P<mongolian>\b(?:mongolian|khalkha)\b)|` +
+		`(?P<georgian>\b(?:georgian|geo|ka|kat)\b)|` +
+		`(?P<original>\b(?:orig|original)\b)`)
+
 	caseSensitiveLanguageRegex = mustRx(`(?:(?i)(?<!SUB[\W|_|^]))(?:(?<english>\bEN\b)|
                                                                                                           (?<lithuanian>\bLT\b)|
                                                                                                           (?<czech>\bCZ\b)|
@@ -49,8 +80,8 @@ var (
                                                                                                           (?<german>\bDE\b)|
                                                                                                           (?<spanish>\b(?<!DTS[._ -])ES\b))(?:(?i)(?![\W|_|^]SUB))`, regexp2.IgnorePatternWhitespace)
 
-	germanDualLanguageRegex  = ci(`(?<!WEB[-_. ]?)\bDL\b`)
-	germanMultiLanguageRegex = ci(`\bML\b`)
+	germanDualLanguageRegex  = ci(`(?<!WEB[-_. ]?)\bDL\b`).withGuard(func(s string) bool { return hasCI(s, "dl") })
+	germanMultiLanguageRegex = ci(`\bML\b`).withGuard(func(s string) bool { return hasCI(s, "ml") })
 )
 
 // languageWords are the full language names ParseLanguages looks for with a
@@ -152,42 +183,127 @@ var languageGroups = []struct {
 	{"original", LangOriginal},
 }
 
+const langRegexBit = 63
+
+type langGroupIdx struct {
+	idx  int
+	lang Language
+}
+
+var (
+	radarrLangAC        *asciiAC
+	radarrLangGroupIdxs []langGroupIdx
+)
+
+func init() {
+	var pairs []acPair
+	for i, w := range languageWords {
+		for _, word := range w.words {
+			pairs = append(pairs, acPair{lit: word, id: uint16(i)})
+		}
+	}
+	// Sound stems covering every ASCII alternative in languageRegex:
+	// Word-bounded tokens use wordOnly:true so "from"/"truehd"/"plus" don't
+	// trigger languageRegexASCII on every English release.
+	for _, w := range []string{
+		"eng", "ita", "italian", "ger", "dublado", "pt-br",
+		"fr", "vo", "vf", "vff", "vfq", "vfi", "vf2", "truefrench", "french", "fre", "fra",
+		"rus", "ru", "hundub", "hun", "hebdub", "hebdubbed",
+		"castellano", "catala", "catalan", "lat", "lav", "lv", "tel", "vie", "jap", "kor",
+		"urdu", "romansh", "rumantsch", "romansch", "mongolian", "khalkha",
+		"georgian", "geo", "ka", "kat", "orig", "original",
+	} {
+		pairs = append(pairs, acPair{lit: w, id: langRegexBit, wordOnly: true})
+	}
+	for _, stem := range []string{
+		"german", "videomann", "ger.dub", "ger dub", "flemish", "bgaudio", "rodubbed",
+		"greek", "dub", "lek", "[chs]", "[cht]", "[big5]", "[gb]", "ukr",
+	} {
+		pairs = append(pairs, acPair{lit: stem, id: langRegexBit})
+	}
+	radarrLangAC = buildASCIIAC(pairs)
+
+	for _, g := range languageGroups {
+		if idx := languageRegexASCII.SubexpIndex(g.group); idx > 0 {
+			radarrLangGroupIdxs = append(radarrLangGroupIdxs, langGroupIdx{idx: idx, lang: g.lang})
+		}
+	}
+}
+
+// hasUpperLangCodeRadarr reports whether s contains any uppercase word-bounded
+// 2-letter token in {EN, LT, CZ, PL, BG, SK, DE, ES}.
+func hasUpperLangCodeRadarr(s string) bool {
+	n := len(s)
+	for i := 0; i+1 < n; i++ {
+		a, b := s[i], s[i+1]
+		if a < 'A' || a > 'Z' || b < 'A' || b > 'Z' {
+			continue
+		}
+		if (i > 0 && isASCIIWord(s[i-1])) || (i+2 < n && isASCIIWord(s[i+2])) {
+			continue
+		}
+		if (a == 'E' && (b == 'N' || b == 'S')) ||
+			(a == 'L' && b == 'T') ||
+			(a == 'C' && b == 'Z') ||
+			(a == 'P' && b == 'L') ||
+			(a == 'B' && b == 'G') ||
+			(a == 'S' && b == 'K') ||
+			(a == 'D' && b == 'E') {
+			return true
+		}
+	}
+	return false
+}
+
 // ParseLanguages reads the languages named in a release title. Original is
 // kept in the result for the scoring stage to resolve; Unknown means nothing
 // was recognised.
 func ParseLanguages(title string) []Language {
-	lowerTitle := strings.ToLower(title)
+	mask, nonASCII := radarrLangAC.scanBitmask(title)
 	var languages []Language
 
-	for _, w := range languageWords {
-		for _, word := range w.words {
-			if strings.Contains(lowerTitle, word) {
-				languages = append(languages, w.lang)
-				break
-			}
+	if wordMask := mask &^ (uint64(1) << langRegexBit); wordMask != 0 {
+		for w := wordMask; w != 0; {
+			i := bits.TrailingZeros64(w)
+			w &= w - 1
+			languages = append(languages, languageWords[i].lang)
 		}
 	}
 
-	// Case-sensitive
-	for _, m := range caseSensitiveLanguageRegex.matchAll(title) {
-		for _, g := range caseSensitiveGroups {
-			if hasGroup(m, g.group) {
-				languages = append(languages, g.lang)
+	// Case-sensitive (skip completely unless an uppercase 2-letter code exists).
+	if hasUpperLangCodeRadarr(title) {
+		for _, m := range caseSensitiveLanguageRegex.matchAll(title) {
+			for _, g := range caseSensitiveGroups {
+				if hasGroup(m, g.group) {
+					languages = append(languages, g.lang)
+				}
 			}
 		}
 	}
 
 	// Case-insensitive
-	for _, m := range languageRegex.matchAll(title) {
-		for _, g := range languageGroups {
-			if hasGroup(m, g.group) {
-				languages = append(languages, g.lang)
+	if mask&(uint64(1)<<langRegexBit) != 0 || nonASCII {
+		if !nonASCII && isPlainASCII(title) {
+			for _, sub := range languageRegexASCII.FindAllStringSubmatchIndex(title, -1) {
+				for _, g := range radarrLangGroupIdxs {
+					if sub[2*g.idx] >= 0 {
+						languages = append(languages, g.lang)
+					}
+				}
+			}
+		} else {
+			for _, m := range languageRegex.matchAll(title) {
+				for _, g := range languageGroups {
+					if hasGroup(m, g.group) {
+						languages = append(languages, g.lang)
+					}
+				}
 			}
 		}
 	}
 
 	if len(languages) == 0 {
-		languages = append(languages, LangUnknown)
+		return []Language{LangUnknown}
 	}
 
 	if len(languages) == 1 && languages[0] == LangGerman {
