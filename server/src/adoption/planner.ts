@@ -394,7 +394,8 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
     const version = facts.versions.find((v) => v.resolution === resolution)
     const key = version?.profile_key ?? fixed ?? profileFor(kind, resolution, info)?.key
     const profile = key ? context.profile(key) : null
-    if (!key || !profile) return 'no_enabled_profile'
+    // Left where it is, so that the other resolution's files are still adopted.
+    if (!key || !profile) return { ...file, left: 'no_enabled_profile' }
 
     const title = { title: facts.name, year: facts.year, original_language: facts.originalLanguage }
     const { verdict, languages } = score(title, profile, parsed, info, basename(path), episodeTitles)
@@ -510,6 +511,7 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
       if (typeof planned === 'string') return skip(planned)
       row.files.push(planned)
     }
+    if (row.files.some((f) => f.left === 'no_enabled_profile') && row.files.every((f) => f.left === 'no_enabled_profile' || f.left === 'unmatched')) return skip('no_enabled_profile')
     // A Version has one Profile: where one of its files needs Any, which takes the others too, they all go under it.
     const any = new Map(row.files.flatMap((f) => (list.find((p) => p.key === f.profileKey)?.any ? [[f.resolution, f.profileKey!] as const] : [])))
     for (const [i, file] of row.files.entries()) {

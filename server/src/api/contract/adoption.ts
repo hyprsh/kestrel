@@ -57,7 +57,7 @@ export const adoptionFile = s.object({
   size: s.int(),
   /** The Version it becomes the file of: UHD for a 2160p file, else HD. */
   resolution: s.oneOf('hd', 'uhd'),
-  /** The Profile that Version has or gets; null for a file that is left in place as `unmatched`. */
+  /** The Profile that Version has or gets; null for a file that is left in place as `unmatched` or `no_enabled_profile`. */
   profile_key: s.nullable(s.string()),
   score: s.int(),
   action: s.oneOf('create', 'fill', 'replace'),
@@ -65,7 +65,7 @@ export const adoptionFile = s.object({
   held_score: s.nullable(s.int()),
   ticked: s.boolean(),
   /** Why the file stays where it is whatever is ticked. */
-  left: s.nullable(s.oneOf('duplicate', 'path_occupied', 'unmatched')),
+  left: s.nullable(s.oneOf('duplicate', 'path_occupied', 'unmatched', 'no_enabled_profile')),
   episodes: s.array(s.object({ season: s.int(), number: s.int() })),
   subtitles: s.array(s.object({ from: s.string(), to: s.string() })),
 })

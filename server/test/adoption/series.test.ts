@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { files, write } from '../imports/harness.ts'
 import { start } from './harness.ts'
@@ -62,4 +63,30 @@ test('an episode titled like a bonus clip is adopted', async () => {
   await h.scan()
   const row = await h.rowOf('Breaking Bad (2008)')
   expect(row.files.map((f: any) => f.episodes.map((e: any) => e.number))).toEqual([[1]])
+})
+
+test('with 4K off, the HD files are adopted and the 4K file is left where it is', async () => {
+  const h = await start()
+  h.episode('Breaking Bad (2008)/Breaking.Bad.S01E01.1080p.mkv')
+  const uhd = h.episode('Breaking Bad (2008)/Breaking.Bad.S01E02.2160p.mkv', { width: 3840, height: 2160 })
+  expect((await h.call('PATCH', '/settings/version-defaults', { movie: { uhd: null } })).status).toBe(200)
+  const profiles = (await h.call('GET', '/profiles')).body.items.filter((p: any) => p.resolution === 'uhd')
+  for (const p of profiles) expect((await h.call('PATCH', `/profiles/${p.key}`, { enabled: false })).status).toBe(200)
+
+  expect(await h.scan()).toMatchObject({ summary: { matched: 1, skipped: 0, adopting: 1 } })
+  const row = await h.rowOf('Breaking Bad (2008)')
+  expect(row.files.map((f: any) => [f.resolution, f.left, f.profile_key])).toEqual([
+    ['hd', null, 'hd-primary'],
+    ['uhd', 'no_enabled_profile', null],
+  ])
+  expect((await h.commit()).result).toMatchObject({ adopted: 1, failed: 0 })
+  const [title] = await h.titles()
+  expect((await h.call('GET', `/titles/${title.id}`)).body.versions).toMatchObject({ hd: { coverage: { filled: 1 } }, uhd: null })
+  expect(existsSync(uhd)).toBe(true)
+
+  // Left where it is, so a later scan says why, and takes it once 4K is on.
+  expect(await h.scan()).toMatchObject({ summary: { matched: 0, skipped: 1 } })
+  expect((await h.call('PATCH', `/profiles/${profiles[0].key}`, { enabled: true })).status).toBe(200)
+  await h.scan()
+  expect((await h.commit()).result).toMatchObject({ adopted: 1 })
 })
