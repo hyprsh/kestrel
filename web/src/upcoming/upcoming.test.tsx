@@ -1181,5 +1181,6 @@ describe('Upcoming: a big agenda is drawn in a window', () => {
     for (let i = 0; i < 60; i++) await userEvent.keyboard('j')
     await waitFor(() => expect(current()).not.toBeNull())
     expect(mounted()).toBeLessThan(500)
-  })
+    // 60 key presses over a big agenda take about 4s on an idle machine, too close to the 5s default.
+  }, 20_000)
 })
