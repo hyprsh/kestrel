@@ -2,7 +2,7 @@
 // when the reader nears either end; the side panel's calendar, the week header and the agenda follow each other. Every entry says
 // where it stands: waiting for its release, downloading, Imported, out and not found, or not monitored. j/k and Enter move and open,
 // and `t` goes back to today.
-import { DotsMenu, EmptyState, Entity, MenuItem, MenuSection, NavItem, Note } from '@hyprsh/design'
+import { EmptyState, Entity, NavItem, Note } from '@hyprsh/design'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { CalendarDays, Clock, EyeOff, History } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -49,6 +49,7 @@ import { TitlePoster } from '../poster'
 import { UndatedList, UndatedRow } from './UndatedList'
 import { WeekStrip } from './WeekStrip'
 import { Button } from '../components/Button'
+import { DotsMenu, MenuItem, MenuSection } from '../components/Menu'
 
 const BACK = 14
 const AHEAD = 60

@@ -1,7 +1,7 @@
 // The Downloading card on the Overview: one row per live Grab, with its poster, the Title (and episode or Slot), a slim
 // Progress bar and "12% · 22 min". The release name and byte counts are on Activity's Grabs tab; Cancel is in the row's menu.
 // Its rows are part of the Overview's one j/k selection.
-import { DotsMenu, MenuItem, Progress } from '@hyprsh/design'
+import { Progress } from '@hyprsh/design'
 import type { QueueItem } from '../api/queue'
 import { percent } from '../format'
 import { phases } from '../grabs/phase'
@@ -13,6 +13,7 @@ import { useOpenPlace } from '../place'
 import { span } from '../time'
 import type { OverviewNav } from './nav'
 import { speedText } from './statsText'
+import { DotsMenu, MenuItem } from '../components/Menu'
 
 /** "12% · 22 min" while downloading; the state otherwise ("Queued", "Importing"). An importing Grab is full and warns. */
 function progressLine(i: QueueItem): { pct: number | null; text: string; importing: boolean } {

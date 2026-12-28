@@ -2,7 +2,7 @@
 // "/activity?q=stage:done" opens it on the Imported view. The Shell owns the filter text, so a change is handed to it.
 // The side panel holds the filter and the Views, which are presets of the `stage:` term; the Pipeline fills the rest.
 // The background jobs and what runs now moved to the Health screen.
-import { DotsMenu, MenuItem, NavItem, MenuSection, parseQuery, termText, valuesOf, withoutValue } from '@hyprsh/design'
+import { NavItem, parseQuery, termText, valuesOf, withoutValue } from '@hyprsh/design'
 import { useMemo } from 'react'
 import { CircleCheck, CircleX, List, Loader } from 'lucide-react'
 import { FilterBar } from '../filter/FilterBar'
@@ -17,6 +17,7 @@ import { slotNamesOf, useSlotNames } from '../library/slots'
 import { Pipeline, usePipeline, type PipelineData } from './Pipeline'
 import type { Stage } from './stages'
 import { useSearchAll } from './useSearchAll'
+import { DotsMenu, MenuItem, MenuSection } from '../components/Menu'
 
 /** A Views row: the stages it shows (none is every stage). In progress is the search pass and every Grab that has not ended. */
 const views: { key: string; label: string; stages: readonly Stage[]; icon: React.ReactNode; tone?: 'red' }[] = [

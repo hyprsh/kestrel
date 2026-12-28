@@ -3,10 +3,11 @@
 // its tooltip. The Series' episode rows, the Movie header and the phone's rows share it; a list longer than `max` ends in a
 // "+N" chip that lists the rest in its tooltip. It takes any number of Slots. A chip with a `wrap` is a button: the wrap
 // puts a popover on it with just that Slot (its file, its search, its download or its monitoring).
-import { Popover, Pill, type PillProps } from '@hyprsh/design'
+import { Pill, type PillProps } from '@hyprsh/design'
 import type { ReactElement } from 'react'
 import { StateDot, stateName, dotState, type SlotDotState } from '../ui/slotState'
 import { useSlotNames } from './slots'
+import { Popover } from '../components/Popover'
 
 export { StateDot }
 

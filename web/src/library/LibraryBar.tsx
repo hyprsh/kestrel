@@ -1,11 +1,11 @@
 // The Library's Status section of the Filter menu (All, Wanted, Long Missing, Downloading, Not out yet, Not monitored,
 // each with its count) and the panel's actions: the "…" menu with the Library-wide maintenance (Adopt, Clean Up) and
 // Add Title.
-import { DotsMenu, MenuItem, MenuSection } from '@hyprsh/design'
 import { Bookmark, Plus } from 'lucide-react'
 import { usePhone } from '../responsive'
 import { stateTabs, type StateTab } from './filter'
 import { Button } from '../components/Button'
+import { DotsMenu, MenuItem, MenuSection } from '../components/Menu'
 
 /**
  * The Status section of the Filter menu: All, Wanted, Long Missing, Downloading, Not out yet and Not monitored, each with

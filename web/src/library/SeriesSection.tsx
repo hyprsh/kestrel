@@ -1,5 +1,5 @@
 // chrome: domain-visual
-import { Note, Tabs } from '@hyprsh/design'
+import { Note } from '@hyprsh/design'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueue } from '../api/queue'
 import { ApiError, useEpisodes, type Episode, type Profile, type TitleDetail } from '../api/queries'
@@ -17,6 +17,7 @@ import { VersionTable } from './VersionTable'
 import { cellOf, slotsOf, useSlotNames } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
 import { Skeleton } from '../components/Skeleton'
+import { Tabs } from '../components/Tabs'
 
 const noEpisodes: Episode[] = []
 
@@ -177,7 +178,7 @@ export function SeriesSection({
         seasonCount={seasons.filter((n) => n > 0).length}
         episodeCount={episodes.length}
         marked={view.slot}
-        filter={ok && <Tabs variant="secondary" aria-label="Show episodes" tabs={filterTabs} selected={filter} onChange={(v) => setFilter(v as EpisodeFilter)} />}
+        filter={ok && <Tabs aria-label="Show episodes" tabs={filterTabs} selected={filter} onChange={(v) => setFilter(v as EpisodeFilter)} />}
       >
         {rows}
       </VersionTable>

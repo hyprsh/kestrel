@@ -1,6 +1,6 @@
-import { MenuItem } from '@hyprsh/design'
 import { ExternalLink } from 'lucide-react'
 import { titleLinks } from './links'
+import { MenuItem } from '../components/Menu'
 
 /** Where each id's link opens, by the start of its label. */
 const site = (label: string) => (label.startsWith('TMDB') ? 'TMDB' : label.startsWith('TVDB') ? 'TVDB' : 'IMDb')

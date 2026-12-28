@@ -1,6 +1,6 @@
 // The Log: what Kestrel did, as a strip of the last days over one card of events as sentences, filtered by one field of
 // qualifiers (kind:, slot:, title:, routine:) and free text; and the Blocklist view, where an entry can be removed.
-import { DotsMenu, EmptyState, Entity, MenuDivider, MenuItem, MenuSection, NavItem, Note, Pager, Table, parseQuery, withValue } from '@hyprsh/design'
+import { EmptyState, Entity, NavItem, Note, Pager, Table, parseQuery, withValue } from '@hyprsh/design'
 import { ArrowDownToLine, CircleAlert, FileCheck, FolderInput, List, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useBlocklist, useEventsHistogram, useEventsSummary, useSameKind, useUnblock, type EventsSummary, type LogEvent } from '../api/log'
@@ -30,6 +30,7 @@ import { Strip, stripTotals } from './Strip'
 import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
 import { Skeleton } from '../components/Skeleton'
+import { DotsMenu, MenuDivider, MenuItem, MenuSection } from '../components/Menu'
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 

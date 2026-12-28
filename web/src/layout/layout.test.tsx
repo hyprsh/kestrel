@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
-import { MenuItem, NavItem } from '@hyprsh/design'
+import { NavItem } from '@hyprsh/design'
 const slotKeys = ['standard', '4k']
 import type { Facet } from '../filter/qualifiers'
 import { FacetFilterButton, FilterButton, SortButton } from './FilterButton'
@@ -11,6 +11,7 @@ import { PageSurface } from './PageSurface'
 import { SectionBlock } from './SectionBlock'
 import { FilterChips, SidePanel, SidePanelPhoneContext, SidePanelViews } from './SidePanel'
 import { WidePage } from './WidePage'
+import { MenuItem } from '../components/Menu'
 
 describe('the layout pieces', () => {
   it('FilterStrip holds its children', () => {

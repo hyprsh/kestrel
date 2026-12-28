@@ -1,4 +1,4 @@
-import { DotsMenu, Entity, EmptyState, Link, Menu, MenuDivider, MenuItem, Note, Pager, Pane, LoadingDots, Table, Tabs, useToasts } from '@hyprsh/design'
+import { Entity, EmptyState, Link, Note, Pager, Pane, LoadingDots, Table, useToasts } from '@hyprsh/design'
 import { ArrowLeft, ChevronRight, ChevronUp, Download, RefreshCw } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { ApiError } from '../api/queries'
@@ -41,6 +41,8 @@ import {
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Skeleton } from '../components/Skeleton'
+import { DotsMenu, Menu, MenuDivider, MenuItem } from '../components/Menu'
+import { Tabs } from '../components/Tabs'
 
 /** Releases per page. */
 const PAGE_SIZE = 50
@@ -491,7 +493,7 @@ export function ManualSearch({
               <section aria-label="Releases" className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="max-w-full min-w-0">
-                    <Tabs variant="secondary" aria-label="Show" tabs={segments} selected={segment} onChange={(v) => toSegment(v as Segment)} />
+                    <Tabs aria-label="Show" tabs={segments} selected={segment} onChange={(v) => toSegment(v as Segment)} />
                   </div>
                   <span className="flex-1" />
                   {!phone && sortButton}

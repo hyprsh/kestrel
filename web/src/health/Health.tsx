@@ -1,6 +1,6 @@
 // The Health screen: the verdict first, in words, then what runs now, the checks in groups and the background jobs. The
 // side panel's Views jump between the three sections and its footer says the version, the uptime and how fresh the checks are.
-import { DotsMenu, MenuItem, NavItem, Note } from '@hyprsh/design'
+import { NavItem, Note } from '@hyprsh/design'
 import { Clock, HeartPulse, Loader } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAttention, useStatus } from '../api/attention'
@@ -19,6 +19,7 @@ import { healthOf } from './tiles'
 import { Verdict } from './Verdict'
 import { useVerdict } from './problems'
 import { Button } from '../components/Button'
+import { DotsMenu, MenuItem } from '../components/Menu'
 
 /** Runs the Health loop, which checks everything again; when its pass ends the status and the rows are read again. */
 function useRunChecks() {

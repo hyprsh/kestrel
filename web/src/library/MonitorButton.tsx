@@ -2,7 +2,6 @@
 // The Title's monitoring state as a button you cannot miss, in the header beside Search. A Series' opens a menu: three radio
 // choices in words (All episodes, Future episodes only, Not monitored), then switches for new seasons and Specials. A Movie's
 // is one toggle. Green tint when monitored, an outline when not.
-import { Menu, MenuDivider, MenuItem } from '@hyprsh/design'
 import { Bookmark, BookmarkCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { SeriesMonitor, TitleDetail } from '../api/queries'
@@ -14,6 +13,7 @@ import { useSetMovieMonitored, useSetSeriesMonitor, useSetSeriesMonitorOptions }
 import { useReport } from '../toasts'
 import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
+import { Menu, MenuDivider, MenuItem } from '../components/Menu'
 
 const on = { background: 'var(--green-100)', color: 'var(--green-900)', boxShadow: 'inset 0 0 0 1px var(--green-400)' }
 const off = { background: 'var(--background-100)', color: 'var(--gray-900)', boxShadow: 'inset 0 0 0 1px var(--gray-alpha-400)' }
