@@ -494,6 +494,11 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
                 No matching episode, left in place
               </Badge>
             )}
+            {f.left === 'no_enabled_profile' && (
+              <Badge variant="gray" contrast="low" size="sm">
+                No enabled {slots.name(f.resolution)} Profile, left in place
+              </Badge>
+            )}
             {f.left === 'path_occupied' && (
               <Badge variant="gray" contrast="low" size="sm">
                 Name taken, left in place

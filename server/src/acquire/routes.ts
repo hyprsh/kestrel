@@ -55,6 +55,7 @@ export function offerView(o: ReturnType<Acquire['offers']['list']>[number]) {
     version_id: o.versionId,
     title_id: o.titleId,
     title: o.title,
+    has_poster: o.hasPoster,
     resolution: o.resolution,
     profile_key: o.profileKey,
     dismissed: o.dismissed,
@@ -265,7 +266,7 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
     handle(
       contract.cancelGrab,
       async ({ params, body }) => {
-        if (!(await answered(acquire.cancel(params.id, !!body.blocklist)))) throw notFound('no such Grab on its way')
+        if (!(await answered(acquire.cancel(params.id, !!body?.blocklist)))) throw notFound('no such Grab on its way')
       },
       ['queue'],
     ),

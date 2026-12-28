@@ -4,13 +4,15 @@ import userEvent from '@testing-library/user-event'
 import { HttpResponse } from 'msw'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
 import { http } from '../test/handlers'
 import { server } from '../test/server'
+import { getAbout } from '@contract/updates.ts'
+import { on } from '../test/v2'
+import type { Reply } from '@contract/route.ts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
-type About = components['schemas']['About']
+type About = Reply<typeof getAbout>
 
 const about = (over: Partial<About> = {}): About => ({
   version: '0.2.0',
@@ -25,7 +27,7 @@ const about = (over: Partial<About> = {}): About => ({
 
 describe('About', () => {
   it('shows the commit an edge build was made from next to the version', async () => {
-    server.use(http.get('/about', ({ response }) => response(200).json(about({ version: 'edge', commit: '34e3846' }))))
+    server.use(on(getAbout, ({ response }) => response(200).json(about({ version: 'edge', commit: '34e3846' }))))
     history.replaceState(null, '', '/about')
     renderApp()
 
@@ -35,7 +37,7 @@ describe('About', () => {
 
   it('shows the version, licence, TRaSH commit, attribution, shortcuts and the update', async () => {
     server.use(
-      http.get('/about', ({ response }) =>
+      on(getAbout, ({ response }) =>
         response(200).json(
           about({
             update: {
@@ -79,7 +81,7 @@ describe('About', () => {
   })
 
   it('says the check is off when the switch is off', async () => {
-    server.use(http.get('/about', ({ response }) => response(200).json(about({ check_github_updates: false }))))
+    server.use(on(getAbout, ({ response }) => response(200).json(about({ check_github_updates: false }))))
     // "/about" is Settings' About page.
     history.replaceState(null, '', '/about')
     renderApp()
@@ -93,7 +95,7 @@ describe('About while loading', () => {
     let release: () => void = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
     server.use(
-      http.get('/about', async ({ response }) => {
+      on(getAbout, async ({ response }) => {
         await held
         return response(200).json(about())
       }),

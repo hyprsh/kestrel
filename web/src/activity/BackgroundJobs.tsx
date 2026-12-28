@@ -117,7 +117,7 @@ function JobRow({ job: j, onOpenTitle }: { job: Job; onOpenTitle?: (id: number) 
       </div>
       {(j.progress || j.outcome) && !off && (
         <div className="text-xs mt-1.5 flex flex-col gap-0.5 text-muted-foreground">
-          {j.progress && <span>{`Re-scoring: ${j.progress.done} of ${j.progress.total} Titles`}</span>}
+          {j.progress && <span>{progressText(j.name, j.progress)}</span>}
           {j.outcome && <span>{j.outcome.text}</span>}
         </div>
       )}
@@ -130,6 +130,13 @@ function JobRow({ job: j, onOpenTitle }: { job: Job; onOpenTitle?: (id: number) 
       )}
     </li>
   )
+}
+
+/** How far a pass is: an Import counts finished downloads, a Metadata refresh Titles. */
+function progressText(name: string, { done, total }: NonNullable<Job['progress']>): string {
+  if (name === 'import') return `Importing: ${done} of ${total} downloads`
+  if (name === 'refresh') return `Refreshing: ${done} of ${total} Titles`
+  return `${done} of ${total}`
 }
 
 const DAY = 24 * 3_600_000

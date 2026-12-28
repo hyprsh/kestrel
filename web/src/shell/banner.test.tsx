@@ -3,11 +3,11 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
-
-type Row = components['schemas']['AttentionRow']
+import { getAttention } from '@contract/health.ts'
+import { on } from '../test/v2'
+import type { AttentionRow as Row } from '../api/attention'
+import { testPluginInstance } from '@contract/plugins.ts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 const subject = { title_id: null, version_id: null, grab_id: null, plugin_instance_id: null }
@@ -28,10 +28,10 @@ const warning = (): Row => ({ ...blocking('w', 'Imports copy instead of moving',
 
 function serve(state: { rows: Row[] }) {
   server.use(
-    http.get('/attention', ({ response }) =>
+    on(getAttention, ({ response }) =>
       response(200).json({ count: state.rows.length, severity: state.rows[0]?.severity ?? null, rows: state.rows, long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } }),
     ),
-    http.post('/plugin-instances/{id}/test', ({ response }) => response(200).json({ ok: false, code: 'unavailable', message: 'did not answer' })),
+    on(testPluginInstance, ({ response }) => response(200).json({ latency_ms: 5, version: null, ok: false, code: 'unavailable', message: 'did not answer' })),
   )
 }
 
@@ -93,10 +93,10 @@ describe('ProjectBanner for a Blocking row', () => {
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
     server.use(
-      http.post('/plugin-instances/{id}/test', async ({ response }) => {
+      on(testPluginInstance, async ({ response }) => {
         calls++
         await held
-        return response(200).json({ ok: true, code: null, message: '' })
+        return response(200).json({ latency_ms: 5, version: null, ok: true, code: null, message: '' })
       }),
     )
     const user = userEvent.setup()

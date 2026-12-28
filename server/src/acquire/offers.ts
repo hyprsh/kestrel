@@ -54,6 +54,7 @@ interface Live extends Row {
   title_id: number
   title: string
   kind: 'movie' | 'series'
+  poster_path: string | null
   resolution: Resolution
   profile_key: string
   season: number | null
@@ -135,7 +136,7 @@ export function createOffers({ store: { db }, history, profiles, subjectOf, send
   function standing(titleId?: number): Live[] {
     const rows = db
       .query<Live, [number | null]>(
-        `SELECT o.*, t.id AS title_id, t.title, t.kind, v.resolution, v.profile_key, e.season, e.number FROM original_offers o
+        `SELECT o.*, t.id AS title_id, t.title, t.kind, t.poster_path, v.resolution, v.profile_key, e.season, e.number FROM original_offers o
          JOIN versions v ON v.id = o.version_id JOIN titles t ON t.id = v.title_id LEFT JOIN episodes e ON e.id = o.episode_id
          WHERE (?1 IS NULL OR t.id = ?1)
            AND NOT EXISTS (SELECT 1 FROM grabs g LEFT JOIN grab_episodes ge ON ge.grab_id = g.id
@@ -171,8 +172,18 @@ export function createOffers({ store: { db }, history, profiles, subjectOf, send
             episodes: own.flatMap((r) => (r.number === null ? [] : [{ id: r.episode_id!, number: r.number }])).sort((a, b) => a.number - b.number),
           }))
           .sort((a, b) => b.row.score - a.row.score || (a.season ?? 0) - (b.season ?? 0) || (a.episodes[0]?.number ?? 0) - (b.episodes[0]?.number ?? 0))
-        const { title_id, title, resolution, profile_key } = rows[0]!
-        return { versionId, titleId: title_id, title, resolution, profileKey: profile_key, dismissed: !open.length, foundAt: Math.max(...rows.map((r) => r.found_at)), releases }
+        const { title_id, title, poster_path, resolution, profile_key } = rows[0]!
+        return {
+          versionId,
+          titleId: title_id,
+          title,
+          hasPoster: !!poster_path,
+          resolution,
+          profileKey: profile_key,
+          dismissed: !open.length,
+          foundAt: Math.max(...rows.map((r) => r.found_at)),
+          releases,
+        }
       })
       .sort((a, b) => b.foundAt - a.foundAt)
   }

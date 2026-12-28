@@ -15,6 +15,7 @@ import { lastPassOf, passOf } from '../test/search'
 import { queueItem, rawQueueItem } from '../test/queue'
 import { server } from '../test/server'
 import { RecentlyAdded } from './ComingRecent'
+import { getAttention } from '@contract/health.ts'
 
 type Recent = Reply<typeof listRecentlyAdded>['items'][number]
 
@@ -59,7 +60,7 @@ describe('Overview rows', () => {
 
   it('moves one selection with j through Happening now (Needs attention, Downloading, Wanted), Recently added, Recent requests and Coming this week, in reading order', async () => {
     server.use(
-      http.get('/attention', ({ response }) =>
+      on(getAttention, ({ response }) =>
         response(200).json({
           count: 1,
           severity: 'warning',
@@ -132,14 +133,14 @@ describe('Overview rows', () => {
 
   it("has no Long Missing group to stop at: the Searching card's Wanted line takes it, and Enter opens the Library on it", async () => {
     server.use(
-      http.get('/attention', ({ response }) =>
+      on(getAttention, ({ response }) =>
         response(200).json({
           count: 0,
           severity: null,
           rows: [],
           long_missing: {
             count: 1,
-            items: [{ title_id: 3, title: 'Ancient Film', version_id: 31, slot: 'hd', profile: 'hd-primary', wanted_since: '2026-01-01T00:00:00Z', last_failure: null }],
+            items: [{ title_id: 3, title: 'Ancient Film', version_id: 31, resolution: 'hd', profile_key: 'hd-primary', has_poster: false, wanted_since: '2026-01-01T00:00:00Z', last_failure: null }],
           },
           originals: { count: 0, items: [] },
         }),

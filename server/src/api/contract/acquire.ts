@@ -162,7 +162,7 @@ export const cancelGrab = route({
   operationId: 'cancelGrab',
   summary: 'Stop a Grab; with `blocklist` its Release is never taken again and the next best one is grabbed',
   params: id,
-  body: s.object({ blocklist: s.optional(s.boolean()) }),
+  body: s.optional(s.object({ blocklist: s.optional(s.boolean()) })),
 })
 
 export const retryImport = route({ method: 'POST', path: '/grabs/:id/retry-import', operationId: 'retryImport', summary: 'Try a stalled Import now', params: id })
@@ -202,6 +202,7 @@ export const offer = s.object({
   version_id: s.int(),
   title_id: s.int(),
   title: s.string(),
+  has_poster: s.boolean(),
   resolution,
   profile_key: s.string(),
   /** Every unit was dismissed: waiting for a Release in the Profile's language. */

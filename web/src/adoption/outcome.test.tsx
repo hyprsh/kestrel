@@ -103,7 +103,7 @@ describe('The Adoption summary after a commit', () => {
     expect(within(failed).getByText('none of the files could be adopted')).toBeInTheDocument()
     const skipped = screen.getByRole('region', { name: 'Skipped (1)' })
     expect(await within(skipped).findByText('/data/media/movies/skipped 3')).toBeInTheDocument()
-    expect(within(skipped).getByText('No enabled Profile for one of its files, HD or 4K')).toBeInTheDocument()
+    expect(within(skipped).getByText('No enabled Profile for any of its files, HD or 4K')).toBeInTheDocument()
     const notChosen = screen.getByRole('region', { name: 'Not chosen (1)' })
     expect(await within(notChosen).findByText('/data/media/movies/not_chosen 4')).toBeInTheDocument()
     const left = screen.getByRole('region', { name: 'Left out (1)' })

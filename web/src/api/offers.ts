@@ -2,14 +2,14 @@
 // GET /original-offers, and POST .../versions/{resolution}/original-offer/accept and /dismiss.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { acceptOffer, dismissOffer, listOffers } from '@contract/acquire.ts'
+import type { getAttention } from '@contract/health.ts'
 import type { Reply } from '@contract/route.ts'
 import type { Resolution } from '../library/slots'
-import type { components } from './schema.gen'
 import { call } from './v2'
 
 export type OriginalOffer = Reply<typeof listOffers>['items'][number]
-/** Needs attention's group, still read from the Go server. */
-export type OriginalsAvailable = components['schemas']['OriginalsAvailable']
+/** Needs attention's group. */
+export type OriginalsAvailable = Reply<typeof getAttention>['originals']
 
 /** The Version an offer is for. */
 type OfferedVersion = { titleId: number; resolution: Resolution }

@@ -7,9 +7,9 @@ import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import type { Reply } from '@contract/route.ts'
 import { dayString } from '../api/upcoming'
-import { http } from '../test/handlers'
 import { fakeQueue, queueItem } from '../test/queue'
 import { server } from '../test/server'
+import { getAttention } from '@contract/health.ts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -63,9 +63,7 @@ describe('Overview sections', () => {
       count: 1,
       actions: [],
     }))
-    server.use(
-      http.get('/attention', ({ response }) => response(200).json({ count: 6, severity: 'warning', rows: warnings, long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } })),
-    )
+    server.use(on(getAttention, ({ response }) => response(200).json({ count: 6, severity: 'warning', rows: warnings, long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } })))
     fakeQueue(downloads(6).map((d, i) => ({ ...d, title: `Grab ${i + 1}` })))
     fakeUpcoming(upcoming(1))
     renderApp()

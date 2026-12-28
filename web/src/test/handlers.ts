@@ -15,6 +15,10 @@ import { getSystem } from '@contract/system.ts'
 import { on } from './v2'
 import type { PluginManifest } from '../api/queries'
 import { getAdoption } from '@contract/adoption.ts'
+import { getAttention, getSystemStatus } from '@contract/health.ts'
+import { getStats } from '@contract/stats.ts'
+import { listJobs } from '@contract/system.ts'
+import { getAbout } from '@contract/updates.ts'
 
 /** MSW's `http`, typed from openapi.yaml: unknown paths and mismatched bodies fail to compile. */
 export const http = createOpenApiHttp<paths>({ baseUrl: apiBaseUrl })
@@ -73,14 +77,14 @@ export const handlers = [
   on(listQueue, ({ response }) => response(200).json({ items: [], stalled: [] })),
   http.get('/grabs', ({ response }) => response(200).json({ items: [], next_cursor: null })),
   http.get('/grabs/summary', ({ response }) => response(200).json({ imported: 0, failed: 0, oldest: null })),
-  http.get('/about', ({ response }) =>
+  on(getAbout, ({ response }) =>
     response(200).json({ version: '0.0.0-test', commit: '', license: 'GPL-3.0-only', trash_commit: 'abc1234', check_github_updates: true, update: null, checked_at: null }),
   ),
   http.get('/events', ({ response }) => response(200).json({ items: [] })),
   http.get('/events/summary', ({ response }) => response(200).json({ counts: [], oldest: null, routine_days: 30 })),
   http.get('/events/histogram', ({ response }) => response(200).json({ bucket: '4h', buckets: [] })),
   http.get('/blocklist', ({ response }) => response(200).json({ items: [] })),
-  http.get('/stats', ({ request, response }) => response(200).json(emptyStats((new URL(request.url).searchParams.get('range') ?? '30d') as '7d' | '30d' | '90d'))),
+  on(getStats, ({ request, response }) => response(200).json(emptyStats((new URL(request.url).searchParams.get('range') ?? '30d') as '7d' | '30d' | '90d'))),
   on(listUpcoming, ({ request, response }) => {
     const q = new URL(request.url).searchParams
     return response(200).json({ from: q.get('from') ?? '', to: q.get('to') ?? '', items: [], undated: [] })
@@ -90,18 +94,21 @@ export const handlers = [
   http.get('/search/status', ({ response }) =>
     response(200).json({ due: { versions: 0, episodes: 0, upgrades: 0 }, pass: null, next_pass_at: null, last_pass: null, upgrades_per_pass: 5, indexers: [] }),
   ),
-  http.get('/jobs', ({ response }) => response(200).json({ items: [] })),
-  http.get('/attention', ({ response }) => response(200).json({ count: 0, severity: null, rows: [], long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } })),
-  http.get('/system/status', ({ response }) =>
+  on(listJobs, ({ response }) => response(200).json({ items: [] })),
+  on(getAttention, ({ response }) => response(200).json({ count: 0, severity: null, rows: [], long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } })),
+  on(getSystemStatus, ({ response }) =>
     response(200).json({
       version: 'dev',
       started_at: '2026-10-01T08:00:00Z',
       services: [],
-      download_client: { state: 'none', name: null, instance_id: null, message: null },
+      download_client: { state: 'none', name: null, instance_id: null, message: null, since: null },
       indexers: [],
       disks: [],
-      trash: { commit: 'abc1234', committed_at: null, checked_at: null, auto_update: true },
+      trash: { commit: 'abc1234', committed_at: '2026-10-01T00:00:00Z', checked_at: null, auto_update: true },
       grabs_paused: false,
+      update: null,
+      database: { size_bytes: 0, backups: 0, last_backup_at: null, last_backup_bytes: null },
+      clock: { state: 'unknown', offset_seconds: null, source: null, checked_at: null },
     }),
   ),
   on(reverseProxy.get, ({ response }) => response(200).json({ enabled: false, trusted_proxies: [], header: 'Remote-User', untrusted: [], from_config_file: false })),

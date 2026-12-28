@@ -132,6 +132,8 @@ describe('the acquire API', () => {
     expect((await call('GET', '/titles/99/versions/hd/releases')).status).toBe(404)
     expect((await call('GET', '/grabs/99')).status).toBe(404)
     expect((await call('POST', '/grabs/99/cancel', {})).status).toBe(404)
+    // A button in Needs attention with nothing to say sends no body.
+    expect((await call('POST', '/grabs/99/cancel')).status).toBe(404)
     expect((await call('POST', '/grabs/99/discard', undefined)).status).toBe(404)
     expect((await call('DELETE', '/blocklist/99')).status).toBe(404)
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body

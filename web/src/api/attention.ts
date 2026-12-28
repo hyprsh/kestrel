@@ -1,35 +1,22 @@
 // Needs attention and the system status (the Health screen): GET /attention, GET /system/status, and the
 // actions the server builds for each row.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, apiBaseUrl } from './client'
-import { ApiError } from './queries'
-import type { components } from './schema.gen'
+import { getAttention, getSystemStatus } from '@contract/health.ts'
+import type { Reply } from '@contract/route.ts'
+import { failure } from './errors'
+import { apiUrl, call } from './v2'
 
-export type AttentionRow = components['schemas']['AttentionRow']
-export type AttentionAction = components['schemas']['AttentionAction']
-export type SystemStatus = components['schemas']['SystemStatus']
+export type AttentionRow = Reply<typeof getAttention>['rows'][number]
+export type AttentionAction = AttentionRow['actions'][number]
+export type SystemStatus = Reply<typeof getSystemStatus>
 
 /** Kept live by the stream: an `attention` frame or hint invalidates this (live/stream.ts). */
 export function useAttention() {
-  return useQuery({
-    queryKey: ['attention'],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/attention')
-      if (!data) throw error
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['attention'], queryFn: () => call(getAttention) })
 }
 
 export function useStatus() {
-  return useQuery({
-    queryKey: ['status'],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/system/status')
-      if (!data) throw error
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['status'], queryFn: () => call(getSystemStatus) })
 }
 
 /**
@@ -47,15 +34,12 @@ export function useRunAction() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (a: AttentionAction): Promise<ActionResult> => {
-      const res = await fetch(`${apiBaseUrl}${a.path}`, {
+      const res = await fetch(`${apiUrl}${a.path}`, {
         method: a.method,
         headers: { 'Content-Type': 'application/json' },
         body: a.body ? JSON.stringify(a.body) : undefined,
       })
-      if (!res.ok) {
-        const p = (await res.json().catch(() => ({}))) as { code?: string; detail?: string }
-        throw new ApiError(p.code ?? 'internal', res.status, p.detail ?? 'The action failed')
-      }
+      if (!res.ok) throw failure(await res.json().catch(() => undefined), res)
       const body = (await res.json().catch(() => null)) as { ok?: boolean; message?: string } | null
       return { message: body?.message ?? null, ok: typeof body?.ok === 'boolean' ? body.ok : null }
     },

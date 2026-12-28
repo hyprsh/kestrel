@@ -3,13 +3,14 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
 import { TrashForm } from './Trash'
 import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { updateTrash } from '@contract/trash.ts'
 import { settingsDefaults, settingsHandlers, type Patched } from '../test/settings'
 import { on } from '../test/v2'
+import { listJobs } from '@contract/system.ts'
+import type { Job } from '../api/jobs'
 
 async function openSettings() {
   render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
@@ -23,7 +24,6 @@ const renderForm = () =>
     </QueryClientProvider>,
   )
 
-type Job = components['schemas']['Job']
 const trashJob = (over: Partial<Job> = {}): Job => ({
   name: 'trash',
   status: 'idle',
@@ -68,7 +68,7 @@ describe('Update from TRaSH', () => {
     ['unreachable', 'Could not reach TRaSH. Try Again later.'],
   ] as const)('reports a pass that ends %s in a Toast on whatever screen the user is on, not the outcome from before', async (kind, text) => {
     const state: { job: Job } = { job: trashJob({ outcome: { kind: 'up_to_date', text: 'old news', at: '2026-10-18T09:00:00Z' } }) }
-    server.use(http.get('/jobs', ({ response }) => response(200).json({ items: [state.job] })))
+    server.use(on(listJobs, ({ response }) => response(200).json({ items: [state.job] })))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<App client={client} />)
     await userEvent.click(await screen.findByRole('button', { name: /^Health/ }))
@@ -82,12 +82,12 @@ describe('Update from TRaSH', () => {
     expect(await within(toasts).findByText(text)).toBeInTheDocument()
   })
 
-  it('shows the progress of a running pass in Activity', async () => {
-    server.use(http.get('/jobs', ({ response }) => response(200).json({ items: [trashJob({ status: 'running', progress: { done: 12, total: 40 } })] })))
+  it('shows how far a running Metadata refresh is', async () => {
+    server.use(on(listJobs, ({ response }) => response(200).json({ items: [trashJob({ name: 'refresh', status: 'running', progress: { done: 12, total: 40 } })] })))
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
     await userEvent.click(await screen.findByRole('button', { name: /^Health/ }))
 
-    expect(await screen.findByText('Re-scoring: 12 of 40 Titles')).toBeInTheDocument()
+    expect(await screen.findByText('Refreshing: 12 of 40 Titles')).toBeInTheDocument()
   })
 
   it('switches the daily check', async () => {

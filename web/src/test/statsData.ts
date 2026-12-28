@@ -1,6 +1,6 @@
-import type { components } from '../api/schema.gen'
+import type { Stats } from '../api/stats'
 
-export type Stats = components['schemas']['Stats']
+export type { Stats }
 
 /** `n` days ending on 2026-10-31, oldest first, with imported and failed counts from `imported` and `failed` (zero past their end). */
 export function grabDays(n: number, imported: number[] = [], failed: number[] = []): Stats['grabs']['per_day'] {
@@ -59,8 +59,8 @@ export function stats(over: Partial<Stats> = {}): Stats {
       speed_per_day: speedDays([18, 12, 25, 31, 24]),
     },
     quality: [
-      { slot: 'hd', files: 100, remux_bluray: 22, web_dl: 64, webrip_or_lower: 14 },
-      { slot: 'uhd', files: 60, remux_bluray: 10, web_dl: 48, webrip_or_lower: 2 },
+      { resolution: 'hd', files: 100, remux_bluray: 22, web_dl: 64, webrip_or_lower: 14 },
+      { resolution: 'uhd', files: 60, remux_bluray: 10, web_dl: 48, webrip_or_lower: 2 },
     ],
     below_cutoff: 12,
     release_groups: [
