@@ -47,6 +47,18 @@ func (l *lockedBuffer) String() string {
 	return l.b.String()
 }
 
+// socketDir is a directory short enough to hold a unix socket: macOS caps the
+// path near 100 bytes, and t.TempDir is already longer than that there.
+func socketDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
 func TestSiloHostRunsThePlugin(t *testing.T) {
 	binary, err := filepath.Abs(os.Getenv("PLUGIN_BINARY"))
 	if err != nil || os.Getenv("PLUGIN_BINARY") == "" {
@@ -68,7 +80,7 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 	}
 
 	var log lockedBuffer
-	sockets := t.TempDir()
+	sockets := socketDir(t)
 	command := exec.Command(binary)
 	// Silo passes almost none of its environment on. TMPDIR is set only so the
 	// test can see the socket go.
@@ -204,7 +216,7 @@ func TestSiloStopLeavesNoSocket(t *testing.T) {
 	if err != nil || os.Getenv("PLUGIN_BINARY") == "" {
 		t.Fatal("PLUGIN_BINARY must name the compiled plugin")
 	}
-	sockets := t.TempDir()
+	sockets := socketDir(t)
 	command := exec.Command(binary)
 	command.Env = []string{"TMPDIR=" + sockets}
 	process := plugin.NewClient(&plugin.ClientConfig{
