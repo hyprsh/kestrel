@@ -1,6 +1,6 @@
 // What a Library row says about its Title besides its name: one line on why it is in its state
 // ("Long Missing · Wanted for 96 days", "S02: 2 Wanted, 1 downloading"), toned by that state, the
-// Slot dots with the Grabs on their way counted in, and the poster badge of the grid. It reads the
+// Slot dots with the Grabs on their way counted in. It reads the
 // row (GET /titles) and the Title's Grabs in the queue (GET /queue, kept live by the stream), so a
 // download's progress moves without the Library being fetched again.
 import type { TitleRow } from '../api/queries'
@@ -145,17 +145,6 @@ export const isMonitoredRow = (r: TitleRow) => r.monitored
 /** The Slots as the chips show them, in Slot order: a Wanted Version a Grab is filling is downloading. */
 export function shownSlots(r: TitleRow, grabs: readonly QueueItem[]) {
   return slotVersions(r).map((v) => (v.state === 'wanted' && grabs.some((g) => g.slot === v.slot && filling(g)) ? { ...v, state: 'downloading' } : { ...v, state: shownState(v.state, r.monitored) }))
-}
-
-/** The grid's poster badge: Long Missing, or how far a Grab has got. */
-export function posterBadge(r: TitleRow, grabs: readonly QueueItem[]): { label: string; tone: 'error' | 'info' } | null {
-  const [g] = grabs
-  if (g) {
-    const pct = g.phase === 'downloading' ? percent(g.bytes_total, g.bytes_left) : null
-    return { label: pct === null ? progress(g)[0].toUpperCase() + progress(g).slice(1) : `${pct}%`, tone: 'info' }
-  }
-  if (kept(r).some((x) => x.v.long_missing)) return { label: 'Long Missing', tone: 'error' }
-  return null
 }
 
 /** The queue's Grabs by Title, for the rows to look up. */

@@ -7,13 +7,6 @@ const theatricalToHomeDays = 90
 
 const earliest = (dates: ReleaseDate[]): ReleaseDate | undefined => dates.reduce<ReleaseDate | undefined>((best, d) => (!best || d.date < best.date ? d : best), undefined)
 
-/** The date of one release type for a country, with that fallback. */
-export function dateOf(dates: ReleaseDate[], type: ReleaseType, country: string): string | null {
-  const ofType = dates.filter((d) => d.type === type)
-  const best = earliest(ofType.filter((d) => d.country === country)) ?? earliest(ofType.filter((d) => d.country === 'US')) ?? earliest(ofType)
-  return best?.date ?? null
-}
-
 /** The dates of the country, or of the US if the country has none, or else all of them. */
 export function scopeFor(dates: ReleaseDate[], country: string): ReleaseDate[] {
   for (const wanted of [country, 'US']) {

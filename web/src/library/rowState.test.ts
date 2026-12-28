@@ -1,7 +1,7 @@
 import type { QueueItem } from '../test/queue'
 import { describe, expect, it } from 'bun:test'
 import { row, type FixtureSlot } from '../test/library'
-import { posterBadge, shownSlots, stateLine } from './rowState'
+import { shownSlots, stateLine } from './rowState'
 
 const now = Date.parse('2026-10-17T12:00:00Z')
 const slot = (state: FixtureSlot['state'], long_missing = false): FixtureSlot => ({ version_id: 1, profile: 'hd-primary', state, long_missing })
@@ -37,7 +37,6 @@ describe('the state line of a Library row', () => {
   it('says how long a Long Missing Movie has been Wanted, in red', () => {
     const r = row(1, 'Shore', 'Shore', { slots: { hd: slot('wanted', true), uhd: null }, wanted_since: '2026-07-13T12:00:00Z' })
     expect(stateLine(r, [], now)).toEqual({ text: 'Long Missing · Wanted for 96 days', tone: 'error', short: 'Long Missing · 96 d' })
-    expect(posterBadge(r, [])).toEqual({ label: 'Long Missing', tone: 'error' })
   })
 
   it('says how long a Movie has been Wanted and when Kestrel last looked', () => {
@@ -50,7 +49,6 @@ describe('the state line of a Library row', () => {
     const g = [grab({ slot: 'uhd' })]
     expect(stateLine(r, g, now)).toEqual({ text: '4K downloading · 64% · 6 min left', tone: 'info', short: '4K downloading · 64%' })
     expect(shownSlots(r, g).find((v) => v.slot === 'uhd')?.state).toBe('downloading')
-    expect(posterBadge(r, g)).toEqual({ label: '64%', tone: 'info' })
     // An Upgrade leaves a filled dot filled.
     expect(shownSlots(r, [grab({ is_upgrade: true })]).find((v) => v.slot === 'hd')?.state).toBe('filled')
   })

@@ -7,7 +7,6 @@ import type { Store } from '../db/store.ts'
 const dayMs = 86_400_000
 
 export const ranges = { '7d': 7, '30d': 30, '90d': 90 } as const
-export type RangeKey = keyof typeof ranges
 
 /** The range's days as instants: [from, to) runs from the first day's UTC midnight to the midnight after today. */
 export interface Window {

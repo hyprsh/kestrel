@@ -8,7 +8,7 @@ import type { TitleDetail } from '../api/queries'
 import { App } from '../App'
 import { detail, fakeLibrary, row, type LookupResult } from '../test/library'
 import { server } from '../test/server'
-import { ratingsText } from './Ratings'
+import { Ratings } from './Ratings'
 
 type Rating = TitleDetail['ratings'][number]
 
@@ -18,13 +18,13 @@ const tmdb = (value: number, votes: number, url = 'https://www.themoviedb.org/mo
 
 describe("TMDB's audience rating", () => {
   it('reads as the source, the rating to one decimal and the votes, shortened', () => {
-    expect(ratingsText([tmdb(8.4, 21345)])).toBe('TMDB 8.4 (21k)')
-    expect(ratingsText([tmdb(7.25, 4912)])).toBe('TMDB 7.3 (4.9k)')
-    expect(ratingsText([tmdb(6.9, 31)])).toBe('TMDB 6.9 (31)')
-    expect(ratingsText([tmdb(9, 1000)])).toBe('TMDB 9.0 (1k)')
-    expect(ratingsText([tmdb(8.9, 2_400_000)])).toBe('TMDB 8.9 (2.4M)')
-    expect(ratingsText([{ source: 'tmdb', value: null, scale: 10, votes: 0, url: null } as never])).toBe('')
-    expect(ratingsText([])).toBe('')
+    const text = (rating: Rating) => render(<Ratings ratings={[rating]} />).container.textContent
+    expect(text(tmdb(8.4, 21345))).toBe('TMDB 8.4 (21k)')
+    expect(text(tmdb(7.25, 4912))).toBe('TMDB 7.3 (4.9k)')
+    expect(text(tmdb(6.9, 31))).toBe('TMDB 6.9 (31)')
+    expect(text(tmdb(9, 1000))).toBe('TMDB 9.0 (1k)')
+    expect(text(tmdb(8.9, 2_400_000))).toBe('TMDB 8.9 (2.4M)')
+    expect(text({ source: 'tmdb', value: null, scale: 10, votes: 0, url: null } as never)).toBe('')
   })
 
   it("shows on the Title page's metadata line, linking to the Title on TMDB", async () => {
