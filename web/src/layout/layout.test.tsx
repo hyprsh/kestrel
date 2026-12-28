@@ -6,7 +6,6 @@ import { NavItem } from "../components/NavList";
 const slotKeys = ["standard", "4k"];
 import type { Facet } from "../filter/qualifiers";
 import { FacetFilterButton, FilterButton, SortButton } from "./FilterButton";
-import { FilterStrip } from "./FilterStrip";
 import { PageSurface } from "./PageSurface";
 import { SectionBlock } from "./SectionBlock";
 import {
@@ -19,19 +18,6 @@ import { WidePage } from "./WidePage";
 import { MenuItem } from "../components/Menu";
 
 describe("the layout pieces", () => {
-  it("FilterStrip holds its children", () => {
-    render(
-      <FilterStrip>
-        <button>All</button>
-        <button>Movies</button>
-      </FilterStrip>,
-    );
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "All",
-      "Movies",
-    ]);
-  });
-
   it("SectionBlock is a region named by its title and count, around its children", () => {
     render(
       <SectionBlock title="Downloading" count={3}>
@@ -83,11 +69,9 @@ describe("SidePanel", () => {
         </SidePanelViews>
       }
       footer={<span>3 of 6</span>}
-    >
-      <div>the list</div>
-    </SidePanel>
+    />
   );
-  it("is a region named by its title, with the title as the h1, then the actions, the field, the controls, the chips, the views, the body and the footer", () => {
+  it("is a region named by its title: the h1, the status and the actions, then the views, the field, the controls and the chips", () => {
     render(panel);
     const region = screen.getByRole("complementary", { name: "Library" });
     expect(
@@ -95,13 +79,12 @@ describe("SidePanel", () => {
     ).toBeInTheDocument();
     const order = [
       screen.getByRole("heading", { name: "Library" }),
+      screen.getByText("3 of 6"),
       screen.getByRole("button", { name: "Add" }),
+      screen.getByRole("navigation", { name: "Views" }),
       screen.getByRole("textbox", { name: "Field" }),
       screen.getByRole("button", { name: "Filter" }),
       screen.getByRole("button", { name: "Remove Wanted" }),
-      screen.getByRole("navigation", { name: "Views" }),
-      screen.getByText("the list"),
-      screen.getByText("3 of 6"),
     ];
     for (let i = 1; i < order.length; i++)
       expect(
@@ -124,7 +107,7 @@ describe("SidePanel", () => {
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
-  it("is the screen header on a phone: the title with the phone extras and the actions, the field with the controls, and no body or footer", () => {
+  it("is the screen header on a phone: the title with the phone extras and the actions, the field with the controls, and no views or footer", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: true,
       media: query,

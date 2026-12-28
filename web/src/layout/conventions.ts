@@ -3,7 +3,7 @@
 // WHAT THE MODULE IS
 // Kestrel owns its layout: the strips, headers, footers and pages that frame the components. They live
 // here, one file per piece, and there is no index file: import from the piece's own file
-// (`import { FilterStrip } from '../layout/FilterStrip'`), so area tickets add pieces without touching each
+// (`import { TableFrame } from '../layout/TableFrame'`), so area tickets add pieces without touching each
 // other's files. A piece uses theme tokens and Tailwind utilities only, takes `children` (and a callback or
 // a count where it needs one), and never takes `className`, `style` or any other styling prop. If a screen
 // needs a piece to look different, change the piece or add another; do not pass styling in.
@@ -22,7 +22,6 @@
 //   FilterButton.tsx      FilterButton,FacetFilterButton and    <FilterButton count={n}>{checkable items}</FilterButton>
 //                         SortButton: the one Filter button      <FacetFilterButton query onQuery qualifiers />
 //                         of a screen bar, and its Sort          <SortButton query onQuery qualifiers />
-//   FilterStrip.tsx       filter/tab strip above a list          <FilterStrip>{tabs, filter field}</FilterStrip>
 //   MiddlePath.tsx       MiddlePath and splitPath: a folder path   <MiddlePath path="/data/media/movies-family" />
 //                         cut in the middle, keeping its last folder
 //   NowCard.tsx           NowCard, NowBody, NowSub, NowList,      <NowCard title meta aside link>{<NowList><NowRow navIndex current lead right>{lines}</NowRow></NowList>}</NowCard>
@@ -36,11 +35,11 @@
 //   RowList.tsx           RowList, stackedRow, stackedRight: a    <RowList>{<Entity className={stackedRow} rightClassName={stackedRight} />}</RowList>
 //                         list whose rows stack their right content when the list is narrow (container query)
 //   SectionBlock.tsx      static section with a title and count  <SectionBlock title="Downloading" count={3}>{rows}</SectionBlock>
-//   SidePanel.tsx         SidePanel, FilterChips, SidePanelViews  <SidePanel title actions filter controls chips views footer>{body}</SidePanel>
-//                         and SidePanelView: the column right of  chips={<FilterChips chips={filterChips(query, onQuery, qualifiers)} />}
-//                         the sidebar that holds a screen's name,    views={<SidePanelViews><NavItem trailing onClick>Errors</NavItem></SidePanelViews>}
-//                         filter, Filter and Sort, chips, views,
-//                         body and footer. A phone's top header
+//   SidePanel.tsx         SidePanel, FilterChips, SidePanelViews  <SidePanel title actions filter controls chips views footer />
+//                         and SidePanelView: a screen's header,      chips={<FilterChips chips={filterChips(query, onQuery, qualifiers)} />}
+//                         with its Views, filter, Filter, Sort       views={<SidePanelViews><NavItem trailing onClick>Errors</NavItem></SidePanelViews>}
+//                         and chips over the content; `column` for
+//                         Settings
 //   StatCard.tsx          StatCard, StatStrip, StatTile: a       <StatCard title meta aside>{chart}</StatCard>  <StatStrip label><StatTile label>{figure}</StatTile></StatStrip>
 //                         dashboard card in the NowCard, and the
 //                         headline figures as one card of cells
@@ -48,29 +47,28 @@
 //                         status line at its foot
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
-// THE SIDE PANEL (the full-width top bar is gone)
-// A screen has a SidePanel beside the sidebar, and the main content runs the full height of the window. The panel is
-// the old top bar: the screen renders it as the first child of its own row, content after it. Its rules:
-//   - The title is the screen name, in the panel's h1 (`text-xl`) and its accessible name. A screen has one panel, and
-//     no other heading above its content. A screen without a panel (Overview, Requests, Adoption, Clean up, and the desktop Library, which has a PageHeader) has a plain h1 in `text-xl`
-//     at the top of its content, no bar and no border; a phone has the TitleBar instead.
-//   - Width is 280px on every screen that has one; a screen does not choose another. The desktop Library has none: a
-//     PageHeader over the filter and the table in a TableFrame, and a Title on a page of its own.
+// THE SCREEN HEADER (SidePanel; the full-width top bar is gone)
+// A desktop screen is a column inside the shell's inset: a SidePanel first, the content under it. On a desktop the panel
+// is a PageHeader (the title as h1, the footer's status, the actions) and, under it, one row with the Views, the filter
+// and Filter and Sort, then the chips. With `column` (Settings, for its list of sections) it is a 280px column beside
+// the content instead. Its rules:
+//   - The title is the screen name, the h1 and the panel's accessible name. A screen has one panel, and no other heading
+//     above its content. The desktop Library uses PageHeader itself, over its filter and its table in a TableFrame.
 //   - `actions` are icon buttons only: a "…" menu (a DotsMenu named "<Screen> actions") and at most one primary "+" (a
 //     svgOnly primary Button named for what it adds, such as "Add Title"). Text buttons live in the body or the content.
-//   - `filter` is the screen's FilterBar, full width, with its id kept (`/` focuses it) and its `?` help. `controls` is the
-//     FilterButton (or FacetFilterButton) and the SortButton, in that order, which are the only controls of the row.
+//   - `filter` is the screen's FilterBar, with its id kept (`/` focuses it) and its `?` help. `controls` is the
+//     FilterButton (or FacetFilterButton) and the SortButton, in that order.
 //   - `chips` are FilterChips built from the query by `filterChips`: one removable chip per active term value.
-//   - `views` are named pages or presets of the screen, as NavItem rows with a trailing count; the current one has
+//   - `views` are named pages or presets of the screen, as NavItems with a trailing count; the current one has
 //     aria-current. Not a Filter: a view is a place, a filter narrows it.
-//   - The main content beside a panel is a PanelContent: 24px above and below and 32px at the sides (16 on a phone), a
+//   - The content under a panel is a PanelContent: 24px above and below and 32px at the sides (16 on a phone), a
 //     section heading is `text-base` and a page title (Settings' page) `text-2xl`; `reading` keeps a text column to 880px,
 //     left aligned. The Log's table is the one content that runs edge to edge.
-//   - The body (children) fills what is left and scrolls itself; the footer is one line of status (keys, counts).
+//   - The footer is one line of status (keys, counts).
 //   - On a phone the panel is the screen's top header: the name, Health and the `actions` (the Shell supplies Health
-//     and what runs through SidePanelPhoneContext), then the field with `controls` as icon buttons. Views, body and
+//     and what runs through SidePanelPhoneContext), then the field with `controls` as icon buttons. Views and
 //     footer do not show: the screen renders its content after the panel.
-//   - The panel takes children, not className or style, like every piece. Its keyboard behaviour stays with the screen
+//   - The panel takes content, not className or style, like every piece. Its keyboard behaviour stays with the screen
 //     that owns the state: j/k, `/` and Escape are the screen's, the panel only holds the controls.
 //   - The sidebar and the command menu (its Search or add item, ⌘K) are the Shell's and do not move into a panel.
 //

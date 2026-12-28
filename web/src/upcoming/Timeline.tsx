@@ -241,7 +241,7 @@ export function WeekHeader({
       </div>
       <ul
         aria-label="The week in numbers"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 [@media(max-height:600px)]:hidden"
       >
         <Stat
           n={stats.episodes}

@@ -1,6 +1,6 @@
 // The Activity screen: what moves now (In progress) above what ended (History). The filter is the screen's `?q=`:
 // "/activity?q=stage:done" opens it on the Imported view. The Shell owns the filter text, so a change is handed to it.
-// The side panel holds the filter and the Views, which are presets of the `stage:` term; the Pipeline fills the rest.
+// The screen's header holds the filter and the Views, which are presets of the `stage:` term; the Pipeline fills the rest.
 // The background jobs and what runs now moved to the Health screen.
 import { parseQuery, termText, valuesOf, withoutValue } from "../filter/query";
 import { NavItem } from "../components/NavList";
@@ -243,7 +243,7 @@ export function Activity({
     footer: <span>{footer(pipeline.total, pipeline.oldest)}</span>,
   };
   return (
-    <div className="flex min-h-0 flex-1 max-sm:flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <SidePanel {...panel} />
       <PanelContent>
         <Pipeline

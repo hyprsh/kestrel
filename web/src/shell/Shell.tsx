@@ -1,4 +1,4 @@
-// The shell: the sidebar, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
+// The shell: the sidebar, and beside it each screen under its header (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from "../activity/running";
 import { TitleBar } from "../components/TitleBar";

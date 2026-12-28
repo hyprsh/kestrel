@@ -385,14 +385,13 @@ describe("Health screen", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens at /health with its side panel, no screen bar and no view switcher", async () => {
+  it("opens at /health with its header and Views, and no view switcher", async () => {
     fakeStatus(status());
     await openHealth();
 
     expect(
       screen.getByRole("complementary", { name: "Health" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Activity:/ }),

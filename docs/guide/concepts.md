@@ -131,7 +131,7 @@ Example: you import a 1080p WEB-DL of a new film. Weeks later a BluRay Release w
 
 Two ways to narrow a list that look alike and do different things.
 
-- **Views** are ready-made pages of a screen, in the side panel (on a phone, the first section of the Filter menu): the Log's Errors, Warnings and Grabs, Activity's In progress and Failed, Upcoming's Wanted when out and Recently out. You are on one View at a time, and each shows how many rows it holds.
+- **Views** are ready-made pages of a screen, listed over its rows (on a phone, the first section of the Filter menu): the Log's Errors, Warnings and Grabs, Activity's In progress and Failed, Upcoming's Wanted when out and Recently out. You are on one View at a time, and each shows how many rows it holds.
 - **The Filter menu** refines the View you are on. Each section (Kind, Version and so on) lists values to tick. Ticking several values of one section shows rows that match any of them, and ticking in several sections shows rows that match all. Shift+click on a value excludes it (`-resolution:uhd`). What you pick shows in the filter field as text (`kind:errors`, `resolution:uhd`), and a bookmarked address (`?q=`) keeps it. The button counts the sections in use, and **Clear All** at the top empties the filter.
 
 Example: in the Log, choose the **Errors** View for failures only, then tick **Version > 4K** in the Filter menu to see the failures of 4K Versions. Choosing **Grabs** next starts over from that View, and keeps only the sort.

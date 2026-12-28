@@ -24,6 +24,7 @@ import { useOpenCleanup } from "../cleanup/launch";
 import { LoadingRegion, SkeletonRows } from "../loading";
 import { useSlotNames, type SlotNames } from "../library/slots";
 import { PosterSkeleton, TitlePoster } from "../poster";
+import { usePhone } from "../responsive";
 import { PanelContent, SidePanel } from "../layout/SidePanel";
 import { TickBox } from "../library/TickBox";
 import { useSelection } from "../selection";
@@ -171,6 +172,7 @@ function bulkReport(
 }
 
 export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
+  const phone = usePhone();
   const plan = useAdoption();
   const scan = useScan();
   const commit = useCommit();
@@ -344,18 +346,28 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
 
   if (embedded) return body;
   return (
-    <div className="flex min-h-0 flex-1 max-sm:flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <SidePanel
         title="Adopt existing library"
-        filter={
+        // A desktop has the summary and Selects where Views go and the buttons at the row's end; a phone's header has
+        // them as its filter and chips.
+        views={
           planned ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {planFilters}
+            </div>
+          ) : undefined
+        }
+        filter={
+          phone && planned ? (
             <div className="flex flex-col gap-2.5">{planFilters}</div>
           ) : undefined
         }
+        controls={!phone && planned ? planButtons : undefined}
         chips={
-          planned ? (
+          phone && planned ? (
             <div className="flex gap-2 [&>*]:flex-1">{planButtons}</div>
-          ) : scanButton ? (
+          ) : !planned && scanButton ? (
             <div className="flex [&>*]:flex-1">{scanButton}</div>
           ) : undefined
         }

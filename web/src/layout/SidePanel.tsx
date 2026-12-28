@@ -4,6 +4,7 @@ import { Pill } from "../components/Pill";
 import { X } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { usePhone } from "../responsive";
+import { PageHeader } from "./PageHeader";
 
 /**
  * What a phone's panel header shows between the screen name and the screen's own actions (what runs, Health). The Shell
@@ -12,15 +13,12 @@ import { usePhone } from "../responsive";
 export const SidePanelPhoneContext = createContext<ReactNode>(null);
 
 /**
- * The side panel of a screen: on a desktop the column right of the sidebar that holds what the full-width top bar once did.
- * The screen renders it as the first child of its own row, with its content after it. On a phone the same props become the
- * screen's top header (sticky and opaque, clear of the status bar, like the TitleBar): the name with Health and the actions, and under them the filter field with the controls as icons.
- *
- * Top to bottom: the header (`title` as the h1, then `actions`, the icon buttons: a "…" menu, at most one primary "+"),
- * the `filter` field at full width, `controls` (a FilterButton, a SortButton) on a row, `chips` (FilterChips), `views`
- * (SidePanelViews), the body (`children`: Settings' sections; it fills the rest and scrolls itself)
- * and the `footer`. Every part but the title is optional. A phone shows no `views`, no body and no footer: the body is the
- * screen's content there, so the screen renders it after the panel.
+ * A screen's header. The screen renders it first, its content after it. On a desktop it is a PageHeader (`title` as the
+ * h1, the `footer`'s status, then `actions`, the icon buttons) over one row holding the `views` (SidePanelViews), the
+ * `filter` field and the `controls` (a FilterButton, a SortButton), then `chips` (FilterChips). With `column` it is
+ * instead a column beside the content, for Settings and its list of sections. On a phone the same props become
+ * the screen's top header (sticky and opaque, clear of the status bar, like the TitleBar): the name with Health and the
+ * actions, under them the filter field with the controls as icons. A phone shows no `views` and no footer.
  */
 export function SidePanel({
   title,
@@ -30,7 +28,7 @@ export function SidePanel({
   chips,
   views,
   footer,
-  children,
+  column = false,
 }: {
   /** The screen's name: the h1 and the panel's accessible name. */
   title: string;
@@ -40,7 +38,7 @@ export function SidePanel({
   chips?: ReactNode;
   views?: ReactNode;
   footer?: ReactNode;
-  children?: ReactNode;
+  column?: boolean;
 }) {
   const phone = usePhone();
   const extras = useContext(SidePanelPhoneContext);
@@ -63,6 +61,35 @@ export function SidePanel({
         {chips}
       </header>
     );
+  if (!column)
+    return (
+      <aside aria-label={title} className="flex shrink-0 flex-col">
+        <PageHeader
+          title={title}
+          actions={
+            <>
+              {footer && (
+                <div className="text-xs flex items-center gap-4 text-muted-foreground">
+                  {footer}
+                </div>
+              )}
+              {actions}
+            </>
+          }
+        />
+        {(views || filter || controls) && (
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+            {views}
+            {/* Top-aligned, so a warning under the filter field does not move the buttons. */}
+            <div className="ml-auto flex min-w-0 items-start gap-2">
+              {filter && <div className="w-64 min-w-0 shrink">{filter}</div>}
+              {controls}
+            </div>
+          </div>
+        )}
+        {chips && <div className="flex px-4 pt-2 empty:hidden">{chips}</div>}
+      </aside>
+    );
   return (
     <aside
       aria-label={title}
@@ -82,13 +109,7 @@ export function SidePanel({
       {views && (
         <div className="min-h-0 shrink overflow-y-auto px-2 pb-3">{views}</div>
       )}
-      {children ? (
-        <div className="relative flex min-h-0 flex-1 flex-col border-t border-border bg-card">
-          {children}
-        </div>
-      ) : (
-        <div className="flex-1" />
-      )}
+      <div className="flex-1" />
       {footer && (
         <footer className="text-xs flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground">
           {footer}
@@ -151,8 +172,11 @@ export function FilterChips({ chips }: { chips: readonly FilterChip[] }) {
  */
 export function SidePanelViews({ children }: { children: ReactNode }) {
   return (
-    <NavList aria-label="Views">
-      <NavList.Group title="Views">{children}</NavList.Group>
-    </NavList>
+    // In a row over the content: the group's title is for screen readers there.
+    <div className="min-w-0 [&_ul_ul]:flex-row [&_ul_ul]:flex-wrap [&_ul_ul]:gap-1 [&_li>div]:sr-only [&_button]:h-8 [&_button]:w-auto pointer-coarse:[&_button]:h-11">
+      <NavList aria-label="Views">
+        <NavList.Group title="Views">{children}</NavList.Group>
+      </NavList>
+    </div>
   );
 }
