@@ -1,5 +1,5 @@
 // The Custom Formats pinned Radarr and Sonarr matched, with the bundled TRaSH
-// data (scripts/regen-cf-golden.sh on `main`), replayed through the parser and the engine.
+// data (scripts/regen-cf-golden.sh on `go-legacy`), replayed through the parser and the engine.
 import { expect, test } from "bun:test";
 import { parse } from "../../src/release/index.ts";
 import { lang } from "../../src/release/language.ts";
