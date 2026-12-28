@@ -30,12 +30,15 @@ export interface RefresherDeps {
   history: History
   profiles: Profiles
   documents: Documents
+  /** A Title the provider no longer has, and one a refresh could read again. */
+  gone?: (titleId: number) => void
+  found?: (titleId: number) => void
   now?: () => number
 }
 
 type Ref = ReturnType<Library['refreshable']>[number]
 
-export function createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, now = Date.now }: RefresherDeps) {
+export function createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, gone, found, now = Date.now }: RefresherDeps) {
   const stopping = new AbortController()
   const running = new Set<Promise<void>>()
   const waiting: number[] = []
@@ -57,8 +60,10 @@ export function createRefresher({ library, tmdb, tvdb, posters, history, profile
     } catch (error) {
       if (!(error instanceof MetadataError) || error.code !== 'not_found') throw error
       console.warn(`title ${id} is gone upstream: ${error.message}`)
+      gone?.(id)
       return 'the metadata provider no longer has it'
     }
+    found?.(id)
     report(id, (title) => `Refreshed "${title}" from the metadata providers`)
     return null
   }

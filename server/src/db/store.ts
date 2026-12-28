@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite'
-import { mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { migrations as shipped } from './migrations.ts'
 
@@ -13,6 +13,8 @@ export interface Store {
   db: Database
   /** Copies the database to backups/ if the newest daily copy is a day old, and keeps a week of them. */
   backupDaily(now?: number): void
+  /** The database file's size and its daily copies, for the Health screen. */
+  info(): { sizeBytes: number; backups: number; lastBackup: { at: number; bytes: number } | null }
   close(): void
 }
 
@@ -45,7 +47,7 @@ export function openStore(dir: string, migrations: readonly string[] = shipped):
     db.close()
     throw error
   }
-  return { db, backupDaily: (now = Date.now()) => backupDaily(db, dir, now), close: () => db.close() }
+  return { db, backupDaily: (now = Date.now()) => backupDaily(db, dir, now), info: () => info(db, dir), close: () => db.close() }
 }
 
 function schemaVersion(db: Database): number {
@@ -80,6 +82,22 @@ function backup(db: Database, dir: string, schema: number): void {
     .filter((name) => /^kestrel-\d+-.+\.db$/.test(name))
     .sort((a, b) => time(b).localeCompare(time(a)))
   for (const name of newestFirst.slice(keepBackups)) rmSync(join(backups, name))
+}
+
+function info(db: Database, dir: string): ReturnType<Store['info']> {
+  const backups = join(dir, backupDir)
+  const names = existsSync(backups) ? readdirSync(backups).filter((name) => name.endsWith('.db')) : []
+  const newest = names
+    .filter((name) => /^kestrel-daily-\d+\.db$/.test(name))
+    .sort()
+    .at(-1)
+  const pages = db.query<{ page_count: number }, []>('PRAGMA page_count').get()!.page_count
+  const pageSize = db.query<{ page_size: number }, []>('PRAGMA page_size').get()!.page_size
+  return {
+    sizeBytes: pages * pageSize,
+    backups: names.length,
+    lastBackup: newest ? { at: Number(newest.slice('kestrel-daily-'.length, -'.db'.length)), bytes: statSync(join(backups, newest)).size } : null,
+  }
 }
 
 // kestrel-daily-<time>.db, kept apart from the copies taken before an upgrade.

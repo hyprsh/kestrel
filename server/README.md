@@ -2,7 +2,7 @@
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates and the Library. It does not search or download on its own yet; the Go server is still
+TRaSH updates, the Library, health, statistics and the update check. It does not search or download on its own yet; the Go server is still
 Kestrel.
 
 ```sh
@@ -125,6 +125,17 @@ something counts as released, what state a Version is in and what a monitoring m
 `refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
 left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. Nothing searches yet, so nothing adds a Placeholder Episode.
+
+## Health, statistics and updates
+
+`src/health/` keeps Needs attention: `health.ts` stores the rows (`raise`, `clear`, a key per condition), `checks.ts`
+decides when a failure is worth one and runs the `health` loop, `routes.ts` answers `/attention` and `/system/status`.
+It hears of the plugins through `instances.onCheck`, so whatever records a call with `instances.observe` needs nothing
+more, and of TMDB and TheTVDB through their clients' `onCall`. A new kind of row gets its buttons in `routes.ts`.
+
+`src/stats/` works the Overview's figures out of the database at each request and writes nothing. `src/updates/` asks
+GitHub once a day for a newer release and security advisories; `check_github_updates` (`/settings/updates`, and the
+Config File under the same name) switches that and the daily TRaSH check off.
 
 ## Metadata
 
