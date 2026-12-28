@@ -72,7 +72,7 @@ describe('the seam to Import', () => {
   })
 
   test('an import ends the Grab and removes its job', async () => {
-    const { acquire, db, grab, removed } = await start()
+    const { acquire, db, grab, removed, kinds } = await start()
     db.run('UPDATE search_state SET retry_count = 3, retry_not_before = 9')
     await acquire.recordImport(1, true, { status: 'imported', paths: ['/m/p.mkv'], replaced: 0 })
     expect(grab()!.state).toBe('imported')
@@ -82,7 +82,7 @@ describe('the seam to Import', () => {
   })
 
   test('a rejected Release is blocklisted and starts the cooldown', async () => {
-    const { acquire, db, grab, removed, state } = await start()
+    const { acquire, db, grab, removed, state, kinds } = await start()
     await acquire.recordImport(1, false, { status: 'rejected', reason: 'language' })
     expect(grab()).toMatchObject({ state: 'failed', failure: 'language' })
     expect(kinds()).toContain('blocklist')
