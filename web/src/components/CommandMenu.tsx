@@ -164,6 +164,7 @@ export const CommandMenuInput = forwardRef(function CommandMenuInput(
         aria-autocomplete="list"
         aria-label={ariaLabel ?? menu.label}
         autoComplete="off"
+        autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
         placeholder={placeholder}
