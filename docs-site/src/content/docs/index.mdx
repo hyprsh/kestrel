@@ -1,0 +1,28 @@
+---
+title: Kestrel
+description: One app in place of Radarr and Sonarr.
+template: splash
+editUrl: https://github.com/hyprsh/kestrel/edit/main/docs-site/src/content/docs/index.mdx
+hero:
+  title: Movies and series, found and filed
+  tagline: One app in place of Radarr and Sonarr. Usenet only, with SABnzbd.
+  actions:
+    - text: Get started
+      link: /kestrel/guide/getting-started/
+    - text: Concepts
+      link: /kestrel/guide/concepts/
+      variant: secondary
+    - text: API reference
+      link: /kestrel/api/reference/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+<CardGrid>
+  <LinkCard title="Getting started" href="/kestrel/guide/getting-started/" description="Run it with Docker, connect SABnzbd and an indexer, and add your first Title." />
+  <LinkCard title="Moving from Radarr and Sonarr" href="/kestrel/guide/moving-from-radarr-and-sonarr/" description="Adopt your library in place and see what maps to what." />
+  <LinkCard title="Concepts" href="/kestrel/guide/concepts/" description="Titles, Slots, Versions and Profiles in plain words." />
+  <LinkCard title="Configuration" href="/kestrel/guide/configuration/" description="Settings, environment variables, the Config File, Requesters and the base URL behind a reverse proxy." />
+  <LinkCard title="Troubleshooting" href="/kestrel/guide/troubleshooting/" description="Connection errors, hardlinks, permissions, indexer limits and where the logs are." />
+</CardGrid>

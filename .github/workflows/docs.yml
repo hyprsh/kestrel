@@ -29,12 +29,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: bun install --cwd web --frozen-lockfile
       - run: make docs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: web/docs-site/.vitepress/dist
+          path: docs-site/dist
 
   deploy:
     name: Deploy to GitHub Pages

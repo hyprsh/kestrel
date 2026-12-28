@@ -7,14 +7,12 @@
     "build": "bun check && vite build && touch dist/.keep",
     "typecheck": "bun check",
     "knip": "knip",
-    "fmt": "bun fmt --no-script --config .prettierrc.json src scripts docs-site ../scripts/demo",
-    "fmt:check": "bun fmt --no-script --config .prettierrc.json --check src scripts docs-site ../scripts/demo",
+    "fmt": "bun fmt --no-script --config .prettierrc.json src scripts ../scripts/demo",
+    "fmt:check": "bun fmt --no-script --config .prettierrc.json --check src scripts ../scripts/demo",
     "chrome": "bun scripts/chrome-check.ts",
     "test": "bun test --parallel ./src ./scripts",
     "test:watch": "bun test --watch ./src ./scripts",
-    "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.gen.ts",
-    "docs:build": "vitepress build docs-site && bun scripts/docs-anchors.ts docs-site/.vitepress/dist /kestrel/",
-    "docs:dev": "vitepress dev docs-site"
+    "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.gen.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -49,9 +47,7 @@
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
-    "vite": "^8.3.4",
-    "vitepress": "1.6.4",
-    "vue": "3.5.44"
+    "vite": "^8.3.4"
   },
   "trustedDependencies": [
     "@hyprsh/design"

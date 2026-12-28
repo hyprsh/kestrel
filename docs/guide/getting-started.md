@@ -183,7 +183,7 @@ A fresh Kestrel starts with one Slot, Standard, and no Profiles. The quickest wa
 - **Streaming + Remux archive:** Standard as above, plus a Remux Slot that defaults to 4K Remux for Movies and to no Profile for Series. You turn it on for each Title.
 - **Your language + Original,** named for your Primary Language, such as **German + Original:** a Slot in your Primary Language, plus an Original Slot that wants the Title's Original Language. Every new Title gets both.
 
-A preset replaces the Slots below it, adds each Profile it needs and enables it, in one step. It is only offered while the library holds no Version, and not while the Config File declares `slots` or `profiles`. Change anything afterwards in the editor under the presets, or skip them and set the Slots up yourself. Finishing the setup needs a default Profile for Movies and one for Series in every Slot that is on for new Titles. [Slots](slots.md) explains them in full.
+A preset replaces the Slots below it, adds each Profile it needs and enables it, in one step. It is only offered while the library holds no Version, and not while the Config File declares `slots` or `profiles`. Change anything afterwards in the editor under the presets, or skip them and set the Slots up yourself. Finishing the setup needs a default Profile for Movies and one for Series in every Slot that is on for new Titles. [Slot](concepts.md#slot) explains them in full.
 
 ### 7. Profiles (optional)
 
@@ -260,70 +260,9 @@ To search by hand, use **Search Wanted** at the top of the page, or **Search All
   <img alt="Upcoming: a timeline of episodes and Movie releases around today" src="images/06-upcoming-light.png">
 </picture>
 
-## A tour of the screens
-
-Kestrel has a few screens, each with its own address. On a desktop they are the buttons of the **rail** down the left; on a phone the tab bar holds the Overview, Library, Upcoming and Activity, and **More** holds the rest.
-
-- **Rail:** the Kestrel mark opens the Overview (a badge counts what needs attention). Under it are **Search or Add** (`Ctrl K` or `Cmd K`), Library, Upcoming, Activity and Log. At the bottom are the **Health** button, the theme switcher and, last, **Settings**.
-- **Side panel:** most screens have a column beside the rail with the screen's name, a filter field, the **Filter** menu and **Views**, a short list of ready-made pages of that screen. [Concepts](concepts.md#views-and-the-filter-menu) explains how Views and Filter differ. On a phone the same controls sit in the header, and the Views join the Filter menu.
-- **Overview:** what needs you now, and what Kestrel is doing.
-- **Library:** every Title, with its Versions and files.
-- **Upcoming:** what airs or is released soon.
-- **Activity:** every Grab from Searching to Done.
-- **Log:** everything Kestrel did, and why.
-- **Health:** whether the download client, indexers and disks are fine, and what runs in the background.
-- **Settings:** the sections of Kestrel, in groups: General (language and display, Slots & Profiles, Library), Connections (Downloads, Media servers) and System (Account, Security & Access, About). "Find a setting" at the top of the list finds one by name. [Customizing](customizing.md) says what you can change there.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/08-overview-dark.png">
-  <img alt="The Overview: figures for the library, what is downloading and searching, and three short lists" src="images/08-overview-light.png">
-</picture>
-
-## The Overview and Activity
-
-The **Overview** is the home screen. From the top:
-
-- **Figures** sum up the library. The menu at the top right picks the range, 30 days unless you change it.
-- **Happening now** starts with **Needs attention**, what wants a decision: one compact row per item with its poster and buttons, plus an Adoption plan waiting for review and Originals on offer. Under it, **Downloading** and **Searching** sit side by side. Searching lists what is still Wanted, and its top line counts the Long Missing Versions and opens them in the Library.
-- **Recently added**, **Recent requests** and **Coming this week** are three short lists, each with a link to its screen.
-- **The dashboard** shows the range you picked: Grabs per day, Indexers, the download client, Quality, Storage, Release groups and Requests.
-
-Press `j` and `k` to move through the rows. A phone shows a shorter dashboard.
-
-The **Health** button (a heart-pulse icon with a status dot, near the bottom of the rail and on a phone in the top bar next to the **+** that adds a Title) is green when all checks are OK, amber with Warnings and red with Blocking issues; hover it for "Health · 1 Blocking, 2 Warnings". It reads "Offline" when Kestrel can't be reached, and a Blocking issue also puts a banner across every screen. A disk that is running low shows as a Health check and a row in Needs attention. When something runs, an indicator above the button says what and opens Health's Background jobs. **Log Out** and **Log Out Everywhere** are in Settings > Account (and under **More** on a phone), and **About**, with the version and the keyboard shortcuts, is the last page of Settings.
-
-**Activity** (`/activity`) shows every Grab from Searching to Done, in stage order: Searching, Queued, Downloading, Post-processing, Importing, Stalled, Done and Failed. The side panel's Views (Everything, In progress, Imported, Failed) narrow it to some of them, and a Grab opens to show its steps (see below). While a search pass runs, the Searching stage shows it like a download: what is being searched now, a progress bar with how many Wanted Versions are done and the time left, and how many releases have been checked and Grabs made so far. Between passes it says what waits, when the next pass starts and how the last one went. Narrow it further with the filter field or the Filter button (`stage:` takes the stage names).
-
-Choose a row in the History to open it. The steps run oldest first: when the Grab was made and by what, when it downloaded and how fast, and how it ended, as an Import with the files it wrote or a failure with its reason. A failed Grab adds a **Now** note saying whether its Release is blocklisted and whether the Title is still Wanted, with **Search … Now** and **Manual Search…** buttons.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/10-grab-steps-dark.png">
-  <img alt="A failed Grab opened in Activity: its steps (grabbed, downloaded, download failed) and what happens next" src="images/10-grab-steps-light.png">
-</picture>
-
-The **Manual search** of a Title lists every Release the indexers offered for one Version, the ones that fit its Profile first and the rejected ones, with why, under a **Best fit** card. **Grab** sends one to the download client.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/09-manual-search-dark.png">
-  <img alt="Manual search of Paddington 2: the best fit with its Score, the other Releases that fit and two rejected ones" src="images/09-manual-search-light.png">
-</picture>
-
-**Health** (`/health`) is a screen of its own, opened by the Health button; it is not in the side bar's list of screens. It opens with the verdict in words, then has three sections, chosen in the side panel and each with its own address:
-
-- **Running now** (`/health/running`) lists what Kestrel is running at this moment.
-- **Checks** (`/health/checks`) shows every check in groups: the download client, each indexer, each disk and the rest, failing ones first. It counts problems, warnings and OK checks.
-- **Background jobs** (`/health/jobs`) shows what Kestrel is running now and when each periodic job last ran and runs next. The indicator above the Health button that says what is running opens it. Its Search job shows the same progress as Activity's Searching stage and has a **Search All Wanted** button, the same as the command menu's, which is off while a search pass is running or nothing is Wanted. A search you start from there, from the command menu or with **Run Now** shows one Toast that follows the pass live and ends with a summary; passes Kestrel starts on its own show none.
-
-The old `/activity/health`, `/activity/jobs` and `/activity/running` addresses still work and open the same places.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/12-health-dark.png">
-  <img alt="The Health screen: the verdict, then the checks in groups and the background jobs" src="images/12-health-light.png">
-</picture>
-
 ## Where to go next
 
-- Make Kestrel fit your household: [Customizing](customizing.md) lists what you can change and where.
+- Make Kestrel fit your household: [Settings in the app](configuration.md#settings-in-the-app) lists what you can change and where.
 - Connect Jellyfin or Plex in Settings > Media servers, so new files show up at once.
 - Let the people you share Plex with ask for Titles themselves: [Requesters](configuration.md#requesters-plex-sign-in).
 - Coming from Radarr and Sonarr? [Moving from Radarr and Sonarr](moving-from-radarr-and-sonarr.md).

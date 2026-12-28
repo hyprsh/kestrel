@@ -155,7 +155,7 @@ Under a failed Grab, **Now** says whether its Release is blocklisted and whether
 
 **Can I change how files are named?** No. Kestrel uses one fixed naming scheme, so that Plex and Jellyfin group a Title's Versions as one item, and a Slot's label is part of the file name.
 
-**Can a Title have more than Standard and 4K?** Yes, up to four copies. A Title has at most one Version per Slot, and you define the Slots in Settings > Slots & Profiles > Slots ([Slots](slots.md)). Which one plays, and who may watch 4K, is your media server's choice.
+**Can a Title have more than Standard and 4K?** Yes, up to four copies. A Title has at most one Version per Slot, and you define the Slots in Settings > Slots & Profiles > Slots ([Slots](concepts.md#slot)). Which one plays, and who may watch 4K, is your media server's choice.
 
 **Can I edit the Scores?** No. Custom Formats and Scores come from [TRaSH Guides](https://trash-guides.info), and Kestrel updates them daily unless you switch that off in Settings > Slots & Profiles > TRaSH. [Moving from Radarr and Sonarr](moving-from-radarr-and-sonarr.md#what-has-no-equivalent) lists what else is different.
 
