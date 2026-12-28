@@ -11,14 +11,14 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 - It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
 - The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
 - The docs move to Starlight and stay in this repo.
-- CI is one job: the Go build and tests, the web tests and the web build. `make check` runs the rest.
+- CI is one job: the Go build and tests, the web tests and build, and the type check and tests in `server/`.
 - No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
 
 ## Commands
 
 - Install with `bun install --cwd web`, and `bun install --cwd scripts/demo` for the demo
 - Run: `make dev-api` and `make dev-web` in two terminals
-- The TypeScript server is in `server/`; its commands are in `server/README.md`. `make` and CI do not run them yet
+- The TypeScript server is in `server/`; its commands are in `server/README.md`. `make` does not run them yet
 - Check: `make check` (commit generated output first: the drift check fails on uncommitted changes). `make help` lists the narrower targets
 - One Go test: `go test ./internal/<module> -run <name>`
 - With realistic data and no keys: `scripts/demo/demo.sh`, described at its top. After a change under `web/src`, also run `bun scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots

@@ -1,7 +1,7 @@
 name: CI
 
 # The minimum that guards what ships: it compiles, the tests pass and the SPA
-# type-checks and builds. `make check` runs the rest (lint, race detector, drift).
+# type-checks and builds, and the TypeScript server type-checks and passes its tests. `make check` runs the rest (lint, race detector, drift).
 on:
   push:
     branches: [main, rewrite]
@@ -30,3 +30,5 @@ jobs:
       - run: go test ./...
       - run: bun install --cwd web --frozen-lockfile
       - run: make test-web web-build
+      - run: bun install --frozen-lockfile && bun check && bun test
+        working-directory: server
