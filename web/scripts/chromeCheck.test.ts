@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { checkSource, checkTestSource } from './chromeCheck'
 
 const card = `export const Card = () => <div className="flex gap-2 rounded-lg p-4" />\n`

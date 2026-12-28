@@ -1,4 +1,4 @@
-// `npm run chrome`: fails when SPA source carries chrome utilities or hand-built markup outside the layout module,
+// `bun run chrome`: fails when SPA source carries chrome utilities or hand-built markup outside the layout module,
 // when a piece is declared under the name of a design component, and when a test asserts classes.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

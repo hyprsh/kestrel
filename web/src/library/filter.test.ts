@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { parseQuery } from '@hyprsh/design'
 import { row } from '../test/library'
 import { filterLibrary, libraryQualifiers, stateTabs, tabCounts, tabOf, withTab } from './filter'

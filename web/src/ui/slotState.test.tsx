@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { placeOf, placePath } from '../place'
 import { dotState, SlotLegend } from './slotState'
 
