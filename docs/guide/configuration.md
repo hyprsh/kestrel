@@ -13,17 +13,17 @@ If you want Kestrel set up the same way every time, a [Config File](#the-config-
 
 Kestrel works with the answers you gave in the setup screen. To change something, open Settings; "Find a setting" at the top of its list finds one by name.
 
-| I want to…                                          | Do this                                                                                                           |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Keep 1080p and 4K of some Titles                    | On the Title's page, add the other [Version](concepts.md#version) from the **...** menu, or switch both on while adding it. |
-| Get one Title in its Original Language              | On its page, open a Version's **...** menu and choose **Switch Profile…**, such as HD Original.                   |
-| Get an old Title that never had an HD Release       | **Switch Profile…** to Any.                                                                                       |
-| Stop Kestrel replacing files that are good enough   | Set a Cutoff on the Profile ([Quality](concepts.md#profile)).                                                       |
-| Keep files from getting too large                   | Set the size limits on the Profile ([Quality](concepts.md#profile)).                                                |
-| Keep kids' Titles in their own folder               | Add a second root folder and choose it when you add a Title ([Folders](#folders-and-indexers)).                                |
-| Use a paid indexer only as a fallback               | Give it a higher priority number ([Indexers](#folders-and-indexers)).                                                         |
-| Stop downloads for a while                          | Switch off **Grab automatically** in Settings > Downloads > Automatic Grabs.                                      |
-| Let people ask for Titles                           | Use Silo with Kestrel's plugin ([Silo requests](#silo-requests)).                                                                 |
+| I want to…                                        | Do this                                                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Keep 1080p and 4K of some Titles                  | On the Title's page, add the other [Version](concepts.md#version) from the **...** menu, or switch both on while adding it. |
+| Get one Title in its Original Language            | On its page, open a Version's **...** menu and choose **Switch Profile…**, such as HD Original.                             |
+| Get an old Title that never had an HD Release     | **Switch Profile…** to Any.                                                                                                 |
+| Stop Kestrel replacing files that are good enough | Set a Cutoff on the Profile ([Quality](concepts.md#profile)).                                                               |
+| Keep files from getting too large                 | Set the size limits on the Profile ([Quality](concepts.md#profile)).                                                        |
+| Keep kids' Titles in their own folder             | Add a second root folder and choose it when you add a Title ([Folders](#folders-and-indexers)).                             |
+| Use a paid indexer only as a fallback             | Give it a higher priority number ([Indexers](#folders-and-indexers)).                                                       |
+| Stop downloads for a while                        | Switch off **Grab automatically** in Settings > Downloads > Automatic Grabs.                                                |
+| Let people ask for Titles                         | Use Silo with Kestrel's plugin ([Silo requests](#silo-requests)).                                                           |
 
 ### Folders and indexers
 
@@ -259,15 +259,15 @@ Every folder must exist and be writable.
 
 List every Profile you have, by key: lower-case letters and digits, with single hyphens between. The section is the whole set, so a Profile it leaves out is disabled and kept, and Settings > Profiles can't change any. The six built-in keys are `hd-primary`, `hd-original`, `any-primary`, `any-original`, `4k-primary` and `4k-original`: they take only `enabled` and `original_language`. Any other key is a Profile of your own and also gives `name`, `release_family`, `resolution` and `language_rule`. Every Profile gives `enabled` and `original_language`.
 
-| Field               | Value                                                                                                                                                                                   |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`           | `true` or `false`.                                                                                                                                                                      |
-| `original_language` | What the Profile does with a Release that has the Title's Original Language but no Primary-Language audio: `reject`, `offer` it for approval in Needs attention, or `accept`.             |
-| `name`              | At most 40 characters and unique.                                                                                                                                                       |
-| `resolution`        | `hd` (720p to 1080p) or `uhd` (2160p).                                                                                                                                                  |
-| `any`               | Optional. `true` makes an `hd` Profile take SD too, as Any does. Only with `bluray-web`.                                                                                                |
-| `release_family`    | `bluray-web`, `remux-web`, `web` or `sqp`.                                                                                                                                              |
-| `language_rule`     | `primary`, `original`, or one named language: `en`, `de` or `fr`. An `original` Profile has `original_language: reject`.                                                                |
+| Field               | Value                                                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`           | `true` or `false`.                                                                                                                                                            |
+| `original_language` | What the Profile does with a Release that has the Title's Original Language but no Primary-Language audio: `reject`, `offer` it for approval in Needs attention, or `accept`. |
+| `name`              | At most 40 characters and unique.                                                                                                                                             |
+| `resolution`        | `hd` (720p to 1080p) or `uhd` (2160p).                                                                                                                                        |
+| `any`               | Optional. `true` makes an `hd` Profile take SD too, as Any does. Only with `bluray-web`.                                                                                      |
+| `release_family`    | `bluray-web`, `remux-web`, `web` or `sqp`.                                                                                                                                    |
+| `language_rule`     | `primary`, `original`, or one named language: `en`, `de` or `fr`. An `original` Profile has `original_language: reject`.                                                      |
 
 - An enabled Profile's recipe needs a TRaSH profile for Movies or for Series in the language its rule names, and applies to the kinds that have one. Kestrel never falls back to another language, so German WEB is refused.
 - The resolution of a Profile that a Version uses can't change, and a new recipe must still cover the kinds that use it.
@@ -294,13 +294,13 @@ Indexers with the same `priority` form a group and are asked together. An automa
 
 The fields of `config` (give a secret as `<field>_env`):
 
-| `plugin_id` | Fields                                                                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sabnzbd`   | `url`, `api_key` (secret), `movie_category` (default `movies`), `tv_category` (default `tv`)                                                  |
+| `plugin_id` | Fields                                                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sabnzbd`   | `url`, `api_key` (secret), `movie_category` (default `movies`), `tv_category` (default `tv`)                                                                                                                        |
 | `newznab`   | `url`, `api_key` (secret), `movie_categories` (default `2000`), `tv_categories` (default `5000`), `search_gap_seconds` (default `2`, `0` for none), `api_requests_per_day` and `grabs_per_day` (empty for no limit) |
-| `jellyfin`  | `url`, `api_key` (secret)                                                                                                                     |
-| `plex`      | `url`, `token` (secret)                                                                                                                       |
-| `silo`      | `url`, `api_key` (secret, the admin API key)                                                                                                  |
+| `jellyfin`  | `url`, `api_key` (secret)                                                                                                                                                                                           |
+| `plex`      | `url`, `token` (secret)                                                                                                                                                                                             |
+| `silo`      | `url`, `api_key` (secret, the admin API key)                                                                                                                                                                        |
 
 After applying the file, Kestrel tests the connection of each enabled declared instance. An instance that can't connect at startup is only logged as a warning, and Kestrel starts anyway.
 
@@ -329,13 +329,13 @@ List a proxy that ends TLS in `trusted_proxies` (here or in Settings > Security 
 
 The household-wide view defaults. Name any of the keys: each one you name is read-only in Settings, and each you leave out stays the UI's. They are where a view starts. A sort picked in Manual search and the Upcoming filter changed in a session still win.
 
-| Field                | Value                                                                                                                                                                                                                         |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `season_order`       | `oldest_first` or `newest_first`. Newest first reverses the seasons and the episodes in each. Specials come before Season 1 oldest first, and last newest first.                                                              |
+| Field                | Value                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `season_order`       | `oldest_first` or `newest_first`. Newest first reverses the seasons and the episodes in each. Specials come before Season 1 oldest first, and last newest first.                                                                                                                                                         |
 | `seasons_open`       | `none` (default) opens no season on a Series page, Settings' "Open the newest season" switched off. `latest_and_wanted` opens its newest season and every season with something Wanted, the switch on. `all` opens its first season with something Wanted, else its first season. A link to a season or an episode wins. |
-| `manual_search_sort` | `best_first`, or a column and a direction such as `size_desc`. The columns are `score`, `release`, `quality`, `languages`, `formats`, `size`, `age` and `indexer`. `score_desc` is `best_first`.                              |
-| `upcoming_display`   | `agenda` (default) or `month`: the display Upcoming opens with. A browser that picked its own display keeps it.                                                                                                               |
-| `upcoming_filters`   | `kind` (`all`, `movie` or `series`), `wanted_only` and `hide_imported`. Declared as a whole: a filter you leave out takes its default (`all`, `false`, `false`).                                                              |
+| `manual_search_sort` | `best_first`, or a column and a direction such as `size_desc`. The columns are `score`, `release`, `quality`, `languages`, `formats`, `size`, `age` and `indexer`. `score_desc` is `best_first`.                                                                                                                         |
+| `upcoming_display`   | `agenda` (default) or `month`: the display Upcoming opens with. A browser that picked its own display keeps it.                                                                                                                                                                                                          |
+| `upcoming_filters`   | `kind` (`all`, `movie` or `series`), `wanted_only` and `hide_imported`. Declared as a whole: a filter you leave out takes its default (`all`, `false`, `false`).                                                                                                                                                         |
 
 #### pause_grabs
 
@@ -363,12 +363,12 @@ Kestrel's Silo plugin (`kestrel-silo`) sends approved Silo Requests to Kestrel a
 
 The plugin's Kestrel connection takes Kestrel's address and an API key. Each of these can also be set per request route in Silo:
 
-| Key             | What it does                                                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1080p_profile` | The Profile of the HD Version. Left out, the Version default.                                                                                 |
-| `2160p_profile` | The Profile of the 4K Version. Left out, the Version default, and while new Titles have no 4K default, a `2160p` request asks for HD.          |
-| `root_folder`   | Where a Title Kestrel doesn't have yet is filed. Left out, the first root folder of its kind.                                                  |
-| `watch_ahead`   | Kestrel default, On or Off ([Watch-ahead](#watch-ahead-for-silo)).                                                                            |
+| Key             | What it does                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `1080p_profile` | The Profile of the HD Version. Left out, the Version default.                                                                         |
+| `2160p_profile` | The Profile of the 4K Version. Left out, the Version default, and while new Titles have no 4K default, a `2160p` request asks for HD. |
+| `root_folder`   | Where a Title Kestrel doesn't have yet is filed. Left out, the first root folder of its kind.                                         |
+| `watch_ahead`   | Kestrel default, On or Off ([Watch-ahead](#watch-ahead-for-silo)).                                                                    |
 
 **Kids and Mobile.** Silo's request routes and per-device caps are the recommended way to serve those audiences.
 
@@ -376,7 +376,8 @@ The plugin's Kestrel connection takes Kestrel's address and an API key. Each of 
 
 A Series requested in Silo can come one season at a time too. Switch Watch-ahead on in Settings > Media servers > Silo (or declare `silo` in the Config File), and pick the Silo instance whose playback history Kestrel reads, with that media server's admin API key.
 
-A Silo Series Request that names no seasons then starts with season 1. Kestrel adds the next season once anyone, on any Silo account or profile, has watched 2 episodes of the newest one it holds. 
+A Silo Series Request that names no seasons then starts with season 1. Kestrel adds the next season once anyone, on any Silo account or profile, has watched 2 episodes of the newest one it holds.
+
 - **Per request:** `watch_ahead` is the default. The Silo plugin's Watch-ahead option (Kestrel default, On or Off, also per Silo request route) sends `watch_ahead` with the Request and overrides it. The same field in `POST /requests` works for a script too. Left out, a script's Request asks for the whole Series.
 - **Seasons asked for in Silo:** a Silo user who requests the remaining seasons themselves gets them at once.
 

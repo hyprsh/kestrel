@@ -1,5 +1,5 @@
-@import 'tailwindcss';
-@import './theme.css';
+@import "tailwindcss";
+@import "./theme.css";
 
 html,
 body,
@@ -10,8 +10,8 @@ body {
   /* The status bar and home indicator areas show the page's own surface. */
   background: var(--background);
   font-feature-settings:
-    'liga' 1,
-    'calt' 1;
+    "liga" 1,
+    "calt" 1;
 }
 /*
  * A screen's scroll container ends where the viewport does, and the floating TabBar (out of layout) is drawn over it. This
@@ -20,7 +20,7 @@ body {
  * bar, so a container that holds one needs no spacer.
  */
 .tab-clear::after {
-  content: '';
+  content: "";
   display: block;
   flex: none;
   height: var(--tab-bar-height);

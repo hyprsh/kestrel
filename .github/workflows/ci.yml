@@ -30,6 +30,7 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
+      - run: bun fmt --check
       - run: bun run --cwd web test
       - run: bun run --cwd web build
       - run: bun check && bun test --aot && bun run build

@@ -1,9 +1,9 @@
 // chrome: layout
-import { ArrowRight, Clock, ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { PosterSkeleton } from '../poster'
-import { cx } from '../ui'
-import { Skeleton } from '../components/Skeleton'
+import { ArrowRight, Clock, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { PosterSkeleton } from "../poster";
+import { cx } from "../ui";
+import { Skeleton } from "../components/Skeleton";
 
 /**
  * The Overview's one card: a card fill in a 1px border, and a header row of the title, a grey `meta` (a count or a
@@ -18,18 +18,25 @@ export function NowCard({
   link,
   children,
 }: {
-  title: string
-  label?: string
-  meta?: ReactNode
-  aside?: ReactNode
-  link?: { label: string; onOpen: () => void }
-  children: ReactNode
+  title: string;
+  label?: string;
+  meta?: ReactNode;
+  aside?: ReactNode;
+  link?: { label: string; onOpen: () => void };
+  children: ReactNode;
 }) {
   return (
-    <section aria-label={label ?? title} className="flex min-w-0 flex-col overflow-hidden rounded-md bg-card ring-1 ring-foreground/10">
+    <section
+      aria-label={label ?? title}
+      className="flex min-w-0 flex-col overflow-hidden rounded-md bg-card ring-1 ring-foreground/10"
+    >
       <div className="flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3">
         <h2 className="text-sm font-semibold m-0">{title}</h2>
-        {meta != null && meta !== false && meta !== '' && <span className="text-[13px]/4 text-muted-foreground tabular-nums">{meta}</span>}
+        {meta != null && meta !== false && meta !== "" && (
+          <span className="text-[13px]/4 text-muted-foreground tabular-nums">
+            {meta}
+          </span>
+        )}
         <span className="flex-1" />
         {aside}
         {link && (
@@ -47,25 +54,44 @@ export function NowCard({
       </div>
       {children}
     </section>
-  )
+  );
 }
 
 /** A card's padded body, for a chart, figures or a few lines rather than rows. */
 export function NowBody({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 pb-4">{children}</div>
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 pb-4">
+      {children}
+    </div>
+  );
 }
 
 /**
  * A quiet line under a card's header that opens a screen ("Wanted 15 · 12 long missing"): a clock, the text, a chevron, on a
  * faint tint, set off by a hairline. `navIndex` puts it in the j/k list, `current` marks it the selected one.
  */
-export function NowSub({ navIndex, current, onSelect, onOpen, children }: { navIndex?: number; current?: boolean; onSelect?: () => void; onOpen: () => void; children: ReactNode }) {
+export function NowSub({
+  navIndex,
+  current,
+  onSelect,
+  onOpen,
+  children,
+}: {
+  navIndex?: number;
+  current?: boolean;
+  onSelect?: () => void;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
   return (
     <div
       data-nav={navIndex !== undefined ? `ov-${navIndex}` : undefined}
-      aria-current={current ? 'true' : undefined}
+      aria-current={current ? "true" : undefined}
       onClick={onSelect}
-      className={cx('border-t border-border', current ? 'bg-foreground/5' : 'bg-background')}
+      className={cx(
+        "border-t border-border",
+        current ? "bg-foreground/5" : "bg-background",
+      )}
     >
       <button
         type="button"
@@ -77,12 +103,12 @@ export function NowSub({ navIndex, current, onSelect, onOpen, children }: { navI
         <ChevronRight aria-hidden className="size-3.5 shrink-0" />
       </button>
     </div>
-  )
+  );
 }
 
 /** The rows of a card. */
 export function NowList({ children }: { children: ReactNode }) {
-  return <ul className="m-0 list-none p-0">{children}</ul>
+  return <ul className="m-0 list-none p-0">{children}</ul>;
 }
 
 /**
@@ -100,31 +126,38 @@ export function NowRow({
   children,
   ...data
 }: {
-  navIndex?: number
-  current?: boolean
-  onSelect?: () => void
-  onOpen?: () => void
-  lead?: ReactNode
-  right?: ReactNode
-  children: ReactNode
-  [k: `data-${string}`]: boolean | undefined
+  navIndex?: number;
+  current?: boolean;
+  onSelect?: () => void;
+  onOpen?: () => void;
+  lead?: ReactNode;
+  right?: ReactNode;
+  children: ReactNode;
+  [k: `data-${string}`]: boolean | undefined;
 }) {
   const body = (
     <>
       {lead}
       <span className="flex min-w-0 flex-1 flex-col gap-1">{children}</span>
     </>
-  )
+  );
   return (
     <li
       data-nav={navIndex !== undefined ? `ov-${navIndex}` : undefined}
       {...data}
-      aria-current={current ? 'true' : undefined}
+      aria-current={current ? "true" : undefined}
       onClick={onSelect}
-      className={cx('flex items-center gap-2 border-t border-border px-4 py-2', current ? 'bg-foreground/5' : 'hover:bg-foreground/5')}
+      className={cx(
+        "flex items-center gap-2 border-t border-border px-4 py-2",
+        current ? "bg-foreground/5" : "hover:bg-foreground/5",
+      )}
     >
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left"
+        >
           {body}
         </button>
       ) : (
@@ -132,17 +165,25 @@ export function NowRow({
       )}
       {right}
     </li>
-  )
+  );
 }
 
 /** A row's second line, in grey: "Wanted 12 days · 11 Releases, none fit", "S04E06 · 2 h ago". */
 export function NowLine({ children }: { children: ReactNode }) {
-  return <span className="text-xs min-w-0 truncate text-muted-foreground">{children}</span>
+  return (
+    <span className="text-xs min-w-0 truncate text-muted-foreground">
+      {children}
+    </span>
+  );
 }
 
 /** The line a card shows when it has nothing. */
 export function NowEmpty({ children }: { children: ReactNode }) {
-  return <p className="text-[13px]/4 m-0 border-t border-border px-4 py-5 text-center text-muted-foreground">{children}</p>
+  return (
+    <p className="text-[13px]/4 m-0 border-t border-border px-4 py-5 text-center text-muted-foreground">
+      {children}
+    </p>
+  );
 }
 
 /** `count` rows of Skeleton blocks (a poster, two lines) where a card's rows will be; the list is `aria-busy`. */
@@ -150,7 +191,11 @@ export function NowSkeletonRows({ count = 3 }: { count?: number }) {
   return (
     <ul aria-busy="true" className="m-0 list-none p-0">
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} aria-hidden className="flex items-center gap-3 border-t border-border px-4 py-2">
+        <li
+          key={i}
+          aria-hidden
+          className="flex items-center gap-3 border-t border-border px-4 py-2"
+        >
           <PosterSkeleton size="xs" />
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Skeleton width={`${50 + ((i * 17) % 30)}%`} height={14} />
@@ -159,7 +204,7 @@ export function NowSkeletonRows({ count = 3 }: { count?: number }) {
         </li>
       ))}
     </ul>
-  )
+  );
 }
 
 /**
@@ -172,10 +217,12 @@ export function NowTitle({ name, what }: { name: string; what?: string }) {
       <b className="min-w-0 truncate font-medium">{name}</b>
       {what ? (
         <>
-          {' '}
-          <span className="text-[13px]/4 max-w-[60%] shrink-0 truncate text-muted-foreground">{what}</span>
+          {" "}
+          <span className="text-[13px]/4 max-w-[60%] shrink-0 truncate text-muted-foreground">
+            {what}
+          </span>
         </>
       ) : null}
     </span>
-  )
+  );
 }

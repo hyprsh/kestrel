@@ -4,22 +4,27 @@
 // seasons and episodes over a column per Version, headed by its name (a short label, STD or 4K, on a phone), and the rows below it
 // (SeasonRows.tsx, EpisodeRows.tsx) have a cell per Version in the same columns, so one Version's state down a season or an episode
 // reads straight down. A legend under the table names the dots.
-import { Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Profile, TitleDetail } from '../api/queries'
-import { plural } from '../format'
-import { usePhone } from '../responsive'
-import { useNow } from '../time'
-import { dotClass, type CellKind } from './CellButton'
-import { AddVersion } from './ManageVersion'
-import { resolutionKeys, slotVersions, type SlotInfo, type TitleVersion } from './slots'
-import { gridOf, TRACKS } from './tableGrid'
-import { useTitleDownloads } from './TitleDownloads'
-import type { ManualSearchTarget } from './TitleDetail'
-import { VersionCard } from './VersionCards'
-import { Button } from '../components/Button'
+import { Plus } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Profile, TitleDetail } from "../api/queries";
+import { plural } from "../format";
+import { usePhone } from "../responsive";
+import { useNow } from "../time";
+import { dotClass, type CellKind } from "./CellButton";
+import { AddVersion } from "./ManageVersion";
+import {
+  resolutionKeys,
+  slotVersions,
+  type SlotInfo,
+  type TitleVersion,
+} from "./slots";
+import { gridOf, TRACKS } from "./tableGrid";
+import { useTitleDownloads } from "./TitleDownloads";
+import type { ManualSearchTarget } from "./TitleDetail";
+import { VersionCard } from "./VersionCards";
+import { Button } from "../components/Button";
 
-type Version = TitleVersion
+type Version = TitleVersion;
 
 export function VersionTable({
   title,
@@ -33,65 +38,112 @@ export function VersionTable({
   filter,
   children,
 }: {
-  title: TitleDetail
+  title: TitleDetail;
   /** The Title's Slots in Slot order: one column each. */
-  slots: SlotInfo[]
-  profiles: Profile[]
-  profileName: (key: string) => string
-  onManualSearch: (target: ManualSearchTarget) => void
-  seasonCount: number
-  episodeCount: number
+  slots: SlotInfo[];
+  profiles: Profile[];
+  profileName: (key: string) => string;
+  onManualSearch: (target: ManualSearchTarget) => void;
+  seasonCount: number;
+  episodeCount: number;
   /** The Slot the page was opened at (`?slot=`): its card is scrolled to and ringed. */
-  marked: string | null
+  marked: string | null;
   /** The control that filters the seasons, above the table; it and the legend show only while there are season rows. */
-  filter: ReactNode
+  filter: ReactNode;
   /** The rows under the head: seasons, or a note while there are none to show. */
-  children: ReactNode
+  children: ReactNode;
 }) {
-  const phone = usePhone()
-  const now = useNow()
-  const downloads = useTitleDownloads(title.id)
-  const [adding, setAdding] = useState(false)
-  const versions = slots.flatMap((s) => slotVersions(title).filter((v) => v.slot === s.key))
-  const free = versions.length < resolutionKeys.length && versions.length < TRACKS // a Slot is left without a Version
-  const card = { title, profiles, profileName, onManualSearch }
-  const grid = gridOf(slots.length, phone)
+  const phone = usePhone();
+  const now = useNow();
+  const downloads = useTitleDownloads(title.id);
+  const [adding, setAdding] = useState(false);
+  const versions = slots.flatMap((s) =>
+    slotVersions(title).filter((v) => v.slot === s.key),
+  );
+  const free =
+    versions.length < resolutionKeys.length && versions.length < TRACKS; // a Slot is left without a Version
+  const card = { title, profiles, profileName, onManualSearch };
+  const grid = gridOf(slots.length, phone);
 
-  const cardsRef = useRef<HTMLElement>(null)
+  const cardsRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (marked) cardsRef.current?.querySelector(`#version-${CSS.escape(marked)}`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [marked, title.id])
+    if (marked)
+      cardsRef.current
+        ?.querySelector(`#version-${CSS.escape(marked)}`)
+        ?.scrollIntoView?.({ block: "nearest" });
+  }, [marked, title.id]);
 
   return (
     <>
-      <section ref={cardsRef} aria-label="Versions" className="flex flex-col gap-3">
+      <section
+        ref={cardsRef}
+        aria-label="Versions"
+        className="flex flex-col gap-3"
+      >
         <h3 className="text-base font-semibold tracking-tight">Versions</h3>
-        <div role="list" aria-label="Versions" className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1 max-sm:gap-2.5">
+        <div
+          role="list"
+          aria-label="Versions"
+          className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1 max-sm:gap-2.5"
+        >
           {versions.map((v: Version) => (
-            <VersionCard key={v.id} {...card} version={v} downloads={downloads.slot(v.slot)} now={now} marked={marked === v.slot} />
+            <VersionCard
+              key={v.id}
+              {...card}
+              version={v}
+              downloads={downloads.slot(v.slot)}
+              now={now}
+              marked={marked === v.slot}
+            />
           ))}
         </div>
         {free && (
           <div>
-            <Button variant="tertiary" size="small" prefix={<Plus aria-hidden className="size-4" />} onClick={() => setAdding(true)}>
+            <Button
+              variant="tertiary"
+              size="small"
+              prefix={<Plus aria-hidden className="size-4" />}
+              onClick={() => setAdding(true)}
+            >
               Add Version
             </Button>
           </div>
         )}
-        {adding && <AddVersion title={title} profiles={profiles} onClose={() => setAdding(false)} />}
+        {adding && (
+          <AddVersion
+            title={title}
+            profiles={profiles}
+            onClose={() => setAdding(false)}
+          />
+        )}
       </section>
       <section aria-label="Seasons" className="flex flex-col gap-3">
         <h3 className="text-base font-semibold tracking-tight">Seasons</h3>
         {filter}
-        <div role="table" aria-label="Seasons" className="rounded-lg ring-1 ring-foreground/10">
-          <div role="row" style={grid.style} className={`${grid.className} rounded-t-lg border-b border-border bg-background`}>
+        <div
+          role="table"
+          aria-label="Seasons"
+          className="rounded-lg ring-1 ring-foreground/10"
+        >
+          <div
+            role="row"
+            style={grid.style}
+            className={`${grid.className} rounded-t-lg border-b border-border bg-background`}
+          >
             {phone ? (
-              <span role="columnheader" className="text-xs py-2 pl-3 text-muted-foreground">
+              <span
+                role="columnheader"
+                className="text-xs py-2 pl-3 text-muted-foreground"
+              >
                 Season
               </span>
             ) : (
-              <span role="columnheader" className="text-[13px]/4 truncate px-5 py-3 text-muted-foreground">
-                {plural(seasonCount, 'season')} · {plural(episodeCount, 'episode')}
+              <span
+                role="columnheader"
+                className="text-[13px]/4 truncate px-5 py-3 text-muted-foreground"
+              >
+                {plural(seasonCount, "season")} ·{" "}
+                {plural(episodeCount, "episode")}
               </span>
             )}
             {slots.map((s) => (
@@ -99,7 +151,7 @@ export function VersionTable({
                 key={s.key}
                 role="columnheader"
                 aria-label={s.name}
-                className={`flex items-end justify-center truncate text-center text-muted-foreground ${phone ? 'text-xs' : 'text-[13px]/4 items-center px-1 py-3'}`}
+                className={`flex items-end justify-center truncate text-center text-muted-foreground ${phone ? "text-xs" : "text-[13px]/4 items-center px-1 py-3"}`}
               >
                 {phone ? s.short : s.name}
               </span>
@@ -111,26 +163,32 @@ export function VersionTable({
         {filter && <Legend />}
       </section>
     </>
-  )
+  );
 }
 
-const legend: { kind: Exclude<CellKind, 'done'>; label: string }[] = [
-  { kind: 'wanted', label: 'Wanted' },
-  { kind: 'downloading', label: 'Downloading' },
-  { kind: 'out', label: 'Not out yet' },
-  { kind: 'off', label: 'Not monitored' },
-]
+const legend: { kind: Exclude<CellKind, "done">; label: string }[] = [
+  { kind: "wanted", label: "Wanted" },
+  { kind: "downloading", label: "Downloading" },
+  { kind: "out", label: "Not out yet" },
+  { kind: "off", label: "Not monitored" },
+];
 
 /** What the dots in the table's cells mean, in the colours the cells use. */
 function Legend() {
   return (
-    <ul aria-label="Legend" className="text-xs flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+    <ul
+      aria-label="Legend"
+      className="text-xs flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground"
+    >
       {legend.map((l) => (
         <li key={l.kind} className="flex items-center gap-1.5">
-          <span aria-hidden className={`size-[7px] shrink-0 rounded-full ${dotClass[l.kind]}`} />
+          <span
+            aria-hidden
+            className={`size-[7px] shrink-0 rounded-full ${dotClass[l.kind]}`}
+          />
           {l.label}
         </li>
       ))}
     </ul>
-  )
+  );
 }

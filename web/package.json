@@ -7,8 +7,6 @@
     "build": "bun check && vite build",
     "typecheck": "bun check",
     "knip": "knip",
-    "fmt": "bun fmt --no-script src scripts ../scripts/demo",
-    "fmt:check": "bun fmt --no-script --check src scripts ../scripts/demo",
     "chrome": "bun scripts/chrome-check.ts",
     "test": "bun test --parallel ./src ./scripts",
     "test:watch": "bun test --watch ./src ./scripts"

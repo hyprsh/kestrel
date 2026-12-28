@@ -4,11 +4,11 @@ Kestrel's Silo plugin in TypeScript on Bun, speaking the new server's API with
 its contract types (`server/src/api/contract/`). It replaces the Go plugin,
 which `main` still releases.
 
-| Capability          | File                | What it does                                                   |
-| ------------------- | ------------------- | -------------------------------------------------------------- |
+| Capability          | File                | What it does                                                    |
+| ------------------- | ------------------- | --------------------------------------------------------------- |
 | `request_router.v1` | `src/router.ts`     | Silo Requests become Kestrel Requests; status and progress back |
-| `issue_tracker.v1`  | `src/tracker.ts`    | A reported file becomes a Kestrel Report, which replaces it    |
-| `scan_source.v1`    | `src/scansource.ts` | Silo Autoscan hears which Title folders changed                |
+| `issue_tracker.v1`  | `src/tracker.ts`    | A reported file becomes a Kestrel Report, which replaces it     |
+| `scan_source.v1`    | `src/scansource.ts` | Silo Autoscan hears which Title folders changed                 |
 
 Silo's 1080p tier asks for the HD Version and its 2160p tier for the UHD one; with
 no UHD Profile picked on the connection or given to new Titles, it asks for HD.
@@ -20,7 +20,7 @@ does it.
 
 ```sh
 bun install
-bun run check       # types, lint, format
+bun run check       # types and lint
 bun run test        # the capabilities, against a fake Kestrel built on the contract
 bun run hostcheck   # builds, then runs it under the Go host; needs Go
 bun run generate    # src/gen from proto/; check, test and build do it too

@@ -1,6 +1,0 @@
-[fmt]
-printWidth = 200
-semi = false
-singleQuote = true
-# Recorded from Radarr, Sonarr and ffprobe; kept as they came.
-ignorePatterns = ["test/probe/testdata", "test/release/testdata", "test/scoring/testdata"]

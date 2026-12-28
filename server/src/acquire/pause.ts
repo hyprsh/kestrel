@@ -1,39 +1,44 @@
 // The Pause Grabs switch. While it is on nothing is grabbed automatically: searches still run and score, a Grab by hand
 // still goes through.
-import * as schema from '../api/contract/schema.ts'
-import type { History } from '../history/history.ts'
-import { recordChange } from '../settings/changes.ts'
-import { configSection } from '../settings/config-file.ts'
-import type { Documents } from '../settings/documents.ts'
+import * as schema from "../api/contract/schema.ts";
+import type { History } from "../history/history.ts";
+import { recordChange } from "../settings/changes.ts";
+import { configSection } from "../settings/config-file.ts";
+import type { Documents } from "../settings/documents.ts";
 
-export const pauseKey = 'pause_grabs'
+export const pauseKey = "pause_grabs";
 
 interface Stored {
-  paused: boolean
+  paused: boolean;
   /** When it was last switched on, Unix ms. */
-  since: number
+  since: number;
 }
 
-export function createPause(documents: Documents, resumed: (since: number) => void, now: () => number = Date.now) {
-  const stored = () => documents.get<Stored>(pauseKey) ?? { paused: false, since: 0 }
+export function createPause(
+  documents: Documents,
+  resumed: (since: number) => void,
+  now: () => number = Date.now,
+) {
+  const stored = () =>
+    documents.get<Stored>(pauseKey) ?? { paused: false, since: 0 };
   return {
     paused: () => stored().paused,
     /** Switching it off makes due again what was searched meanwhile, so that the next sweep can grab it. */
     set(paused: boolean): void {
-      const before = stored()
-      if (before.paused === paused) return
-      documents.put(pauseKey, { paused, since: paused ? now() : before.since })
-      if (!paused) resumed(before.since)
+      const before = stored();
+      if (before.paused === paused) return;
+      documents.put(pauseKey, { paused, since: paused ? now() : before.since });
+      if (!paused) resumed(before.since);
     },
-  }
+  };
 }
 
-export type Pause = ReturnType<typeof createPause>
+export type Pause = ReturnType<typeof createPause>;
 
 /** The Config File's `pause_grabs`. */
 export const pauseSection = (pause: Pause, history: History) =>
-  configSection('pause_grabs', schema.boolean(), (declared: boolean) => {
-    if (pause.paused() === declared) return
-    pause.set(declared)
-    recordChange(history, ['pause_grabs'], 'declared in the Config File')
-  })
+  configSection("pause_grabs", schema.boolean(), (declared: boolean) => {
+    if (pause.paused() === declared) return;
+    pause.set(declared);
+    recordChange(history, ["pause_grabs"], "declared in the Config File");
+  });

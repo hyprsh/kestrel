@@ -1,29 +1,58 @@
 // chrome: domain-visual
-import { Note } from '../components/Note'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useQueue } from '../api/queue'
-import { ApiError, useEpisodes, type Episode, type Profile, type TitleDetail } from '../api/queries'
-import { useDisplay } from '../display/useDisplay'
-import { LoadingRegion } from '../loading'
-import { useUrlParam } from '../place'
-import { TickedBar, useEpisodeActions } from './EpisodeActions'
-import { EpisodeRows } from './EpisodeRows'
-import { useEpisodeView } from './episodeView'
-import { bySeason, defaultSeasons, isUnaired, matchesFilter, orderEpisodes, orderSeasons, type EpisodeFilter } from './episodes'
-import { grabsByEpisode } from './cellDetail'
-import { SeasonRows } from './SeasonRows'
-import { useNow } from '../time'
-import { VersionTable } from './VersionTable'
-import { cellOf, slotsOf } from './slots'
-import type { ManualSearchTarget } from './TitleDetail'
-import { Skeleton } from '../components/Skeleton'
-import { Tabs } from '../components/Tabs'
+import { Note } from "../components/Note";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useQueue } from "../api/queue";
+import {
+  ApiError,
+  useEpisodes,
+  type Episode,
+  type Profile,
+  type TitleDetail,
+} from "../api/queries";
+import { useDisplay } from "../display/useDisplay";
+import { LoadingRegion } from "../loading";
+import { useUrlParam } from "../place";
+import { TickedBar, useEpisodeActions } from "./EpisodeActions";
+import { EpisodeRows } from "./EpisodeRows";
+import { useEpisodeView } from "./episodeView";
+import {
+  bySeason,
+  defaultSeasons,
+  isUnaired,
+  matchesFilter,
+  orderEpisodes,
+  orderSeasons,
+  type EpisodeFilter,
+} from "./episodes";
+import { grabsByEpisode } from "./cellDetail";
+import { SeasonRows } from "./SeasonRows";
+import { useNow } from "../time";
+import { VersionTable } from "./VersionTable";
+import { cellOf, slotsOf } from "./slots";
+import type { ManualSearchTarget } from "./TitleDetail";
+import { Skeleton } from "../components/Skeleton";
+import { Tabs } from "../components/Tabs";
 
-const noEpisodes: Episode[] = []
+const noEpisodes: Episode[] = [];
 
 /** The filter's value in the address ("?show=wanted"); All leaves the address clean. */
-const paramOfFilter: Record<EpisodeFilter, string> = { all: '', missing: 'wanted', downloading: 'downloading', unaired: 'not-aired' }
-const filterOfParam = (v: string | null): EpisodeFilter => (['missing', 'downloading', 'unaired'] as const).find((f) => paramOfFilter[f] === v) ?? 'all'
+const paramOfFilter: Record<EpisodeFilter, string> = {
+  all: "",
+  missing: "wanted",
+  downloading: "downloading",
+  unaired: "not-aired",
+};
+const filterOfParam = (v: string | null): EpisodeFilter =>
+  (["missing", "downloading", "unaired"] as const).find(
+    (f) => paramOfFilter[f] === v,
+  ) ?? "all";
 
 /**
  * What a Series adds to its Title page, below its header: the Versions as cards and the Seasons as a table (VersionTable.tsx). A row per
@@ -40,104 +69,171 @@ export function SeriesSection({
   profileName,
   onManualSearch,
 }: {
-  title: TitleDetail
-  profiles: Profile[]
-  profileName: (key: string) => string
-  onManualSearch?: (t: ManualSearchTarget) => void
+  title: TitleDetail;
+  profiles: Profile[];
+  profileName: (key: string) => string;
+  onManualSearch?: (t: ManualSearchTarget) => void;
 }) {
-  const slotList = useMemo(() => slotsOf(title), [title])
-  const slots = useMemo(() => slotList.map((s) => s.key), [slotList])
-  const { display, ready } = useDisplay()
-  const query = useEpisodes(title.id)
-  const loaded = query.data
-  const episodes = useMemo(() => (loaded ? orderEpisodes(loaded, display.season_order) : noEpisodes), [loaded, display.season_order])
-  const grouped = useMemo(() => bySeason(episodes), [episodes])
-  const seasons = useMemo(() => orderSeasons([...grouped.keys()], display.season_order), [grouped, display.season_order])
-  const view = useEpisodeView(title.id)
-  const now = useNow()
-  const queue = useQueue()
-  const grabs = useMemo(() => grabsByEpisode(queue.data, title.id), [queue.data, title.id])
+  const slotList = useMemo(() => slotsOf(title), [title]);
+  const slots = useMemo(() => slotList.map((s) => s.key), [slotList]);
+  const { display, ready } = useDisplay();
+  const query = useEpisodes(title.id);
+  const loaded = query.data;
+  const episodes = useMemo(
+    () => (loaded ? orderEpisodes(loaded, display.season_order) : noEpisodes),
+    [loaded, display.season_order],
+  );
+  const grouped = useMemo(() => bySeason(episodes), [episodes]);
+  const seasons = useMemo(
+    () => orderSeasons([...grouped.keys()], display.season_order),
+    [grouped, display.season_order],
+  );
+  const view = useEpisodeView(title.id);
+  const now = useNow();
+  const queue = useQueue();
+  const grabs = useMemo(
+    () => grabsByEpisode(queue.data, title.id),
+    [queue.data, title.id],
+  );
 
   // Which seasons are open: the address's ("?open=5,3", or the old "?season=2"), else what seasons_open says (none by default). The found episode's season is open too.
   const own = useMemo(() => {
-    const wanted = seasons.filter((n) => (grouped.get(n) ?? []).some((e) => slots.some((s) => cellOf(e, s)?.state === 'wanted')))
-    return defaultSeasons(seasons, wanted, display.seasons_open)
-  }, [seasons, grouped, slots, display.seasons_open])
+    const wanted = seasons.filter((n) =>
+      (grouped.get(n) ?? []).some((e) =>
+        slots.some((s) => cellOf(e, s)?.state === "wanted"),
+      ),
+    );
+    return defaultSeasons(seasons, wanted, display.seasons_open);
+  }, [seasons, grouped, slots, display.seasons_open]);
   const open = useMemo(() => {
-    const named = view.open ?? (view.season !== null ? [view.season] : own)
-    const set = new Set(named.filter((n) => grouped.has(n)))
-    if (view.season !== null && view.episode !== null && grouped.has(view.season)) set.add(view.season)
-    return set
-  }, [view.open, view.season, view.episode, own, grouped])
-  const toggle = (n: number) => view.setOpen(seasons.filter((s) => (s === n ? !open.has(n) : open.has(s))))
+    const named = view.open ?? (view.season !== null ? [view.season] : own);
+    const set = new Set(named.filter((n) => grouped.has(n)));
+    if (
+      view.season !== null &&
+      view.episode !== null &&
+      grouped.has(view.season)
+    )
+      set.add(view.season);
+    return set;
+  }, [view.open, view.season, view.episode, own, grouped]);
+  const toggle = (n: number) =>
+    view.setOpen(seasons.filter((s) => (s === n ? !open.has(n) : open.has(s))));
 
   // The filter above the Seasons (kept in the address, "?show=wanted") and the fold of the episodes not aired yet in each open season.
-  const [shownParam, setShownParam] = useUrlParam('show')
-  const filter = filterOfParam(shownParam)
-  const setFilter = useCallback((f: EpisodeFilter) => setShownParam(f === 'all' ? null : paramOfFilter[f]), [setShownParam])
+  const [shownParam, setShownParam] = useUrlParam("show");
+  const filter = filterOfParam(shownParam);
+  const setFilter = useCallback(
+    (f: EpisodeFilter) => setShownParam(f === "all" ? null : paramOfFilter[f]),
+    [setShownParam],
+  );
   // Another Title starts unfiltered; the address of the first one keeps what it names.
-  const lastTitle = useRef(title.id)
+  const lastTitle = useRef(title.id);
   useEffect(() => {
-    if (lastTitle.current === title.id) return
-    lastTitle.current = title.id
-    setShownParam(null)
-  }, [title.id, setShownParam])
-  const [folded, setFolded] = useState<Record<number, boolean>>({})
+    if (lastTitle.current === title.id) return;
+    lastTitle.current = title.id;
+    setShownParam(null);
+  }, [title.id, setShownParam]);
+  const [folded, setFolded] = useState<Record<number, boolean>>({});
   const shownOf = useMemo(() => {
     return (n: number) => {
-      const inSeason = grouped.get(n) ?? noEpisodes
-      const filtered = inSeason.filter((e) => matchesFilter(e, slots, filter))
-      const unaired = filter === 'all' ? filtered.filter((e) => isUnaired(e, slots)) : noEpisodes
+      const inSeason = grouped.get(n) ?? noEpisodes;
+      const filtered = inSeason.filter((e) => matchesFilter(e, slots, filter));
+      const unaired =
+        filter === "all"
+          ? filtered.filter((e) => isUnaired(e, slots))
+          : noEpisodes;
       // One episode not out yet is no bother, and a season with nothing aired shows its episodes: a lone fold row would hide the whole table.
-      const folds = unaired.length > 1 && unaired.length < filtered.length
-      const foundHere = view.season === n && view.episode !== null && unaired.some((e) => e.number === view.episode)
-      const expanded = !!folded[n] || foundHere
-      return { inSeason, filtered, unaired, folds, expanded, shown: folds && !expanded ? filtered.filter((e) => !unaired.includes(e)) : filtered }
-    }
-  }, [grouped, filter, folded, slots, view.season, view.episode])
+      const folds = unaired.length > 1 && unaired.length < filtered.length;
+      const foundHere =
+        view.season === n &&
+        view.episode !== null &&
+        unaired.some((e) => e.number === view.episode);
+      const expanded = !!folded[n] || foundHere;
+      return {
+        inSeason,
+        filtered,
+        unaired,
+        folds,
+        expanded,
+        shown:
+          folds && !expanded
+            ? filtered.filter((e) => !unaired.includes(e))
+            : filtered,
+      };
+    };
+  }, [grouped, filter, folded, slots, view.season, view.episode]);
   // With a filter picked only the seasons holding a match are listed; the others keep their open or closed state.
-  const listed = useMemo(() => (filter === 'all' ? seasons : seasons.filter((n) => (grouped.get(n) ?? noEpisodes).some((e) => matchesFilter(e, slots, filter)))), [seasons, grouped, slots, filter])
-  const shown = useMemo(() => listed.filter((n) => open.has(n)).flatMap((n) => shownOf(n).shown), [listed, open, shownOf])
-  const actions = useEpisodeActions(title, episodes, shown, slots, onManualSearch)
+  const listed = useMemo(
+    () =>
+      filter === "all"
+        ? seasons
+        : seasons.filter((n) =>
+            (grouped.get(n) ?? noEpisodes).some((e) =>
+              matchesFilter(e, slots, filter),
+            ),
+          ),
+    [seasons, grouped, slots, filter],
+  );
+  const shown = useMemo(
+    () => listed.filter((n) => open.has(n)).flatMap((n) => shownOf(n).shown),
+    [listed, open, shownOf],
+  );
+  const actions = useEpisodeActions(
+    title,
+    episodes,
+    shown,
+    slots,
+    onManualSearch,
+  );
 
   // A cell's "Show the N Wanted Episodes": the table is filtered to what is Wanted, and the season opens.
   const showWanted = (n: number) => {
-    setFilter('missing')
-    if (!open.has(n)) view.setOpen(seasons.filter((s) => s === n || open.has(s)))
-  }
+    setFilter("missing");
+    if (!open.has(n))
+      view.setOpen(seasons.filter((s) => s === n || open.has(s)));
+  };
 
   // A season's "Select All": a closed season opens first (only the open seasons' episodes can be ticked), then its episodes are ticked.
-  const [ticking, setTicking] = useState<number | null>(null)
+  const [ticking, setTicking] = useState<number | null>(null);
   const selectSeason = (n: number) => {
-    if (!open.has(n)) toggle(n)
-    setTicking(n)
-  }
-  const { checkIds } = actions.selection
+    if (!open.has(n)) toggle(n);
+    setTicking(n);
+  };
+  const { checkIds } = actions.selection;
   useEffect(() => {
-    if (ticking === null || !open.has(ticking)) return
-    checkIds(shownOf(ticking).shown.map((e) => e.id))
-    setTicking(null)
-  }, [ticking, open, shownOf, checkIds])
+    if (ticking === null || !open.has(ticking)) return;
+    checkIds(shownOf(ticking).shown.map((e) => e.id));
+    setTicking(null);
+  }, [ticking, open, shownOf, checkIds]);
 
   // The episode an address names ("?season=&episode="), highlighted in its season.
-  const inFoundSeason = view.season !== null ? (grouped.get(view.season) ?? noEpisodes) : noEpisodes
-  const found = view.episode === null ? null : (inFoundSeason.find((e) => e.number === view.episode)?.id ?? null)
+  const inFoundSeason =
+    view.season !== null
+      ? (grouped.get(view.season) ?? noEpisodes)
+      : noEpisodes;
+  const found =
+    view.episode === null
+      ? null
+      : (inFoundSeason.find((e) => e.number === view.episode)?.id ?? null);
 
-  const manual = onManualSearch ?? (() => {})
+  const manual = onManualSearch ?? (() => {});
   // Whether there is a table of episodes to work with; until then the head shows its Versions over a note, a skeleton or the error.
-  const ok = !query.isError && !!loaded && ready && episodes.length > 0
+  const ok = !query.isError && !!loaded && ready && episodes.length > 0;
 
-  const count = (f: EpisodeFilter) => episodes.filter((e) => matchesFilter(e, slots, f)).length
+  const count = (f: EpisodeFilter) =>
+    episodes.filter((e) => matchesFilter(e, slots, f)).length;
   const filterTabs: { value: EpisodeFilter; title: string }[] = [
-    { value: 'all', title: `All ${count('all')}` },
-    { value: 'missing', title: `Wanted ${count('missing')}` },
-    { value: 'downloading', title: `Downloading ${count('downloading')}` },
-    { value: 'unaired', title: `Not aired ${count('unaired')}` },
-  ]
+    { value: "all", title: `All ${count("all")}` },
+    { value: "missing", title: `Wanted ${count("missing")}` },
+    { value: "downloading", title: `Downloading ${count("downloading")}` },
+    { value: "unaired", title: `Not aired ${count("unaired")}` },
+  ];
   const body = (n: number) => {
-    const { unaired, folds, expanded, shown: rows } = shownOf(n)
+    const { unaired, folds, expanded, shown: rows } = shownOf(n);
     return rows.length === 0 && !folds ? (
-      <p className="text-[13px]/4.5 border-t border-border px-3.5 py-3 text-muted-foreground">No episodes match.</p>
+      <p className="text-[13px]/4.5 border-t border-border px-3.5 py-3 text-muted-foreground">
+        No episodes match.
+      </p>
     ) : (
       <EpisodeRows
         season={n}
@@ -146,26 +242,58 @@ export function SeriesSection({
         actions={actions}
         found={found}
         grabs={grabs}
-        fold={folds ? { episodes: unaired, expanded, onToggle: () => setFolded((f) => ({ ...f, [n]: !expanded })), atStart: display.season_order === 'newest_first' } : undefined}
+        fold={
+          folds
+            ? {
+                episodes: unaired,
+                expanded,
+                onToggle: () => setFolded((f) => ({ ...f, [n]: !expanded })),
+                atStart: display.season_order === "newest_first",
+              }
+            : undefined
+        }
       />
-    )
-  }
-  let rows: ReactNode
+    );
+  };
+  let rows: ReactNode;
   if (query.isError) {
     rows = (
       <div className="px-3.5 py-3">
         <Note variant="error" size="small">
-          {query.error instanceof ApiError ? query.error.message : 'Could not load the episodes.'}
+          {query.error instanceof ApiError
+            ? query.error.message
+            : "Could not load the episodes."}
         </Note>
       </div>
-    )
-  } else if (!loaded || !ready) rows = <EpisodesSkeleton />
-  else if (episodes.length === 0) rows = <p className="text-[13px]/4.5 px-3.5 py-3 text-muted-foreground">TheTVDB lists no episodes yet.</p>
-  else if (listed.length === 0) rows = <p className="text-[13px]/4.5 border-t border-border px-3.5 py-3 text-muted-foreground">No episodes match.</p>
+    );
+  } else if (!loaded || !ready) rows = <EpisodesSkeleton />;
+  else if (episodes.length === 0)
+    rows = (
+      <p className="text-[13px]/4.5 px-3.5 py-3 text-muted-foreground">
+        TheTVDB lists no episodes yet.
+      </p>
+    );
+  else if (listed.length === 0)
+    rows = (
+      <p className="text-[13px]/4.5 border-t border-border px-3.5 py-3 text-muted-foreground">
+        No episodes match.
+      </p>
+    );
   else
     rows = (
-      <SeasonRows seasons={listed} episodes={grouped} slots={slotList} open={open} onToggle={toggle} actions={actions} onSelectAll={selectSeason} onShowWanted={showWanted} now={now} body={body} />
-    )
+      <SeasonRows
+        seasons={listed}
+        episodes={grouped}
+        slots={slotList}
+        open={open}
+        onToggle={toggle}
+        actions={actions}
+        onSelectAll={selectSeason}
+        onShowWanted={showWanted}
+        now={now}
+        body={body}
+      />
+    );
   return (
     <div className="mt-6 flex flex-col gap-6">
       <VersionTable
@@ -177,13 +305,22 @@ export function SeriesSection({
         seasonCount={seasons.filter((n) => n > 0).length}
         episodeCount={episodes.length}
         marked={view.slot}
-        filter={ok && <Tabs aria-label="Show episodes" tabs={filterTabs} selected={filter} onChange={(v) => setFilter(v as EpisodeFilter)} />}
+        filter={
+          ok && (
+            <Tabs
+              aria-label="Show episodes"
+              tabs={filterTabs}
+              selected={filter}
+              onChange={(v) => setFilter(v as EpisodeFilter)}
+            />
+          )
+        }
       >
         {rows}
       </VersionTable>
       {ok && <TickedBar actions={actions} />}
     </div>
-  )
+  );
 }
 
 /** The rows of the table while the episodes load, in the shape of the real ones. */
@@ -196,5 +333,5 @@ function EpisodesSkeleton() {
         ))}
       </div>
     </LoadingRegion>
-  )
+  );
 }

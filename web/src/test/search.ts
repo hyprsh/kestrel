@@ -1,6 +1,6 @@
-import type { SearchStatus } from '../api/search'
-type Pass = NonNullable<SearchStatus['pass']>
-type Last = NonNullable<SearchStatus['last_pass']>
+import type { SearchStatus } from "../api/search";
+type Pass = NonNullable<SearchStatus["pass"]>;
+type Last = NonNullable<SearchStatus["last_pass"]>;
 
 /** A running pass, started just now with nothing searched yet. */
 export const passOf = (over: Partial<Pass> = {}): Pass => ({
@@ -13,7 +13,7 @@ export const passOf = (over: Partial<Pass> = {}): Pass => ({
   upgrades_done: 0,
   upgrades_total: 0,
   ...over,
-})
+});
 
 /** A finished pass, ended just now. */
 export const lastPassOf = (over: Partial<Last> = {}): Last => ({
@@ -24,4 +24,4 @@ export const lastPassOf = (over: Partial<Last> = {}): Last => ({
   upgrades: 0,
   duration_ms: 3 * 60_000,
   ...over,
-})
+});

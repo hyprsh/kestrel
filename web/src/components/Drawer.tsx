@@ -1,13 +1,25 @@
 // A bottom sheet for a phone, on Base UI's Drawer: a tap outside, Escape or a swipe down dismisses it.
-import { Drawer as Base } from '@base-ui/react/drawer'
-import { useRef, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
-import { backdrop, keepKeys } from './Modal'
+import { Drawer as Base } from "@base-ui/react/drawer";
+import { useRef, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { backdrop, keepKeys } from "./Modal";
 
-type Props = { show: boolean; onDismiss: () => void; className?: string; 'aria-label'?: string; children: ReactNode }
+type Props = {
+  show: boolean;
+  onDismiss: () => void;
+  className?: string;
+  "aria-label"?: string;
+  children: ReactNode;
+};
 
-export function Drawer({ show, onDismiss, className, children, ...rest }: Props) {
-  const popup = useRef<HTMLDivElement>(null)
+export function Drawer({
+  show,
+  onDismiss,
+  className,
+  children,
+  ...rest
+}: Props) {
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Base.Root open={show} onOpenChange={(next) => !next && onDismiss()}>
       <Base.Portal>
@@ -19,7 +31,7 @@ export function Drawer({ show, onDismiss, className, children, ...rest }: Props)
             aria-modal="true"
             onKeyDown={keepKeys}
             className={cn(
-              'max-h-[90dvh] w-full overflow-y-auto rounded-t-4xl border-t bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-xl outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] data-open:animate-in data-open:slide-in-from-bottom-10',
+              "max-h-[90dvh] w-full overflow-y-auto rounded-t-4xl border-t bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-xl outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] data-open:animate-in data-open:slide-in-from-bottom-10",
               className,
             )}
             {...rest}
@@ -29,9 +41,19 @@ export function Drawer({ show, onDismiss, className, children, ...rest }: Props)
         </Base.Viewport>
       </Base.Portal>
     </Base.Root>
-  )
+  );
 }
 
-export function DrawerTitle({ className, children }: { className?: string; children: ReactNode }) {
-  return <Base.Title className={cn('text-base font-medium', className)}>{children}</Base.Title>
+export function DrawerTitle({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Base.Title className={cn("text-base font-medium", className)}>
+      {children}
+    </Base.Title>
+  );
 }

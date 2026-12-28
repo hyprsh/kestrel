@@ -1,7 +1,12 @@
-import { cn } from 'cn'
+import { cn } from "cn";
 
-function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div className={cn('animate-pulse rounded-2xl bg-muted', className)} {...props} />
+function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("animate-pulse rounded-2xl bg-muted", className)}
+      {...props}
+    />
+  );
 }
 
-export { Skeleton }
+export { Skeleton };

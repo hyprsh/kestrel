@@ -17,12 +17,32 @@ hero:
       variant: minimal
 ---
 
-import { CardGrid, LinkCard } from '@astrojs/starlight/components'
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 <CardGrid>
-  <LinkCard title="Getting started" href="/kestrel/guide/getting-started/" description="Run it with Docker, connect SABnzbd and an indexer, and add your first Title." />
-  <LinkCard title="Moving from Radarr and Sonarr" href="/kestrel/guide/moving-from-radarr-and-sonarr/" description="Adopt your library in place and see what maps to what." />
-  <LinkCard title="Concepts" href="/kestrel/guide/concepts/" description="Titles, Versions and Profiles in plain words." />
-  <LinkCard title="Configuration" href="/kestrel/guide/configuration/" description="Settings, environment variables, the Config File, Silo and the base URL behind a reverse proxy." />
-  <LinkCard title="Troubleshooting" href="/kestrel/guide/troubleshooting/" description="Connection errors, hardlinks, permissions, indexer limits and where the logs are." />
+  <LinkCard
+    title="Getting started"
+    href="/kestrel/guide/getting-started/"
+    description="Run it with Docker, connect SABnzbd and an indexer, and add your first Title."
+  />
+  <LinkCard
+    title="Moving from Radarr and Sonarr"
+    href="/kestrel/guide/moving-from-radarr-and-sonarr/"
+    description="Adopt your library in place and see what maps to what."
+  />
+  <LinkCard
+    title="Concepts"
+    href="/kestrel/guide/concepts/"
+    description="Titles, Versions and Profiles in plain words."
+  />
+  <LinkCard
+    title="Configuration"
+    href="/kestrel/guide/configuration/"
+    description="Settings, environment variables, the Config File, Silo and the base URL behind a reverse proxy."
+  />
+  <LinkCard
+    title="Troubleshooting"
+    href="/kestrel/guide/troubleshooting/"
+    description="Connection errors, hardlinks, permissions, indexer limits and where the logs are."
+  />
 </CardGrid>

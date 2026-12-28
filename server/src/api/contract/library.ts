@@ -1,16 +1,23 @@
-import { route } from './route.ts'
-import { report } from './reports.ts'
-import * as s from './schema.ts'
+import { route } from "./route.ts";
+import { report } from "./reports.ts";
+import * as s from "./schema.ts";
 
-const kind = s.oneOf('movie', 'series')
-const resolution = s.oneOf('hd', 'uhd')
-const state = s.oneOf('wanted', 'filled', 'downloading', 'unmonitored', 'unreleased')
-const seriesMonitor = s.oneOf('all', 'future', 'none')
-const id = s.object({ id: s.int() })
-const day = s.string()
+const kind = s.oneOf("movie", "series");
+const resolution = s.oneOf("hd", "uhd");
+const state = s.oneOf(
+  "wanted",
+  "filled",
+  "downloading",
+  "unmonitored",
+  "unreleased",
+);
+const seriesMonitor = s.oneOf("all", "future", "none");
+const id = s.object({ id: s.int() });
+const day = s.string();
 
 /** A Title's Version in HD and in UHD, each null where it has none. */
-const perResolution = <T>(of: s.Schema<T>) => s.object({ hd: s.nullable(of), uhd: s.nullable(of) })
+const perResolution = <T>(of: s.Schema<T>) =>
+  s.object({ hd: s.nullable(of), uhd: s.nullable(of) });
 
 /** What a stored file is, read off its release name and its probe. */
 const fileFacts = {
@@ -24,7 +31,7 @@ const fileFacts = {
   release_group: s.nullable(s.string()),
   /** The Custom Formats it matches under its Version's Profile. */
   custom_formats: s.array(s.object({ name: s.string(), score: s.int() })),
-}
+};
 
 const rowVersion = s.object({
   id: s.int(),
@@ -35,7 +42,7 @@ const rowVersion = s.object({
   /** A Series' regular episodes that hold a file and that have aired; null for a Movie. */
   episodes_have: s.nullable(s.int()),
   episodes_aired: s.nullable(s.int()),
-})
+});
 
 export const titleRow = s.object({
   id: s.int(),
@@ -51,21 +58,33 @@ export const titleRow = s.object({
   searched_at: s.nullable(s.instant()),
   wanted_since: s.nullable(s.instant()),
   /** A Series' episodes Wanted in any Version, each counted once; null for a Movie. */
-  wanted_episodes: s.nullable(s.object({ wanted: s.int(), long_missing: s.int(), seasons: s.array(s.int()) })),
+  wanted_episodes: s.nullable(
+    s.object({
+      wanted: s.int(),
+      long_missing: s.int(),
+      seasons: s.array(s.int()),
+    }),
+  ),
   versions: perResolution(rowVersion),
-})
+});
 
 /** What the last search that asked the indexers found. */
 const lastSearch = s.object({
   at: s.instant(),
   /** The Releases it saw; for an episode those that named it. */
   releases: s.int(),
-  outcome: s.oneOf('grabbed', 'nothing_fit', 'no_indexer', 'error'),
+  outcome: s.oneOf("grabbed", "nothing_fit", "no_indexer", "error"),
   /** How many Releases each rejection applied to, the most common first. `detail` names the one language. */
-  reasons: s.array(s.object({ code: s.string(), detail: s.nullable(s.string()), count: s.int() })),
+  reasons: s.array(
+    s.object({
+      code: s.string(),
+      detail: s.nullable(s.string()),
+      count: s.int(),
+    }),
+  ),
   /** It was looking for an Upgrade. */
   upgrade: s.boolean(),
-})
+});
 
 const coverage = s.object({
   episodes: s.int(),
@@ -76,7 +95,7 @@ const coverage = s.object({
   downloading: s.int(),
   downloading_long_missing: s.int(),
   size: s.int(),
-})
+});
 
 export const versionDetail = s.object({
   id: s.int(),
@@ -88,24 +107,54 @@ export const versionDetail = s.object({
   wanted_since: s.nullable(s.instant()),
   added_at: s.instant(),
   /** A Movie's file; a Series Version holds one per episode, which the episode list shows. */
-  file: s.nullable(s.object({ path: s.string(), size: s.int(), release_name: s.string(), score: s.nullable(s.int()), imported_at: s.instant(), misfit: s.boolean(), ...fileFacts })),
+  file: s.nullable(
+    s.object({
+      path: s.string(),
+      size: s.int(),
+      release_name: s.string(),
+      score: s.nullable(s.int()),
+      imported_at: s.instant(),
+      misfit: s.boolean(),
+      ...fileFacts,
+    }),
+  ),
   /** A Series Version's; null for a Movie. */
   coverage: s.nullable(coverage),
   last_search: s.nullable(lastSearch),
-})
+});
 
-const rating = s.object({ source: s.oneOf('tmdb'), value: s.number(), scale: s.int(), votes: s.int(), url: s.string() })
+const rating = s.object({
+  source: s.oneOf("tmdb"),
+  value: s.number(),
+  scale: s.int(),
+  votes: s.int(),
+  url: s.string(),
+});
 const releaseDate = s.object({
   country: s.string(),
-  type: s.oneOf('premiere', 'theatrical_limited', 'theatrical', 'digital', 'physical', 'tv'),
+  type: s.oneOf(
+    "premiere",
+    "theatrical_limited",
+    "theatrical",
+    "digital",
+    "physical",
+    "tv",
+  ),
   date: day,
   certification: s.nullable(s.string()),
-})
+});
 
 export const titleDetail = s.object({
   id: s.int(),
   /** The accepted Requests that brought or touched the Title, oldest first. */
-  requests: s.array(s.object({ id: s.int(), source: s.string(), requester_name: s.string(), created_at: s.instant() })),
+  requests: s.array(
+    s.object({
+      id: s.int(),
+      source: s.string(),
+      requester_name: s.string(),
+      created_at: s.instant(),
+    }),
+  ),
   kind,
   tmdb_id: s.nullable(s.int()),
   tvdb_id: s.nullable(s.int()),
@@ -133,19 +182,31 @@ export const titleDetail = s.object({
   /** Whether a new episode is wanted in UHD too; null for a Movie. */
   uhd_new_episodes: s.nullable(s.boolean()),
   /** `uhd`: whether the UHD Version wants any episode of the season. */
-  seasons: s.array(s.object({ number: s.int(), monitored: s.boolean(), uhd: s.boolean() })),
+  seasons: s.array(
+    s.object({ number: s.int(), monitored: s.boolean(), uhd: s.boolean() }),
+  ),
   release_dates: s.array(releaseDate),
   ratings: s.array(rating),
   versions: perResolution(versionDetail),
-})
+});
 
 const episodeCell = s.object({
   state,
   score: s.nullable(s.int()),
   long_missing: s.boolean(),
   last_search: s.nullable(lastSearch),
-  file: s.nullable(s.object({ id: s.int(), path: s.string(), size: s.int(), release_name: s.string(), imported_at: s.instant(), episode_ids: s.array(s.int()), ...fileFacts })),
-})
+  file: s.nullable(
+    s.object({
+      id: s.int(),
+      path: s.string(),
+      size: s.int(),
+      release_name: s.string(),
+      imported_at: s.instant(),
+      episode_ids: s.array(s.int()),
+      ...fileFacts,
+    }),
+  ),
+});
 
 export const episode = s.object({
   id: s.int(),
@@ -161,13 +222,13 @@ export const episode = s.object({
   /** Added because a Release named it before TheTVDB listed it. */
   placeholder: s.boolean(),
   versions: perResolution(episodeCell),
-})
+});
 
 export const lookup = route({
-  method: 'GET',
-  path: '/lookup',
-  operationId: 'lookup',
-  summary: 'Search TMDB for something to add',
+  method: "GET",
+  path: "/lookup",
+  operationId: "lookup",
+  summary: "Search TMDB for something to add",
   query: s.object({ q: s.string(), kind: s.optional(kind) }),
   response: s.object({
     did_you_mean: s.nullable(s.string()),
@@ -186,17 +247,20 @@ export const lookup = route({
         runtime_minutes: s.nullable(s.int()),
         in_library: s.nullable(s.int()),
         addable: s.boolean(),
-        not_addable_reason: s.nullable(s.oneOf('not_on_tvdb', 'tvdb_unavailable')),
+        not_addable_reason: s.nullable(
+          s.oneOf("not_on_tvdb", "tvdb_unavailable"),
+        ),
       }),
     ),
   }),
-})
+});
 
 export const lookupTitle = route({
-  method: 'GET',
-  path: '/lookup/:kind/:tmdb_id',
-  operationId: 'lookupTitle',
-  summary: 'One search result in full, with the Profiles it would be added under',
+  method: "GET",
+  path: "/lookup/:kind/:tmdb_id",
+  operationId: "lookupTitle",
+  summary:
+    "One search result in full, with the Profiles it would be added under",
   params: s.object({ kind, tmdb_id: s.int({ min: 1 }) }),
   response: s.object({
     kind,
@@ -214,13 +278,14 @@ export const lookupTitle = route({
     /** The Version defaults for the kind. */
     versions: perResolution(s.string()),
   }),
-})
+});
 
 export const lookupSeriesOverview = route({
-  method: 'GET',
-  path: '/lookup/series/:tmdb_id/overview',
-  operationId: 'lookupSeriesOverview',
-  summary: "A Series' seasons on TheTVDB, apart from the rest of the lookup so that it never holds that up",
+  method: "GET",
+  path: "/lookup/series/:tmdb_id/overview",
+  operationId: "lookupSeriesOverview",
+  summary:
+    "A Series' seasons on TheTVDB, apart from the rest of the lookup so that it never holds that up",
   params: s.object({ tmdb_id: s.int({ min: 1 }) }),
   response: s.object({
     status: s.nullable(s.string()),
@@ -228,37 +293,52 @@ export const lookupSeriesOverview = route({
     first_aired: s.nullable(day),
     last_aired: s.nullable(day),
     latest_season: s.nullable(s.int()),
-    seasons: s.array(s.object({ number: s.int(), episodes: s.int(), first_aired: s.nullable(day), last_aired: s.nullable(day) })),
+    seasons: s.array(
+      s.object({
+        number: s.int(),
+        episodes: s.int(),
+        first_aired: s.nullable(day),
+        last_aired: s.nullable(day),
+      }),
+    ),
   }),
-})
+});
 
 export const listTitles = route({
-  method: 'GET',
-  path: '/titles',
-  operationId: 'listTitles',
-  summary: 'The Library, newest first',
+  method: "GET",
+  path: "/titles",
+  operationId: "listTitles",
+  summary: "The Library, newest first",
   query: s.object({
     kind: s.optional(kind),
     q: s.optional(s.string()),
     wanted: s.optional(s.boolean()),
     long_missing: s.optional(s.boolean()),
-    sort: s.optional(s.oneOf('added_at', 'wanted_since')),
+    sort: s.optional(s.oneOf("added_at", "wanted_since")),
     cursor: s.optional(s.string()),
     limit: s.optional(s.int({ min: 1, max: 10000 })),
   }),
-  response: s.object({ items: s.array(titleRow), next_cursor: s.nullable(s.string()) }),
-})
+  response: s.object({
+    items: s.array(titleRow),
+    next_cursor: s.nullable(s.string()),
+  }),
+});
 
 export const addTitle = route({
-  method: 'POST',
-  path: '/titles',
-  operationId: 'addTitle',
-  summary: 'Add a Movie or Series',
+  method: "POST",
+  path: "/titles",
+  operationId: "addTitle",
+  summary: "Add a Movie or Series",
   body: s.object({
     kind,
     tmdb_id: s.int({ min: 1 }),
     /** The Profile of each Version; null for none. Left out, the Version defaults. */
-    versions: s.optional(s.object({ hd: s.optional(s.nullable(s.string())), uhd: s.optional(s.nullable(s.string())) })),
+    versions: s.optional(
+      s.object({
+        hd: s.optional(s.nullable(s.string())),
+        uhd: s.optional(s.nullable(s.string())),
+      }),
+    ),
     root_folder: s.optional(s.string()),
     series_monitor: s.optional(seriesMonitor),
     /** The seasons to monitor now, Specials when named. series_monitor then only decides seasons not yet airing. */
@@ -266,15 +346,23 @@ export const addTitle = route({
   }),
   response: titleDetail,
   status: 201,
-})
+});
 
-export const getTitle = route({ method: 'GET', path: '/titles/:id', operationId: 'getTitle', summary: 'One Title', params: id, response: titleDetail })
+export const getTitle = route({
+  method: "GET",
+  path: "/titles/:id",
+  operationId: "getTitle",
+  summary: "One Title",
+  params: id,
+  response: titleDetail,
+});
 
 export const patchTitle = route({
-  method: 'PATCH',
-  path: '/titles/:id',
-  operationId: 'patchTitle',
-  summary: "Change a Title's monitoring, freeze its metadata or move it to another Root folder",
+  method: "PATCH",
+  path: "/titles/:id",
+  operationId: "patchTitle",
+  summary:
+    "Change a Title's monitoring, freeze its metadata or move it to another Root folder",
   params: id,
   body: s.object({
     /** A Movie's; a Series is monitored through series_monitor. */
@@ -288,35 +376,46 @@ export const patchTitle = route({
     root_folder: s.optional(s.string()),
   }),
   response: titleDetail,
-})
+});
 
 export const removeTitle = route({
-  method: 'DELETE',
-  path: '/titles/:id',
-  operationId: 'removeTitle',
-  summary: 'Remove a Title from the Library and cancel its downloads; its files stay on disk unless asked',
+  method: "DELETE",
+  path: "/titles/:id",
+  operationId: "removeTitle",
+  summary:
+    "Remove a Title from the Library and cancel its downloads; its files stay on disk unless asked",
   params: id,
   query: s.object({ delete_files: s.optional(s.boolean()) }),
-})
+});
 
 export const refreshTitle = route({
-  method: 'POST',
-  path: '/titles/:id/refresh',
-  operationId: 'refreshTitle',
-  summary: "Start a refresh of a Title's metadata; a frozen Title is left as it is",
+  method: "POST",
+  path: "/titles/:id/refresh",
+  operationId: "refreshTitle",
+  summary:
+    "Start a refresh of a Title's metadata; a frozen Title is left as it is",
   params: id,
   status: 202,
-})
+});
 
-const versionParams = s.object({ id: s.int(), resolution })
+const versionParams = s.object({ id: s.int(), resolution });
 
 export const bulkTitles = route({
-  method: 'POST',
-  path: '/titles/bulk',
-  operationId: 'bulkTitles',
-  summary: 'One change to many Titles, answered per Title',
+  method: "POST",
+  path: "/titles/bulk",
+  operationId: "bulkTitles",
+  summary: "One change to many Titles, answered per Title",
   body: s.object({
-    action: s.oneOf('monitor', 'switch_profile', 'add_version', 'remove_version', 'search', 'refresh', 'freeze', 'remove'),
+    action: s.oneOf(
+      "monitor",
+      "switch_profile",
+      "add_version",
+      "remove_version",
+      "search",
+      "refresh",
+      "freeze",
+      "remove",
+    ),
     title_ids: s.array(s.int()),
     /** `monitor`: whether to. A Series gets `series_monitor`, or keeps its mode, or `all`. */
     monitored: s.optional(s.boolean()),
@@ -333,63 +432,92 @@ export const bulkTitles = route({
     items: s.array(
       s.object({
         title_id: s.int(),
-        outcome: s.oneOf('changed', 'skipped', 'failed'),
-        reason: s.nullable(s.oneOf('unchanged', 'not_found', 'no_version', 'slot_taken', 'profile_kind', 'nothing_wanted', 'frozen', 'download_client', 'internal')),
+        outcome: s.oneOf("changed", "skipped", "failed"),
+        reason: s.nullable(
+          s.oneOf(
+            "unchanged",
+            "not_found",
+            "no_version",
+            "slot_taken",
+            "profile_kind",
+            "nothing_wanted",
+            "frozen",
+            "download_client",
+            "internal",
+          ),
+        ),
         message: s.nullable(s.string()),
       }),
     ),
   }),
-})
+});
 
 export const putVersion = route({
-  method: 'PUT',
-  path: '/titles/:id/versions/:resolution',
-  operationId: 'putVersion',
-  summary: 'Add the HD or UHD Version, or switch its Profile',
+  method: "PUT",
+  path: "/titles/:id/versions/:resolution",
+  operationId: "putVersion",
+  summary: "Add the HD or UHD Version, or switch its Profile",
   params: versionParams,
   body: s.object({ profile_key: s.string() }),
   response: versionDetail,
-})
+});
 
 export const removeVersion = route({
-  method: 'DELETE',
-  path: '/titles/:id/versions/:resolution',
-  operationId: 'removeVersion',
-  summary: 'Stop keeping the HD or UHD Version and cancel its downloads; its files stay on disk unless asked',
+  method: "DELETE",
+  path: "/titles/:id/versions/:resolution",
+  operationId: "removeVersion",
+  summary:
+    "Stop keeping the HD or UHD Version and cancel its downloads; its files stay on disk unless asked",
   params: versionParams,
   query: s.object({ delete_files: s.optional(s.boolean()) }),
-})
+});
 
 export const listEpisodes = route({
-  method: 'GET',
-  path: '/titles/:id/episodes',
-  operationId: 'listEpisodes',
+  method: "GET",
+  path: "/titles/:id/episodes",
+  operationId: "listEpisodes",
   summary: "A Series' episodes in aired order",
   params: id,
   response: s.object({ items: s.array(episode) }),
-})
+});
 
 export const monitorEpisodes = route({
-  method: 'POST',
-  path: '/titles/:id/episodes/monitor',
-  operationId: 'monitorEpisodes',
-  summary: 'Monitor or unmonitor episodes, or take them into or out of the UHD Version',
+  method: "POST",
+  path: "/titles/:id/episodes/monitor",
+  operationId: "monitorEpisodes",
+  summary:
+    "Monitor or unmonitor episodes, or take them into or out of the UHD Version",
   params: id,
   /** At least one of `monitored` and `uhd`. */
-  body: s.object({ episode_ids: s.array(s.int(), { max: 10000 }), monitored: s.optional(s.boolean()), uhd: s.optional(s.boolean()) }),
-})
+  body: s.object({
+    episode_ids: s.array(s.int(), { max: 10000 }),
+    monitored: s.optional(s.boolean()),
+    uhd: s.optional(s.boolean()),
+  }),
+});
 
 export const patchSeason = route({
-  method: 'PATCH',
-  path: '/titles/:id/seasons/:season',
-  operationId: 'patchSeason',
-  summary: 'Monitor or unmonitor a season, or take it into or out of the UHD Version',
+  method: "PATCH",
+  path: "/titles/:id/seasons/:season",
+  operationId: "patchSeason",
+  summary:
+    "Monitor or unmonitor a season, or take it into or out of the UHD Version",
   params: s.object({ id: s.int(), season: s.int({ min: 0 }) }),
   /** At least one of the two. */
-  body: s.object({ monitored: s.optional(s.boolean()), uhd: s.optional(s.boolean()) }),
-})
+  body: s.object({
+    monitored: s.optional(s.boolean()),
+    uhd: s.optional(s.boolean()),
+  }),
+});
 
-export const getPoster = route({ method: 'GET', path: '/titles/:id/poster', operationId: 'getPoster', summary: "A Title's poster", params: id, contentType: 'image/jpeg' })
+export const getPoster = route({
+  method: "GET",
+  path: "/titles/:id/poster",
+  operationId: "getPoster",
+  summary: "A Title's poster",
+  params: id,
+  contentType: "image/jpeg",
+});
 
 const upcomingVersion = s.object({
   id: s.int(),
@@ -398,8 +526,8 @@ const upcomingVersion = s.object({
   wanted_since: s.nullable(s.instant()),
   /** The held file's; null unless filled. */
   quality: s.nullable(s.string()),
-})
-const releaseKind = s.oneOf('theatrical', 'digital', 'physical')
+});
+const releaseKind = s.oneOf("theatrical", "digital", "physical");
 const agendaTitle = {
   kind,
   title_id: s.int(),
@@ -408,7 +536,7 @@ const agendaTitle = {
   has_poster: s.boolean(),
   network: s.nullable(s.string()),
   versions: perResolution(upcomingVersion),
-}
+};
 
 export const upcoming = s.object({
   from: day,
@@ -439,7 +567,14 @@ export const upcoming = s.object({
           number: s.int(),
           name: s.string(),
           air_at: s.nullable(s.instant()),
-          markers: s.array(s.oneOf('series_premiere', 'season_premiere', 'season_finale', 'special')),
+          markers: s.array(
+            s.oneOf(
+              "series_premiere",
+              "season_premiere",
+              "season_finale",
+              "special",
+            ),
+          ),
         }),
       ),
     }),
@@ -448,21 +583,26 @@ export const upcoming = s.object({
   undated: s.array(
     s.object({
       ...agendaTitle,
-      reason: s.oneOf('no_air_date', 'no_release_date', 'announced'),
+      reason: s.oneOf("no_air_date", "no_release_date", "announced"),
       /** How many monitored episodes have no air date. */
       episodes: s.nullable(s.int()),
     }),
   ),
-})
+});
 
 export const listUpcoming = route({
-  method: 'GET',
-  path: '/upcoming',
-  operationId: 'listUpcoming',
-  summary: 'Episodes airing and Movie release dates in a window of days, by default today and 30 days on, in UTC',
-  query: s.object({ from: s.optional(day), to: s.optional(day), unmonitored: s.optional(s.boolean()) }),
+  method: "GET",
+  path: "/upcoming",
+  operationId: "listUpcoming",
+  summary:
+    "Episodes airing and Movie release dates in a window of days, by default today and 30 days on, in UTC",
+  query: s.object({
+    from: s.optional(day),
+    to: s.optional(day),
+    unmonitored: s.optional(s.boolean()),
+  }),
   response: upcoming,
-})
+});
 
 export const recent = s.object({
   items: s.array(
@@ -484,6 +624,12 @@ export const recent = s.object({
   ),
   /** The Imports of the last 7 days. */
   total: s.int(),
-})
+});
 
-export const listRecentlyAdded = route({ method: 'GET', path: '/recent', operationId: 'listRecentlyAdded', summary: 'The ten latest Imports', response: recent })
+export const listRecentlyAdded = route({
+  method: "GET",
+  path: "/recent",
+  operationId: "listRecentlyAdded",
+  summary: "The ten latest Imports",
+  response: recent,
+});

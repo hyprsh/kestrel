@@ -1,35 +1,39 @@
-import { Entity } from './components/Entity'
-import { Table, type TableColumn } from './components/Table'
-import { useEffect, useState, type ReactNode } from 'react'
-import { PosterSkeleton, type PosterSize } from './poster'
-import { Skeleton } from './components/Skeleton'
+import { Entity } from "./components/Entity";
+import { Table, type TableColumn } from "./components/Table";
+import { useEffect, useState, type ReactNode } from "react";
+import { PosterSkeleton, type PosterSize } from "./poster";
+import { Skeleton } from "./components/Skeleton";
 
 /** True once `on` has held for `ms`, so something shown only for a slow wait stays hidden for a quick one. */
 export function useAfter(ms: number, on = true): boolean {
-  const [late, setLate] = useState(false)
+  const [late, setLate] = useState(false);
   useEffect(() => {
     if (!on) {
-      setLate(false)
-      return
+      setLate(false);
+      return;
     }
-    const t = setTimeout(() => setLate(true), ms)
-    return () => clearTimeout(t)
-  }, [on, ms])
-  return late
+    const t = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return late;
 }
 
 /** Waits for typing to pause before a value is used, so a search is not sent per keystroke. */
 export function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
+  const [v, setV] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
 }
 
 /** The part of a TanStack query that `Loaded` reads. */
-type QueryLike<T> = { isPending: boolean; isError: boolean; data: T | undefined }
+type QueryLike<T> = {
+  isPending: boolean;
+  isError: boolean;
+  data: T | undefined;
+};
 
 /**
  * The one place that decides loading, error, empty or content for a query. While it is pending only
@@ -45,21 +49,27 @@ export function Loaded<T>({
   error,
   children,
 }: {
-  query: QueryLike<T>
-  skeleton: ReactNode
-  empty?: ReactNode
-  isEmpty?: (data: T) => boolean
-  error?: ReactNode
-  children: (data: T) => ReactNode
+  query: QueryLike<T>;
+  skeleton: ReactNode;
+  empty?: ReactNode;
+  isEmpty?: (data: T) => boolean;
+  error?: ReactNode;
+  children: (data: T) => ReactNode;
 }) {
-  if (query.isPending) return <>{skeleton}</>
-  if (query.data === undefined) return query.isError ? <>{error}</> : null
-  if (empty !== undefined && isEmpty(query.data)) return <>{empty}</>
-  return <>{children(query.data)}</>
+  if (query.isPending) return <>{skeleton}</>;
+  if (query.data === undefined) return query.isError ? <>{error}</> : null;
+  if (empty !== undefined && isEmpty(query.data)) return <>{empty}</>;
+  return <>{children(query.data)}</>;
 }
 
 /** A busy region: its Skeleton shapes are decorative, so one hidden status says that it is loading. */
-export function LoadingRegion({ children, label = 'Loading' }: { children: ReactNode; label?: string }) {
+export function LoadingRegion({
+  children,
+  label = "Loading",
+}: {
+  children: ReactNode;
+  label?: string;
+}) {
   return (
     <div aria-busy="true">
       <span role="status" className="sr-only">
@@ -67,20 +77,41 @@ export function LoadingRegion({ children, label = 'Loading' }: { children: React
       </span>
       {children}
     </div>
-  )
+  );
 }
 
 /** One Entity row of Skeleton blocks: an optional poster, a title line and a description line. `index` varies the widths. */
-export function SkeletonRow({ index = 0, poster, description = true }: { index?: number; poster?: PosterSize | 'icon'; description?: boolean }) {
+export function SkeletonRow({
+  index = 0,
+  poster,
+  description = true,
+}: {
+  index?: number;
+  poster?: PosterSize | "icon";
+  description?: boolean;
+}) {
   return (
-    <Entity aria-hidden left={poster === 'icon' ? <Skeleton width={16} height={16} /> : poster ? <PosterSkeleton size={poster} /> : undefined}>
+    <Entity
+      aria-hidden
+      left={
+        poster === "icon" ? (
+          <Skeleton width={16} height={16} />
+        ) : poster ? (
+          <PosterSkeleton size={poster} />
+        ) : undefined
+      }
+    >
       <Entity.Content
         fill
         title={<Skeleton width={`${50 + ((index * 17) % 30)}%`} height={16} />}
-        description={description ? <Skeleton width={`${30 + ((index * 13) % 25)}%`} height={14} /> : undefined}
+        description={
+          description ? (
+            <Skeleton width={`${30 + ((index * 13) % 25)}%`} height={14} />
+          ) : undefined
+        }
       />
     </Entity>
-  )
+  );
 }
 
 /**
@@ -88,7 +119,16 @@ export function SkeletonRow({ index = 0, poster, description = true }: { index?:
  * Under a heading that names what is loading, that is all it needs. Where no heading does, pass `label`
  * for the hidden status its siblings (`LoadingRegion`, `SkeletonForm`) announce.
  */
-export function SkeletonRows({ count = 3, label, ...row }: { count?: number; label?: string; poster?: PosterSize | 'icon'; description?: boolean }) {
+export function SkeletonRows({
+  count = 3,
+  label,
+  ...row
+}: {
+  count?: number;
+  label?: string;
+  poster?: PosterSize | "icon";
+  description?: boolean;
+}) {
   return (
     <div aria-busy="true">
       {label && (
@@ -102,15 +142,23 @@ export function SkeletonRows({ count = 3, label, ...row }: { count?: number; lab
         ))}
       </Entity.List>
     </div>
-  )
+  );
 }
 
 /**
  * `count` skeleton rows for a table built from parts, each cell sized like its column, in the place of the body's rows.
  * Set `aria-busy` on the Table yourself.
  */
-export function TableSkeletonRows({ columns, count = 6 }: { columns: TableColumn[]; count?: number }) {
-  return Array.from({ length: count }, (_, i) => <Table.SkeletonRow key={i} index={i} columns={columns} />)
+export function TableSkeletonRows({
+  columns,
+  count = 6,
+}: {
+  columns: TableColumn[];
+  count?: number;
+}) {
+  return Array.from({ length: count }, (_, i) => (
+    <Table.SkeletonRow key={i} index={i} columns={columns} />
+  ));
 }
 
 /** Rows of a label and a control, the shape of a Settings section while its settings load. */
@@ -126,7 +174,7 @@ export function SkeletonForm({ rows = 2 }: { rows?: number }) {
         ))}
       </div>
     </LoadingRegion>
-  )
+  );
 }
 
 /** A neutral full-page frame for app start, before Kestrel knows who is signed in or whether setup is done: a rail and a few rows. */
@@ -145,7 +193,7 @@ export function PageSkeleton() {
         </div>
       </div>
     </LoadingRegion>
-  )
+  );
 }
 
 /**
@@ -176,5 +224,5 @@ export function ScreenSkeleton() {
         </div>
       </div>
     </LoadingRegion>
-  )
+  );
 }

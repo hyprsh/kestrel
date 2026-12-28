@@ -17,11 +17,27 @@
   ],
   "networks": [{ "id": 174, "name": "AMC", "origin_country": "US" }],
   "external_ids": { "imdb_id": "tt0903747", "tvdb_id": 81189 },
-  "alternative_titles": { "results": [{ "iso_3166_1": "DE", "title": "Breaking Bad - Total verhext", "type": "" }] },
+  "alternative_titles": {
+    "results": [
+      {
+        "iso_3166_1": "DE",
+        "title": "Breaking Bad - Total verhext",
+        "type": ""
+      }
+    ]
+  },
   "translations": {
     "translations": [
-      { "iso_3166_1": "DE", "iso_639_1": "de", "data": { "name": "Breaking Bad Deutsch", "overview": "" } },
-      { "iso_3166_1": "FR", "iso_639_1": "fr", "data": { "name": "", "overview": "" } }
+      {
+        "iso_3166_1": "DE",
+        "iso_639_1": "de",
+        "data": { "name": "Breaking Bad Deutsch", "overview": "" }
+      },
+      {
+        "iso_3166_1": "FR",
+        "iso_639_1": "fr",
+        "data": { "name": "", "overview": "" }
+      }
     ]
   },
   "content_ratings": {

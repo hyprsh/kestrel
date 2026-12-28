@@ -1,25 +1,25 @@
 // A row's tick box: a Checkbox, wired to a useSelection. Shift-click ticks a range, and
 // clicking it never moves the list's cursor or opens the row. `cell`, `tabIndex` and `onFocus` make it a
 // cell of a grid with a roving focus (the episode table's first column).
-import type { Selection } from '../selection'
-import { Checkbox } from '../components/Checkbox'
+import type { Selection } from "../selection";
+import { Checkbox } from "../components/Checkbox";
 
 export function TickBox({
   selection,
   id,
   name,
-  verb = 'Select',
+  verb = "Select",
   cell,
   tabIndex,
   onFocus,
 }: {
-  selection: Selection
-  id: number
-  name: string
-  verb?: 'Select'
-  cell?: string
-  tabIndex?: number
-  onFocus?: () => void
+  selection: Selection;
+  id: number;
+  name: string;
+  verb?: "Select";
+  cell?: string;
+  tabIndex?: number;
+  onFocus?: () => void;
 }) {
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -33,5 +33,5 @@ export function TickBox({
         onClick={(e) => selection.toggle(id, { range: e.shiftKey })}
       />
     </span>
-  )
+  );
 }

@@ -1,6 +1,6 @@
-import init from './migrations/0001_init.sql' with { type: 'text' }
-import uhdEpisodes from './migrations/0002_uhd_episodes.sql' with { type: 'text' }
+import init from "./migrations/0001_init.sql" with { type: "text" };
+import uhdEpisodes from "./migrations/0002_uhd_episodes.sql" with { type: "text" };
 
 // In order: a database's schema version is how many of these it has run. Listed by import so that
 // `bun build --compile` puts them in the executable.
-export const migrations: readonly string[] = [init, uhdEpisodes]
+export const migrations: readonly string[] = [init, uhdEpisodes];

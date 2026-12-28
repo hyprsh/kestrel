@@ -3,68 +3,90 @@
 
 export type JobWords = {
   /** The loop's name in Background jobs: "Download check". */
-  label: string
+  label: string;
   /** What it does: "Follows the download client's progress". */
-  does: string
+  does: string;
   /** When its schedule has a busy cadence, when that applies: "while downloading". */
-  busy?: string
+  busy?: string;
   /** What it is doing while a pass runs, for "Running now": "Polling the download client". */
-  running: string
+  running: string;
   /** The same, short enough for the top bar: "Polling…". */
-  short: string
-}
+  short: string;
+};
 
 const jobs: Record<string, JobWords> = {
   downloads: {
-    label: 'Download check',
+    label: "Download check",
     does: "Follows the download client's progress",
-    busy: 'while downloading',
-    running: 'Polling the download client',
-    short: 'Polling…',
+    busy: "while downloading",
+    running: "Polling the download client",
+    short: "Polling…",
   },
-  import: { label: 'Import', does: 'Imports finished downloads', running: 'Importing finished Grabs', short: 'Importing…' },
+  import: {
+    label: "Import",
+    does: "Imports finished downloads",
+    running: "Importing finished Grabs",
+    short: "Importing…",
+  },
   search: {
-    label: 'Search pass',
-    does: 'Searches the Wanted Versions and those due an Upgrade',
-    running: 'Searching for Wanted and Upgrades',
-    short: 'Searching…',
+    label: "Search pass",
+    does: "Searches the Wanted Versions and those due an Upgrade",
+    running: "Searching for Wanted and Upgrades",
+    short: "Searching…",
   },
-  health: { label: 'Health', does: 'Runs the health checks', running: 'Running the health checks', short: 'Checking health…' },
-  rss: { label: 'RSS', does: "Checks indexers' new Releases", running: "Reading the indexers' RSS feeds", short: 'Reading RSS feeds…' },
+  health: {
+    label: "Health",
+    does: "Runs the health checks",
+    running: "Running the health checks",
+    short: "Checking health…",
+  },
+  rss: {
+    label: "RSS",
+    does: "Checks indexers' new Releases",
+    running: "Reading the indexers' RSS feeds",
+    short: "Reading RSS feeds…",
+  },
   prune: {
-    label: 'Prune',
-    does: 'Deletes routine Log events older than 30 days and expired sessions',
-    running: 'Pruning old Log entries',
-    short: 'Pruning the Log…',
+    label: "Prune",
+    does: "Deletes routine Log events older than 30 days and expired sessions",
+    running: "Pruning old Log entries",
+    short: "Pruning the Log…",
   },
-  refresh: { label: 'Metadata refresh', does: "Refreshes Titles' metadata", running: 'Refreshing metadata', short: 'Refreshing metadata…' },
+  refresh: {
+    label: "Metadata refresh",
+    does: "Refreshes Titles' metadata",
+    running: "Refreshing metadata",
+    short: "Refreshing metadata…",
+  },
   trash: {
-    label: 'TRaSH sync',
-    does: 'Checks for newer TRaSH Custom Formats and profiles',
-    running: 'Updating the TRaSH snapshot',
-    short: 'Updating TRaSH…',
+    label: "TRaSH sync",
+    does: "Checks for newer TRaSH Custom Formats and profiles",
+    running: "Updating the TRaSH snapshot",
+    short: "Updating TRaSH…",
   },
-  'watch-ahead': {
-    label: 'Watch-ahead',
-    does: 'Adds the next seasons of series you are watching',
-    running: 'Adding next seasons to watch ahead',
-    short: 'Watching ahead…',
+  "watch-ahead": {
+    label: "Watch-ahead",
+    does: "Adds the next seasons of series you are watching",
+    running: "Adding next seasons to watch ahead",
+    short: "Watching ahead…",
   },
   backup: {
-    label: 'Backup',
-    does: 'Copies the database into the backups folder and keeps the last 7',
-    running: 'Backing up the database',
-    short: 'Backing up…',
+    label: "Backup",
+    does: "Copies the database into the backups folder and keeps the last 7",
+    running: "Backing up the database",
+    short: "Backing up…",
   },
   updates: {
-    label: 'Updates',
-    does: 'Asks GitHub for a newer Kestrel release',
-    running: 'Checking for a new Kestrel release',
-    short: 'Checking for updates…',
+    label: "Updates",
+    does: "Asks GitHub for a newer Kestrel release",
+    running: "Checking for a new Kestrel release",
+    short: "Checking for updates…",
   },
-}
+};
 
 /** A loop's words; a loop this SPA does not know yet goes by its name. */
 export function jobWords(name: string): JobWords {
-  return jobs[name] ?? { label: name, does: '', running: name, short: `${name}…` }
+  return (
+    jobs[name] ?? { label: name, does: "", running: name, short: `${name}…` }
+  );
 }

@@ -18,6 +18,7 @@ bun run dev:web         # Vite dev server with hot reload; proxies /api to :7676
 bun run test            # server, web app and Silo plugin tests
 bun run check           # every local check; CI runs the tests and the builds
 bun run build           # server/dist/kestrel, one executable with the web app in it
+bun fmt                 # format the whole repository, with bun fmt's default settings
 bun run hooks           # check commit headers on commit (.githooks/commit-msg)
 bun run docs            # check and build the docs site; fails on a dead link or anchor
 bun run docs:dev        # serve the docs site with hot reload
@@ -36,14 +37,14 @@ The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. Th
 
 ## Layout
 
-| Path            | What lives there                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server/`       | The server, see its [README](server/README.md). `src/api/contract/` is the API contract, `trash/` the bundled TRaSH snapshot (MIT).               |
-| `web/`          | The React + Vite + Tailwind web app (shadcn on Base UI). Its API calls are typed from the contract. The server build puts `web/dist` inside.      |
-| `silo-plugin/`  | The Silo plugin, see its [README](silo-plugin/README.md).                                                                                         |
-| `docs/guide/`   | The user guides: Markdown that GitHub renders, with their screenshots in `images/`. The docs site shows them, with `CHANGELOG.md` and this file.  |
-| `docs-site/`    | The Starlight docs site: its config, home page and the script that brings in the Markdown.                                                        |
-| `scripts/`      | Dev-only tools: the commit header and compose checks, the TRaSH snapshot refresh and the demo: fake providers, seed data and a headless-browser driver.        |
+| Path           | What lives there                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/`      | The server, see its [README](server/README.md). `src/api/contract/` is the API contract, `trash/` the bundled TRaSH snapshot (MIT).                     |
+| `web/`         | The React + Vite + Tailwind web app (shadcn on Base UI). Its API calls are typed from the contract. The server build puts `web/dist` inside.            |
+| `silo-plugin/` | The Silo plugin, see its [README](silo-plugin/README.md).                                                                                               |
+| `docs/guide/`  | The user guides: Markdown that GitHub renders, with their screenshots in `images/`. The docs site shows them, with `CHANGELOG.md` and this file.        |
+| `docs-site/`   | The Starlight docs site: its config, home page and the script that brings in the Markdown.                                                              |
+| `scripts/`     | Dev-only tools: the commit header and compose checks, the TRaSH snapshot refresh and the demo: fake providers, seed data and a headless-browser driver. |
 
 ## Releases
 
