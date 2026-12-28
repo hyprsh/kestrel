@@ -1,13 +1,14 @@
-import { listReleases } from '@contract/acquire.ts'
+import { getGrabSteps, listBlocklist, listReleases, unblock } from '@contract/acquire.ts'
 import type { Reply } from '@contract/route.ts'
 import type { Release } from '../api/grabs'
 import type { components } from '../api/schema.gen'
 import { http } from './handlers'
 import { server } from './server'
+import { on } from './v2'
 
 type GrabEntry = components['schemas']['GrabEntry']
-type Blocked = components['schemas']['BlocklistEntry']
-type GrabSteps = components['schemas']['GrabSteps']
+type Blocked = Reply<typeof listBlocklist>['items'][number]
+type GrabSteps = Reply<typeof getGrabSteps>
 
 /** A Grab of the Movie Paddington (Title 5) in HD that was imported an hour ago. */
 export const grabEntry = (over: Partial<GrabEntry> = {}): GrabEntry => ({
@@ -46,6 +47,7 @@ export const blockedEntry = (over: Partial<Blocked> = {}): Blocked => ({
   published_at: new Date(Date.now() - 86_400_000).toISOString(),
   created_at: new Date(Date.now() - 600_000).toISOString(),
   title_id: 5,
+  title: null,
   grab_id: null,
   ...over,
 })
@@ -94,7 +96,7 @@ export function fakeGrabs(grabs: GrabEntry[], blocked: Blocked[] = []) {
       const items = all.slice(from, from + limit)
       return response(200).json({ items, next_cursor: from + limit < all.length ? String(from + limit) : null })
     }),
-    http.get('/blocklist', ({ response }) => response(200).json({ items: blocked })),
+    on(listBlocklist, ({ response }) => response(200).json({ items: blocked })),
   )
   return state
 }
@@ -108,7 +110,7 @@ export const stepsOf = (over: Partial<GrabSteps> = {}): GrabSteps => ({
   download_finished_at: new Date(Date.now() - 75 * 60_000).toISOString(),
   ended_at: new Date(Date.now() - 60_000).toISOString(),
   files: [{ episode: null, path: '/media/movies/Paddington (2014)/Paddington (2014) - [Bluray-1080p].mkv' }],
-  formats: [{ name: 'Remux Tier 01', points: 1600 }],
+  formats: [{ id: 'remux', name: 'Remux Tier 01', score: 1600 }],
   quality: 'Bluray-1080p',
   video_codec: 'H.264',
   hdr: null,
@@ -118,6 +120,8 @@ export const stepsOf = (over: Partial<GrabSteps> = {}): GrabSteps => ({
   blocklist_id: null,
   blocklisted_at: null,
   still_wanted: false,
+  why: null,
+  replaced: null,
   ...over,
 })
 
@@ -125,12 +129,12 @@ export const stepsOf = (over: Partial<GrabSteps> = {}): GrabSteps => ({
 export function fakeSteps(steps: GrabSteps[]) {
   const state = { asked: [] as number[], unblocked: [] as number[] }
   server.use(
-    http.get('/grabs/{id}/steps', ({ params, response }) => {
+    on(getGrabSteps, ({ params, response }) => {
       state.asked.push(Number(params.id))
       const s = steps.find((x) => x.grab_id === Number(params.id))
       return s ? response(200).json(s) : response('default').json({ type: 'about:blank', title: 'x', status: 404, code: 'not_found', detail: 'no such Grab' }, { status: 404 })
     }),
-    http.delete('/blocklist/{id}', ({ params, response }) => (state.unblocked.push(Number(params.id)), response(204).empty())),
+    on(unblock, ({ params, response }) => (state.unblocked.push(Number(params.id)), response(204).empty())),
   )
   return state
 }

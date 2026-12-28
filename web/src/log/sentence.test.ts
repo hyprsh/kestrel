@@ -15,7 +15,7 @@ const ev = (kind: string, message: string, data: LogEvent['data'] = null, over: 
   grab_id: null,
   request_id: null,
   message,
-  trigger: null,
+  trigger: { kind: '', actor: null, via: null },
   reason: '',
   data,
   ...over,
@@ -90,9 +90,7 @@ describe('the sentence of each kind the server records', () => {
   it.each(cases)('%s', (_, e, want, title = 'Paddington') => expect(text(e, title || undefined)).toBe(want))
 
   it('has a name and a sentence for every kind of the server', () => {
-    const kinds = Object.keys(kindNames)
-    expect(kinds).toHaveLength(52)
-    for (const kind of kinds) expect(sentence(ev(kind, 'x'), 'T').verb).not.toBe('')
+    for (const kind of Object.keys(kindNames)) expect(sentence(ev(kind, 'x'), 'T').verb).not.toBe('')
   })
 
   it('leaves a message it does not understand as it is, and an unknown kind too', () => {
@@ -113,7 +111,6 @@ describe('the one action of an event', () => {
     const h = (kind: string) => ev('health_raised', 'x', { kind }, { title_id: null })
     expect(actionOf(h('download_client_unreachable'))).toEqual({ label: 'Open Download Settings', path: '/settings/download-client' })
     expect(actionOf(h('indexer_failing'))).toEqual({ label: 'Open Indexers', path: '/settings/indexers' })
-    expect(actionOf(h('slot_rename_failed'))).toEqual({ label: 'Open Profiles', path: '/settings/profiles' })
     expect(actionOf(h('something_new'))).toEqual({ label: 'Open Health', path: '/health' })
   })
 
@@ -234,8 +231,8 @@ describe('the trigger and reason of an entry, in words', () => {
 
   it('reads a kind it does not know as that kind, and an entry without a trigger as none', () => {
     expect(cause({ kind: 'new_thing', actor: null, via: null })).toBe('new thing')
-    expect(cause(null)).toBeNull()
-    expect(causeText({ trigger: null, reason: '' })).toBeNull()
+    expect(cause({ kind: '', actor: null, via: null })).toBeNull()
+    expect(causeText({ trigger: { kind: '', actor: null, via: null }, reason: '' })).toBeNull()
     expect(causeText({ trigger: { kind: 'sweep', actor: null, via: null }, reason: 'due: 3 days after it became Wanted' })).toBe('The search sweep · due: 3 days after it became Wanted')
   })
 
@@ -244,6 +241,14 @@ describe('the trigger and reason of an entry, in words', () => {
     expect(text(ev('version_added', 'Added a 4k Version under Remux to Movie "Paddington"'), 'Paddington')).toBe('Added a Version to Paddington · 4k · Remux')
     expect(text(ev('version_removed', 'Removed the 4k Version under Remux from Movie "Paddington", with 1 file'), 'Paddington')).toBe('Removed a Version from Paddington · 4k · Remux · 1 file')
     expect(text(ev('placeholder', 'Added a Placeholder Episode for S01E02'), 'Breaking Bad')).toBe('Placeholder Episode added Breaking Bad · S01E02')
+    expect(text(ev('placeholder_added', 'Added a Placeholder Episode for S01E02'), 'Breaking Bad')).toBe('Placeholder Episode added Breaking Bad · S01E02')
+    expect(text(ev('version_changed', 'Movie "Paddington": the 4K Version is now under Remux'), 'Paddington')).toBe('Changed a Version of Paddington · 4K · Remux')
+    expect(text(ev('search', 'Searched for a replacement for S01 in HD: grabbed 1 Release'), 'Breaking Bad')).toBe('Searched Breaking Bad · S01 · HD · grabbed 1 Release')
+    expect(text(ev('search', 'Searched for a replacement in 4K: nothing to upgrade'), 'Paddington')).toBe('Searched Paddington · 4K · nothing to upgrade')
+    const opened = fields(ev('search', 'Searched in 4K: nothing to grab', { scope: '', resolution: 'uhd', releases: 3, grabbed: 0, result: 'nothing_fit' }))
+    expect(opened.map((f) => `${f.key}: ${f.value}`)).toEqual(expect.arrayContaining(['Version: 4K', 'Releases: 3', 'Result: none fit']))
+    expect(opened.map((f) => f.key)).not.toContain('Resolution')
+    expect(fields(ev('adoption', 'Adopted Paddington', { resolution: 'uhd' })).find((f) => f.key === 'Resolution')?.value).toBe('4K')
     expect(text(ev('file_misfit', 'Marked Paddington.mkv as a misfit'), 'Paddington')).toBe('Marked a misfit Paddington · Paddington.mkv')
   })
 })

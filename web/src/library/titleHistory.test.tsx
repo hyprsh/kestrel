@@ -3,12 +3,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { server } from '../test/server'
-
-type Event = components['schemas']['Event']
+import type { LogEvent as Event } from '../api/log'
+import { listEvents } from '@contract/events.ts'
+import { on } from '../test/v2'
 
 const event = (id: number, kind: string, message: string, minutesAgo: number): Event => ({
   id,
@@ -21,7 +20,7 @@ const event = (id: number, kind: string, message: string, minutesAgo: number): E
   grab_id: null,
   request_id: null,
   message,
-  trigger: null,
+  trigger: { kind: '', actor: null, via: null },
   reason: '',
   data: null,
 })
@@ -36,7 +35,7 @@ async function openPaddington() {
 describe("a Title's History", () => {
   it('says how many events the Title has and what the last one was, and lists them when opened', async () => {
     server.use(
-      http.get('/events', ({ response }) =>
+      on(listEvents, ({ response }) =>
         response(200).json({ items: [event(2, 'grab', 'Sent Paddington.2014.1080p-GRP to the download client', 120), event(1, 'request', 'Ellie asked for Paddington', 600)] }),
       ),
     )
@@ -56,9 +55,7 @@ describe("a Title's History", () => {
   })
 
   it('names the whole age of the last event, minutes included', async () => {
-    server.use(
-      http.get('/events', ({ response }) => response(200).json({ items: [event(2, 'import', 'Imported Paddington.2014.1080p-GRP', 238), event(1, 'request', 'Ellie asked for Paddington', 600)] })),
-    )
+    server.use(on(listEvents, ({ response }) => response(200).json({ items: [event(2, 'import', 'Imported Paddington.2014.1080p-GRP', 238), event(1, 'request', 'Ellie asked for Paddington', 600)] })))
     const pane = await openPaddington()
 
     expect(await within(pane).findByRole('button', { name: /last: Imported.*, 3 h 58 min ago$/ })).toBeInTheDocument()
@@ -66,7 +63,7 @@ describe("a Title's History", () => {
 
   it("shows each entry's trigger and reason, and leaves out what an old entry lacks", async () => {
     server.use(
-      http.get('/events', ({ response }) =>
+      on(listEvents, ({ response }) =>
         response(200).json({
           items: [
             { ...event(3, 'search', 'Searched in HD: nothing to grab', 5), trigger: { kind: 'sweep', actor: null, via: null }, reason: 'due: 3 days after it became Wanted' },

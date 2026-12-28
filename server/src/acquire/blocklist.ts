@@ -21,10 +21,21 @@ export function createBlocklist({ store: { db }, history, now = Date.now }: { st
     list: (titleId?: number) =>
       db
         .query<
-          { id: number; release_name: string; indexer_id: number | null; size: number; published_at: number; reason: string; title_id: number | null; title: string | null; created_at: number },
+          {
+            id: number
+            release_name: string
+            indexer_id: number | null
+            size: number
+            published_at: number
+            reason: string
+            title_id: number | null
+            title: string | null
+            grab_id: number | null
+            created_at: number
+          },
           [number | null]
         >(
-          `SELECT b.id, b.release_name, b.indexer_id, b.size, b.published_at, b.reason, b.title_id, t.title, b.created_at
+          `SELECT b.id, b.release_name, b.indexer_id, b.size, b.published_at, b.reason, b.title_id, t.title, b.grab_id, b.created_at
            FROM blocklist b LEFT JOIN titles t ON t.id = b.title_id WHERE ?1 IS NULL OR b.title_id = ?1 ORDER BY b.created_at DESC, b.id DESC`,
         )
         .all(titleId ?? null),

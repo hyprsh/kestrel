@@ -13,7 +13,7 @@ const ev = (id: number, at: string, routine: boolean): LogEvent => ({
   grab_id: null,
   request_id: null,
   message: 'x',
-  trigger: null,
+  trigger: { kind: '', actor: null, via: null },
   reason: '',
   data: null,
 })

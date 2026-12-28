@@ -1,19 +1,21 @@
 // The Log (GET /events) and the Blocklist (GET/DELETE /blocklist). The stream's `log` and
 // `blocklist` hints invalidate these keys (live/stream.ts).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
-import { ApiError } from './queries'
-import type { components } from './schema.gen'
+import { getEventsHistogram, getEventsSummary, listEvents } from '@contract/events.ts'
+import { getGrab, listBlocklist, unblock } from '@contract/acquire.ts'
+import type { Query, Reply } from '@contract/route.ts'
+import type { Resolution } from '../library/slots'
+import { grabSteps } from './activity'
+import { call } from './v2'
 
-export type LogEvent = components['schemas']['Event']
-type Slot = components['schemas']['SlotId']
+export type LogEvent = Reply<typeof listEvents>['items'][number]
 
 /** What GET /events is asked for. A null list is no filter; an empty one matches nothing. */
 export type LogFilter = {
   kinds: string[] | null
   excludeKinds: string[]
-  slots: Slot[] | null
-  excludeSlots: Slot[]
+  slots: Resolution[] | null
+  excludeSlots: Resolution[]
   titleIds: number[] | null
   excludeTitleIds: number[]
   /** Trigger kinds (`by:person`): events started by one of them. */
@@ -24,24 +26,17 @@ export type LogFilter = {
 
 const matchesNothing = (f: LogFilter) => [f.kinds, f.slots, f.titleIds, f.triggers].some((l) => l?.length === 0)
 
-type Problem = { code?: string; detail?: string; title?: string } | undefined
-
-function failure(error: unknown, response: Response): ApiError {
-  const p = error as Problem
-  return new ApiError(p?.code ?? 'internal', response.status, p?.detail ?? p?.title ?? 'Request failed')
-}
-
 /** How many events one request for the Log asks for; fewer back means there are no more. */
 export const EVENTS_PAGE = 200
 
 /** One request for the Log for `f`: the newest events, or those before the event with id `before`. */
 export async function fetchEvents(f: LogFilter, before?: number): Promise<LogEvent[]> {
   if (matchesNothing(f)) return []
-  const query = {
+  const query: Query<typeof listEvents> = {
     ...(f.kinds && { kind: f.kinds }),
     ...(f.excludeKinds.length > 0 && { exclude_kind: f.excludeKinds }),
-    ...(f.slots && { slot: f.slots }),
-    ...(f.excludeSlots.length > 0 && { exclude_slot: f.excludeSlots }),
+    ...(f.slots && { resolution: f.slots }),
+    ...(f.excludeSlots.length > 0 && { exclude_resolution: f.excludeSlots }),
     ...(f.titleIds && { title_id: f.titleIds }),
     ...(f.excludeTitleIds.length > 0 && { exclude_title_id: f.excludeTitleIds }),
     ...(f.triggers && { trigger: f.triggers }),
@@ -50,9 +45,7 @@ export async function fetchEvents(f: LogFilter, before?: number): Promise<LogEve
     ...(before !== undefined && { before }),
     limit: EVENTS_PAGE,
   }
-  const { data, error, response } = await api.GET('/events', { params: { query } })
-  if (!data) throw failure(error, response)
-  return data.items
+  return (await call(listEvents, { query })).items
 }
 
 /** The newest events for `f`; `enabled` false waits, such as for the Titles a `title:` filter names. The stream's `log` hint refetches it. */
@@ -73,25 +66,17 @@ export function useSameKind(kind: string | undefined) {
 export function useLatestTrashUpdate() {
   return useQuery({
     queryKey: ['log', 'latest', 'trash_updated'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/events', { params: { query: { kind: ['trash_updated'], limit: 1 } } })
-      if (!data) throw failure(error, response)
-      return data.items[0] ?? null
-    },
+    queryFn: async () => (await call(listEvents, { query: { kind: ['trash_updated'], limit: 1 } })).items[0] ?? null,
   })
 }
 
-export type EventsHistogram = components['schemas']['EventsHistogram']
+export type EventsHistogram = Reply<typeof getEventsHistogram>
 
 /** Events per 4 hours over the last `days` days, by severity (GET /events/histogram), for the Log's strip. */
 export function useEventsHistogram(days: number) {
   return useQuery({
     queryKey: ['log', 'histogram', days],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/events/histogram', { params: { query: { bucket: '4h', days } } })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    queryFn: () => call(getEventsHistogram, { query: { bucket: '4h', days } }),
   })
 }
 
@@ -100,56 +85,27 @@ export function useGrabOfEvent(id: number | null) {
   const grab = useQuery({
     queryKey: ['grabs', 'one', id],
     enabled: id !== null,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/grabs/{id}', { params: { path: { id: id! } } })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    queryFn: () => call(getGrab, { params: { id: id! } }),
   })
-  const steps = useQuery({
-    queryKey: ['grabs', 'steps', id],
-    enabled: id !== null,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/grabs/{id}/steps', { params: { path: { id: id! } } })
-      if (!data) throw failure(error, response)
-      return data
-    },
-  })
+  const steps = useQuery(grabSteps(id))
   return { grab: grab.data, steps: steps.data }
 }
 
-export type EventsSummary = components['schemas']['EventsSummary']
+export type EventsSummary = Reply<typeof getEventsSummary>
 
 /** What the Log holds: events per kind, the oldest one's time and how long routine events are kept (GET /events/summary). */
 export function useEventsSummary() {
-  return useQuery({
-    queryKey: ['log', 'summary'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/events/summary')
-      if (!data) throw failure(error, response)
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['log', 'summary'], queryFn: () => call(getEventsSummary) })
 }
 
 export function useBlocklist() {
-  return useQuery({
-    queryKey: ['blocklist'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/blocklist')
-      if (!data) throw failure(error, response)
-      return data.items
-    },
-  })
+  return useQuery({ queryKey: ['blocklist'], queryFn: async () => (await call(listBlocklist)).items })
 }
 
 export function useUnblock() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (id: number) => {
-      const { error, response } = await api.DELETE('/blocklist/{id}', { params: { path: { id } } })
-      if (!response.ok) throw failure(error, response)
-    },
+    mutationFn: (id: number) => call(unblock, { params: { id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['blocklist'] }),
   })
 }

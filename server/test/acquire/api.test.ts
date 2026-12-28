@@ -58,6 +58,21 @@ describe('the acquire API', () => {
     const queue = await call('GET', '/queue')
     expect(queue.body.items).toMatchObject([{ grab: { id: grabbed.body.grab_id, title: 'Paddington', resolution: 'hd', release_name: web }, stuck: null }])
 
+    expect((await call('GET', `/grabs/${grabbed.body.grab_id}/steps`)).body).toMatchObject({
+      grab_id: grabbed.body.grab_id,
+      grabbed_by: 'by_hand',
+      ended_at: null,
+      files: [],
+      quality: 'WEBDL-1080p',
+      video_codec: 'H.264',
+      hdr: null,
+      release_group: 'GRP',
+      blocklist_id: null,
+      why: { covers_wanted: 1, replaces_files: 0, score_delta: 0 },
+      replaced: null,
+    })
+    expect((await call('GET', '/grabs/99/steps')).status).toBe(404)
+
     expect((await call('POST', `/grabs/${grabbed.body.grab_id}/cancel`, { blocklist: true })).status).toBe(204)
     // The next best Release is grabbed at once.
     await until(
@@ -66,7 +81,7 @@ describe('the acquire API', () => {
     )
     expect(providers.added).toEqual([web, bluray])
     const blocked = await call('GET', '/blocklist')
-    expect(blocked.body.items).toMatchObject([{ release_name: web, title: 'Paddington' }])
+    expect(blocked.body.items).toMatchObject([{ release_name: web, title: 'Paddington', grab_id: null }])
     expect((await call('DELETE', `/blocklist/${blocked.body.items[0].id}`)).status).toBe(204)
     expect((await call('GET', '/blocklist')).body.items).toEqual([])
     expect((await call('GET', '/grabs')).body.items).toMatchObject([{ release_name: bluray, state: 'sent' }])
@@ -78,7 +93,9 @@ describe('the acquire API', () => {
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
     expect((await call('POST', `/titles/${movie.id}/versions/hd/search`, {})).status).toBe(202)
     const searched = () => call('GET', '/events?routine=true').then((r) => r.body.items.map((e: { message: string }) => e.message) as string[])
-    await until(searched, (messages) => messages.includes('Searched by hand: nothing to grab while Grabs are paused'))
+    await until(searched, (messages) => messages.includes('Searched by hand in HD: nothing to grab while Grabs are paused'))
+    const event = (await call('GET', '/events?routine=true&kind=search')).body.items[0]
+    expect(event.data).toEqual({ scope: '', resolution: 'hd', releases: 2, grabbed: 0, result: 'nothing_fit' })
     expect(providers.added).toEqual([])
 
     await call('PATCH', '/settings/pause-grabs', { paused: false })

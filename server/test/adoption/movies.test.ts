@@ -65,7 +65,7 @@ test('a commit renames files with their subtitles and fills an HD and a UHD Vers
     { wait: 30 * 24 * 3_600_000, fresh: 0 },
   ])
   const events = (await h.call('GET', '/events?routine=true')).body.items.map((e: any) => [e.kind, e.message])
-  expect(events).toContainEqual(['adoption', 'Adopted Paddington (2014) in HD, UHD'])
+  expect(events).toContainEqual(['adoption', 'Adopted Paddington (2014) in HD, 4K'])
   expect(events.map((e: any) => e[0])).toContain('adoption_scanned')
   expect((await h.rows('?outcome=adopted')).map((r) => r.outcome)).toEqual(['adopted'])
   expect(await h.rows()).toEqual([])

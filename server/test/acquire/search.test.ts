@@ -113,3 +113,15 @@ describe('by hand', () => {
     expect(store.db.query('SELECT count(*) AS n FROM episodes WHERE placeholder_at IS NOT NULL').get()).toEqual({ n: 0 })
   })
 })
+
+test('an episode a running Grab covers is not Wanted for the steps of a failed one', async () => {
+  const { add, fake, acquire, store } = await startAcquire()
+  const series = await add('series', 1396)
+  const version = series.versions.hd.id
+  fake.releases = [release('Breaking.Bad.S01E01.1080p.WEB-DL.H264-GRP', { tvdbId: series.tvdb_id, season: '1', episode: '1', categories: [5040], size: 4 * 1024 ** 3 })]
+  await acquire.search(series.id, [version])
+  const { id } = store.db.query<{ id: number }, []>('SELECT id FROM grabs').get()!
+  expect(acquire.stillWanted(series.id, version, id)).toBeFalse()
+  store.db.run("UPDATE grabs SET state = 'failed'")
+  expect(acquire.stillWanted(series.id, version, id)).toBeTrue()
+})

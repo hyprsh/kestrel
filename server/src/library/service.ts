@@ -2,7 +2,7 @@ import type * as contract from '../api/contract/library.ts'
 import type { Infer } from '../api/contract/schema.ts'
 import { conflict, invalidFields, notFound } from '../api/problem.ts'
 import type { Store } from '../db/store.ts'
-import type { History } from '../history/history.ts'
+import { type History, resolutionName } from '../history/history.ts'
 import { factsOf } from '../imports/facts.ts'
 import { type Trigger, triggerNow } from '../history/trigger.ts'
 import { certificationFor } from '../metadata/release-dates.ts'
@@ -616,7 +616,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
         kind: 'version_added',
         titleId,
         versionId: id,
-        message: `Added a ${resolution.toUpperCase()} Version under ${profile} to ${label(t.kind, t.title)}`,
+        message: `Added a ${resolutionName(resolution)} Version under ${profile} to ${label(t.kind, t.title)}`,
         reason: why('a Version was added to the Title'),
         data: { resolution, profile },
       })
@@ -629,7 +629,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
         kind: 'version_changed',
         titleId,
         versionId: current.id,
-        message: `${label(t.kind, t.title)}: the ${resolution.toUpperCase()} Version is now under ${profile}`,
+        message: `${label(t.kind, t.title)}: the ${resolutionName(resolution)} Version is now under ${profile}`,
         reason: why('its Profile was switched'),
         data: { resolution, profile, from: current.profile_key },
       })
@@ -659,7 +659,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     history.record({
       kind: 'version_removed',
       titleId,
-      message: `Removed the ${resolution.toUpperCase()} Version under ${v.profile_key} from ${label(t.kind, t.title)}, with ${plural(files, 'file')}`,
+      message: `Removed the ${resolutionName(resolution)} Version under ${v.profile_key} from ${label(t.kind, t.title)}, with ${plural(files, 'file')}`,
       reason: why('the Version was removed from the Title'),
       data: { version_id: v.id, resolution, profile: v.profile_key, files },
     })

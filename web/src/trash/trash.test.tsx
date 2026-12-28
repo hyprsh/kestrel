@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import { TrashForm } from './Trash'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { updateTrash } from '@contract/trash.ts'
 import { settingsDefaults, settingsHandlers, type Patched } from '../test/settings'
 import { on } from '../test/v2'
 import { listJobs } from '@contract/system.ts'
 import type { Job } from '../api/jobs'
+import { listEvents } from '@contract/events.ts'
 
 async function openSettings() {
   render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
@@ -118,7 +118,7 @@ describe('What changed', () => {
       reason: 'the daily TRaSH check found a newer set',
       data: { from: '1a2b3c4', to: '5d6e7f8', compare_url: 'https://github.com/TRaSH-Guides/Guides/compare/1a2b3c4...5d6e7f8', changes: [], unused: 0 },
     }
-    server.use(http.get('/events', ({ response }) => response(200).json({ items: [entry] })))
+    server.use(on(listEvents, ({ response }) => response(200).json({ items: [entry] })))
     await openSettings()
 
     await userEvent.click(await screen.findByRole('button', { name: 'What changed' }))

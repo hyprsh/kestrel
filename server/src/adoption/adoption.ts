@@ -1,5 +1,6 @@
 // Takes over files already on disk. A scan builds one stored plan, the admin reviews and edits it, and a commit adopts
 // what is ticked, one Title at a time. Nothing is written to the Library or the disk before the commit.
+import { resolutionName } from '../history/history.ts'
 import { mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { conflict, invalidFields, notFound } from '../api/problem.ts'
@@ -310,7 +311,7 @@ export function createAdoption(deps: AdoptionDeps) {
     }
     const names = [...versions.keys()].map((resolution) => {
       const own = moved.filter((f) => f.resolution === resolution)
-      return row.kind === 'movie' ? resolution.toUpperCase() : `${resolution.toUpperCase()}: ${own.reduce((n, f) => n + f.episodes.length, 0)} episodes`
+      return row.kind === 'movie' ? resolutionName(resolution) : `${resolutionName(resolution)}: ${own.reduce((n, f) => n + f.episodes.length, 0)} episodes`
     })
     history.record({
       kind: 'adoption',

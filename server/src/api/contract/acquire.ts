@@ -156,6 +156,36 @@ export const listGrabs = route({
 
 export const getGrab = route({ method: 'GET', path: '/grabs/:id', operationId: 'getGrab', summary: 'One Grab', params: id, response: grab })
 
+export const grabSteps = s.object({
+  grab_id: s.int(),
+  grabbed_at: s.instant(),
+  grabbed_by: s.nullable(s.oneOf('by_hand', 'by_search', 'by_rss')),
+  download_started_at: s.nullable(s.instant()),
+  download_finished_at: s.nullable(s.instant()),
+  /** When it was imported or failed. */
+  ended_at: s.nullable(s.instant()),
+  /** What its Import wrote, by episode for a Series. */
+  files: s.array(s.object({ episode: s.nullable(s.string()), path: s.string() })),
+  /** The Custom Formats it matched and what each counted. */
+  formats: s.array(s.object({ id: s.string(), name: s.string(), score: s.int() })),
+  /** Read from the Release's name. */
+  quality: s.nullable(s.string()),
+  video_codec: s.nullable(s.string()),
+  hdr: s.nullable(s.string()),
+  audio_codec: s.nullable(s.string()),
+  audio_channels: s.nullable(s.string()),
+  release_group: s.nullable(s.string()),
+  blocklist_id: s.nullable(s.int()),
+  blocklisted_at: s.nullable(s.instant()),
+  /** What it was for is Wanted now. */
+  still_wanted: s.boolean(),
+  why: s.nullable(s.object({ covers_wanted: s.int(), replaces_files: s.int(), score_delta: s.int() })),
+  /** How many files the Import replaced. */
+  replaced: s.nullable(s.int()),
+})
+
+export const getGrabSteps = route({ method: 'GET', path: '/grabs/:id/steps', operationId: 'getGrabSteps', summary: 'What happened to a Grab', params: id, response: grabSteps })
+
 export const cancelGrab = route({
   method: 'POST',
   path: '/grabs/:id/cancel',
@@ -184,6 +214,8 @@ const blocked = s.object({
   reason: s.string(),
   title_id: s.nullable(s.int()),
   title: s.nullable(s.string()),
+  /** The Grab it was blocklisted from, while there is one. */
+  grab_id: s.nullable(s.int()),
   created_at: s.instant(),
 })
 

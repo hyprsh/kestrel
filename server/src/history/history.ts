@@ -1,4 +1,5 @@
 import type { SQLQueryBindings } from 'bun:sqlite'
+import type { EventKind } from '../api/contract/events.ts'
 import type { Store } from '../db/store.ts'
 import { type Trigger, triggerNow } from './trigger.ts'
 
@@ -12,8 +13,11 @@ export const routineKinds = new Set(['grab_downloading', 'grab_completed', 'adop
 const errorKinds = ['grab_failed', 'import_rejected', 'blocklist']
 const warningKinds = ['import_stalled', 'health_raised', 'original_offered', 'trash_rejected']
 
+/** A resolution as a message names it. */
+export const resolutionName = (resolution: 'hd' | 'uhd') => (resolution === 'uhd' ? '4K' : 'HD')
+
 export interface NewEvent {
-  kind: string
+  kind: EventKind
   message: string
   /** Why it happened, or why something was not done. */
   reason: string

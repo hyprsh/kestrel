@@ -5,15 +5,16 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { server } from '../test/server'
 import { fakeSeries } from '../test/series'
 import { releaseList } from '../test/grabs'
+import type { LogEvent as Event } from '../api/log'
+import type { EventsHistogram } from '../api/log'
+import { getGrab, getGrabSteps } from '@contract/acquire.ts'
+import { getEventsHistogram, getEventsSummary, listEvents } from '@contract/events.ts'
 
-type Event = components['schemas']['Event']
-type Bucket = components['schemas']['EventsBucket']
+type Bucket = EventsHistogram['buckets'][number]
 
 const event = (id: number, kind: string, message: string, over: Partial<Event> = {}): Event => ({
   id,
@@ -26,7 +27,7 @@ const event = (id: number, kind: string, message: string, over: Partial<Event> =
   grab_id: null,
   request_id: null,
   message,
-  trigger: null,
+  trigger: { kind: '', actor: null, via: null },
   reason: '',
   data: null,
   ...over,
@@ -36,7 +37,7 @@ const event = (id: number, kind: string, message: string, over: Partial<Event> =
 function serve(items: () => Event[]) {
   const sent: URLSearchParams[] = []
   server.use(
-    http.get('/events', ({ request, response }) => {
+    on(listEvents, ({ request, response }) => {
       const q = new URL(request.url).searchParams
       sent.push(q)
       const before = q.has('before') ? Number(q.get('before')) : Infinity
@@ -72,7 +73,7 @@ beforeEach(() => {
 
 describe('the strip', () => {
   const buckets = [bucket('2026-10-10T08:00:00Z', 200, 4, 0), bucket('2026-10-10T12:00:00Z', 659, 8, 3), bucket('2026-10-17T08:00:00Z', 0, 0, 0)]
-  const strip = () => server.use(http.get('/events/histogram', ({ response }) => response(200).json({ bucket: '4h', buckets })))
+  const strip = () => server.use(on(getEventsHistogram, ({ response }) => response(200).json({ bucket: '4h', buckets })))
 
   it('sums the days with a heading, a legend and a text alternative that says where the errors were', async () => {
     serve(() => [event(1, 'import', 'Imported R as /x')])
@@ -95,8 +96,8 @@ describe('the strip', () => {
     strip()
     let asked = ''
     server.use(
-      http.get('/events/summary', ({ response }) => response(200).json({ counts: [], oldest: new Date(Date.now() - 3600_000).toISOString(), routine_days: 30 })),
-      http.get('/events/histogram', ({ request, response }) => {
+      on(getEventsSummary, ({ response }) => response(200).json({ counts: [], oldest: new Date(Date.now() - 3600_000).toISOString(), routine_days: 30 })),
+      on(getEventsHistogram, ({ request, response }) => {
         asked = new URL(request.url).search
         return response(200).json({ bucket: '4h', buckets })
       }),
@@ -324,24 +325,32 @@ describe('an opened event', () => {
     fakeLibrary([row(3, 'Breaking Bad', 'Breaking Bad')])
     serve(() => [event(7, 'grab', 'Sent Breaking.Bad.S05.2160p-NTb to the download client', { title_id: 3, grab_id: 11, data: { by: 'by_search' } })])
     server.use(
-      http.get('/grabs/{id}', ({ response }) =>
+      on(getGrab, ({ response }) =>
         response(200).json({
           id: 11,
           title_id: 3,
           version_id: 31,
+          title: 'Breaking Bad',
+          kind: 'series',
+          year: 2008,
+          has_poster: false,
+          resolution: 'uhd',
+          episodes: [],
           release_name: 'Breaking.Bad.S05.2160p-NTb',
           indexer: 'NZBgeek',
           size: 1,
-          published_at: '2026-10-17T12:00:00Z',
           score: 2350,
-          client_id: 'n',
           state: 'downloading',
+          failure: null,
+          failure_message: null,
           overridden: false,
           is_upgrade: false,
-          created_at: '2026-10-17T12:00:00Z',
+          score_delta: null,
+          grabbed_at: '2026-10-17T12:00:00Z',
+          updated_at: '2026-10-17T12:00:00Z',
         }),
       ),
-      http.get('/grabs/{id}/steps', ({ response }) =>
+      on(getGrabSteps, ({ response }) =>
         response(200).json({
           grab_id: 11,
           grabbed_at: '2026-10-17T12:00:00Z',
@@ -351,8 +360,8 @@ describe('an opened event', () => {
           ended_at: null,
           files: [],
           formats: [
-            { name: 'WEB Tier 01', points: 1700 },
-            { name: 'HDR', points: 500 },
+            { id: 'web1', name: 'WEB Tier 01', score: 1700 },
+            { id: 'hdr', name: 'HDR', score: 500 },
           ],
           quality: null,
           video_codec: null,
