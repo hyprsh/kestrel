@@ -55,6 +55,7 @@ export function serve(services: (router: ConnectRouter) => void): void {
       router.service(GRPCBroker, {
         async *startStream(incoming) {
           for await (const _ of incoming);
+          yield* [];
         },
       });
       router.service(GRPCController, {
