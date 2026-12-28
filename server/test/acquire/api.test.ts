@@ -54,7 +54,7 @@ describe('the acquire API', () => {
     expect(grabbed.status).toBe(201)
     expect(providers.added).toEqual([web])
     expect((await call('POST', `/versions/${version}/releases/${found.body.items[1].id}/grab`, {})).status).toBe(409)
-    expect((await call('GET', `/titles/${movie.id}`)).body.versions.hd.state).toBe('wanted')
+    expect((await call('GET', `/titles/${movie.id}`)).body.versions.hd.state).toBe('downloading')
 
     const queue = await call('GET', '/queue')
     expect(queue.body.items).toMatchObject([{ grab: { id: grabbed.body.grab_id, title: 'Paddington', resolution: 'hd', release_name: web }, stuck: null }])
@@ -100,5 +100,42 @@ describe('the acquire API', () => {
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
     const gone = await call('POST', `/versions/${movie.versions.hd.id}/releases/nothing/grab`, {})
     expect([gone.status, gone.body.code]).toEqual([409, 'release_expired'])
+  })
+})
+
+describe('Needs attention and bulk changes', () => {
+  test('one row per reason Imports stall, with a way to retry or discard them', async () => {
+    const { call, store, providers } = await start()
+    const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
+    const found = await call('GET', `/versions/${movie.versions.hd.id}/releases`)
+    await call('POST', `/versions/${movie.versions.hd.id}/releases/${found.body.items[0].id}/grab`, {})
+    store.db.run("UPDATE grabs SET state = 'importing', stalled_reason = 'disk full', stalled_since = 1000")
+
+    const attention = (await call('GET', '/attention')).body
+    expect(attention.originals).toEqual({ count: 0, items: [] })
+    const row = attention.rows.find((r: { kind: string }) => r.kind === 'stalled_imports')
+    expect(row).toMatchObject({ id: 'stalled-disk full', count: 1, message: `Import of ${providers.added[0]} stalled · disk full` })
+    expect(row.actions.map((a: { key: string }) => a.key)).toEqual(['retry', 'discard', 'log'])
+
+    expect((await call('POST', '/stalled-imports/retry', { reason: 'disk full' })).status).toBe(204)
+    expect(store.db.query<{ next_import_at: number }, []>('SELECT next_import_at FROM grabs').get()!.next_import_at).toBeGreaterThan(0)
+    expect((await call('POST', '/stalled-imports/discard', {})).status).toBe(204)
+    expect(store.db.query('SELECT state, failure FROM grabs').get()).toEqual({ state: 'failed', failure: 'discarded' })
+  })
+
+  test('changes many Titles, answering for each', async () => {
+    const { call } = await start()
+    const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
+    const bulk = async (body: Record<string, unknown>) => (await call('POST', '/titles/bulk', { title_ids: [movie.id, 99], ...body })).body.items
+
+    expect(await bulk({ action: 'monitor', monitored: false })).toMatchObject([{ outcome: 'changed' }, { outcome: 'skipped', reason: 'not_found' }])
+    expect(await bulk({ action: 'monitor', monitored: false })).toMatchObject([{ reason: 'unchanged' }, {}])
+    expect(await bulk({ action: 'search' })).toMatchObject([{ reason: 'nothing_wanted' }, {}])
+    expect(await bulk({ action: 'add_version', resolution: 'hd', profile_key: 'hd-primary' })).toMatchObject([{ reason: 'slot_taken' }, {}])
+    expect(await bulk({ action: 'freeze', frozen: true })).toMatchObject([{ outcome: 'changed' }, {}])
+    expect(await bulk({ action: 'refresh' })).toMatchObject([{ reason: 'frozen' }, {}])
+    expect(await bulk({ action: 'remove' })).toMatchObject([{ outcome: 'changed' }, {}])
+    expect((await call('GET', `/titles/${movie.id}`)).status).toBe(404)
+    expect((await call('POST', '/titles/bulk', { title_ids: [movie.id], action: 'add_version', resolution: 'hd', profile_key: 'nope' })).status).toBe(422)
   })
 })

@@ -110,6 +110,36 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
   const titleMonitored = (t: TitleRecord, anyMonitored: boolean) => (t.kind === 'series' ? t.series_monitor !== 'none' || anyMonitored : t.monitored === 1)
 
   /** The rows of GET /titles, read in one go rather than per Title. */
+  /** The Versions, and their episodes, that an active Grab is fetching. */
+  function grabbed(titleId?: number): { versions: Set<number>; episodes: Set<string> } {
+    const found = all<{ version_id: number; episode_id: number | null }>(
+      `SELECT g.version_id, ge.episode_id FROM grabs g LEFT JOIN grab_episodes ge ON ge.grab_id = g.id
+       WHERE g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed') AND (?1 IS NULL OR g.title_id = ?1)`,
+      titleId ?? null,
+    )
+    return { versions: new Set(found.map((g) => g.version_id)), episodes: new Set(found.map((g) => `${g.version_id}:${g.episode_id}`)) }
+  }
+
+  /** What the last searches of a Title's Versions found, by `version` or `version:episode`. */
+  function lastSearches(titleId: number): Map<string, VersionDetail['last_search']> {
+    const found = all<{ version_id: number; episode_id: number | null; at: number; releases: number; outcome: NonNullable<VersionDetail['last_search']>['outcome']; reasons: string; upgrade: number }>(
+      'SELECT s.* FROM searches s JOIN versions v ON v.id = s.version_id WHERE v.title_id = ?',
+      titleId,
+    )
+    return new Map(
+      found.map((r) => [
+        r.episode_id === null ? `${r.version_id}` : `${r.version_id}:${r.episode_id}`,
+        {
+          at: iso(r.at),
+          releases: r.releases,
+          outcome: r.outcome,
+          reasons: (JSON.parse(r.reasons) as { code: string; detail?: string; count: number }[]).map((x) => ({ code: x.code, detail: x.detail ?? null, count: x.count })),
+          upgrade: r.upgrade === 1,
+        },
+      ]),
+    )
+  }
+
   function rows(filter: Filter): TitleRow[] {
     const at = now()
     const text = filter.text?.toLowerCase()
@@ -136,6 +166,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       ),
     )
     const { held, filed } = holdings(db)
+    const fetching = grabbed()
 
     const out: (TitleRow & { since: number | null })[] = []
     for (const t of titles) {
@@ -154,7 +185,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         let long: boolean
         let totals: { have: number; aired: number } | null = null
         if (released) {
-          const units = eps.map((e) => episodeUnit(e, v, released, held))
+          const units = eps.map((e) => ({ ...episodeUnit(e, v, released, held), grabbing: fetching.episodes.has(`${v.id}:${e.id}`) }))
           state = seriesState(units, at)
           long = units.some((u) => isLongMissing(u, at))
           totals = episodeTotals(units, at)
@@ -165,6 +196,10 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
           const unit = movieUnit(t, v, fitting.has(v.id), movieReleased(dates.get(t.id) ?? [], profiles.region().release_date_country, t.release_seen_at))
           state = stateAt(unit, at)
           long = isLongMissing(unit, at)
+          if (state.state === 'wanted' && fetching.versions.has(v.id)) {
+            state = { state: 'downloading', since: null }
+            long = false
+          }
         }
         if (state.since !== null) since = Math.min(since ?? state.since, state.since)
         out1[v.resolution] = {
@@ -219,13 +254,8 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     const eps = t.kind === 'series' ? episodesOf(id) : []
     const { held, filed } = holdings(db, { titleId: id })
     const released = releasedOf(eps, filed, clockOf(t))
-    const grabbing = new Set(
-      all<{ version_id: number; episode_id: number }>(
-        `SELECT g.version_id, ge.episode_id FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id
-         WHERE g.title_id = ? AND g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed')`,
-        id,
-      ).map((g) => `${g.version_id}:${g.episode_id}`),
-    )
+    const fetching = grabbed(id)
+    const searched = lastSearches(id)
     const files = all<{ version_id: number; path: string; size: number; release_name: string; score: number | null; imported_at: number; misfit: number }>(
       'SELECT f.version_id, f.path, f.size, f.release_name, f.score, f.imported_at, f.misfit FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id',
       id,
@@ -239,7 +269,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       let coverage: VersionDetail['coverage'] = null
       let file: VersionDetail['file'] = null
       if (t.kind === 'series') {
-        const units = eps.map((e) => ({ ...episodeUnit(e, v, released, held), grabbing: grabbing.has(`${v.id}:${e.id}`) }))
+        const units = eps.map((e) => ({ ...episodeUnit(e, v, released, held), grabbing: fetching.episodes.has(`${v.id}:${e.id}`) }))
         state = seriesState(units, at)
         long = units.some((u) => isLongMissing(u, at))
         coverage = coverageOf(
@@ -252,6 +282,10 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         const unit = movieUnit(t, v, !!last && !last.misfit, movieRelease)
         state = stateAt(unit, at)
         long = isLongMissing(unit, at)
+        if (state.state === 'wanted' && fetching.versions.has(v.id)) {
+          state = { state: 'downloading', since: null }
+          long = false
+        }
         if (last) file = { path: last.path, size: last.size, release_name: last.release_name, score: last.score, imported_at: iso(last.imported_at), misfit: last.misfit === 1 }
       }
       out[v.resolution] = {
@@ -263,6 +297,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         added_at: iso(v.added_at),
         file,
         coverage,
+        last_search: searched.get(`${v.id}`) ?? null,
       }
     }
     const isSeries = t.kind === 'series'
@@ -312,13 +347,8 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     const eps = episodesOf(id)
     const { held, filed } = holdings(db, { titleId: id })
     const released = releasedOf(eps, filed, clockOf(t))
-    const grabbing = new Set(
-      all<{ version_id: number; episode_id: number }>(
-        `SELECT g.version_id, ge.episode_id FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id
-         WHERE g.title_id = ? AND g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed')`,
-        id,
-      ).map((g) => `${g.version_id}:${g.episode_id}`),
-    )
+    const fetching = grabbed(id)
+    const searched = lastSearches(id)
     // A file holding several episodes is shared by their cells.
     const order = new Map(eps.map((e, i) => [e.id, i]))
     const files = new Map<string, NonNullable<NonNullable<EpisodeView['versions']['hd']>['file']> & { score: number | null }>()
@@ -343,11 +373,17 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       for (const v of versions) {
         const unit = episodeUnit(e, v, released, held)
         let { state } = stateAt(unit, at)
-        const downloading = state === 'wanted' && grabbing.has(`${v.id}:${e.id}`)
+        const downloading = state === 'wanted' && fetching.episodes.has(`${v.id}:${e.id}`)
         if (downloading) state = 'downloading'
         const found = files.get(`${v.id}:${e.id}`)
         const file = found ? { id: found.id, path: found.path, size: found.size, release_name: found.release_name, imported_at: found.imported_at, episode_ids: found.episode_ids } : null
-        cells[v.resolution] = { state, score: unit.hasFile ? (found?.score ?? null) : null, long_missing: !downloading && isLongMissing(unit, at), file }
+        cells[v.resolution] = {
+          state,
+          score: unit.hasFile ? (found?.score ?? null) : null,
+          long_missing: !downloading && isLongMissing(unit, at),
+          file,
+          last_search: searched.get(`${v.id}:${e.id}`) ?? null,
+        }
       }
       return {
         id: e.id,

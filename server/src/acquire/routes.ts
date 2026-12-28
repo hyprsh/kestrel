@@ -47,6 +47,28 @@ interface GrabRow extends Tracked {
 
 const at = (ms: number) => (ms ? iso(ms) : null)
 
+export function offerView(o: ReturnType<Acquire['offers']['list']>[number]) {
+  return {
+    version_id: o.versionId,
+    title_id: o.titleId,
+    title: o.title,
+    resolution: o.resolution,
+    profile_key: o.profileKey,
+    dismissed: o.dismissed,
+    found_at: iso(o.foundAt),
+    releases: o.releases.map(({ row, season, episodes }) => ({
+      name: row.release_name,
+      indexer: row.indexer_name,
+      score: row.score,
+      size: row.size,
+      published_at: at(row.published_at),
+      season,
+      pack: row.pack === 1,
+      episodes,
+    })),
+  }
+}
+
 export function acquireHandlers({ store: { db }, acquire, pause, history, configFile, kickSearch }: AcquireRoutesDeps): Handler[] {
   const grabs = (where: string, ...args: (number | null)[]) =>
     db
@@ -250,27 +272,21 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
       },
       ['queue', 'attention'],
     ),
-    handle(contract.listOffers, ({ query }) => ({
-      items: acquire.offers.list(query.title_id).map((o) => ({
-        version_id: o.versionId,
-        title_id: o.titleId,
-        title: o.title,
-        resolution: o.resolution,
-        profile_key: o.profileKey,
-        dismissed: o.dismissed,
-        found_at: iso(o.foundAt),
-        releases: o.releases.map(({ row, season, episodes }) => ({
-          name: row.release_name,
-          indexer: row.indexer_name,
-          score: row.score,
-          size: row.size,
-          published_at: at(row.published_at),
-          season,
-          pack: row.pack === 1,
-          episodes,
-        })),
-      })),
-    })),
+    handle(contract.listOffers, ({ query }) => ({ items: acquire.offers.list(query.title_id).map(offerView) })),
+    handle(
+      contract.retryStalled,
+      ({ body }) => {
+        for (const g of acquire.stalled()) if (body.reason === undefined || g.stalled_reason === body.reason) acquire.retryImport(g.id)
+      },
+      ['queue', 'attention'],
+    ),
+    handle(
+      contract.discardStalled,
+      async ({ body }) => {
+        for (const g of acquire.stalled()) if (body.reason === undefined || g.stalled_reason === body.reason) await answered(acquire.discard(g.id))
+      },
+      ['queue', 'attention'],
+    ),
     handle(
       contract.acceptOffer,
       async ({ params }) => {

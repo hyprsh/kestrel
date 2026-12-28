@@ -7,8 +7,9 @@ import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
 import { createAccounts } from './auth/accounts.ts'
 import { createAcquire } from './acquire/acquire.ts'
+import { grabRows } from './acquire/attention.ts'
 import { createPause, pauseSection } from './acquire/pause.ts'
-import { acquireHandlers } from './acquire/routes.ts'
+import { acquireHandlers, offerView } from './acquire/routes.ts'
 import { reverseProxy, trusts } from './auth/proxy.ts'
 import { authHandlers } from './auth/routes.ts'
 import { completeSetup, setupCompleted, setupState } from './auth/setup.ts'
@@ -209,7 +210,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     found: (titleId) => issues.clear(gone(titleId)),
   })
   stream.snapshot('attention', () => {
-    const rows = issues.list()
+    const rows = [...issues.list(), ...liveRows()]
     return { count: rows.length, severity: rows[0]?.severity ?? null }
   })
 
@@ -220,6 +221,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   })
   const acquire = createAcquire({ store, history, downloads, indexers, profiles, library, grabsPaused: pause.paused })
 
+  const liveRows = () => grabRows(store, acquire, () => enabled('download_client.v1')[0]?.name)
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
     configFile.apply(
@@ -274,7 +276,20 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, settled: (titleId) => issues.clear(gone(titleId)) }),
+    ...libraryHandlers({
+      library,
+      profiles,
+      documents,
+      dataDir,
+      tmdb,
+      tvdb,
+      posters,
+      refresher,
+      upcoming,
+      acquire,
+      settled: (titleId) => issues.clear(gone(titleId)),
+      kickSearch: () => jobs.kick('search'),
+    }),
     ...acquireHandlers({ store, acquire, pause, history, configFile, kickSearch: () => jobs.kick('search') }),
     ...healthHandlers({
       version,
@@ -290,6 +305,13 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
       update: releases.update,
       dataDir,
       rootFolders: roots,
+      grabsPaused: pause.paused,
+      liveRows,
+      originals: () =>
+        acquire.offers
+          .list()
+          .filter((o) => !o.dismissed)
+          .map(offerView),
     }),
     ...statsHandlers({
       store,
@@ -305,6 +327,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
           }
         }),
       clientFailing: () => !!checks.client(),
+      activeSpeed: () => acquire.active().reduce((sum, a) => sum + (a.live.phase === 'downloading' ? a.live.bytesPerSecond : 0), 0),
     }),
     ...updatesHandlers({ version, commit, releases, trash: updates, configFile, kick: () => jobs.kick('updates') }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),

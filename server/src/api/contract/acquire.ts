@@ -196,7 +196,7 @@ export const listBlocklist = route({
 
 export const unblock = route({ method: 'DELETE', path: '/blocklist/:id', operationId: 'unblock', summary: 'Take a Release off the Blocklist', params: id })
 
-const offer = s.object({
+export const offer = s.object({
   version_id: s.int(),
   title_id: s.int(),
   title: s.string(),
@@ -244,4 +244,25 @@ export const dismissOffer = route({
   operationId: 'dismissOriginalOffer',
   summary: "Dismiss a Version's Original Offer until a better Release is found",
   params: version,
+})
+
+const stalledSelect = s.object({
+  /** The stalled Imports with this reason; all of them when left out. */
+  reason: s.optional(s.string()),
+})
+
+export const retryStalled = route({
+  method: 'POST',
+  path: '/stalled-imports/retry',
+  operationId: 'retryStalledImports',
+  summary: 'Try stalled Imports again now',
+  body: stalledSelect,
+})
+
+export const discardStalled = route({
+  method: 'POST',
+  path: '/stalled-imports/discard',
+  operationId: 'discardStalledImports',
+  summary: 'Give up on stalled Imports and delete their downloads',
+  body: stalledSelect,
 })

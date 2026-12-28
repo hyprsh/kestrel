@@ -124,13 +124,18 @@ something counts as released, what state a Version is in and what a monitoring m
 
 `refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
-left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. Nothing searches yet, so nothing adds a Placeholder Episode.
+left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. `bulk.ts` is
+`POST /titles/bulk`. `due.ts` keeps when each Version is next searched.
 
 ## Acquire
 
-`src/acquire/` has the seam to Import so far: `dueImports` and `recordImport`, the Blocklist, the cooldown between the
-retries rejected Imports start, and cancelling the downloads of a removed Title or Version, which a download client that
-cannot be reached stops. Nothing searches or grabs.
+`src/acquire/` searches, grabs and follows downloads. `search.ts` asks the indexers, `rss.ts` reads their feeds, and
+both send what `decide.ts` picks through `grab.ts`. `track.ts` reads the download client and heals what fails,
+`sweep.ts` runs the scheduled searches, `offers.ts` keeps Original Offers and `facts.ts` what each search found. Its
+loops are `downloads`, `search` and `rss`. `importing.ts` is the seam to Import: `dueImports` and `recordImport`.
+`attention.ts` builds the rows for stalled Imports and stuck downloads. Releases a search saw are held in memory for six
+hours, so a grab by id answers `release_expired` after that or after a restart. The Config File declares Pause Grabs as
+`pause_grabs`.
 
 ## Health, statistics and updates
 
@@ -154,7 +159,7 @@ Config File under the same name) switches that and the daily TRaSH check off.
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,
 and `instances.ts`, which stores what a household set up. A secret goes in and never comes back out of the API.
 `src/indexers/` searches and Grabs within each indexer's budget, and `src/downloads/` hands jobs to the download client.
-Only the health checks call them on their own so far: search and import are later pieces. The Config File declares instances as
+Acquire searches and grabs through them; import is a later piece. The Config File declares instances as
 `plugin_instances`, a list of `name`, `plugin_id`, `enabled`, `priority` and `config`, with each secret as `<field>_env`.
 
 ## Build
