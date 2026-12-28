@@ -1,4 +1,4 @@
-// profile.go and overlay.go: a Profile's recipe resolved against a snapshot.
+// A Profile's recipe resolved against a snapshot.
 // For Movies and for Series it names the backing TRaSH profile, the Custom
 // Formats with their scores, and the qualities, with what the household set on top.
 import { qualities } from '../release/quality.ts'

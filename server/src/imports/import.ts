@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { EpisodeOutcome, ImportJob, ImportOutcome } from '../acquire/importing.ts'
+import type { RejectionCode } from '../api/contract/imports.ts'
 import { unlistedOf, wants } from '../library/rules.ts'
 import type { TitleRecord, VersionRecord } from '../library/records.ts'
 import { durationPlausible, episodeFloorMs, type Info, movieFloorMs, NotInstalled } from '../probe/probe.ts'
@@ -18,7 +19,7 @@ import { createRescorer } from './rescore.ts'
 import { episodeFileName, type FileFacts, movieFileName, movieFolder, type NamedTitle, seasonFolder, seriesFolder } from './naming.ts'
 import type { EpisodeOf, FileRecord, NewFile } from './records.ts'
 
-export type RejectReason = 'invalid' | 'resolution' | 'language' | 'not_upgrade' | 'incomplete_archive'
+export type RejectReason = Exclude<RejectionCode, 'unmonitored' | 'unknown_episode'>
 type Status = ImportOutcome['status']
 
 /** An ImportOutcome while it is put together. */
@@ -298,17 +299,17 @@ export function createImporter(context: Context) {
       out.episodes.push({ episodeId: episode.id, season: episode.season, number: episode.number, status, reason, file, path })
 
     const places = placesOf(pack, video)
-    if (!places) return void add({ id: null, season: 0, number: 0 }, 'rejected', 'unknown_episode')
+    if (!places) return void add({ id: null, season: 0, number: 0 }, 'rejected', 'unknown_episode' satisfies RejectionCode)
     const { season, numbers } = places
     addPlaceholders(pack, season, numbers, file)
     const named: EpisodeOf[] = []
     for (const number of numbers) {
       const episode = pack.episodes.find((e) => e.season === season && e.number === number)
       if (episode) named.push(episode)
-      else add({ id: null, season, number }, 'rejected', 'unknown_episode')
+      else add({ id: null, season, number }, 'rejected', 'unknown_episode' satisfies RejectionCode)
     }
     const wanted = named.filter((e) => wants(e, version.resolution))
-    for (const e of named) if (!wants(e, version.resolution)) add(e, 'rejected', 'unmonitored')
+    for (const e of named) if (!wants(e, version.resolution)) add(e, 'rejected', 'unmonitored' satisfies RejectionCode)
     if (!wanted.length) return
     const rejectAll = (reason: RejectReason) => wanted.forEach((e) => add(e, 'rejected', reason))
     if ((job.parsed.part ?? 0) > 0) return rejectAll('invalid')

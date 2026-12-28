@@ -1,9 +1,8 @@
 name: CI
 
-# The minimum that guards what ships: it compiles, the tests pass, the SPA
-# type-checks and builds, the TypeScript server type-checks and passes its tests,
-# and the TypeScript Silo plugin runs under Silo's host. `make check` runs the
-# rest (lint, race detector, drift).
+# The minimum that guards what ships: the web app's tests pass and it type-checks
+# and builds, the server type-checks, passes its tests and compiles, and the Silo
+# plugin does the same and runs under Silo's host. `make check` runs the rest.
 on:
   push:
     branches: [main, rewrite]
@@ -22,21 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Silo's host is Go, so the plugin's host test is too.
       - uses: actions/setup-go@v6
         with:
-          go-version-file: go.mod
+          go-version-file: silo-plugin/hostcheck/go.mod
+          cache-dependency-path: silo-plugin/hostcheck/go.sum
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: go build ./...
-      - run: go test ./...
       - run: bun install --cwd web --frozen-lockfile
       - run: make test-web web-build
       - run: bun install --frozen-lockfile && bun check && bun test --aot && bun run build
         working-directory: server
-      # the TypeScript parser and scoring engine answer as the Go code does
-      - run: go run server/test/parity/dump.go > "$RUNNER_TEMP/go.json"
-      - run: bun server/test/parity/compare.ts "$RUNNER_TEMP/go.json"
       - run: bun install --cwd silo-plugin --frozen-lockfile
       - run: bun run --cwd silo-plugin check
       - run: bun run --cwd silo-plugin test

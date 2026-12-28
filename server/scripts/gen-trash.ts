@@ -2,7 +2,7 @@
 // binary. Run after the snapshot changes: bun scripts/gen-trash.ts
 import { join, relative } from 'node:path'
 
-export const trashDir = join(import.meta.dir, '../../internal/scoring/trash')
+export const trashDir = join(import.meta.dir, '../trash')
 export const out = join(import.meta.dir, '../src/scoring/trash.gen.ts')
 
 export async function generate(): Promise<string> {

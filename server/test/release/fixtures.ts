@@ -1,9 +1,8 @@
-// The data the Go tests replay: Radarr's and Sonarr's own parser suites and what
-// the two programs answered for a corpus of names. See
-// internal/release/testdata/README.md. It moves here when the Go code goes.
+// The data the tests replay: Radarr's and Sonarr's own parser suites and what
+// the two programs answered for a corpus of names. See testdata/README.md.
 import { expect, test } from 'bun:test'
 
-export const testdata = `${import.meta.dir}/../../../internal/release/testdata`
+export const testdata = `${import.meta.dir}/testdata`
 
 export interface Case {
   method: string

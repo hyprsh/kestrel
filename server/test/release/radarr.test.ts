@@ -1,4 +1,4 @@
-// Radarr's parser suites (radarr_fixtures_test.go). Skipped everywhere: the
+// Radarr's parser suites. Skipped everywhere: the
 // subtitle file name tests, since sidecar subtitles are not release names.
 import { describe, expect, test } from 'bun:test'
 import { lang, parseLanguages } from '../../src/release/language.ts'

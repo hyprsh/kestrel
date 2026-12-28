@@ -1,4 +1,4 @@
-// The Log's events as plain-English sentences, one formatter per kind the server records (internal/history). An event
+// The Log's events as plain-English sentences, one formatter per kind the server records (server/src/history). An event
 // stores a message the server wrote, ids of what it is about and, for some kinds, a small payload; the sentence is built
 // from those and from the Title's name (the Library knows it), so what an event does not hold is left out, never guessed.
 // A message that does not read as the formatter expects falls back to being shown as it is.
@@ -11,7 +11,7 @@ import { clock } from './rows'
 /** How an event reads: red for an error, amber for a warning, plain otherwise. */
 export type Severity = 'plain' | 'warning' | 'error'
 
-/** The kinds the Log's strip and Errors and Warnings views count; internal/history SeverityOf has the same lists. */
+/** The kinds the Log's strip and Errors and Warnings views count; server/src/history has the same lists. */
 const errors = new Set(['grab_failed', 'import_rejected', 'blocklist'])
 const warnings = new Set(['import_stalled', 'health_raised', 'original_offered', 'trash_rejected'])
 

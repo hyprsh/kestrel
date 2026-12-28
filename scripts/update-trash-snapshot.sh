@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Dev-only: refresh the embedded TRaSH snapshot in internal/scoring/trash from
+# Dev-only: refresh the embedded TRaSH snapshot in server/trash from
 # a checkout of TRaSH-Guides/Guides.
 #
 #   git clone --depth 1 https://github.com/TRaSH-Guides/Guides.git /tmp/trash-guides
 #   scripts/update-trash-snapshot.sh /tmp/trash-guides
 #
 # The snapshot is docs/json/{radarr,sonarr}/{cf,cf-groups,quality-profiles}
-# plus TRaSH's MIT LICENSE and the commit it was taken from (PRD Settled 6).
-# After updating, regenerate the parity goldens (scripts/regen-cf-golden.sh)
-# and run `go test ./internal/scoring/`.
+# plus TRaSH's MIT LICENSE and the commit it was taken from. The golden test
+# wants data recorded from the same commit (server/test/scoring/testdata/README.md).
 set -euo pipefail
 
 src="${1:?usage: update-trash-snapshot.sh <TRaSH Guides checkout>}"
-dest="$(cd "$(dirname "$0")/.." && pwd)/internal/scoring/trash"
+dest="$(cd "$(dirname "$0")/.." && pwd)/server/trash"
 
 rm -rf "$dest"
 for app in radarr sonarr; do
@@ -23,5 +22,6 @@ for app in radarr sonarr; do
 done
 cp "$src/LICENSE" "$dest/LICENSE"
 git -C "$src" rev-parse HEAD > "$dest/COMMIT"
+TZ=UTC git -C "$src" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd > "$dest/COMMITTED_AT"
 echo "snapshot at $(cat "$dest/COMMIT")"
-echo "now run: cd server && bun scripts/gen-trash.ts"
+echo "now run: cd server && bun scripts/gen-trash.ts && bun scripts/gen-notices.ts"

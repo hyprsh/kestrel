@@ -1,4 +1,3 @@
-// seriesparser.go
 import { parseLanguagesSeries } from './language.ts'
 import { hasLetterOrDigit, isBlank, isInt, lastGroup, stripExtension, tooLong } from './movie.ts'
 import { re, res } from './patterns.ts'

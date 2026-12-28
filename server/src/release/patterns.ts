@@ -1,4 +1,4 @@
-import { lists as rawLists, one as rawOne } from './patterns.gen.ts'
+import { lists as rawLists, one as rawOne } from './regexes.ts'
 import { type Pattern, Rx } from './rx.ts'
 
 const map = <T extends object, V>(o: T, f: (v: T[keyof T]) => V) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v as T[keyof T])])) as { [K in keyof T]: V }

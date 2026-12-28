@@ -2,8 +2,6 @@
 
 Kestrel holds the admin's password, API keys for indexers, download clients and media servers, and the right to move and delete files in the library. Reporting a vulnerability is in the root `SECURITY.md`.
 
-This is what the Go server does. The rewrite keeps these unless a change is decided.
-
 ## Logins
 
 - The admin password is hashed with argon2id.
@@ -19,5 +17,5 @@ This is what the Go server does. The rewrite keeps these unless a change is deci
 
 ## Outside input
 
-- Release names come from indexers and are untrusted. Every regular expression over them needs a bound. Go gives each one 100 ms. JavaScript cannot interrupt one, so the TypeScript server reads nothing from a name longer than 512 characters, and runs the parser patterns that can backtrack for seconds on its own matcher, which gives up after 100 ms. New code that runs a regular expression that can backtrack over outside text goes through `server/src/release/index.ts`.
-- TRaSH's data is downloaded from GitHub and is untrusted too. The TypeScript server unpacks only the JSON under `docs/json`, keeps the files it needs if each is at most 8 MB, writes none of them to disk, and takes a set whole or not at all.
+- Release names come from indexers and are untrusted. Every regular expression over them needs a bound. JavaScript cannot interrupt one, so the server reads nothing from a name longer than 512 characters, and runs the parser patterns that can backtrack for seconds on its own matcher, which gives up after 100 ms. New code that runs a regular expression that can backtrack over outside text goes through `server/src/release/index.ts`.
+- TRaSH's data is downloaded from GitHub and is untrusted too. The server unpacks only the JSON under `docs/json`, keeps the files it needs if each is at most 8 MB, writes none of them to disk, and takes a set whole or not at all.

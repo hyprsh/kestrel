@@ -1,4 +1,3 @@
-// media.go
 const bounded = (p: string) => new RegExp(`(?:^|[^a-z0-9])(?:${p})(?:[^a-z]|$)`, 'i')
 const table = (rows: [string, string][]) => rows.map(([p, label]) => [bounded(p), label] as const)
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { classOf, durationPlausible, episodeFloorMs, ffprobe, movieFloorMs, normalizeLanguage, parseProbe, resolveLanguages } from '../../src/probe/probe.ts'
 
-const fixture = async (name: string) => parseProbe(await Bun.file(`${import.meta.dir}/../../../internal/probe/testdata/${name}`).text())
+const fixture = async (name: string) => parseProbe(await Bun.file(`${import.meta.dir}/testdata/${name}`).text())
 
 describe('ffprobe output', () => {
   test('an HD file with German and English audio', async () => {

@@ -1,4 +1,4 @@
-// snapshot.go: TRaSH's JSON as published, loaded all or nothing. It comes from
+// TRaSH's JSON as published, loaded all or nothing. It comes from
 // the copy compiled into the binary or from a download, so none of it is
 // trusted: an unknown condition type, a regex that does not compile, a missing
 // trash_id or a reference to a Custom Format that is not there rejects the lot.

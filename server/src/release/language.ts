@@ -1,4 +1,3 @@
-// language.go, languageparser.go and languageparser_sonarr.go
 import { re } from './patterns.ts'
 import type { Match, Rx } from './rx.ts'
 import type { Language } from './types.ts'
@@ -81,7 +80,7 @@ export function parseLanguagesSeries(input: string): Language[] {
   return languages.length === 0 ? [UNKNOWN] : germanMulti(languages, title)
 }
 
-// language_iso.go: ISO 639-1 codes, as metadata providers give a Title's original
+// ISO 639-1 codes, as metadata providers give a Title's original
 // language. The first code of a language is the one isoOf answers.
 const ISO = new Map<string, Language>(
   (

@@ -1,10 +1,6 @@
-# Kestrel server (TypeScript)
+# Kestrel server
 
-The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates, the Library, Import, Adoption, search and downloads, Requests with Reports and Watch-ahead, health,
-statistics and the update check. The web app in `web/` uses it, and `make check` does not check it
-yet; the Go app on `main` is still Kestrel.
+The Kestrel server, on Bun 1.5. The web app in `web/` is served by it.
 
 ```sh
 bun install --cwd ../web   # the notices test reads it
@@ -61,24 +57,18 @@ transaction with every other section, and throws to stop the start. A secret is 
 
 ## Release names and scoring
 
-`src/release` reads names as Radarr (Movies) and Sonarr (series) do, and `src/scoring` scores them against TRaSH's
-Custom Formats as `internal/scoring` does. Tests replay the data under `internal/*/testdata`, and CI diffs every answer
-against the Go code:
+`src/release` reads names as Radarr (Movies) and Sonarr (series) do, with their regexes in `regexes.ts`, and `src/scoring`
+scores them against TRaSH's Custom Formats. Tests replay the data under `test/release/testdata` and
+`test/scoring/testdata`, taken from the two programs.
 
-```sh
-go run server/test/parity/dump.go > /tmp/go.json   # both from the repository root
-bun server/test/parity/compare.ts /tmp/go.json
-```
-
-The patterns in `src/release/patterns.gen.ts` are written from the Go parser by `go run server/test/parity/extract.go`,
-and `src/scoring/trash.gen.ts`, which compiles TRaSH's files in, by `bun scripts/gen-trash.ts`.
+`src/scoring/trash.gen.ts`, which compiles the TRaSH snapshot in `trash/` in, is written by `bun scripts/gen-trash.ts`.
 `THIRD_PARTY_NOTICES.md`, which About shows, is written by `bun scripts/gen-notices.ts`; `bun test` fails when the web
 app's dependencies or the TRaSH snapshot have moved on.
 
-Run `bun fmt` on `patterns.gen.ts` after writing it. A name over 512 characters is not read at all, and the few
+A name over 512 characters is not read at all, and the few
 patterns that backtrack for seconds in `RegExp` run on `src/release/engine.ts`, which has a deadline.
 
-Matching differs from Go:
+Matching differs from the Go version:
 
 - After heavy backtracking `RegExp` answers "no match" without saying so. A negated condition then holds, where Go skips
   a condition that timed out. None of TRaSH's patterns is known to get there.

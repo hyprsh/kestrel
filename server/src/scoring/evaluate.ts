@@ -1,4 +1,4 @@
-// evaluate.go: whether a Release suits a Profile and what it is worth, as
+// Whether a Release suits a Profile and what it is worth, as
 // Radarr and Sonarr would score it with TRaSH's Custom Formats. Pure.
 import { distinct, ORIGINAL, UNKNOWN } from '../release/language.ts'
 import { seriesReleaseType } from '../release/index.ts'

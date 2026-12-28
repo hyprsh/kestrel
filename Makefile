@@ -1,55 +1,37 @@
 .DEFAULT_GOAL := help
-.PHONY: typecheck release-dry-run dry-run-assets test-go-race test-parity notices build-silo help generate generate-check test test-go test-ffprobe test-web build web-build dev-api dev-web fmt fmt-check vet lint-go lint-web compose-check commit-check hooks docker docs docs-dev docs-shots check
+.PHONY: help install test test-server test-web test-silo build web-build dev-api dev-web fmt lint typecheck compose-check commit-check hooks docs docs-dev docs-shots check
 
-VERSION ?= dev
+# Without them the build calls itself dev and embeds no TMDB or TheTVDB key.
+VERSION ?=
 COMMIT ?=
-# The project's TMDB and TVDB keys are injected at link time; the default build embeds none.
 TMDB_API_KEY ?=
 TVDB_API_KEY ?=
-LDFLAGS := -s -w -X github.com/hyprsh/kestrel/internal/version.Version=$(VERSION) -X github.com/hyprsh/kestrel/internal/version.Commit=$(COMMIT) -X github.com/hyprsh/kestrel/internal/metadata.embeddedTMDBKey=$(TMDB_API_KEY) -X github.com/hyprsh/kestrel/internal/metadata.embeddedTVDBKey=$(TVDB_API_KEY)
+define-if = $(if $($(2)),--define $(1)='"$($(2))"')
 
 help: ## List the dev commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
 
-# Tools are pinned in go.mod (`tool` directives) and web/package.json, so nothing needs a global install.
-generate: ## Regenerate Go (oapi-codegen, sqlc) code from the spec and SQL
-	go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
-	go tool sqlc generate
+install: ## Install what the server, web app and Silo plugin need
+	bun install --cwd web
+	bun install --cwd server
+	bun install --cwd silo-plugin
 
-generate-check: generate ## Fail if generated code differs from what is committed
-	git diff --exit-code -- . ':!web/dist'
-	@test -z "$$(git ls-files --others --exclude-standard)" || { echo "untracked files after generate:"; git ls-files --others --exclude-standard; exit 1; }
+test: test-server test-web test-silo ## Run all tests
 
-test: test-go test-web ## Run all tests
+test-server: ## Server tests, compiled ahead of time as CI runs them (needs ffprobe on PATH for Import)
+	cd server && bun test --aot
 
-test-go: test-go-race test-parity ## Go tests: the race detector on all but the Radarr and Sonarr parity suites
-
-# The Radarr and Sonarr parity suites (every test named after them) replay thousands
-# of fixtures through read-only parsing and scoring tables: seconds without the race
-# detector, minutes with it. holder_test and gate_test keep the shared scoring
-# snapshot under -race.
-PARITY_TESTS := Radarr|Sonarr
-
-test-go-race: ## Go tests with the race detector, minus the parity suites
-	go test -race -timeout 30m -skip '$(PARITY_TESTS)' ./...
-
-test-parity: ## The Radarr and Sonarr parity suites, without the race detector
-	go test -run '$(PARITY_TESTS)' ./...
-
-test-ffprobe: ## Real-ffprobe suite on ffmpeg-generated MKVs (needs ffmpeg and ffprobe on PATH)
-	go test -race -tags ffprobe ./internal/probe/
-
-test-web: ## SPA tests (bun test + MSW)
+test-web: ## Web app tests (bun test + MSW)
 	cd web && bun run test
 
-web-build: ## Build the SPA into web/dist (embedded by the Go build)
+test-silo: ## Silo plugin tests, and the compiled plugin under Silo's host (needs Go)
+	cd silo-plugin && bun run test && bun run hostcheck
+
+web-build: ## Build the web app into web/dist
 	cd web && bun run build
 
-build: web-build ## Build bin/kestrel (CGO_ENABLED=0) with the SPA embedded
-	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o bin/kestrel ./cmd/kestrel
-
-build-silo: ## Build bin/kestrel-silo, the Silo request_router.v1 plugin (same version as Kestrel)
-	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o bin/kestrel-silo ./cmd/kestrel-silo
+build: web-build ## Build server/dist/kestrel, one executable with the web app in it
+	cd server && bun run build $(call define-if,KESTREL_VERSION,VERSION) $(call define-if,KESTREL_COMMIT,COMMIT) $(call define-if,KESTREL_EMBEDDED_TMDB_KEY,TMDB_API_KEY) $(call define-if,KESTREL_EMBEDDED_TVDB_KEY,TVDB_API_KEY)
 
 dev-api: ## Run the server on :7676 with a local config dir in .dev/server
 	cd server && KESTREL_DATA_DIR=$(CURDIR)/.dev/data bun run dev
@@ -57,25 +39,19 @@ dev-api: ## Run the server on :7676 with a local config dir in .dev/server
 dev-web: ## Run the Vite dev server (proxies /api to :7676, so run `make dev-api` too)
 	cd web && bun run dev
 
-fmt: ## Format Go code (gofmt) and the SPA (prettier)
-	gofmt -w .
+fmt: ## Format the web app and the server
 	cd web && bun run fmt
+	cd server && bun fmt src test
 
-fmt-check: ## Fail if Go code is not gofmt-clean
-	@test -z "$$(gofmt -l .)" || { echo "gofmt needed:"; gofmt -l .; exit 1; }
-
-vet: ## go vet
-	go vet ./...
-
-lint-go: ## staticcheck, deadcode (code not even a test reaches) and go.mod drift
-	go tool staticcheck ./...
-	@out=$$(go tool deadcode -test ./...) || exit 1; test -z "$$out" || { echo "unreachable code:"; echo "$$out"; exit 1; }
-	go mod tidy -diff
-
-lint-web: ## prettier check, knip (unused files, exports, dependencies) and the chrome check (no hand-built chrome outside src/layout) in the SPA
+lint: ## Server and Silo plugin types, lint and format; web prettier, knip and the chrome check
+	cd server && bun run check
+	cd silo-plugin && bun run check
 	cd web && bun run fmt:check
 	cd web && bun run knip
 	cd web && bun run chrome
+
+typecheck: ## TypeScript typecheck of the web app
+	cd web && bun run typecheck
 
 compose-check: ## Validate the README's reference compose.yaml with `docker compose config`
 	@awk '/^```yaml compose.yaml/{f=1;next} /^```/{f=0} f' README.md > $${TMPDIR:-/tmp}/kestrel-compose.yaml
@@ -89,19 +65,6 @@ commit-check: ## Check a commit header or PR title: echo "feat: x" | make commit
 hooks: ## Check commit headers on commit (.githooks/commit-msg)
 	git config core.hooksPath .githooks
 
-docker: ## Build the image as kestrel:dev
-	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg TMDB_API_KEY=$(TMDB_API_KEY) --build-arg TVDB_API_KEY=$(TVDB_API_KEY) -t kestrel:dev .
-
-# Set GORELEASER_CMD=goreleaser to use an installed binary instead.
-GORELEASER ?= github.com/goreleaser/goreleaser/v2@v2.18.3
-GORELEASER_CMD ?= go run $(GORELEASER)
-
-release-dry-run: docker dry-run-assets ## Run the release without publishing: the image, Silo plugin binaries, silo-repository.json, checksums (needs Docker)
-
-dry-run-assets: ## The release's Silo plugin binaries, silo-repository.json and checksums, without publishing
-	$(GORELEASER_CMD) release --snapshot --clean --skip=publish,announce,validate
-	scripts/check-release-dist.sh dist release-assets
-
 # The docs site has its own package in docs-site/ and needs Bun 1.5.
 docs: ## Check and build the docs site into docs-site/dist; fails on a dead link or anchor
 	cd docs-site && bun install --frozen-lockfile && bun fmt --check && bun test && bun run build && bun check
@@ -112,10 +75,4 @@ docs-dev: ## Serve the docs site at http://localhost:4321/kestrel/ with hot relo
 docs-shots: ## Regenerate the screenshots in docs/guide/images from the demo fakes, light and dark (needs Chrome, bun, python3)
 	scripts/demo/docs-shots.sh
 
-notices: ## Regenerate internal/notices/THIRD_PARTY_NOTICES.md (needs network and `bun install` in web/)
-	scripts/gen-notices.sh
-
-typecheck: ## TypeScript typecheck of the SPA (tsc --noEmit)
-	cd web && bun run typecheck
-
-check: fmt-check vet lint-go lint-web typecheck generate-check test compose-check docs ## Every local check; CI runs only the build and tests
+check: lint typecheck test compose-check docs ## Every local check; CI runs the tests and the builds
