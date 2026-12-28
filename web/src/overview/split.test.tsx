@@ -1,3 +1,6 @@
+import { on } from '../test/v2'
+import { searchVersion } from '@contract/acquire.ts'
+import { versionNumber } from '../test/grabs'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -122,7 +125,7 @@ describe('Happening now, split in two cards', () => {
   it('searches the Version at once from the Search button, and says so in a Toast', async () => {
     fakeLibrary([wanted(1, 'Paddington 2', 3)])
     const sent: string[] = []
-    server.use(http.post('/versions/{id}/search', ({ params, response }) => (sent.push(String(params.id)), response(202).json({ search_id: 'search-1' }))))
+    server.use(on(searchVersion, ({ params, response }) => (sent.push(String(versionNumber(params))), response(202).json({ search_id: 'search-1' }))))
     renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Search Paddington 2' }))

@@ -10,7 +10,7 @@ import { useToasts } from '../components/Toast'
 import { ArrowLeft, ChevronRight, ChevronUp, Download, RefreshCw } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { ApiError } from '../api/queries'
-import { useBlocklistRelease, useGrab, useReleases, type Release } from '../api/grabs'
+import { rejection, useBlocklistRelease, useGrab, useReleases, type Release, type VersionRef } from '../api/grabs'
 import type { EpisodeScope } from '../api/queries'
 import { useKey, useListNav } from '../keys'
 import { placePath, useOpenPlace, usePageParam, useUrlParam } from '../place'
@@ -26,7 +26,6 @@ import {
   arrange,
   bestFit,
   defaultSort,
-  episodeNames,
   fillsReplaces,
   fitsProfile,
   grabState,
@@ -94,14 +93,8 @@ function Facts({ x }: { x: Release }) {
   if (!fitsProfile(x)) {
     return <span className={`text-xs truncate ${rejectionBlocked(x) ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'}`}>{x.rejections.map((r) => r.message).join(' · ')}</span>
   }
-  const names = episodeNames(x)
-  const titles = names.length > 2 ? `${names.slice(0, 2).join(' / ')} / +${names.length - 2} more` : names.join(' / ')
-  const parts = [scopeText(x), titles || null, qualityName(x.quality), x.hdr, x.languages.join(', ') || null, x.indexer].filter(Boolean)
-  return (
-    <span className="text-xs truncate text-muted-foreground" title={names.join(' · ') || undefined}>
-      {parts.join(' · ')}
-    </span>
-  )
+  const parts = [scopeText(x), qualityName(x.quality), x.hdr, x.languages.join(', ') || null, x.indexer].filter(Boolean)
+  return <span className="text-xs truncate text-muted-foreground">{parts.join(' · ')}</span>
 }
 
 /**
@@ -115,24 +108,27 @@ export function ManualSearch({
   titleName,
   slotLabel,
   profileName,
-  versionId,
+  version,
+  wanted,
   scope,
   onBack,
 }: {
   titleName: string
   slotLabel: string
   profileName: string
-  versionId: number
+  version: VersionRef
+  /** The Wanted episodes (or the Movie) the Version waits for, 0 when not known. */
+  wanted: number
   scope?: { body: EpisodeScope; label: string }
   onBack: () => void
 }) {
   const phone = usePhone()
-  const search = useReleases(versionId, scope?.body)
+  const search = useReleases(version, scope?.body)
   // The first search has no results to show yet; a Search Again keeps the old ones, marked busy and out of reach of Grab.
   const first = search.isPending
   const refetching = search.isFetching && !first
-  const grabbing = useGrab()
-  const blocklisting = useBlocklistRelease()
+  const grabbing = useGrab(version)
+  const blocklisting = useBlocklistRelease(version)
   const toasts = useToasts()
   const openPlace = useOpenPlace()
   const [page, setPage] = usePageParam()
@@ -162,9 +158,7 @@ export function ManualSearch({
   const all = useMemo(
     () =>
       (search.data?.items ?? []).map((r) =>
-        blocked.has(keyOf(r)) && !r.rejections.some((x) => x.code === 'blocklisted')
-          ? { ...r, rejections: [...r.rejections, { code: 'blocklisted' as const, message: 'On the Blocklist', overridable: false }] }
-          : r,
+        blocked.has(keyOf(r)) && !r.rejections.some((x) => x.code === 'blocklisted') ? { ...r, rejections: [...r.rejections, rejection('blocklisted', false)] } : r,
       ),
     [search.data, blocked],
   )
@@ -172,7 +166,6 @@ export function ManualSearch({
   const counts = useMemo(() => segmentCounts(all), [all])
   const best = useMemo(() => bestFit(all), [all])
   const summary = useMemo(() => rejectedSummary(all), [all])
-  const wantedTotal = search.data?.wanted ?? 0
 
   // The Releases of the segment, the Best fit left to its card. On the Fits list the rejected ones follow once shown.
   const rows = useMemo(() => {
@@ -193,12 +186,8 @@ export function ManualSearch({
   const index = Math.min(sel, Math.max(pageRows.length - 1, 0))
   const current = pageRows[index] as Release | undefined
 
-  // What the header counts: the Wanted ones, less those a grab made here is on its way to fill. A search that ran after a grab
-  // already leaves its episodes out of Wanted, so only the grabs since the last search come off the count.
   const sent = Object.values(entries).filter((e): e is Extract<GrabEntry, { status: 'sent' }> => e.status === 'sent')
   const downloading = new Set(sent.flatMap((e) => e.fills)).size
-  const unseen = new Set(sent.filter((e) => e.at > search.dataUpdatedAt).flatMap((e) => e.fills)).size
-  const wanted = Math.max(wantedTotal - unseen, 0)
 
   const setEntry = useCallback((key: string, entry: GrabEntry | null) => {
     setEntries((was) => {
@@ -217,9 +206,9 @@ export function ManualSearch({
     setConfirm(null)
     setOpenKey((k) => (k === key ? null : k))
     setEntry(key, { status: 'pending' })
-    grabbing.mutateAsync({ version_id: versionId, release_id: x.release_id, override }).then(
+    grabbing.mutateAsync({ release_id: x.release_id, override }).then(
       (g) => {
-        setEntry(key, { status: 'sent', grabId: g.id, fills: fillsReplaces(x).fills.map((c) => `${c.season ?? ''}x${c.episode ?? ''}`), at: Date.now() })
+        setEntry(key, { status: 'sent', grabId: g.grab_id, fills: fillsReplaces(x).fills.map((c) => `${c.season ?? ''}x${c.episode ?? ''}`) })
         toasts.success({ text: `Grabbed for ${slotLabel} · ${what(x)}`, action: { label: `Back to ${titleName}`, onClick: onBack } })
       },
       (e: Error) => {
@@ -244,7 +233,7 @@ export function ManualSearch({
   }
 
   const blocklist = (x: Release) =>
-    void blocklisting.mutateAsync({ version_id: versionId, release_id: x.release_id }).then(
+    void blocklisting.mutateAsync(x.release_id).then(
       () => {
         setBlocked((was) => new Set(was).add(keyOf(x)))
         setOpenKey(null)
@@ -320,30 +309,16 @@ export function ManualSearch({
     ref.current?.focus()
   }
 
-  const errors = search.data?.indexer_errors ?? []
-  const nIndexers = search.data?.indexers_searched ?? 0
+  const errors = search.data?.failures ?? []
   const status = search.isFetching ? (
-    <LoadingDots>{`Searching ${nIndexers > 0 ? `${nIndexers} ${nIndexers === 1 ? 'indexer' : 'indexers'}` : 'your indexers'}`}</LoadingDots>
+    <LoadingDots>Searching your indexers</LoadingDots>
   ) : search.data ? (
     <>
-      {search.data.cached ? (
-        <>
-          {'From a search '}
-          <SearchedAgo at={search.data.searched_at} />
-          {' · '}
-          <Link as="button" onClick={() => void search.refetch()}>
-            Search Again
-          </Link>
-        </>
-      ) : (
-        <>
-          {`${nIndexers} ${nIndexers === 1 ? 'indexer' : 'indexers'} searched `}
-          <SearchedAgo at={search.data.searched_at} />
-        </>
-      )}
+      {'Searched '}
+      <SearchedAgo at={search.data.searched_at} />
       {` · ${all.length} ${all.length === 1 ? 'release' : 'releases'} · ${counts.fits} fit the Profile`}
       {errors.map((e) => (
-        <Fragment key={`${e.indexer_id}-${e.indexer}`}>{` · ${e.indexer}: ${e.message}${e.retry_after ? ` (retry in ${e.retry_after} s)` : ''}`}</Fragment>
+        <Fragment key={`${e.indexer_id}-${e.indexer}`}>{` · ${e.indexer}: ${e.message}`}</Fragment>
       ))}
       {errors.length > 0 && (
         <>
@@ -496,7 +471,7 @@ export function ManualSearch({
 
             <div aria-busy={search.isFetching || undefined} className={`flex flex-col gap-5 ${refetching ? 'pointer-events-none opacity-60' : ''}`}>
               {first && <BestFitSkeleton phone={phone} />}
-              {best && <BestFit x={best} wanted={wantedTotal} entry={entries[keyOf(best)]} actions={actions} phone={phone} busy={refetching} />}
+              {best && <BestFit x={best} wanted={wanted} entry={entries[keyOf(best)]} actions={actions} phone={phone} busy={refetching} />}
 
               <section aria-label="Releases" className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center gap-3">

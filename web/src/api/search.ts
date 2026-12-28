@@ -5,7 +5,7 @@ import type { components } from './schema.gen'
 
 export type SearchStatus = components['schemas']['SearchStatus']
 
-/** Kept live by the stream's `search` snapshots (live/stream.ts); this fetch is the first paint and the fallback. */
+/** Still the Go server's: nothing keeps it live until Activity moves. */
 export function useSearchStatus() {
   return useQuery({
     queryKey: ['search'],

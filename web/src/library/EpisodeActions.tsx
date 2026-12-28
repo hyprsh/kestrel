@@ -58,7 +58,7 @@ export function versionsOf(title: TitleDetail, slots: readonly string[], profile
   const names = new Map((profiles ?? []).map((p) => [p.key, p.name]))
   return slots.flatMap((slot) => {
     const v = slotVersions(title).find((x) => x.slot === slot)
-    return v ? [{ id: v.id, slot, slotName: slotNames.name(slot), profileName: names.get(v.profile_key) ?? v.profile_key }] : []
+    return v ? [{ id: v.id, titleId: title.id, slot: v.slot, slotName: slotNames.name(slot), profileName: names.get(v.profile_key) ?? v.profile_key }] : []
   })
 }
 
@@ -75,25 +75,38 @@ export function useEpisodeSearch() {
       })
     if (runs.length === 0) return
     const where = runs.map((r) => r.v.slotName).join(' and ')
-    void report(Promise.all(runs.map((r) => searchNow.mutateAsync({ versionId: r.v.id, scope: r.scope, watch: { what: `${label} in ${r.v.slotName}`, scope: scopeCode(r.scope, eps) } }))), {
-      started: `Search started for ${label} in ${where}`,
-      failed: `Could not search ${label}`,
-    })
+    void report(
+      Promise.all(
+        runs.map((r) =>
+          searchNow.mutateAsync({ version: { titleId: r.v.titleId, resolution: r.v.slot }, scope: r.scope, watch: { what: `${label} in ${r.v.slotName}`, scope: scopeCode(r.scope, eps) } }),
+        ),
+      ),
+      {
+        started: `Search started for ${label} in ${where}`,
+        failed: `Could not search ${label}`,
+      },
+    )
   }
 }
 
-/** Search now for an Upgrade of one episode in one Version, with a Toast that says it started, or that there is nothing to upgrade. What the indexers had to offer reaches the Log. */
+/** Search now for an Upgrade of one episode in one Version, with a Toast that says it started and then what came of it. */
 export function useEpisodeUpgrade() {
   const searchNow = useSearchNow()
   const report = useReport()
   return (v: EpisodeVersion, episode: Episode) => {
     const code = episodeCode(episode)
-    const why = episode.monitored ? 'it is at its Cutoff or already downloading' : 'it is not monitored'
-    void report(searchNow.mutateAsync({ versionId: v.id, scope: { season: episode.season, episode_ids: [episode.id] }, upgrade: true, watch: { what: `${code} in ${v.slotName}`, scope: code } }), {
-      started: (r) => (r.started ? `Upgrade search started for ${code} in ${v.slotName}` : ''),
-      done: `Nothing to upgrade for ${code} in ${v.slotName}: ${why}`,
-      failed: `Could not search for an Upgrade of ${code}`,
-    })
+    void report(
+      searchNow.mutateAsync({
+        version: { titleId: v.titleId, resolution: v.slot },
+        scope: { season: episode.season, episode_ids: [episode.id] },
+        upgrade: true,
+        watch: { what: `${code} in ${v.slotName}`, scope: code },
+      }),
+      {
+        started: `Upgrade search started for ${code} in ${v.slotName}`,
+        failed: `Could not search for an Upgrade of ${code}`,
+      },
+    )
   }
 }
 

@@ -1,3 +1,5 @@
+import { deleteVersionFiles } from '@contract/imports.ts'
+import { versionNumber } from '../test/grabs'
 import { on } from '../test/v2'
 import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -5,7 +7,6 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { detail, fakeLibrary, movieFile, row, version } from '../test/library'
 import { cell, episode, episodeFile, fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
@@ -23,9 +24,9 @@ type Deleted = { version: number; query: string }
 function recordDeletes({ adopted = false, undeletable = false } = {}) {
   const sent: Deleted[] = []
   server.use(
-    http.delete('/versions/{id}/files', ({ params, request, response }) => {
+    on(deleteVersionFiles, ({ params, request, response }) => {
       const query = new URL(request.url).searchParams
-      sent.push({ version: Number(params.id), query: query.toString() })
+      sent.push({ version: versionNumber(params), query: query.toString() })
       const blocklisted = query.get('blocklist') === 'true' && !adopted
       if (undeletable) return response(200).json({ files: [], not_deleted: [{ path: '/m/Paddington.mkv', episode_ids: [], reason: 'permission denied' }] })
       return response(200).json({ files: [{ path: '/m/Paddington.mkv', size: 1 << 30, release_name: 'Paddington.2014', episode_ids: [], blocklisted }], not_deleted: [] })
@@ -87,9 +88,7 @@ describe("deleting a Movie's file", () => {
   })
 
   it('says in a Toast when the request failed, after the dialog closed', async () => {
-    server.use(
-      http.delete('/versions/{id}/files', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'disk offline' }, { status: 500 })),
-    )
+    server.use(on(deleteVersionFiles, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'disk offline' }, { status: 500 })))
     const hd = await openFilledMovie()
 
     await userEvent.click(within(hd).getByRole('button', { name: 'HD Actions' }))

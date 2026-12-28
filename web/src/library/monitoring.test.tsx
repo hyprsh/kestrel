@@ -1,3 +1,5 @@
+import { rawQueueItem } from '../test/queue'
+import { listQueue } from '@contract/acquire.ts'
 import { on } from '../test/v2'
 import { getTitle, patchTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -5,7 +7,6 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { mapVersions, detail, fakeLibrary, row, type Sent, movieFile } from '../test/library'
 import { queueItem } from '../test/queue'
 import { fakeSeries, seriesRow } from '../test/series'
@@ -74,7 +75,7 @@ describe('the header of a Movie that is not monitored', () => {
     fakeLibrary([r])
     server.use(
       on(getTitle, ({ response }) => response(200).json(detail(r, { monitored: false, ...over }))),
-      http.get('/queue', ({ response }) => response(200).json({ items })),
+      on(listQueue, ({ response }) => response(200).json({ items: items.map(rawQueueItem), stalled: [] })),
     )
   }
   const open = async () => {

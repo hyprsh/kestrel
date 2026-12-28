@@ -56,7 +56,7 @@ function fakeBrowser() {
     },
   }
   const deps: LiveDeps = {
-    url: '/api/v1/stream',
+    url: '/api/v2/stream',
     EventSource: FakeSource as unknown as typeof EventSource,
     BroadcastChannel: FakeChannel as unknown as typeof BroadcastChannel,
     locks: locks as unknown as LiveDeps['locks'],
@@ -86,10 +86,10 @@ describe('the live stream', () => {
     expect(a.getQueryState(['titles'])?.isInvalidated).toBe(true)
     expect(b.getQueryState(['titles'])?.isInvalidated).toBe(true)
 
-    open()[0].emit('queue', { items: [{ grab_id: 9 }] })
+    open()[0].emit('activity', { running: ['search'] })
     await flush()
-    expect(a.getQueryData(['queue'])).toEqual([{ grab_id: 9 }])
-    expect(b.getQueryData(['queue'])).toEqual([{ grab_id: 9 }])
+    expect(a.getQueryData(['activity'])).toEqual({ running: ['search'] })
+    expect(b.getQueryData(['activity'])).toEqual({ running: ['search'] })
   })
 
   it('hands each tab the search_finished frame, so the tab that started the search can toast it', async () => {
@@ -99,7 +99,7 @@ describe('the live stream', () => {
     await flush()
     const got: SearchFinished[] = []
     const stop = onSearchFinished((f) => got.push(f))
-    const frame: SearchFinished = { search_id: 'abc', version_id: 3, title_id: 1, title: 'Dune', upgrade: false, outcome: 'none', grabbed: [] }
+    const frame: SearchFinished = { search_id: 'abc', version_id: 3, title_id: 1, title: 'Dune', upgrade: false, outcome: 'none', grabbed: [], error: null }
 
     open()[0].emit('search_finished', frame)
     await flush()
@@ -139,9 +139,10 @@ describe('the live stream', () => {
     expect(FakeSource.all[0].closed).toBe(true)
     expect(open()).toHaveLength(1)
     expect(b.getQueryState(['titles'])?.isInvalidated).toBe(true)
-    open()[0].emit('queue', { items: [] })
+    b.setQueryData(['queue'], [])
+    open()[0].emit('changed', { resource: 'queue', id: null })
     await flush()
-    expect(b.getQueryData(['queue'])).toEqual([])
+    expect(b.getQueryState(['queue'])?.isInvalidated).toBe(true)
   })
 
   it('refetches everything after the connection drops and comes back', async () => {
@@ -184,32 +185,6 @@ describe('the live stream', () => {
     await flush()
 
     expect(a.getQueryState(['requests', 'recent'])?.isInvalidated).toBe(true)
-  })
-
-  it('refetches the Slots and every screen that names a Slot when a Slot changes', async () => {
-    const deps = fakeBrowser()
-    const a = tab()
-    startLiveStream(a, deps)
-    await flush()
-    const keys = [['slots'], ['titles', 'list'], ['requests', 'recent'], ['grabs', 'finished']]
-    for (const k of keys) a.setQueryData(k, [])
-
-    open()[0].emit('changed', { resource: 'slot', id: null })
-    await flush()
-
-    for (const k of keys) expect(a.getQueryState(k)?.isInvalidated, k.join('/')).toBe(true)
-  })
-
-  it('keeps the search status from its frames', async () => {
-    const deps = fakeBrowser()
-    const a = tab()
-    startLiveStream(a, deps)
-    await flush()
-
-    open()[0].emit('search', { due: { versions: 120, episodes: 0, upgrades: 3 }, pass: null })
-    await flush()
-
-    expect(a.getQueryData(['search'])).toEqual({ due: { versions: 120, episodes: 0, upgrades: 3 }, pass: null })
   })
 
   it('keeps the background jobs from their frames', async () => {

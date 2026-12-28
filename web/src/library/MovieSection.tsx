@@ -151,7 +151,7 @@ function VersionCard({
           trailing={phone ? undefined : <span className="text-[13px]/4 text-muted-foreground tabular-nums">{sizeText}</span>}
         />
       </div>
-      <DeleteFile versionId={v.id} file={v.file} asking={deleting} onClose={() => setDeleting(false)} />
+      <DeleteFile version={{ titleId: title.id, resolution: v.slot }} file={v.file} asking={deleting} onClose={() => setDeleting(false)} />
       {details && f && <MovieFileDetails name={name} file={f} onClose={() => setDetails(false)} />}
     </article>
   )

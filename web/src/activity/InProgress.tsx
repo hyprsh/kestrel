@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useDownloadClient, useStalledImport, type GrabEntry } from '../api/activity'
 import type { QueueItem } from '../api/queue'
 import type { SearchStatus } from '../api/search'
-import { percent, plural } from '../format'
+import { percent } from '../format'
 import { useCancel } from '../grabs/useCancel'
 import { phases } from '../grabs/phase'
 import type { RowNav } from '../keys'
@@ -33,7 +33,7 @@ type Gist = { text: string; tone: 'blue' | 'amber' | 'red'; pct: number | null }
 function activeGist(i: QueueItem, now: number): Gist {
   const pct = i.phase === 'importing' ? 100 : percent(i.bytes_total, i.bytes_left)
   if (i.stuck) return { text: stuckText(i.stuck, now), tone: 'amber', pct }
-  if (i.phase === 'importing') return { text: i.checking_files ? `Importing · checking ${plural(i.checking_files, 'file')}` : 'Importing', tone: 'amber', pct }
+  if (i.phase === 'importing') return { text: 'Importing', tone: 'amber', pct }
   if (i.phase === 'paused') return { text: 'Paused', tone: 'amber', pct }
   const parts: (string | null)[] = [phases[i.phase].label]
   if (i.phase === 'downloading') {
@@ -85,7 +85,7 @@ export function SearchPassRow({ pass: p, indexers = [] }: { pass: Pass; indexers
 }
 
 /** The state column of a live row: the Slot and its state words, then the Progress bar. */
-function State({ grab: g, gist }: { grab: Pick<QueueItem, 'slot' | 'release_name'>; gist: Gist }) {
+function State({ grab: g, gist }: { grab: Pick<QueueItem, 'release_name'> & { slot: string | null }; gist: Gist }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 sm:w-60">
       <span className="flex min-w-0 items-center gap-2">
@@ -110,7 +110,7 @@ function LiveRow({
   more,
   below,
 }: {
-  grab: Pick<QueueItem, 'title_id' | 'has_poster' | 'title' | 'episodes' | 'slot' | 'release_name'>
+  grab: Pick<QueueItem, 'title_id' | 'has_poster' | 'title' | 'episodes' | 'release_name'> & { slot: string | null }
   gist: Gist
   nav: RowNav
   actions: React.ReactNode

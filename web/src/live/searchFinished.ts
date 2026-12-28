@@ -1,9 +1,9 @@
 // The `search_finished` frames of the stream: the end of a search the user started (Search now, Upgrade). They are not
 // cached state. A tab that started a search watches its id (activity/searchResultToast.tsx); a frame that comes before
 // the watch is registered (the answer to the POST and the frame race) waits here for it.
-import type { components } from '../api/schema.gen'
+import type { SearchFinished } from '@contract/stream.ts'
 
-export type SearchFinished = components['schemas']['SearchFinished']
+export type { SearchFinished }
 
 const KEPT = 50
 const recent: SearchFinished[] = []

@@ -5,10 +5,10 @@ import { useSearchNow } from '../api/grabs'
 import type { TitleDetail } from '../api/queries'
 import { useSlotNames, type SlotNames, slotVersions } from './slots'
 
-/** How the Toast at the end of a search of one Version names it: the Title and the Slot. */
-const watchOf = (title: TitleDetail, versionId: number, slotNames: SlotNames) => {
-  const slot = slotVersions(title).find((v) => v.id === versionId)?.slot
-  return { what: slot ? `${title.title} in ${slotNames.name(slot)}` : title.title }
+/** The search of one of the Title's Versions, and how the Toast at its end names it: the Title and the Version. */
+const searchOf = (title: TitleDetail, versionId: number, slotNames: SlotNames) => {
+  const { slot } = slotVersions(title).find((v) => v.id === versionId)!
+  return { version: { titleId: title.id, resolution: slot }, watch: { what: `${title.title} in ${slotNames.name(slot)}` } }
 }
 
 /**
@@ -23,7 +23,7 @@ export function useSearchWanted(title: TitleDetail) {
     .map((v) => v.id)
   const report = useReport()
   const all = useMutation({
-    mutationFn: (ids: number[]) => Promise.all(ids.map((versionId) => one.mutateAsync({ versionId, watch: watchOf(title, versionId, slotNames) }))),
+    mutationFn: (ids: number[]) => Promise.all(ids.map((versionId) => one.mutateAsync(searchOf(title, versionId, slotNames)))),
   })
   return {
     mutation: all,
@@ -39,6 +39,6 @@ export function useSearchVersion(title: TitleDetail, versionId: number) {
   const report = useReport()
   return {
     pending: search.isPending,
-    run: () => void report(search.mutateAsync({ versionId, watch: watchOf(title, versionId, slotNames) }), { started: `Search started for ${title.title}`, failed: `Could not search ${title.title}` }),
+    run: () => void report(search.mutateAsync(searchOf(title, versionId, slotNames)), { started: `Search started for ${title.title}`, failed: `Could not search ${title.title}` }),
   }
 }

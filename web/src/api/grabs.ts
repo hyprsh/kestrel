@@ -1,54 +1,102 @@
-// Manual search, Search now and Grab: POST /versions/{id}/releases, POST /versions/{id}/search, POST /grabs and POST /blocklist.
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useRef } from 'react'
-import { api } from './client'
-import { ApiError } from './queries'
-import type { EpisodeScope } from './queries'
-import type { components } from './schema.gen'
+// Manual search, Search now and Grab: a Version's releases, search, grab and block, and GET /grabs/{id}.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { blockRelease, getGrab, grabRelease, listReleases, searchVersion } from '@contract/acquire.ts'
+import type { Reply } from '@contract/route.ts'
 import { watchSearchResult, type SearchWatch } from '../activity/searchResultToast'
+import type { Resolution } from '../library/slots'
+import type { EpisodeScope } from './queries'
+import { call } from './v2'
 
-export type Release = components['schemas']['Release']
-export type GrabCreate = components['schemas']['GrabCreate']
+/** A Title's HD or 4K Version, as the routes name it. */
+export type VersionRef = { titleId: number; resolution: Resolution }
+const paramsOf = ({ titleId, resolution }: VersionRef) => ({ id: titleId, resolution })
 
-type Problem = { code?: string; detail?: string; title?: string } | undefined
+type Found = Reply<typeof listReleases>['items'][number]
 
-function failure(error: unknown, response: Response): ApiError {
-  const p = error as Problem
-  const retry = Number(response.headers.get('Retry-After'))
-  return new ApiError(p?.code ?? 'internal', response.status, p?.detail ?? p?.title ?? 'Request failed', retry > 0 ? retry : undefined)
+/** Why a Release cannot go to a Version, in words. A code added later shows as it is. */
+const rejectionMessages: Record<string, string> = {
+  below_min_score: "Score is below the Profile's minimum",
+  resolution: 'Resolution is outside what the Profile accepts',
+  quality: 'Quality is not one the Profile allows',
+  language: 'Not in the language the Profile requires',
+  original_language_unknown: "The Title's original language is not known",
+  original_only: "Only in the Title's Original Language: the Profile offers it instead of grabbing it",
+  blocklisted: 'On the Blocklist',
+  other_resolution: 'Fits the other Version',
+  episode_not_listed: 'Names an episode TheTVDB does not list yet',
+  season_not_listed: 'Names a season TheTVDB does not list',
+  year_outside_run: "Names a year outside the Series' run",
+  alias_only: 'Matches only an alias of the Series: likely another show',
+  episode_title_mismatch: "Its episode title differs from the Series' episode: likely another show",
+  size: 'Outside the size limit',
+}
+export const rejection = (code: string, overridable: boolean) => ({ code, overridable, message: rejectionMessages[code] ?? code })
+
+/** Which side of the Profile's limit a Release rejected for its size is on: the server gives the limit per episode. */
+function sizeMessage({ size, size_limit: { max }, series, covers }: Found): string {
+  // As the server counts them: the episodes the Release names, a season pack's those the library knows.
+  const units = Math.max(1, series && !series.pack ? series.episodes.length : covers.length)
+  return max > 0 && size > max * units ? 'Over the size limit' : 'Under the size limit'
+}
+
+/** A Release as Manual search reads it. */
+const flat = (found: Found) => {
+  const { id, formats, fits, rejections, series, covers, size_limit, ...r } = found
+  return {
+    ...r,
+    // The server says '' for what the name does not tell.
+    video_codec: r.video_codec || null,
+    hdr: r.hdr || null,
+    audio_codec: r.audio_codec || null,
+    audio_channels: r.audio_channels || null,
+    release_id: id,
+    custom_formats: formats.map((f) => ({ name: f.name, points: f.score })),
+    fits: fits === 'this_version' ? ('this_slot' as const) : fits === 'other_version' ? ('other_slot' as const) : ('none' as const),
+    rejections: rejections.map((x) => (x.code === 'size' ? { ...x, message: sizeMessage(found) } : rejection(x.code, x.overridable))),
+    season: series?.season,
+    episodes: series?.episodes,
+    pack: series?.pack,
+    covers: covers.map((c) => ({ season: c.episode?.season, episode: c.episode?.episode, state: c.state, file_score: c.file_score ?? undefined })),
+    size_limit: { per_episode: series !== null || covers.some((c) => c.episode !== null), min: size_limit.min || undefined, max: size_limit.max || undefined },
+  }
+}
+
+type Flat = ReturnType<typeof flat>
+type Cover = { season?: number; episode?: number; state: Flat['covers'][number]['state']; file_score?: number }
+/** What a Movie Release has none of is left out. */
+export type Release = Omit<Flat, 'season' | 'episodes' | 'pack' | 'covers' | 'size_limit'> & {
+  season?: number
+  episodes?: number[]
+  pack?: boolean
+  covers: Cover[]
+  size_limit: { per_episode: boolean; min?: number; max?: number }
 }
 
 /**
- * A manual search for a Version, of a Series narrowed by `scope`. The search is
- * a POST, so it runs once when the view opens and again only on `refetch()`:
- * never in the background.
+ * A manual search for a Version, of a Series narrowed by `scope` to a season or one episode. It asks the indexers once
+ * when the view opens and again only on `refetch()`: never in the background.
  */
-export function useReleases(versionId: number, scope?: EpisodeScope) {
-  // The first run lists the answer of a search from the last 30 min when there is one; every later run asks the indexers.
-  const opened = useRef(false)
+export function useReleases(version: VersionRef, scope?: EpisodeScope) {
   return useQuery({
-    queryKey: ['releases', versionId, scope ?? null],
+    queryKey: ['releases', version.titleId, version.resolution, scope ?? null],
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const refresh = opened.current
-      opened.current = true
-      const { data, error, response } = await api.POST('/versions/{id}/releases', { params: { path: { id: versionId } }, body: refresh ? { ...scope, refresh } : scope })
-      if (!data) throw failure(error, response)
-      return data
+      const query = { season: scope?.season, episode_id: scope?.episode_ids?.length === 1 ? scope.episode_ids[0] : undefined }
+      const { items, failures } = await call(listReleases, { params: paramsOf(version), query })
+      return { items: items.map(flat), failures, searched_at: new Date().toISOString() }
     },
   })
 }
 
-export function useGrab() {
+export function useGrab(version: VersionRef) {
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (body: GrabCreate) => {
-      const { data, error, response } = await api.POST('/grabs', { body })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: (v: { release_id: string; override: boolean }) => call(grabRelease, { params: { ...paramsOf(version), release_id: v.release_id }, body: { override: v.override } }),
+    // What is still Wanted is read from the Title.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['titles'] }),
   })
 }
 
@@ -60,39 +108,29 @@ export function useGrabStatus(id: number | undefined) {
   return useQuery({
     queryKey: ['grabs', 'one', id],
     enabled: id !== undefined,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/grabs/{id}', { params: { path: { id: id as number } } })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    queryFn: () => call(getGrab, { params: { id: id as number } }),
   })
 }
 
-/** Blocklist a Release of a manual search for good, whatever Version it was found for. */
-export function useBlocklistRelease() {
+/** Blocklist a Release of a manual search for good. */
+export function useBlocklistRelease(version: VersionRef) {
   return useMutation({
-    mutationFn: async (body: components['schemas']['BlocklistCreate']) => {
-      const { error, response } = await api.POST('/blocklist', { body })
-      if (!response.ok) throw failure(error, response)
+    mutationFn: async (releaseId: string) => {
+      await call(blockRelease, { params: { ...paramsOf(version), release_id: releaseId }, body: {} })
     },
   })
 }
 
 /**
- * Search now: the automatic search for a Version (of a Series narrowed by
- * `scope`), started at once in the background. With `upgrade` it searches the
- * filled episodes for a better Release instead; `started` is then false when
- * nothing in scope was left to upgrade (answered 200, not 202). What it grabs reaches the
- * views through the live stream and shows in the Log. `watch` asks for a Toast when the search ends.
+ * Search now: the automatic search for a Version (of a Series narrowed by `scope`), started at once in the background.
+ * With `upgrade` it searches the filled episodes for a better Release instead. What it grabs reaches the views through
+ * the live stream and shows in the Log. `watch` asks for a Toast when the search ends.
  */
 export function useSearchNow() {
   return useMutation({
-    mutationFn: async ({ versionId, scope, upgrade, watch }: { versionId: number; scope?: EpisodeScope; upgrade?: boolean; watch?: SearchWatch }): Promise<{ started: boolean }> => {
-      const { data, error, response } = await api.POST('/versions/{id}/search', { params: { path: { id: versionId } }, body: upgrade ? { ...scope, upgrade } : scope })
-      if (!response.ok) throw failure(error, response)
-      // With `watch`, a Toast says what the search found when the stream reports it done.
-      if (watch && data?.search_id) watchSearchResult(data.search_id, watch)
-      return { started: response.status !== 200 } // 200: an Upgrade search with nothing to upgrade
+    mutationFn: async ({ version, scope, upgrade, watch }: { version: VersionRef; scope?: EpisodeScope; upgrade?: boolean; watch?: SearchWatch }) => {
+      const { search_id } = await call(searchVersion, { params: paramsOf(version), body: { ...scope, upgrade } })
+      if (watch) watchSearchResult(search_id, watch)
     },
   })
 }

@@ -1,3 +1,4 @@
+import { listQueue } from '@contract/acquire.ts'
 import { on } from '../test/v2'
 import { listRecentlyAdded, listTitles, listUpcoming } from '@contract/library.ts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -11,7 +12,7 @@ import { http } from '../test/handlers'
 import { row as titleRow } from '../test/library'
 import { fakeRequests, request } from '../test/requests'
 import { lastPassOf, passOf } from '../test/search'
-import { queueItem } from '../test/queue'
+import { queueItem, rawQueueItem } from '../test/queue'
 import { server } from '../test/server'
 import { RecentlyAdded } from './ComingRecent'
 
@@ -78,37 +79,7 @@ describe('Overview rows', () => {
           originals: { count: 0, items: [] },
         }),
       ),
-      http.get('/queue', ({ response }) =>
-        response(200).json({
-          items: [
-            {
-              grab_id: 1,
-              title_id: 5,
-              has_poster: false,
-              version_id: 11,
-              title: 'Heat',
-              year: 1995,
-              kind: 'movie',
-              slot: 'hd',
-              episodes: [],
-              release_name: 'Heat.1995-GRP',
-              indexer: 'NZBgeek',
-              size: 10,
-              score: 0,
-              phase: 'downloading',
-              phase_since: '2026-10-18T09:30:00Z',
-              grabbed_at: '2026-10-18T09:30:00Z',
-              bytes_total: 10,
-              bytes_left: 5,
-              eta: null,
-              is_upgrade: false,
-              score_delta: null,
-              stuck: null,
-              episode_ids: [],
-            },
-          ],
-        }),
-      ),
+      on(listQueue, ({ response }) => response(200).json({ items: [rawQueueItem(queueItem({ title: 'Heat', release_name: 'Heat.1995-GRP', year: 1995 }))], stalled: [] })),
       on(listTitles, ({ response }) => response(200).json({ items: [titleRow(4, 'Alien', 'Alien')], next_cursor: null })),
       on(listUpcoming, ({ response }) =>
         response(200).json({
@@ -214,7 +185,7 @@ describe('Overview rows', () => {
           indexers: [],
         }),
       ),
-      http.get('/queue', ({ response }) => response(200).json({ items: [queueItem({ title: 'Heat' })] })),
+      on(listQueue, ({ response }) => response(200).json({ items: [rawQueueItem(queueItem({ title: 'Heat' }))], stalled: [] })),
       on(listTitles, ({ response }) => response(200).json({ items: [titleRow(4, 'Alien', 'Alien')], next_cursor: null })),
       on(listRecentlyAdded, ({ response }) => response(200).json({ items: [recent({})], total: 1 })),
     )

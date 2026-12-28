@@ -1,4 +1,5 @@
 import { listOffers } from '@contract/acquire.ts'
+import { listQueue } from '@contract/acquire.ts'
 import { listRecentlyAdded, listTitles, listUpcoming } from '@contract/library.ts'
 import { getSetup } from '@contract/auth.ts'
 import { noProfileHandlers } from './profiles'
@@ -68,7 +69,7 @@ export const handlers = [
   on(getDownloads, ({ response }) => response(200).json({ download_client: null, indexers: [] })),
   on(listTitles, ({ response }) => response(200).json({ items: [], next_cursor: null })),
   on(listOffers, ({ response }) => response(200).json({ items: [] })),
-  http.get('/queue', ({ response }) => response(200).json({ items: [] })),
+  on(listQueue, ({ response }) => response(200).json({ items: [], stalled: [] })),
   http.get('/grabs', ({ response }) => response(200).json({ items: [], next_cursor: null })),
   http.get('/grabs/summary', ({ response }) => response(200).json({ imported: 0, failed: 0, oldest: null })),
   http.get('/about', ({ response }) =>

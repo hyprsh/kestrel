@@ -6,6 +6,7 @@ import { Note } from '../components/Note'
 import { useState } from 'react'
 import type { Episode, EpisodeScope, TitleDetail } from '../api/queries'
 import { useDeleteFiles, type DeletedFiles } from '../api/versions'
+import type { VersionRef } from '../api/grabs'
 import { size } from './bits'
 import { useReport, type Report } from '../toasts'
 import { episodeCode, type EpisodeVersion } from './episodes'
@@ -103,12 +104,12 @@ function DeleteFilesConfirm({
  * A Movie Version's Delete file: the Version stays, Wanted again while the Movie is monitored. The
  * Version row's "…" menu asks for it (`asking`); this shows the confirmation. It closes on confirm and a Toast says what came of it.
  */
-export function DeleteFile({ versionId, file, asking, onClose }: { versionId: number; file: FileSummary | null; asking: boolean; onClose: () => void }) {
+export function DeleteFile({ version, file, asking, onClose }: { version: VersionRef; file: FileSummary | null; asking: boolean; onClose: () => void }) {
   const del = useDeleteFiles()
   const report = useReport()
   const confirm = (blocklist: boolean) => {
     onClose()
-    void report(del.mutateAsync({ versionId, blocklist }), deletion(blocklist))
+    void report(del.mutateAsync({ version, blocklist }), deletion(blocklist))
   }
   return file && asking ? <DeleteFilesConfirm paths={[file.path]} bytes={file.size} onConfirm={confirm} onCancel={onClose} /> : null
 }
@@ -166,7 +167,7 @@ export function useEpisodeDeletes(episodes: Episode[]): EpisodeDeletes {
     if (!pending) return
     const { version, scope, label } = pending
     setPending(null)
-    void report(del.mutateAsync({ versionId: version.id, scope, blocklist }), deletion(blocklist, label))
+    void report(del.mutateAsync({ version: { titleId: version.titleId, resolution: version.slot }, scope, blocklist }), deletion(blocklist, label))
   }
 
   return {

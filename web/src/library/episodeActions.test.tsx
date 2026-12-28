@@ -1,9 +1,11 @@
+import { on } from '../test/v2'
+import { listReleases, searchVersion } from '@contract/acquire.ts'
+import { versionNumber, searchedScope } from '../test/grabs'
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { cell, episode, episodeFile, fakeSeries, pickSeason } from '../test/series'
 import { server } from '../test/server'
 import { findToast, toastRegion } from '../test/toasts'
@@ -27,12 +29,12 @@ async function openSeries() {
     return text ? JSON.parse(text) : null
   }
   server.use(
-    http.post('/versions/{id}/search', async ({ params, request, response }) => {
-      searched.push({ version: Number(params.id), body: await read(request) })
+    on(searchVersion, async ({ params, request, response }) => {
+      searched.push({ version: versionNumber(params), body: await read(request) })
       return response(202).json({ search_id: 'search-1' })
     }),
-    http.post('/versions/{id}/releases', async ({ params, request, response }) => {
-      manual.push({ version: Number(params.id), body: await read(request) })
+    on(listReleases, async ({ params, request, response }) => {
+      manual.push({ version: versionNumber(params), body: searchedScope(request) })
       return response(200).json(releaseList())
     }),
   )
@@ -134,11 +136,7 @@ describe('searching from the episode list', () => {
 
   it('says in a Toast when the search of an episode could not start', async () => {
     const { grid } = await openSeries()
-    server.use(
-      http.post('/versions/{id}/search', ({ response }) =>
-        response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'the indexer is down' }, { status: 500 }),
-      ),
-    )
+    server.use(on(searchVersion, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'the indexer is down' }, { status: 500 })))
 
     await choose(grid, 'S01E01 Actions', 'Search All Versions')
 
@@ -188,8 +186,8 @@ describe('searching from the episode list', () => {
     state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 120, file), uhd: cell('unreleased') } })]
     const manual: Posted[] = []
     server.use(
-      http.post('/versions/{id}/releases', async ({ params, request, response }) => {
-        manual.push({ version: Number(params.id), body: await request.json() })
+      on(listReleases, async ({ params, request, response }) => {
+        manual.push({ version: versionNumber(params), body: searchedScope(request) })
         return response(200).json(releaseList())
       }),
     )
@@ -210,12 +208,12 @@ describe('searching from the episode list', () => {
     const manual: Posted[] = []
     const searched: Posted[] = []
     server.use(
-      http.post('/versions/{id}/search', async ({ params, request, response }) => {
-        searched.push({ version: Number(params.id), body: await request.json() })
+      on(searchVersion, async ({ params, request, response }) => {
+        searched.push({ version: versionNumber(params), body: await request.json() })
         return response(202).json({ search_id: 'search-1' })
       }),
-      http.post('/versions/{id}/releases', async ({ params, request, response }) => {
-        manual.push({ version: Number(params.id), body: await request.json() })
+      on(listReleases, async ({ params, request, response }) => {
+        manual.push({ version: versionNumber(params), body: searchedScope(request) })
         return response(200).json(releaseList())
       }),
     )
@@ -231,15 +229,14 @@ describe('searching from the episode list', () => {
     expect(manual).toEqual([])
   })
 
-  it('upgrades from the popover of a cell with a file, and says in a Toast when there is nothing to upgrade', async () => {
+  it('upgrades from the popover of a cell with a file, and says in a Toast it started', async () => {
     const state = fakeSeries()
     state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 120, file), uhd: cell('unreleased') } })]
     const searched: Posted[] = []
-    let answer = 202
     server.use(
-      http.post('/versions/{id}/search', async ({ params, request, response }) => {
-        searched.push({ version: Number(params.id), body: await request.json() })
-        return answer === 200 ? response(200).empty() : response(202).json({ search_id: 'search-1' })
+      on(searchVersion, async ({ params, request, response }) => {
+        searched.push({ version: versionNumber(params), body: await request.json() })
+        return response(202).json({ search_id: 'search-1' })
       }),
     )
     renderApp()
@@ -252,11 +249,7 @@ describe('searching from the episode list', () => {
 
     await upgrade()
     expect(await findToast('Upgrade search started for S01E01 in HD')).toBeInTheDocument()
-
-    answer = 200
-    await upgrade()
-    expect(await findToast('Nothing to upgrade for S01E01 in HD: it is at its Cutoff or already downloading')).toBeInTheDocument()
-    expect(searched).toHaveLength(2)
+    expect(searched).toEqual([{ version: 51, body: { season: 1, episode_ids: [2], upgrade: true } }])
   })
 
   it('searches the Wanted episodes of the season from its menu or from the cell of one Version, and opens Manual search from that cell', async () => {
@@ -313,7 +306,7 @@ describe('searching from the episode list', () => {
     await waitFor(() => expect(state.get().sent).toEqual([{ path: 'episodes/monitor', body: { episode_ids: [2, 3], monitored: false } }]))
 
     await choose(null, 'More actions for the selected episodes', 'Manual Search HD…')
-    await waitFor(() => expect(manual).toEqual([{ version: 51, body: { season: 1, episode_ids: [2, 3] } }]))
+    await waitFor(() => expect(manual).toEqual([{ version: 51, body: { season: 1 } }]))
   })
 
   it('shows the ticked bar as "N selected" with its clear ×, Search and a ⋯ menu, with Monitor and Stop Monitoring as its quiet actions that act on the ticked episodes', async () => {
@@ -411,6 +404,7 @@ describe('the Toast at the end of a search started here', () => {
   afterEach(() => localStorage.clear())
 
   const finished = (over: Partial<SearchFinished>): SearchFinished => ({
+    error: null,
     search_id: 'search-1',
     version_id: 51,
     title_id: 5,
@@ -424,7 +418,7 @@ describe('the Toast at the end of a search started here', () => {
   async function openUpgrade() {
     const state = fakeSeries()
     state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 120, file), uhd: cell('unreleased') } })]
-    server.use(http.post('/versions/{id}/search', ({ response }) => response(202).json({ search_id: 'search-1' })))
+    server.use(on(searchVersion, ({ response }) => response(202).json({ search_id: 'search-1' })))
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })

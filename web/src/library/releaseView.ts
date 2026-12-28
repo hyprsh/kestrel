@@ -1,11 +1,10 @@
 // What Manual search shows of a Release, worked out from the API's Release: the segments, the rejected summary, the
 // best fit, what a Release covers and replaces, the sort. No React in here.
 import type { Release } from '../api/grabs'
-import type { components } from '../api/schema.gen'
 import { sizeRange } from '../profiles/ladder'
 import { manualSearchSortLabels, size } from './bits'
 
-export type CustomFormatMatch = components['schemas']['CustomFormatMatch']
+export type CustomFormatMatch = Release['custom_formats'][number]
 
 export type Cover = NonNullable<Release['covers']>[number]
 
@@ -35,7 +34,8 @@ export function grabState(r: Release): { disabled: boolean; override: boolean; r
 const DAY = 86_400_000
 
 /** "5 h", "3 d", "8 mo", "2 y": the short age of a row. */
-export function ageShort(iso: string, now = Date.now()): string {
+export function ageShort(iso: string | null, now = Date.now()): string {
+  if (iso === null) return '—'
   const ms = Math.max(0, now - Date.parse(iso))
   const hours = ms / 3_600_000
   if (hours < 48) return `${Math.floor(hours)} h`
@@ -46,7 +46,8 @@ export function ageShort(iso: string, now = Date.now()): string {
 }
 
 /** "3 days", "5 hours", "8 months", "2 years": the age of the Best fit card. */
-export function ageLong(iso: string, now = Date.now()): string {
+export function ageLong(iso: string | null, now = Date.now()): string {
+  if (iso === null) return 'Age unknown'
   const [n, unit] = ageShort(iso, now).split(' ')
   const words: Record<string, [string, string]> = { h: ['hour', 'hours'], d: ['day', 'days'], mo: ['month', 'months'], y: ['year', 'years'] }
   return `${n} ${words[unit][Number(n) === 1 ? 0 : 1]}`
@@ -74,9 +75,6 @@ export function scopeText(r: Release): string | null {
   const eps = r.episodes ?? []
   return eps.length > 0 ? episodeLabel(eps) : null
 }
-
-/** The title of each episode a Release names: an empty one (an episode without a title) shows as TBA. */
-export const episodeNames = (r: Release): string[] => (r.episode_titles ?? []).map((t) => t || 'TBA')
 
 /** The episodes of a list of covers as "S05E05", "S05E01 – E04, E06" (one season) or one such run per season. */
 export function coverRange(covers: Cover[]): string {
@@ -181,7 +179,7 @@ export const isSeriesSearch = (items: Release[]) => items.some((r) => r.season !
 
 /** The Release that fits with the highest Score, the newest of equals. */
 export function bestFit(items: Release[]): Release | undefined {
-  return items.filter(fitsProfile).sort((a, b) => b.score - a.score || Date.parse(b.published_at) - Date.parse(a.published_at))[0]
+  return items.filter(fitsProfile).sort((a, b) => b.score - a.score || Date.parse(b.published_at ?? '') - Date.parse(a.published_at ?? '') || 0)[0]
 }
 
 const codeLabels: Record<string, string> = {
@@ -191,7 +189,7 @@ const codeLabels: Record<string, string> = {
   language: 'in the wrong language',
   original_language_unknown: 'with an unknown original language',
   blocklisted: 'blocklisted',
-  other_slot: 'for another Slot',
+  other_resolution: 'for the other Version',
   episode_not_listed: 'naming an unlisted episode',
   season_not_listed: 'naming an unlisted season',
   original_only: 'in the original language only',
@@ -280,7 +278,7 @@ function valueOf(r: Release, key: SortKey): string | number {
     case 'size':
       return r.size
     case 'age':
-      return Date.now() - new Date(r.published_at).getTime()
+      return r.published_at ? Date.now() - new Date(r.published_at).getTime() : Infinity
     case 'indexer':
       return r.indexer
   }

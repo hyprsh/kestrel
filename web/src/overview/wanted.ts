@@ -2,14 +2,14 @@
 // ones Wanted longest. Read from the Library rows (`GET /titles`), which the live stream keeps current.
 import type { TitleRow } from '../api/queries'
 import { plural } from '../format'
-import { slotVersions } from '../library/slots'
+import { slotVersions, type Resolution } from '../library/slots'
 
 export type WantedItem = {
   versionId: number
   titleId: number
   title: string
   hasPoster: boolean
-  slot: string
+  slot: Resolution
   /** A Series' Wanted episodes, null for a Movie. */
   episodes: number | null
   longMissing: boolean

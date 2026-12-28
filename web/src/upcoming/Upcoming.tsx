@@ -458,7 +458,10 @@ export function Upcoming({ query, onQuery, onOpenTitle }: { query: string; onQue
 
   const onSearch = (item: UpcomingItem) => (slots: UpcomingSlot[]) => {
     const scope = item.kind === 'series' && item.episode_id != null ? { season: item.season!, episode_ids: [item.episode_id] } : undefined
-    void report(Promise.all(slots.map((slot) => search.mutateAsync({ versionId: slot.version_id, scope }))), { started: `Search started for ${item.title}`, failed: `Could not search ${item.title}` })
+    void report(Promise.all(slots.map((slot) => search.mutateAsync({ version: { titleId: item.title_id, resolution: slot.slot }, scope }))), {
+      started: `Search started for ${item.title}`,
+      failed: `Could not search ${item.title}`,
+    })
   }
 
   const statusOf = useMemo(() => statusCache(queue), [queue])

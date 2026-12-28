@@ -1,21 +1,9 @@
 import { describe, expect, it } from 'bun:test'
+import { releaseOf } from '../test/grabs'
 import type { Release } from '../api/grabs'
 import { ageLong, ageShort, coverRange, deltaText, rejectionAdvice, rejectedSummary, signed, sizeLine, whyLine } from './releaseView'
 
-const rel = (over: Partial<Release> = {}): Release => ({
-  release_id: 'x',
-  name: 'x',
-  indexer: 'A',
-  size: 1,
-  published_at: '2026-10-16T12:00:00Z',
-  quality: 'q',
-  languages: ['English'],
-  custom_formats: [],
-  score: 100,
-  fits: 'this_slot',
-  rejections: [],
-  ...over,
-})
+const rel = (over: Partial<Release> = {}): Release => releaseOf('x', 'x', { indexer: 'A', size: 1, quality: 'q', score: 100, ...over })
 const lang = { code: 'language' as const, message: 'm', overridable: true }
 
 describe('release view', () => {

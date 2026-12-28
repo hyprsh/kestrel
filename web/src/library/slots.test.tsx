@@ -1,3 +1,5 @@
+import { searchVersion } from '@contract/acquire.ts'
+import { versionNumber } from '../test/grabs'
 // A Title has an HD Version, a 4K one or both: its page draws a column, a cell and a card for each it has.
 import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -5,7 +7,6 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { detail, fakeLibrary, row, version } from '../test/library'
 import { cell, episode, episodeFile, fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
@@ -63,8 +64,8 @@ describe('a Series with an HD and a 4K Version', () => {
     state.get().episodes = [episode(2, 1, 1, 'Pilot', cells(cell('filled', 1, file), cell('wanted')))]
     const searched: unknown[] = []
     server.use(
-      http.post('/versions/{id}/search', async ({ params, request, response }) => {
-        searched.push({ version: Number(params.id), body: await request.json() })
+      on(searchVersion, async ({ params, request, response }) => {
+        searched.push({ version: versionNumber(params), body: await request.json() })
         return response(202).json({ search_id: 'search-1' })
       }),
     )

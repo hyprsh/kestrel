@@ -147,7 +147,9 @@ function WantedRow({ item, now, nav, index, onOpenTitle }: { item: WantedItem; n
             size="small"
             aria-label={`Search ${label}`}
             disabled={search.isPending}
-            onClick={() => void report(search.mutateAsync({ versionId: item.versionId }), { started: `Search started for ${item.title}`, failed: `Could not search ${item.title}` })}
+            onClick={() =>
+              void report(search.mutateAsync({ version: { titleId: item.titleId, resolution: item.slot } }), { started: `Search started for ${item.title}`, failed: `Could not search ${item.title}` })
+            }
           >
             <Search aria-hidden className="size-4" />
           </Button>

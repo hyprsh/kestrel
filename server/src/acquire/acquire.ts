@@ -10,7 +10,7 @@ import type { Profiles, Resolution } from '../profiles/service.ts'
 import { createBlocklist } from './blocklist.ts'
 import { createCooldown } from './cooldown.ts'
 import { isNarrow, type Scope } from './episodes.ts'
-import { createFacts } from './facts.ts'
+import { createFacts, searchFailure } from './facts.ts'
 import { createGather } from './gather.ts'
 import { createSender, ReleaseExpired } from './grab.ts'
 import { createImporting, type Retry } from './importing.ts'
@@ -188,7 +188,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       .then((out) => {
         markSearched(versionId, titleId, at, out, scope, upgrade)
         const names = out.grabbed.map((s) => s.releaseName)
-        finished?.(names, names.length || !out.errors.length ? undefined : String(out.errors[0]))
+        finished?.(names, searchFailure(versionId, out, indexers.enabledCount()))
         const grabbed = out.grabbed.length
         const nothing = upgrade ? (out.asked ? 'no better Release found' : 'nothing to upgrade') : 'nothing to grab'
         const failed = out.errors.length ? `; ${out.errors.length} could not be sent: ${out.errors[0]}` : ''

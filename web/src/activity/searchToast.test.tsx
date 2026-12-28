@@ -1,3 +1,5 @@
+import { on } from '../test/v2'
+import { searchAllWanted } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -52,7 +54,7 @@ const toast = async () => within(await toastRegion())
 beforeEach(() => {
   client.clear()
   history.replaceState(null, '', '/')
-  server.use(http.post('/wanted/search', ({ response }) => response(202).json({ versions: 12 })))
+  server.use(on(searchAllWanted, ({ response }) => response(202).json({ versions: 12 })))
 })
 
 describe('the search Toast', () => {

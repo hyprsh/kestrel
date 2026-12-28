@@ -1,10 +1,11 @@
+import { on } from '../test/v2'
+import { cancelGrab } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import { fakeLibrary, row } from '../test/library'
-import { http } from '../test/handlers'
 import { fakeQueue, queueItem as item } from '../test/queue'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
@@ -42,11 +43,11 @@ describe('Overview', () => {
   })
 
   it('lets a long Title name truncate and keeps the episode range of a Grab whole', async () => {
-    fakeQueue([item({ title: 'Breaking Bad and the Long Road Home', kind: 'series', episodes: ['S05E09–E10'] })])
+    fakeQueue([item({ title: 'Breaking Bad and the Long Road Home', kind: 'series', episodes: ['S05E09-E10'] })])
     renderApp()
 
     const row = await within(await screen.findByRole('region', { name: /downloading/i })).findByRole('listitem')
-    const range = within(row).getByText('S05E09–E10')
+    const range = within(row).getByText('S05E09-E10')
     const name = within(row).getByText('Breaking Bad and the Long Road Home')
     expect(name).not.toContainElement(range)
     expect(range.parentElement).toBe(name.parentElement)
@@ -153,9 +154,7 @@ describe('Overview', () => {
 
   it('says in a Toast when a Grab could not be cancelled, and keeps the row', async () => {
     fakeQueue([item()])
-    server.use(
-      http.post('/grabs/{id}/cancel', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'client offline' }, { status: 500 })),
-    )
+    server.use(on(cancelGrab, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'client offline' }, { status: 500 })))
     renderApp()
 
     await cancel('Cancel')

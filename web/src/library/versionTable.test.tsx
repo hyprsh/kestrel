@@ -1,10 +1,12 @@
+import { on } from '../test/v2'
+import { listReleases, searchVersion } from '@contract/acquire.ts'
+import { versionNumber, searchedScope } from '../test/grabs'
 // The Series table: Versions as the column heads, a menu for each Version × season or episode cell, and the phone's bottom sheet.
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { releaseList } from '../test/grabs'
 import { cell, episode, fakeSeries } from '../test/series'
@@ -22,9 +24,9 @@ type Posted = { version: number; body: unknown }
 function recordSearches() {
   const sent: Posted[] = []
   server.use(
-    http.post('/versions/{id}/search', async ({ params, request, response }) => {
+    on(searchVersion, async ({ params, request, response }) => {
       const text = await request.text()
-      sent.push({ version: Number(params.id), body: text ? JSON.parse(text) : null })
+      sent.push({ version: versionNumber(params), body: text ? JSON.parse(text) : null })
       return response(202).json({ search_id: 'search-1' })
     }),
   )
@@ -123,8 +125,8 @@ describe('the Series table on a wide screen', () => {
     ]
     const manual: Posted[] = []
     server.use(
-      http.post('/versions/{id}/releases', async ({ params, request, response }) => {
-        manual.push({ version: Number(params.id), body: await request.json() })
+      on(listReleases, async ({ params, request, response }) => {
+        manual.push({ version: versionNumber(params), body: searchedScope(request) })
         return response(200).json(releaseList())
       }),
     )

@@ -46,7 +46,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
   - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
 - Left by 7:
   - Switch over (12), if the web app still wants them: `next_search_at` on a Version, the summary and steps of a Grab,
-    a `search_finished` stream frame for Search now, one Log entry for a bulk change (each Title writes its own now),
+    one Log entry for a bulk change (each Title writes its own now),
     naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
   - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
 - Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
@@ -56,6 +56,9 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Not ported with the web app's Library: "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page
   (the API does not say whether a file is below the Cutoff), the time of the next search (`next_search_at` above), and what
   the last search found, on the Overview's Searching card.
+- Not ported with the web app's search and downloads: how many indexers a manual search asked and reusing its
+  answers (`reuse.go` above), manual search of several chosen episodes (it searches their season), "checking N
+  files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
 - The guide still describes the Go version's Slots; rewrite it for HD and UHD Versions at the switch.
 
 ## Wanted, not built yet

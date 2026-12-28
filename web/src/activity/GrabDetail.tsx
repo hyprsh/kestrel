@@ -5,6 +5,7 @@ import { Note } from '../components/Note'
 import { StatusDot } from '../components/StatusDot'
 import { useDownloadClient, useGrabSteps, useRemoveFromBlocklist, type GrabEntry, type GrabSteps } from '../api/activity'
 import { useSearchNow } from '../api/grabs'
+import type { Resolution } from '../library/slots'
 import { useSearchStatus } from '../api/search'
 import { EndOfPath } from '../library/EpisodeFilePopover'
 import { size } from '../library/bits'
@@ -154,16 +155,19 @@ export function GrabDetail({ grab: g, onOpenTitle, onManualSearch }: { grab: Gra
       <div className="flex flex-wrap gap-2">
         {failed ? (
           <>
-            {g.version_id !== null && (
+            {g.version_id !== null && g.title_id !== null && g.slot !== null && (
               <Button
                 variant="primary"
                 size="small"
                 disabled={searchNow.isPending || searchNow.isSuccess}
                 onClick={() =>
-                  void report(searchNow.mutateAsync({ versionId: g.version_id!, scope: g.episode_ids.length > 0 ? { episode_ids: g.episode_ids } : undefined }), {
-                    started: `Search started for ${name}`,
-                    failed: `Could not search ${name}`,
-                  })
+                  void report(
+                    searchNow.mutateAsync({ version: { titleId: g.title_id!, resolution: g.slot as Resolution }, scope: g.episode_ids.length > 0 ? { episode_ids: g.episode_ids } : undefined }),
+                    {
+                      started: `Search started for ${name}`,
+                      failed: `Could not search ${name}`,
+                    },
+                  )
                 }
               >
                 {searchNow.isSuccess ? 'Searching…' : `Search ${target} Now`}

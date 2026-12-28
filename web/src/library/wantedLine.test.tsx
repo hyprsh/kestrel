@@ -1,3 +1,5 @@
+import { searchVersion } from '@contract/acquire.ts'
+import { versionNumber } from '../test/grabs'
 import { on } from '../test/v2'
 import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -6,7 +8,6 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { mapVersions, detail, fakeLibrary, row } from '../test/library'
 import { fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
@@ -72,7 +73,7 @@ describe('a Wanted Version’s search line', () => {
   it('searches from the card', async () => {
     wantedMovie(none)
     const searched: string[] = []
-    server.use(http.post('/versions/{id}/search', ({ params, response }) => (searched.push(String(params.id)), response(202).json({ search_id: 'search-1' }))))
+    server.use(on(searchVersion, ({ params, response }) => (searched.push(String(versionNumber(params))), response(202).json({ search_id: 'search-1' }))))
     const card = await openMovie()
 
     await userEvent.click(await card.findByRole('button', { name: 'Search Now' }))
