@@ -327,7 +327,7 @@ const adoptionMessage = (a: Adoption) =>
       ? "An Adoption plan is being committed"
       : `An Adoption plan is waiting for review${a.summary.needs_choice > 0 ? ` (${a.summary.needs_choice} need a choice)` : ""}`;
 
-/** A stored Adoption plan, as one line outside the rail badge: a new scan replaces it, so this points back to it. */
+/** A stored Adoption plan, as one line outside the sidebar badge: a new scan replaces it, so this points back to it. */
 function AdoptionPlanRow({
   adoption,
   onOpen,
@@ -361,7 +361,7 @@ function AdoptionPlanRow({
   );
 }
 
-/** One line outside the rail badge; it expands to one row per Version, best Release first. */
+/** One line outside the sidebar badge; it expands to one row per Version, best Release first. */
 function OriginalsGroupRow({
   group,
   open,

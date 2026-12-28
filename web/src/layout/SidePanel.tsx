@@ -17,7 +17,7 @@ const widthClass = { wide: "w-[380px]", narrow: "w-[280px]" } as const;
 export const SidePanelPhoneContext = createContext<ReactNode>(null);
 
 /**
- * The side panel of a screen: on a desktop the column right of the rail that holds what the full-width top bar once did.
+ * The side panel of a screen: on a desktop the column right of the sidebar that holds what the full-width top bar once did.
  * The screen renders it as the first child of its own row, with its content after it. On a phone the same props become the
  * screen's top header (sticky and opaque, clear of the status bar, like the TitleBar): the name with Health and the actions, and under them the filter field with the controls as icons.
  *
