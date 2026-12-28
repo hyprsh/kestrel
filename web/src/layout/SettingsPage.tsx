@@ -11,7 +11,7 @@ export function SettingsHeader({ id, title, summary, hideTitle = false }: { id: 
   return (
     <header className="mb-6 flex flex-col gap-1">
       {!hideTitle && (
-        <h2 id={id} tabIndex={-1} className="heading-24">
+        <h2 id={id} tabIndex={-1} className="heading-24 outline-none">
           {title}
         </h2>
       )}

@@ -126,6 +126,10 @@
   html {
     @apply font-sans;
   }
+  /* A heading takes focus when its page opens, for screen readers. It is not a control, so it draws no ring. */
+  :is(h1, h2)[tabindex='-1'] {
+    outline: none;
+  }
 }
 
 /*

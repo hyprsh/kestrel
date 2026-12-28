@@ -49,7 +49,8 @@ export const Button = forwardRef(function Button(props: ButtonProps, ref: Ref<HT
       type={typeName}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={classes({ variant, size, svgOnly, className })}
+      // A button given a width still gives way to its neighbours in a row.
+      className={classes({ variant, size, svgOnly, className: cn(width !== undefined && 'min-w-0 shrink', className) })}
       style={width === undefined ? style : { width, ...style }}
       {...rest}
     >
