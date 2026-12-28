@@ -158,7 +158,7 @@ export function Strip({ buckets, days, now, onJump }: { buckets: readonly Bucket
             ).map(([color, n, name]) => (
               <div key={name} className="flex items-center gap-2">
                 <span aria-hidden className={`inline-block h-0.5 w-3 ${color}`} />
-                <b className="tabular text-foreground">{n.toLocaleString()}</b>
+                <b className="tabular font-medium text-foreground">{n.toLocaleString()}</b>
                 <span className="text-muted-foreground">{name}</span>
               </div>
             ))}

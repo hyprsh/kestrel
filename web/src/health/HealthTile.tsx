@@ -1,5 +1,5 @@
 // chrome: domain-visual
-// The health tile: a status dot, a name and one detail line. A failing tile turns red and an amber one amber; no design
+// The health tile: a status dot, a name and one detail line. A failing tile turns red and an amber one amber; no
 // component is a tinted name-and-detail card (audit, Overview). On a phone the same data is a list row.
 import { Pill } from '../components/Pill'
 import { StatusDot } from '../components/StatusDot'
@@ -10,7 +10,7 @@ export type Tone = 'ok' | 'failing' | 'paused' | 'low' | 'idle' | 'update'
 
 const toneUi: Record<Tone, { state: 'success' | 'error' | 'warning' | 'neutral' | 'info'; tile: string; detail: string; word: string }> = {
   ok: { state: 'success', tile: 'border-border', detail: 'text-muted-foreground', word: 'ok' },
-  failing: { state: 'error', tile: 'border-destructive bg-destructive/10', detail: 'text-destructive', word: 'failing' },
+  failing: { state: 'error', tile: 'border-destructive bg-destructive/5', detail: 'text-destructive', word: 'failing' },
   paused: { state: 'warning', tile: 'border-amber-500 bg-amber-500/10', detail: 'text-amber-700 dark:text-amber-400', word: 'paused' },
   low: { state: 'warning', tile: 'border-amber-500 bg-amber-500/10', detail: 'text-amber-700 dark:text-amber-400', word: 'low' },
   idle: { state: 'neutral', tile: 'border-border', detail: 'text-muted-foreground', word: 'off' },
@@ -77,7 +77,7 @@ export function TileRow({ tile }: { tile: TileData }) {
   return (
     <li
       data-tone={tile.tone}
-      className={`flex items-center gap-2.5 border-b border-border px-4 py-2.5 ${tile.tone === 'failing' ? 'bg-destructive/10' : tile.tone === 'paused' || tile.tone === 'low' ? 'bg-amber-500/10' : ''}`}
+      className={`flex items-center gap-2.5 border-b border-border px-4 py-2.5 ${tile.tone === 'failing' ? 'bg-destructive/5' : tile.tone === 'paused' || tile.tone === 'low' ? 'bg-amber-500/10' : ''}`}
     >
       <Dot tile={tile} />
       {tile.paths ? (

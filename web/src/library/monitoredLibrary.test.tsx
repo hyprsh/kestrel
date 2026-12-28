@@ -22,7 +22,7 @@ async function openLibrary() {
 }
 
 describe('monitoring in the Library list', () => {
-  it('shows the bookmark at the right of every row, and dims an unmonitored row on a background-200 row', async () => {
+  it('shows the bookmark at the right of every row, and dims an unmonitored row on its row', async () => {
     const list = await openLibrary()
     const rows = await within(list).findAllByRole('option')
     const byTitle = (t: string) => rows.find((r) => r.querySelector('[data-title]')?.textContent === t)!

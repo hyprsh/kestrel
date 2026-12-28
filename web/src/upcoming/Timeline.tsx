@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // The Agenda's drawing: per day, a date column (weekday, big number, how far away) beside one bordered card of that day's
 // rows; a muted line for the stretches with nothing; the week header with its four stat cards. Everything else in Upcoming is
-// design components and layout.
+// components and layout.
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { CSSProperties, ReactNode, Ref } from 'react'
 import { PosterSkeleton } from '../poster'

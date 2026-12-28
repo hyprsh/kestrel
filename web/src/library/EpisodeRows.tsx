@@ -283,7 +283,7 @@ function EpisodeRow({
         onFocus={(e) => e.target === e.currentTarget && onFocus()}
         style={grid.style}
         className={`group/row ${grid.className} min-h-12 border-t border-border outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) ${
-          found ? 'bg-blue-alpha-100 ring-2 ring-ring ring-inset' : ticked ? 'bg-foreground/10' : 'bg-foreground/5'
+          found ? 'bg-blue-500/10 ring-2 ring-blue-600 ring-inset' : ticked ? 'bg-foreground/10' : 'bg-foreground/5'
         }`}
       >
         <span role="rowheader" className={`flex min-w-0 items-center gap-2.5 py-1.5 ${phone ? 'gap-1.5 pr-1 pl-7' : 'pr-2 pl-5'}`}>

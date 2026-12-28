@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // A job's last runs as mini bars: one bar per run, oldest first, its height the duration. Only a failed run takes a
 // status colour (red); the rest are neutral gray, so the row stays calm. The bars are one image with a text alternative
-// (no design component draws a bar sparkline).
+// (no component draws a bar sparkline).
 import { barHeights, runsLabel, type JobRun } from './runs'
 
 export function RunBars({ name, runs }: { name: string; runs: JobRun[] }) {

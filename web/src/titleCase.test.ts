@@ -1,6 +1,6 @@
 // A guard on the rule that every button and menu item reads in Title Case ("Manual Search…", "Delete Files…"):
 // the plain text between the tags of a Button, MenuItem or ModalAction. Headings, descriptions and body text stay
-// sentence case, and so do the labels of the design components that Kestrel does not write.
+// sentence case, and so do the labels of the components that Kestrel does not write.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'bun:test'

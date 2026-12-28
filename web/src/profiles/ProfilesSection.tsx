@@ -73,7 +73,7 @@ export function ProfilesSection() {
       >
         {slots.data.map((slot) => (
           <span key={slot.id}>
-            {slot.label} <b>{defaultsText(slot)}</b>
+            {slot.label} <b className="font-medium">{defaultsText(slot)}</b>
           </span>
         ))}
       </DefaultsLine>

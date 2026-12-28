@@ -38,7 +38,7 @@ export function SettingsSection({ id, title, count, action, children }: { id?: s
   )
 }
 
-/** The card of a Settings section: rows one under another, divided (the design `SettingRow` draws its own divider and has no right padding). */
+/** The card of a Settings section: rows one under another, divided (`SettingRow` draws its own divider and has no right padding). */
 export function SettingsCard({ children }: { children: ReactNode }) {
   return (
     <div className="overflow-hidden rounded-md ring-1 ring-foreground/10 [&>[data-setting-row]]:pr-3 [&>*:not([data-setting-row]):not(:last-child)]:border-b [&>*:not([data-setting-row]):not(:last-child)]:border-border">
@@ -54,8 +54,8 @@ export function SettingsBlock({ children }: { children: ReactNode }) {
 
 /**
  * One setting that is a form of several fields, not one control: its name and explanation, then the form across the card
- * (the design `SettingRow` puts a single control in a 280px column beside the text and names it with `<label for>`, which
- * a form cannot take). A single control uses the design `SettingRow` instead.
+ * (`SettingRow` puts a single control in a 280px column beside the text and names it with `<label for>`, which
+ * a form cannot take). A single control uses `SettingRow` instead.
  */
 export function StackedSetting({ label, help, children }: { label: string; help?: ReactNode; children: ReactNode }) {
   return (

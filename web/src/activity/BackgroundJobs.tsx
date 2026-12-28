@@ -3,7 +3,7 @@
 // what it does, how often it runs, how its last pass went, its last ten runs as bars and a Run Now where a loop may be
 // run by hand. The runner keeps this in memory only, so after a restart a loop reads "not run since start" and its bars
 // start empty. A loop a setting turns off says which one instead. It stays live through the stream's `jobs` frames. On a
-// phone one line says whether all ran fine in the last day and opens onto the list. No design component is a row with
+// phone one line says whether all ran fine in the last day and opens onto the list. No component is a row with
 // columns and bars (Table is for plain cells), so the rows are laid out here.
 import { StatusDot } from '../components/StatusDot'
 import { useState } from 'react'

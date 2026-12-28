@@ -153,9 +153,9 @@ export function Wizard({ signedIn, onLeave }: { signedIn: boolean; onLeave: () =
               <div className="flex flex-col gap-3">
                 <EnableProfiles />
                 <p className="text-[13px]/4.5 text-muted-foreground">
-                  Every Profile also has a <strong>Cutoff</strong> (&ldquo;Good enough at&rdquo;): Kestrel stops upgrading a file once it reaches that quality and the Score you set, and a Profile with
-                  no Cutoff never stops. It has size limits too, the smallest and largest a Release may be per episode and per Movie. Neither needs setting now. Open a Profile in Settings &rsaquo;
-                  Slots &amp; Profiles after setup to set them.
+                  Every Profile also has a <strong className="font-medium">Cutoff</strong> (&ldquo;Good enough at&rdquo;): Kestrel stops upgrading a file once it reaches that quality and the Score you
+                  set, and a Profile with no Cutoff never stops. It has size limits too, the smallest and largest a Release may be per episode and per Movie. Neither needs setting now. Open a Profile
+                  in Settings &rsaquo; Slots &amp; Profiles after setup to set them.
                 </p>
               </div>
             </Section>

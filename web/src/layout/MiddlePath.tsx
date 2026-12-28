@@ -11,7 +11,7 @@ export function splitPath(path: string): { head: string; tail: string } {
 
 /**
  * A path that is cut in the middle when the line is too narrow, so the folder it ends in stays readable ("/tmp/kd-c8…/movies-family"):
- * the way to it gives way first, and the full path is the tooltip. `code` sets it in the design Code chip, as a folder in a form reads.
+ * the way to it gives way first, and the full path is the tooltip. `code` sets it in a Code chip, as a folder in a form reads.
  */
 export function MiddlePath({ path, code }: { path: string; code?: boolean }) {
   const { head, tail } = splitPath(path)

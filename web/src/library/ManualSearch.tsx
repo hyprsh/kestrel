@@ -437,7 +437,7 @@ export function ManualSearch({
         <Link as="button" className="flex w-full items-center gap-2.5 text-left" onClick={() => setRejectedShown((v) => !v)} aria-expanded={rejectedShown}>
           {rejectedShown ? <ChevronUp size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
           <span className="text-[13px]/4 min-w-0 flex-1 text-muted-foreground">
-            <b className="text-foreground">{`${summary.total} rejected`}</b>
+            <b className="font-medium text-foreground">{`${summary.total} rejected`}</b>
             {summary.groups.map((g) => ` · ${g}`).join('')}
           </span>
           <span className="text-[13px]/4">{rejectedShown ? 'Hide' : 'Show'}</span>

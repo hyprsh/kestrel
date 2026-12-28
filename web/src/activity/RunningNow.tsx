@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // "Running now": the background work that has been running for over a second, the same list the top bar's indicator
 // counts, as compact rows: what it is, what it is on and, when it counts, a Progress with "1 of 4". Health shows it
-// first. No design component is a bordered row with a name, a Progress and a count (Entity is a list row).
+// first. No component is a bordered row with a name, a Progress and a count (Entity is a list row).
 import { Link } from '../components/Link'
 import { Progress } from '../components/Progress'
 import type { ReactNode } from 'react'

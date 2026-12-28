@@ -120,7 +120,7 @@ export function TitleRows({
   return (
     <div ref={listRef} className="min-h-0 flex-1 overflow-auto p-1.5 tab-clear">
       <Entity.List
-        // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no design component is one, Select and Combobox are pickers
+        // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no component is one, Select and Combobox are pickers
         role="listbox"
         aria-label="Library"
         aria-busy={loading || undefined}

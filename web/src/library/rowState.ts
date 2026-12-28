@@ -14,7 +14,7 @@ import { shownState } from '../ui/slotState'
 export type Tone = 'error' | 'warning' | 'info' | 'quiet'
 
 /** The text class of each tone. */
-export const toneText: Record<Tone, string> = { error: 'text-destructive', warning: 'text-amber-700 dark:text-amber-400', info: 'text-primary', quiet: 'text-muted-foreground' }
+export const toneText: Record<Tone, string> = { error: 'text-destructive', warning: 'text-amber-700 dark:text-amber-400', info: 'text-blue-700 dark:text-blue-400', quiet: 'text-muted-foreground' }
 
 const DAY = 24 * 60 * 60 * 1000
 

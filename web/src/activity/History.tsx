@@ -1,4 +1,4 @@
-// Activity's History section: Imported and Failed Grabs newest first, a card of design Entity rows under each day header.
+// Activity's History section: Imported and Failed Grabs newest first, a card of Entity rows under each day header.
 // A row is the Entity's disclosure row: it opens in place (click or ↵) onto its steps, files and next actions, one at a time.
 // On a phone a row is two lines.
 // chrome: domain-visual
@@ -93,7 +93,7 @@ export function HistoryRow({
       {slot}
     </>
   )
-  // The design's row is the disclosure button of a Grab; a blocklisted Release has nothing to open, so it is a plain row.
+  // The row is the disclosure button of a Grab; a blocklisted Release has nothing to open, so it is a plain row.
   // Its right side holds the chevron's width, so the columns line up under the head.
   const shared = {
     'data-nav': `${nav.scope}-${nav.index}`,

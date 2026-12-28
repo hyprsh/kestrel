@@ -58,7 +58,7 @@ export const icons: Record<IconName, LucideIcon> = {
 
 const verbTone = { plain: 'text-foreground', warning: 'text-amber-700 dark:text-amber-400', error: 'text-destructive' } as const
 const iconTone = { plain: 'text-muted-foreground', warning: 'text-amber-700 dark:text-amber-400', error: 'text-destructive' } as const
-const rowTone = { plain: '', warning: 'shadow-[inset_2px_0_0_var(--color-amber-500)]', error: 'bg-destructive/10 shadow-[inset_2px_0_0_var(--destructive)]' } as const
+const rowTone = { plain: '', warning: 'shadow-[inset_2px_0_0_var(--color-amber-500)]', error: 'bg-destructive/5 shadow-[inset_2px_0_0_var(--destructive)]' } as const
 
 /** How many routine events an opened fold lists before "… N more". */
 const FOLD_SHOWN = 5

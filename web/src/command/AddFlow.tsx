@@ -396,7 +396,7 @@ export function AddFlow({
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="text-base font-semibold tracking-tight">
                 {result.title}
-                {result.year ? <span className="text-sm ml-1.5 text-muted-foreground">{result.year}</span> : null}
+                {result.year ? <span className="text-sm ml-1.5 font-normal text-muted-foreground">{result.year}</span> : null}
               </div>
               <p className="text-xs text-muted-foreground">
                 {factsLine(result, series)}

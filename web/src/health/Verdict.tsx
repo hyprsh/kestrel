@@ -1,6 +1,6 @@
 // chrome: domain-visual
 // The verdict at the top of Health: in words, what is wrong and where it gets fixed, or a calm "All good". Red with a red
-// left edge for problems, amber for warnings only; all good has no tint. No design component is a tinted callout with a
+// left edge for problems, amber for warnings only; all good has no tint. No component is a tinted callout with a
 // coloured edge and an action per line (the Note is one line).
 import { Note } from '../components/Note'
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
@@ -40,7 +40,7 @@ export function Verdict({ problems, checks, restFine = false }: { problems: Prob
     )
   const blocking = problems.some((p) => p.severity === 'blocking')
   const Icon = blocking ? CircleAlert : TriangleAlert
-  const tint = blocking ? 'border-destructive bg-destructive/10 shadow-[inset_3px_0_0_var(--destructive)]' : 'border-amber-500 bg-amber-500/10 shadow-[inset_3px_0_0_var(--color-amber-500)]'
+  const tint = blocking ? 'border-destructive bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]' : 'border-amber-500 bg-amber-500/10 shadow-[inset_3px_0_0_var(--color-amber-500)]'
   const alone = problems.length === 1
   return (
     <section aria-label="Verdict" data-tone={blocking ? 'blocking' : 'warning'} className={`flex items-start gap-3.5 rounded-lg border px-4.5 py-4 max-sm:px-3.5 max-sm:py-3 ${tint}`}>

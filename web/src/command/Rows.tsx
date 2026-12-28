@@ -54,8 +54,8 @@ export function Row({ id, poster, icon, title, year, sub, trail, trailTone, chec
         poster ? (
           <span className="flex size-9 items-center justify-center">{poster}</span>
         ) : (
-          // chrome-ok: the leading slot's icon tile, which no design component draws
-          <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4">{icon}</span>
+          // chrome-ok: the leading slot's icon tile, which no component draws
+          <span className="flex size-9 items-center justify-center rounded-lg bg-foreground/10 text-muted-foreground [&_svg]:size-4">{icon}</span>
         )
       }
       suffix={suffix}

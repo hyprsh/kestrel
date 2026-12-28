@@ -151,7 +151,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
   const cutoff = effectiveCutoff(draft, kind)
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }))
   const setLadder = (next: ProfileQuality[]) => setDraft((d) => ({ ...d, ladder: { ...d.ladder, [kind]: next } }))
-  // The design list announces each move itself.
+  // The list announces each move itself.
   const move = (from: number, to: number) => setLadder(moved(ladder, from, to))
   const toggle = (name: string) => setLadder(ladder.map((q) => (q.name === name ? { ...q, accepted: !q.accepted } : q)))
   const reset = () => {

@@ -39,7 +39,7 @@ const seriesModes: { value: SeriesMonitor; label: string; description: string; t
  */
 export const isMonitored = (title: Pick<TitleDetail, 'monitored'>) => title.monitored
 
-// chrome-ok: the monitored/unmonitored bookmark glyph, not the design Icon wrapper
+// chrome-ok: the monitored/unmonitored bookmark glyph, not an icon wrapper
 function Icon({ monitored }: { monitored: boolean }) {
   const I = monitored ? BookmarkCheck : Bookmark
   return <I aria-hidden className="size-4" />

@@ -6,7 +6,7 @@ import { cx } from '../ui'
 import { Skeleton } from '../components/Skeleton'
 
 /**
- * The Overview's one card: a background-100 fill in a 1px border, and a header row of the title, a grey `meta` (a count or a
+ * The Overview's one card: a card fill in a 1px border, and a header row of the title, a grey `meta` (a count or a
  * note), `aside` (a legend, a badge) and `link`, a link to the screen with all of it ("Activity", "Library"). `children` are
  * NowRow lists, a NowSub line, a NowEmpty line or a NowBody. `label` names the region when the title alone does not.
  */

@@ -46,7 +46,7 @@ export function QualityCard({ stats }: { stats: Stats }) {
                     ariaLabel: `${names[i]}: ${n} (${pct(n, q.files)})`,
                     tooltip: (
                       <span className="flex items-center gap-2">
-                        <b className="tabular-nums">{n}</b>
+                        <b className="font-medium tabular-nums">{n}</b>
                         <span>{`${names[i]} · ${pct(n, q.files)}`}</span>
                       </span>
                     ),

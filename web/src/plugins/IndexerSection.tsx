@@ -148,7 +148,7 @@ export function IndexerSection() {
                   aria-label={i.name}
                   reorderLabel={i.name}
                   // chrome-ok: Entity has no tone for a failing row; the red tint is Kestrel's
-                  className={i.enabled && failing !== null ? 'bg-destructive/10' : undefined}
+                  className={i.enabled && failing !== null ? 'bg-destructive/5' : undefined}
                   right={
                     <>
                       <Toggle
