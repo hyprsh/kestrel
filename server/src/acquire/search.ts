@@ -1,0 +1,329 @@
+// The searches: the automatic one, which grabs what `decide` plans, and the manual one, which lists every Release.
+import type { Store } from '../db/store.ts'
+import type { Failure, How, Indexers } from '../indexers/indexers.ts'
+import type { Resolution } from '../profiles/service.ts'
+import { atCutoff } from '../scoring/profile.ts'
+import { type Candidate, decide, type EpisodeRef, fitsResolution, type Held, type Input, type Plan, overridable, type Rejection, rejections, type Unit, type Version } from './decide.ts'
+import { airedSeasons, episodesOf, inScope, isNarrow, type Scope, seasonsFinished } from './episodes.ts'
+import type { Gather, Gathered } from './gather.ts'
+import { type By, ReleaseExpired, type Send, type Sent } from './grab.ts'
+import { namedEpisodes } from './named.ts'
+import { type Cache, type Entry, entryKey, type Group } from './releases.ts'
+import type { HeldFile, Subject, SubjectVersion } from './subject.ts'
+import { type Placeholders, planUnlisted, unlistedReasons } from './unlisted.ts'
+
+/** A Grab refused for the Release's rejections. */
+export class Rejected extends Error {
+  override name = 'Rejected'
+  constructor(readonly rejections: Rejection[]) {
+    super(`release rejected: ${rejections.join(', ')}`)
+  }
+}
+
+export interface SearchDeps {
+  store: Store
+  indexers: Pick<Indexers, 'priorities' | 'grabsPaused' | 'canSweep' | 'ignoresSeason'>
+  gather: Gather
+  send: Send
+  cache: Cache
+  placeholders: Placeholders
+  subjectOf: (titleId: number) => Subject | null
+  /** Keeps the Original Offers among what a search saw. */
+  noteOffers: (subject: Subject, input: Input, entries: Entry[]) => void
+  recordFacts: (subject: Subject, out: Outcome, scope: Scope, upgrade: boolean) => void
+  blocked: (release: Entry['release']) => boolean
+  /** The Pause Grabs switch: nothing is grabbed automatically while it is on. */
+  grabsPaused: () => boolean
+  now: () => number
+}
+
+export interface SearchOptions {
+  scope?: Scope
+  /** Looks for better Releases than the files held, rather than for what is missing. */
+  upgrade?: boolean
+  /** Answer from the cache where it holds a group's answer: a retry. */
+  fromCache?: boolean
+  how?: How
+  /** Why it ran, for the Log. */
+  why?: string
+}
+
+export interface Outcome {
+  /** The Versions searched for. */
+  searched: number[]
+  /** Whether the indexers (or the cache) were asked. */
+  asked: boolean
+  /** Whether that reached the indexers. */
+  queried: boolean
+  grabbed: Sent[]
+  failures: Failure[]
+  /** Every Release the search saw. */
+  entries: Entry[]
+  /** What each Version's search was for. */
+  wanted: Version[]
+  /** Planned Grabs that could not be sent, whose units nothing else took. */
+  errors: unknown[]
+}
+
+const refKey = (r: EpisodeRef) => `${r.season}:${r.episode}`
+
+/** A file as `decide` sees it. */
+export function heldOf(file: HeldFile, version: SubjectVersion, kind: 'movie' | 'series'): Held {
+  const fits = !file.misfit
+  const done = fits && !file.original && file.score !== null && atCutoff(version.profile, kind, file.quality, file.score)
+  return { fits, original: file.original, score: file.score ?? 0, done }
+}
+
+/** What the plans leave for the next group: listed units no plan covers. */
+function leftover(versions: Version[], plans: Pick<Plan, 'resolution' | 'covers'>[]): Version[] {
+  return versions.flatMap((v) => {
+    const covered = new Set(plans.filter((p) => p.resolution === v.resolution).flatMap((p) => p.covers.map(refKey)))
+    const units = v.units.filter((u) => !u.unlisted && !covered.has(refKey(u)))
+    return units.length ? [{ resolution: v.resolution, units }] : []
+  })
+}
+
+export function createSearch({ store: { db }, indexers, gather, send, cache, placeholders, subjectOf, noteOffers, recordFacts, blocked, grabsPaused, now }: SearchDeps) {
+  const activeGrabs = (titleId: number) =>
+    db
+      .query<{ version_id: number; episode_id: number | null }, [number]>(
+        `SELECT g.version_id, ge.episode_id FROM grabs g LEFT JOIN grab_episodes ge ON ge.grab_id = g.id
+         WHERE g.title_id = ? AND g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed')`,
+      )
+      .all(titleId)
+
+  /** The units each named Version is searched for, and the ids of those Versions. */
+  function wantedOf(subject: Subject, versionIds: number[], scope: Scope, upgrade: boolean): { searched: number[]; versions: Version[] } {
+    const want = upgrade ? 'filled' : 'wanted'
+    const active = activeGrabs(subject.title.id)
+    const searched: number[] = []
+    const versions: Version[] = []
+    for (const v of subject.versions.filter((v) => versionIds.includes(v.id))) {
+      const own = active.filter((g) => g.version_id === v.id)
+      let units: Unit[]
+      if (subject.title.kind === 'movie') {
+        const dateless = !upgrade && v.state === 'unreleased' && subject.awaitingRelease
+        if ((v.state !== want && !dateless) || own.length) continue
+        searched.push(v.id)
+        const held = upgrade && v.file ? heldOf(v.file, v, 'movie') : null
+        units = held?.done ? [] : [{ season: 0, episode: 0, held }]
+      } else {
+        // An Upgrade sweep leaves a Version with a Wanted episode to the search for what is missing.
+        if (upgrade && !isNarrow(scope) && subject.episodes.some((e) => e.cells[v.resolution]?.state === 'wanted')) continue
+        searched.push(v.id)
+        const covered = new Set(own.map((g) => g.episode_id))
+        units = subject.episodes.flatMap((e) => {
+          const cell = e.cells[v.resolution]!
+          if (cell.state !== want || covered.has(e.id) || (upgrade && !e.monitored) || !inScope(scope, e)) return []
+          const held = upgrade && cell.file ? heldOf(cell.file, v, 'series') : null
+          return held?.done ? [] : [{ season: e.season, episode: e.number, held }]
+        })
+      }
+      if (units.length) versions.push({ resolution: v.resolution, units })
+    }
+    return { searched, versions }
+  }
+
+  /** The groups an automatic search asks in turn: one per Indexer Priority, or everyone at once while they share one. */
+  function groups(): Group[] {
+    const priorities = indexers.priorities()
+    return priorities.length > 1 ? priorities : ['all']
+  }
+
+  /** The scope's search of one season: the season, with the scope's episodes of it. */
+  const inSeason = (scope: Scope, season: number, subject: Subject): Scope => ({
+    season,
+    episodeIds: subject.episodes.filter((e) => e.season === season && scope.episodeIds?.includes(e.id)).map((e) => e.id),
+  })
+
+  const merge = (failures: Failure[], more: Failure[]) => failures.push(...more.filter((f) => !failures.some((x) => x.indexerId === f.indexerId && x.code === f.code && x.message === f.message)))
+
+  /**
+   * What a group has for what the Versions are missing. A Series is asked once as a whole, then season by season unless
+   * the whole answer already holds an acceptable pack of that season, so that packs compete with single episodes.
+   */
+  async function ask(subject: Subject, scope: Scope, versions: Version[], group: Group, how: How): Promise<Gathered> {
+    if (subject.title.kind === 'movie') return gather(subject, {}, group, how)
+    const seasons = [...new Set(versions.flatMap((v) => v.units.map((u) => u.season)))].filter((n) => n !== 0 || isNarrow(scope)).sort((a, b) => a - b)
+    const entries: Entry[] = []
+    const failures: Failure[] = []
+    const add = (found: Gathered) => {
+      entries.push(...found.entries)
+      merge(failures, found.failures)
+      return found.entries
+    }
+    const whole = !isNarrow(scope) && seasons.length > 1 ? add(await gather(subject, {}, group, how)) : []
+    const hasPack = (season: number) =>
+      whole.some((e) => {
+        const s = e.candidate.parsed.series
+        return !!s && (s.multiSeason ? season >= s.season : !!s.fullSeason && s.season === season) && Object.values(e.candidate.verdicts).some((v) => v.accepted)
+      })
+    for (const season of seasons) if (!hasPack(season)) add(await gather(subject, inSeason(scope, season, subject), group, how))
+    return { entries, failures }
+  }
+
+  const unpaused = (input: Input): Input => ({ ...input, candidates: input.candidates.map((c): Candidate => ({ ...c, indexerGrabsPaused: indexers.grabsPaused(c.indexerId) })) })
+
+  /**
+   * Grabs what `decide` planned from the entries, giving unlisted episodes their Placeholders first. A plan whose
+   * Release an active Grab already has counts as sent.
+   */
+  async function grabPlans(titleId: number, plans: Plan[], entries: Map<string, Entry>, by: By, why: string | undefined, signal?: AbortSignal) {
+    const grabbed: Sent[] = []
+    const sent: Plan[] = []
+    const failed: { plan: Plan; error: unknown }[] = []
+    let subject = subjectOf(titleId)
+    for (const plan of plans) {
+      if (!subject) break
+      const entry = [...entries.values()].find((e) => e.candidate === plan.candidate || (e.release.guid === plan.candidate.guid && e.release.indexerId === plan.candidate.indexerId))!
+      try {
+        const places = subject.title.kind === 'series' ? plan.covers.map((r) => ({ season: r.season, number: r.episode })) : []
+        if (placeholders(subject, entry.release.title, places)) subject = subjectOf(titleId)!
+        const covers = new Set(plan.covers.map(refKey))
+        const episodes = episodesOf(entry.candidate.parsed, subject.episodes)
+          .filter((e) => covers.has(`${e.season}:${e.number}`))
+          .map((e) => e.id)
+        const grab = await send({ subject, resolution: plan.resolution, entry, copies: [...entries.values()], episodes, upgrade: plan.upgrade, by, why }, signal)
+        if (grab) grabbed.push(grab)
+        sent.push(plan)
+      } catch (error) {
+        signal?.throwIfAborted()
+        failed.push({ plan, error })
+      }
+    }
+    return { grabbed, sent, failed }
+  }
+
+  /**
+   * The automatic search for some of a Title's Versions: each group of indexers is asked only while the earlier ones
+   * left something with nothing to grab, and what `decide` plans from each is grabbed at once.
+   */
+  async function run(titleId: number, versionIds: number[], { scope = {}, upgrade = false, fromCache = false, how = {}, why }: SearchOptions = {}): Promise<Outcome> {
+    const out: Outcome = { searched: [], asked: false, queried: false, grabbed: [], failures: [], entries: [], wanted: [], errors: [] }
+    let subject = subjectOf(titleId)
+    if (!subject) return out
+    const isSeries = subject.title.kind === 'series'
+    const { searched, versions } = wantedOf(subject, versionIds, scope, upgrade)
+    out.searched = searched
+    out.wanted = versions
+    if (!versions.length) return out
+    out.asked = true
+
+    const finished = seasonsFinished(subject.episodes, now())
+    const seen = new Map<string, Entry>()
+    const sent: Pick<Plan, 'resolution' | 'covers'>[] = []
+    const failed: { plan: Plan; error: unknown }[] = []
+    let left = versions
+    // Read once, before the first Grab.
+    const paused = grabsPaused()
+    for (const group of groups()) {
+      let found = fromCache ? (cache.answer(titleId, group)?.filter((e) => !blocked(e.release)) ?? null) : null
+      if (!found) {
+        out.queried = true
+        const asked = await ask(subject, scope, left, group, how)
+        merge(out.failures, asked.failures)
+        found = asked.entries
+      }
+      const round: Input = { versions: left.map((v) => ({ resolution: v.resolution, units: [...v.units] })), candidates: [], seasonsFinished: finished }
+      for (const e of cache.withFeed(titleId, group, found)) {
+        if (seen.has(entryKey(e)) || (e.rss && blocked(e.release))) continue
+        seen.set(entryKey(e), e)
+        round.candidates.push(e.candidate)
+      }
+      if (isSeries && !upgrade) {
+        planUnlisted(round, subject, scope, now())
+        // An earlier group's plans may already hold an unlisted episode.
+        for (const v of round.versions) v.units = v.units.filter((u) => !u.unlisted || !sent.some((p) => p.resolution === v.resolution && p.covers.some((r) => refKey(r) === refKey(u))))
+      }
+      const plans = decide(unpaused(round))
+      // While Grabs are paused nothing is sent, and what would be grabbed still counts as covered.
+      if (paused) sent.push(...plans)
+      else {
+        const done = await grabPlans(titleId, plans, seen, 'by_search', why, how.signal)
+        out.grabbed.push(...done.grabbed)
+        sent.push(...done.sent)
+        failed.push(...done.failed)
+        if (done.grabbed.length) subject = subjectOf(titleId)!
+      }
+      left = leftover(left, sent)
+      if (!left.length) break
+    }
+    out.entries = [...seen.values()]
+    const after = subjectOf(titleId)
+    if (!after) return out
+    noteOffers(after, { versions, candidates: out.entries.map((e) => e.candidate), seasonsFinished: finished }, out.entries)
+    recordFacts(after, out, scope, upgrade)
+    out.errors = failed.filter(({ plan }) => leftover([{ resolution: plan.resolution, units: plan.covers.map((r) => ({ ...r, held: null })) }], sent).length).map((f) => f.error)
+    return out
+  }
+
+  /** One search of a Title at a time: the next one plans from what the earlier one left. */
+  const busy = new Map<number, Promise<unknown>>()
+  function queued<T>(titleId: number, work: () => Promise<T>): Promise<T> {
+    const next = (busy.get(titleId) ?? Promise.resolve()).then(work, work)
+    const settled = next.catch(() => {})
+    busy.set(titleId, settled)
+    void settled.then(() => busy.get(titleId) === settled && busy.delete(titleId))
+    return next
+  }
+  const search = (titleId: number, versionIds: number[], options?: SearchOptions) => queued(titleId, () => run(titleId, versionIds, options))
+
+  /**
+   * A Grab by hand of a Release a search listed. Its rejections refuse it unless `override` is set; a blocklisted one,
+   * one for the other Version and one for a season TheTVDB does not list are refused whatever it says.
+   */
+  async function grab(titleId: number, resolution: Resolution, releaseId: string, override = false, signal?: AbortSignal): Promise<Sent> {
+    const entry = cache.get(releaseId)
+    let subject = subjectOf(titleId)
+    if (!entry || entry.titleId !== titleId || !subject) throw new ReleaseExpired()
+    const p = entry.candidate.parsed
+    const reasons = [...new Set([...rejections(resolution, entry.candidate), ...unlistedReasons(subject, p, now()), ...(blocked(entry.release) ? (['blocklisted'] as const) : [])])]
+    if (reasons.length && (!override || !reasons.every(overridable))) throw new Rejected(reasons)
+
+    const named = namedEpisodes(p)
+    if (
+      named &&
+      placeholders(
+        subject,
+        entry.release.title,
+        named.numbers.map((number) => ({ season: named.season, number })),
+      )
+    )
+      subject = subjectOf(titleId)!
+    const version = subject.versions.find((v) => v.resolution === resolution)!
+    const covered = episodesOf(p, subject.episodes)
+    const upgrade = subject.title.kind === 'series' ? covered.some((e) => e.cells[resolution]?.state === 'filled') : !!version.file
+    const sent = await send({ subject, resolution, entry, episodes: covered.map((e) => e.id), upgrade, overridden: reasons.length > 0, by: 'by_hand' }, signal)
+    return sent!
+  }
+
+  /**
+   * Every Release the enabled indexers offer for a Version, best first. A Series searched without a season is asked as
+   * a whole and then for each aired season, since a season-less answer holds little past the first.
+   */
+  async function releases(titleId: number, resolution: Resolution, scope: Scope = {}, how: How = {}) {
+    const subject = subjectOf(titleId)!
+    const manual: How = { ...how, manual: true }
+    const isSeries = subject.title.kind === 'series'
+    const scopes = isSeries && scope.season === undefined ? [{}, ...airedSeasons(subject.episodes, now()).map((season) => ({ season }))] : [isSeries ? scope : {}]
+    const seen = new Map<string, Entry>()
+    const failures: Failure[] = []
+    for (const s of scopes) {
+      const found = await gather(subject, s, 'all', { ...manual, spread: scopes.length > 1 })
+      merge(failures, found.failures)
+      for (const e of found.entries) if (!seen.has(entryKey(e))) seen.set(entryKey(e), e)
+    }
+    const items = cache.withFeed(titleId, 'all', [...seen.values()]).map((entry) => ({
+      entry,
+      score: entry.candidate.verdicts[resolution]?.score ?? 0,
+      fits: fitsResolution(resolution, entry.candidate) ? ('this_version' as const) : entry.candidate.classKnown ? ('other_version' as const) : ('none' as const),
+      rejections: [...rejections(resolution, entry.candidate), ...unlistedReasons(subject, entry.candidate.parsed, now())],
+    }))
+    items.sort((a, b) => Number(a.rejections.length > 0) - Number(b.rejections.length > 0) || b.score - a.score || b.entry.release.publishDate - a.entry.release.publishDate)
+    return { items, failures, subject }
+  }
+
+  return { search, releases, grab, grabPlans, unpaused, queued, decide }
+}
+
+export type Search = ReturnType<typeof createSearch>

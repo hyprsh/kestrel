@@ -1,6 +1,6 @@
 // "Top release groups" (a bar list of the files each group brought) and "Requests" (how many, how fast they were filled, how many
 // are still searching, and who asked for what).
-import { BarList } from '@hyprsh/design'
+import { BarList } from '../components/BarList'
 import { useState } from 'react'
 import type { Stats } from '../api/stats'
 import { plural } from '../format'

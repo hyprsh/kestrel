@@ -13,7 +13,7 @@ const hues = {
   purple: ['bg-purple-500/10 text-purple-700 dark:text-purple-300', 'bg-purple-600 text-white'],
 }
 
-type BadgeHue = keyof typeof hues
+export type BadgeHue = keyof typeof hues
 
 type Props = {
   variant?: BadgeHue | 'default' | 'error'

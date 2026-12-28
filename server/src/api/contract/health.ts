@@ -1,3 +1,4 @@
+import { offer } from './acquire.ts'
 import { route } from './route.ts'
 import * as s from './schema.ts'
 
@@ -35,8 +36,21 @@ export const attention = s.object({
   /** The Versions Wanted for over 90 days, most recently Wanted first; `items` holds five at most. */
   long_missing: s.object({
     count: s.int(),
-    items: s.array(s.object({ title_id: s.int(), version_id: s.int(), title: s.string(), resolution, profile_key: s.string(), wanted_since: s.instant(), has_poster: s.boolean() })),
+    items: s.array(
+      s.object({
+        title_id: s.int(),
+        version_id: s.int(),
+        title: s.string(),
+        resolution,
+        profile_key: s.string(),
+        wanted_since: s.instant(),
+        last_failure: s.nullable(s.string()),
+        has_poster: s.boolean(),
+      }),
+    ),
   }),
+  /** The Original Offers not dismissed, newest first. */
+  originals: s.object({ count: s.int(), items: s.array(offer) }),
 })
 
 export const getAttention = route({ method: 'GET', path: '/attention', operationId: 'getAttention', summary: 'Needs attention', response: attention })

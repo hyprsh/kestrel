@@ -48,7 +48,7 @@ const scoring = s.object({
   custom_formats: s.array(s.object({ name: s.string(), score: s.int() })),
 })
 export const profileDetailList = s.object({
-  items: s.array(s.object({ key: s.string(), titles: s.int(), overlay, movies: s.nullable(scoring), series: s.nullable(scoring) })),
+  items: s.array(s.object({ key: s.string(), titles: s.int(), below_cutoff: s.int(), overlay, movies: s.nullable(scoring), series: s.nullable(scoring) })),
 })
 
 export const suggestionList = s.object({

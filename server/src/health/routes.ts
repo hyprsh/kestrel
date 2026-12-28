@@ -70,15 +70,37 @@ export interface HealthRoutesDeps {
   rootFolders: () => string[]
   disk?: (path: string) => Space
   grabsPaused?: () => boolean
+  /** Rows that are read from what is there now, not raised: stalled Imports and stuck downloads. */
+  liveRows?: () => Infer<typeof contract.attentionRow>[]
+  originals?: () => Infer<typeof contract.attention>['originals']['items']
   now?: () => number
 }
 
 export function healthHandlers(deps: HealthRoutesDeps): Handler[] {
-  const { version, startedAt, store, issues, checks, library, instances, indexers, keys, trash, update, dataDir, rootFolders, disk = diskSpace, grabsPaused, now = Date.now } = deps
+  const {
+    version,
+    startedAt,
+    store,
+    issues,
+    checks,
+    library,
+    instances,
+    indexers,
+    keys,
+    trash,
+    update,
+    dataDir,
+    rootFolders,
+    disk = diskSpace,
+    grabsPaused,
+    liveRows = () => [],
+    originals = () => [],
+    now = Date.now,
+  } = deps
 
   function rows(): Infer<typeof contract.attentionRow>[] {
     const all = new Map(instances.list().map((i) => [i.id, i]))
-    return issues.list().map((r) => {
+    const raised = issues.list().map((r): Infer<typeof contract.attentionRow> => {
       const id = `health-${r.id}`
       const instance = all.get(r.subject.pluginInstanceId ?? 0)
       // What the Config File declares cannot be changed here, but for an `enabled` it leaves out.
@@ -101,13 +123,35 @@ export function healthHandlers(deps: HealthRoutesDeps): Handler[] {
         actions: own,
       }
     })
+    // Blocking first, then newest first.
+    return [...raised, ...liveRows()].sort((a, b) => Number(b.severity === 'blocking') - Number(a.severity === 'blocking') || b.since.localeCompare(a.since))
   }
 
   function longMissing(): Infer<typeof contract.attention>['long_missing'] {
+    // Why the latest failed Grab of each Version failed.
+    const failures = new Map(
+      store.db
+        .query<{ version_id: number; failure: string }, []>("SELECT version_id, failure FROM grabs WHERE state = 'failed' AND version_id IS NOT NULL AND failure IS NOT NULL ORDER BY id")
+        .all()
+        .map((r) => [r.version_id, r.failure]),
+    )
     const items = library.rows({ longMissing: true }).flatMap((t) =>
       (['hd', 'uhd'] as const).flatMap((resolution) => {
         const v = t.versions[resolution]
-        return v?.long_missing ? [{ title_id: t.id, version_id: v.id, title: t.title, resolution, profile_key: v.profile_key, wanted_since: v.wanted_since!, has_poster: t.has_poster }] : []
+        return v?.long_missing
+          ? [
+              {
+                title_id: t.id,
+                version_id: v.id,
+                title: t.title,
+                resolution,
+                profile_key: v.profile_key,
+                wanted_since: v.wanted_since!,
+                last_failure: failures.get(v.id) ?? null,
+                has_poster: t.has_poster,
+              },
+            ]
+          : []
       }),
     )
     items.sort((a, b) => b.wanted_since.localeCompare(a.wanted_since))
@@ -194,7 +238,8 @@ export function healthHandlers(deps: HealthRoutesDeps): Handler[] {
   return [
     handle(contract.getAttention, () => {
       const list = rows()
-      return { count: list.length, severity: list[0]?.severity ?? null, rows: list, long_missing: longMissing() }
+      const offered = originals()
+      return { count: list.length, severity: list[0]?.severity ?? null, rows: list, long_missing: longMissing(), originals: { count: offered.length, items: offered } }
     }),
     handle(
       contract.dismissAttention,

@@ -1,5 +1,5 @@
 // How a Request and its Slots read in words: shared by the admin's Requests rows and the Requester's own list.
-import type { BadgeProps } from '@hyprsh/design'
+import type { BadgeHue } from '../components/Badge'
 import type { QueueItem } from '../api/queue'
 import type { Request } from '../api/requests'
 import { percent } from '../format'
@@ -18,7 +18,7 @@ export const reasons: Record<NonNullable<Request['reject_reason']>, { text: stri
  * Where a Slot stands. The Request's own `download` is as of its last fetch; the live queue
  * (`queue` frames) moves the percentage on in between and shows a Grab that started since.
  */
-export function slotState(s: Slot, queue: QueueItem[]): { text: string; tone: NonNullable<BadgeProps['variant']> } {
+export function slotState(s: Slot, queue: QueueItem[]): { text: string; tone: BadgeHue } {
   const live = s.status === 'queued' || s.status === 'downloading' ? queue.find((q) => s.version_id != null && q.version_id === s.version_id) : undefined
   const d = live ?? (s.status === 'downloading' ? s.download : null)
   if (d) {

@@ -3,6 +3,7 @@ import type { Infer } from '../api/contract/schema.ts'
 import { conflict, invalidFields, notFound } from '../api/problem.ts'
 import type { Store } from '../db/store.ts'
 import type { History } from '../history/history.ts'
+import { factsOf } from '../imports/facts.ts'
 import { type Trigger, triggerNow } from '../history/trigger.ts'
 import { certificationFor } from '../metadata/release-dates.ts'
 import type { LocalisedEpisode, TvdbSeries } from '../metadata/tvdb.ts'
@@ -78,15 +79,26 @@ function why(what: string, trigger: Trigger | undefined = triggerNow()): string 
   return `${trigger.kind}: ${trigger.via ?? trigger.kind}, ${what}`
 }
 
+interface StoredFile {
+  id: number
+  release_name: string
+  parsed_release: string | null
+  probe: string | null
+}
+
 export interface LibraryDeps {
   store: Store
   history: History
   profiles: Profiles
+  /** Told when a Version moved to another Profile, so that its files are re-scored. */
+  switched?: (titleId: number, versionId: number, profile: string) => void
+  /** The Custom Formats a Title's files match, by file id. */
+  formats?: (titleId: number) => Map<number, { name: string; score: number }[]>
   now?: () => number
 }
 
 /** The Titles Kestrel keeps: their metadata, their HD and UHD Versions, and what is monitored. */
-export function createLibrary({ store: { db }, history, profiles, now = Date.now }: LibraryDeps) {
+export function createLibrary({ store: { db }, history, profiles, switched, formats, now = Date.now }: LibraryDeps) {
   const all = <T>(sql: string, ...args: (string | number | null)[]) => db.query<T, (string | number | null)[]>(sql).all(...args)
   const one = <T>(sql: string, ...args: (string | number | null)[]) => db.query<T, (string | number | null)[]>(sql).get(...args)
   const run = (sql: string, ...args: (string | number | null)[]) => db.query(sql).run(...args)
@@ -108,6 +120,36 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
   const datesOf = (id: number) => all<ReleaseDate>('SELECT country, type, date, certification FROM title_release_dates WHERE title_id = ? ORDER BY date, country, type', id)
 
   const titleMonitored = (t: TitleRecord, anyMonitored: boolean) => (t.kind === 'series' ? t.series_monitor !== 'none' || anyMonitored : t.monitored === 1)
+
+  /** The Versions, and their episodes, that an active Grab is fetching. */
+  function grabbed(titleId?: number): { versions: Set<number>; episodes: Set<string> } {
+    const found = all<{ version_id: number; episode_id: number | null }>(
+      `SELECT g.version_id, ge.episode_id FROM grabs g LEFT JOIN grab_episodes ge ON ge.grab_id = g.id
+       WHERE g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed') AND (?1 IS NULL OR g.title_id = ?1)`,
+      titleId ?? null,
+    )
+    return { versions: new Set(found.map((g) => g.version_id)), episodes: new Set(found.map((g) => `${g.version_id}:${g.episode_id}`)) }
+  }
+
+  /** What the last searches of a Title's Versions found, by `version` or `version:episode`. */
+  function lastSearches(titleId: number): Map<string, VersionDetail['last_search']> {
+    const found = all<{ version_id: number; episode_id: number | null; at: number; releases: number; outcome: NonNullable<VersionDetail['last_search']>['outcome']; reasons: string; upgrade: number }>(
+      'SELECT s.* FROM searches s JOIN versions v ON v.id = s.version_id WHERE v.title_id = ?',
+      titleId,
+    )
+    return new Map(
+      found.map((r) => [
+        r.episode_id === null ? `${r.version_id}` : `${r.version_id}:${r.episode_id}`,
+        {
+          at: iso(r.at),
+          releases: r.releases,
+          outcome: r.outcome,
+          reasons: (JSON.parse(r.reasons) as { code: string; detail?: string; count: number }[]).map((x) => ({ code: x.code, detail: x.detail ?? null, count: x.count })),
+          upgrade: r.upgrade === 1,
+        },
+      ]),
+    )
+  }
 
   /** The rows of GET /titles, read in one go rather than per Title. */
   function rows(filter: Filter): TitleRow[] {
@@ -136,6 +178,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       ),
     )
     const { held, filed } = holdings(db)
+    const fetching = grabbed()
 
     const out: (TitleRow & { since: number | null })[] = []
     for (const t of titles) {
@@ -154,7 +197,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         let long: boolean
         let totals: { have: number; aired: number } | null = null
         if (released) {
-          const units = eps.map((e) => episodeUnit(e, v, released, held))
+          const units = eps.map((e) => ({ ...episodeUnit(e, v, released, held), grabbing: fetching.episodes.has(`${v.id}:${e.id}`) }))
           state = seriesState(units, at)
           long = units.some((u) => isLongMissing(u, at))
           totals = episodeTotals(units, at)
@@ -165,6 +208,10 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
           const unit = movieUnit(t, v, fitting.has(v.id), movieReleased(dates.get(t.id) ?? [], profiles.region().release_date_country, t.release_seen_at))
           state = stateAt(unit, at)
           long = isLongMissing(unit, at)
+          if (state.state === 'wanted' && fetching.versions.has(v.id)) {
+            state = { state: 'downloading', since: null }
+            long = false
+          }
         }
         if (state.since !== null) since = Math.min(since ?? state.since, state.since)
         out1[v.resolution] = {
@@ -219,15 +266,11 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     const eps = t.kind === 'series' ? episodesOf(id) : []
     const { held, filed } = holdings(db, { titleId: id })
     const released = releasedOf(eps, filed, clockOf(t))
-    const grabbing = new Set(
-      all<{ version_id: number; episode_id: number }>(
-        `SELECT g.version_id, ge.episode_id FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id
-         WHERE g.title_id = ? AND g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed')`,
-        id,
-      ).map((g) => `${g.version_id}:${g.episode_id}`),
-    )
-    const files = all<{ version_id: number; path: string; size: number; release_name: string; score: number | null; imported_at: number; misfit: number }>(
-      'SELECT f.version_id, f.path, f.size, f.release_name, f.score, f.imported_at, f.misfit FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id',
+    const fetching = grabbed(id)
+    const searched = lastSearches(id)
+    const matched = formats?.(id)
+    const files = all<StoredFile & { version_id: number; path: string; size: number; score: number | null; imported_at: number; misfit: number }>(
+      'SELECT f.id, f.version_id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.score, f.imported_at, f.misfit FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id',
       id,
     )
     const movieRelease = t.kind === 'movie' ? movieReleased(dates, profiles.region().release_date_country, t.release_seen_at) : null
@@ -239,7 +282,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       let coverage: VersionDetail['coverage'] = null
       let file: VersionDetail['file'] = null
       if (t.kind === 'series') {
-        const units = eps.map((e) => ({ ...episodeUnit(e, v, released, held), grabbing: grabbing.has(`${v.id}:${e.id}`) }))
+        const units = eps.map((e) => ({ ...episodeUnit(e, v, released, held), grabbing: fetching.episodes.has(`${v.id}:${e.id}`) }))
         state = seriesState(units, at)
         long = units.some((u) => isLongMissing(u, at))
         coverage = coverageOf(
@@ -252,7 +295,14 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         const unit = movieUnit(t, v, !!last && !last.misfit, movieRelease)
         state = stateAt(unit, at)
         long = isLongMissing(unit, at)
-        if (last) file = { path: last.path, size: last.size, release_name: last.release_name, score: last.score, imported_at: iso(last.imported_at), misfit: last.misfit === 1 }
+        if (state.state === 'wanted' && fetching.versions.has(v.id)) {
+          state = { state: 'downloading', since: null }
+          long = false
+        }
+        if (last) {
+          const { path, size, release_name, score } = last
+          file = { path, size, release_name, score, imported_at: iso(last.imported_at), misfit: last.misfit === 1, ...factsOf(last), custom_formats: matched?.get(last.id) ?? [] }
+        }
       }
       out[v.resolution] = {
         id: v.id,
@@ -263,6 +313,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         added_at: iso(v.added_at),
         file,
         coverage,
+        last_search: searched.get(`${v.id}`) ?? null,
       }
     }
     const isSeries = t.kind === 'series'
@@ -312,25 +363,31 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     const eps = episodesOf(id)
     const { held, filed } = holdings(db, { titleId: id })
     const released = releasedOf(eps, filed, clockOf(t))
-    const grabbing = new Set(
-      all<{ version_id: number; episode_id: number }>(
-        `SELECT g.version_id, ge.episode_id FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id
-         WHERE g.title_id = ? AND g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed')`,
-        id,
-      ).map((g) => `${g.version_id}:${g.episode_id}`),
-    )
+    const fetching = grabbed(id)
+    const searched = lastSearches(id)
     // A file holding several episodes is shared by their cells.
     const order = new Map(eps.map((e, i) => [e.id, i]))
     const files = new Map<string, NonNullable<NonNullable<EpisodeView['versions']['hd']>['file']> & { score: number | null }>()
     const shared = new Map<number, NonNullable<typeof files extends Map<string, infer F> ? F : never>>()
-    for (const r of all<{ version_id: number; episode_id: number; id: number; path: string; size: number; release_name: string; score: number | null; imported_at: number }>(
-      `SELECT fe.version_id, fe.episode_id, f.id, f.path, f.size, f.release_name, f.score, f.imported_at
+    const matched = formats?.(id)
+    for (const r of all<StoredFile & { version_id: number; episode_id: number; path: string; size: number; score: number | null; imported_at: number }>(
+      `SELECT fe.version_id, fe.episode_id, f.id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.score, f.imported_at
        FROM file_episodes fe JOIN files f ON f.id = fe.file_id JOIN versions v ON v.id = f.version_id WHERE v.title_id = ?`,
       id,
     )) {
       let file = shared.get(r.id)
       if (!file) {
-        file = { id: r.id, path: r.path, size: r.size, release_name: r.release_name, score: r.score, imported_at: iso(r.imported_at), episode_ids: [] }
+        file = {
+          id: r.id,
+          path: r.path,
+          size: r.size,
+          release_name: r.release_name,
+          score: r.score,
+          imported_at: iso(r.imported_at),
+          episode_ids: [],
+          ...factsOf(r),
+          custom_formats: matched?.get(r.id) ?? [],
+        }
         shared.set(r.id, file)
       }
       file.episode_ids.push(r.episode_id)
@@ -343,11 +400,21 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       for (const v of versions) {
         const unit = episodeUnit(e, v, released, held)
         let { state } = stateAt(unit, at)
-        const downloading = state === 'wanted' && grabbing.has(`${v.id}:${e.id}`)
+        const downloading = state === 'wanted' && fetching.episodes.has(`${v.id}:${e.id}`)
         if (downloading) state = 'downloading'
         const found = files.get(`${v.id}:${e.id}`)
-        const file = found ? { id: found.id, path: found.path, size: found.size, release_name: found.release_name, imported_at: found.imported_at, episode_ids: found.episode_ids } : null
-        cells[v.resolution] = { state, score: unit.hasFile ? (found?.score ?? null) : null, long_missing: !downloading && isLongMissing(unit, at), file }
+        let file = null
+        if (found) {
+          const { score: _, ...held } = found
+          file = held
+        }
+        cells[v.resolution] = {
+          state,
+          score: unit.hasFile ? (found?.score ?? null) : null,
+          long_missing: !downloading && isLongMissing(unit, at),
+          file,
+          last_search: searched.get(`${v.id}:${e.id}`) ?? null,
+        }
       }
       return {
         id: e.id,
@@ -535,6 +602,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         reason: why('its Profile was switched'),
         data: { resolution, profile, from: current.profile_key },
       })
+      switched?.(titleId, current.id, profile)
     }
     return detail(titleId).versions[resolution]!
   }
@@ -817,6 +885,9 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     })()
   }
 
+  /** A Release for a Movie with no release date anywhere was seen: from now it counts as released. */
+  const markReleaseSeen = (id: number) => void run('UPDATE titles SET release_seen_at = ? WHERE id = ? AND release_seen_at IS NULL', now(), id)
+
   /** The Title ids of those TMDB ids that are in the Library. */
   function inLibrary(kind: Kind, tmdbIds: number[]): Map<number, number> {
     const found = all<{ tmdb_id: number; id: number }>(`SELECT tmdb_id, id FROM titles WHERE kind = ? AND tmdb_id IN (SELECT value FROM json_each(?))`, kind, JSON.stringify(tmdbIds))
@@ -841,6 +912,8 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     putVersion,
     removeVersion,
     removeTitle,
+    /** A Title's English title and year, which name its folder and files. null once it is removed. */
+    naming: (id: number) => one<{ title: string; year: number | null }>('SELECT title, year FROM titles WHERE id = ?', id),
     patch,
     monitorSeason,
     monitorEpisodes,
@@ -851,6 +924,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     refreshMovie,
     refreshSeries,
     addPlaceholders,
+    markReleaseSeen,
   }
 }
 

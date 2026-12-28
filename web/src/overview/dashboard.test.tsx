@@ -127,7 +127,7 @@ describe('Grabs per week and per day', () => {
     const table = within(card).getByRole('table', { name: /^Grabs per week over the last 30 days/ })
     expect(within(table).getAllByRole('row')).toHaveLength(6)
 
-    // The design's tooltip is hidden from assistive technology (the column's name carries the same figures), so count its Total row.
+    // The tooltip is hidden from assistive technology (the column's name carries the same figures), so count its Total row.
     const totals = () => within(card).queryAllByText('Total', { ignore: 'th' }).length
     const before = totals()
     await userEvent.hover(busiest)
@@ -424,7 +424,7 @@ describe('on a phone', () => {
     expect(screen.queryByRole('group', { name: 'Library' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Grabs per week' })).toBeInTheDocument()
     const ix = screen.getByRole('region', { name: 'Indexers' })
-    // The design's list hides columns by the list's own width, which jsdom does not measure: Hit survives longest.
+    // The list hides columns by its own width in CSS, which jsdom does not apply: Hit survives longest.
     expect(within(ix).getByRole('button', { name: 'NZBgeek' }).closest('tr')).toHaveTextContent('81%')
     expect(screen.getByRole('region', { name: 'Download client' })).toHaveTextContent('24 MB/s average · 9 min median · 64 completed · 4 failed · last 30 days')
     expect(screen.queryByRole('region', { name: 'Storage' })).not.toBeInTheDocument()
