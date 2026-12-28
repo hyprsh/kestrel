@@ -12,7 +12,7 @@ import { Badge } from '../components/Badge'
 export type Facts = MediaFacts & {
   /** The Size row's text. */
   size: string
-  published_at?: string
+  published_at?: string | null
   indexer?: string
   /** How many grabs the indexer counts; with `indexer`. */
   grabs?: number

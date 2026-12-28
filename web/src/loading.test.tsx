@@ -1,3 +1,4 @@
+import { listQueue } from '@contract/acquire.ts'
 import { listTitles, listUpcoming } from '@contract/library.ts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
@@ -84,9 +85,9 @@ describe('the Overview while its sections load', () => {
   it('keeps the section headings, shows Skeleton rows and no empty line, then the rows', async () => {
     const queue = held()
     server.use(
-      http.get('/queue', async ({ response }) => {
+      on(listQueue, async ({ response }) => {
         await queue.gate
-        return response(200).json({ items: [] })
+        return response(200).json({ items: [], stalled: [] })
       }),
     )
     renderApp()

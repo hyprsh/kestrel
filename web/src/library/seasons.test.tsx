@@ -1,3 +1,5 @@
+import { searchVersion } from '@contract/acquire.ts'
+import { versionNumber } from '../test/grabs'
 import { on } from '../test/v2'
 import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -6,7 +8,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import { detail, row } from '../test/library'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { cell, episode, fakeSeries, pickSeason, seriesRow } from '../test/series'
 import { actionBar } from '../test/actionBar'
@@ -404,9 +405,9 @@ describe('the Seasons at a glance on the Title page', () => {
     ]
     const searched: { version: number; body: unknown }[] = []
     server.use(
-      http.post('/versions/{id}/search', async ({ params, request, response }) => {
+      on(searchVersion, async ({ params, request, response }) => {
         const text = await request.text()
-        searched.push({ version: Number(params.id), body: text ? JSON.parse(text) : null })
+        searched.push({ version: versionNumber(params), body: text ? JSON.parse(text) : null })
         return response(202).json({ search_id: 'search-1' })
       }),
     )

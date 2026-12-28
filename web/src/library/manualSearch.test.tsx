@@ -1,36 +1,21 @@
+import { blockRelease, grabRelease, listReleases } from '@contract/acquire.ts'
+import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
-import { fakeLibrary, row } from '../test/library'
+import type { Release } from '../api/grabs'
+import { detail, fakeLibrary, row, version } from '../test/library'
+import { on } from '../test/v2'
 import { serveDisplay } from '../test/serveDisplay'
 import { server } from '../test/server'
 import { chooseSearchItem } from '../test/titleHeader'
 import { findToast, toastRegion } from '../test/toasts'
 import { fakeQueue, queueItem } from '../test/queue'
-import { releaseList } from '../test/grabs'
-
-type Release = components['schemas']['Release']
+import { releaseList, releaseOf as release, versionNumber } from '../test/grabs'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
-
-const release = (id: string, name: string, over: Partial<Release> = {}): Release => ({
-  release_id: id,
-  name,
-  indexer: 'Alpha',
-  size: 8 * 1024 ** 3,
-  published_at: '2026-10-16T12:00:00Z',
-  quality: 'Bluray-1080p',
-  languages: ['English'],
-  custom_formats: [],
-  score: 0,
-  fits: 'this_slot',
-  rejections: [],
-  ...over,
-})
 
 const releases = () => [
   release('a', 'Paddington.2014.1080p.BluRay.x264-GRP', { score: 1750, custom_formats: [{ name: 'Remux Tier 1', points: 1750 }] }),
@@ -51,17 +36,25 @@ const releases = () => [
 
 type Posted = { path: string; body: unknown }
 
+const covering = (wanted: number, downloading: number) => ({ wanted, long_missing: 0, filled: 0, downloading, downloading_long_missing: 0, unaired: 0, unmonitored: 0, episodes: wanted, size: 0 })
+
 function fakeSearch(items: Release[], opts: { grabStatus?: number; hold?: Promise<void>; wanted?: number } = {}) {
   const state = { searches: 0, grabs: [] as Posted[], items }
-  fakeLibrary([row(1, 'Paddington', 'Paddington')])
+  const movie = row(1, 'Paddington', 'Paddington')
+  fakeLibrary([movie])
+  if (opts.wanted !== undefined) {
+    server.use(
+      on(getTitle, ({ response }) => response(200).json(detail(movie, { versions: { hd: version(11, 'hd-primary', 'wanted', { coverage: covering(opts.wanted!, state.grabs.length) }), uhd: null } }))),
+    )
+  }
   server.use(
-    http.post('/versions/{id}/releases', ({ response }) => {
+    on(listReleases, ({ response }) => {
       state.searches++
-      return response(200).json(releaseList({ items: state.items, wanted: opts.wanted ?? 0 }))
+      return response(200).json(releaseList({ items: state.items }))
     }),
-    http.post('/grabs', async ({ request, response }) => {
-      const body = await request.clone().json()
-      state.grabs.push({ path: '/grabs', body })
+    on(grabRelease, async ({ params, request, response }) => {
+      const { override } = await request.clone().json()
+      state.grabs.push({ path: '/grabs', body: { version_id: versionNumber(params), release_id: params.release_id, override } })
       await opts.hold
       if (opts.grabStatus === 502 && state.grabs.length === 1) {
         return response('default').json(
@@ -75,21 +68,7 @@ function fakeSearch(items: Release[], opts: { grabStatus?: number; hold?: Promis
           { status: 409 },
         )
       }
-      return response(201).json({
-        id: 7,
-        title_id: 1,
-        version_id: 11,
-        release_name: 'x',
-        indexer: 'Alpha',
-        size: 1,
-        published_at: '2026-10-16T12:00:00Z',
-        score: 0,
-        client_id: 'SABnzbd_nzo_1',
-        state: 'sent',
-        overridden: false,
-        is_upgrade: false,
-        created_at: '2026-10-17T12:00:00Z',
-      })
+      return response(201).json({ grab_id: 7 })
     }),
   )
   return state
@@ -110,7 +89,7 @@ function holdSecondSearch(items: Release[]) {
   const gate = new Promise<void>((resolve) => (release = resolve))
   let calls = 0
   server.use(
-    http.post('/versions/{id}/releases', async ({ response }) => {
+    on(listReleases, async ({ response }) => {
       calls++
       if (calls > 1) await gate
       return response(200).json(releaseList({ items }))
@@ -125,9 +104,9 @@ async function openHeldSearch(items: Release[], open: () => Promise<unknown>) {
   const gate = new Promise<void>((resolve) => (release = resolve))
   fakeLibrary([row(1, 'Paddington', 'Paddington')])
   server.use(
-    http.post('/versions/{id}/releases', async ({ response }) => {
+    on(listReleases, async ({ response }) => {
       await gate
-      return response(200).json(releaseList({ items, indexers_searched: 3 }))
+      return response(200).json(releaseList({ items }))
     }),
   )
   await open()
@@ -173,7 +152,6 @@ const seriesReleases = () => [
     audio_channels: '5.1',
     season: 5,
     episodes: [5],
-    episode_titles: ['Dead Freight'],
     group: 'NTb',
     grabs: 412,
     info_url: 'https://alpha.example/details/2',
@@ -227,26 +205,19 @@ describe('manual search', () => {
     expect(screen.queryByRole('region', { name: 'Best fit' })).not.toBeInTheDocument()
   })
 
-  it('puts the status in a line under the heading: indexers, releases, how many fit, and a failed indexer with a retry', async () => {
-    const state = fakeSearch(releases())
+  it('puts the status in a line under the heading: releases, how many fit, and a failed indexer with a retry', async () => {
+    const state = fakeSearch(releases(), { wanted: 1 })
     server.use(
-      http.post('/versions/{id}/releases', ({ response }) => {
+      on(listReleases, ({ response }) => {
         state.searches++
-        return response(200).json(
-          releaseList({
-            items: releases(),
-            indexers_searched: 4,
-            wanted: 1,
-            indexer_errors: [{ indexer_id: 1, indexer: 'Alpha', code: 'rate_limited', message: 'Request limit reached', retry_after: 90 }],
-          }),
-        )
+        return response(200).json(releaseList({ items: releases(), failures: [{ indexer_id: 1, indexer: 'Alpha', code: 'rate_limited', message: 'Request limit reached' }] }))
       }),
     )
     await openManualSearch()
 
     expect(screen.getByRole('heading', { name: 'Manual search' })).toBeInTheDocument()
-    const line = await screen.findByText(/4 indexers searched/)
-    expect(line).toHaveTextContent('0 s ago · 4 releases · 1 fit the Profile · Alpha: Request limit reached (retry in 90 s), retry')
+    const line = await screen.findByText(/^Searched/)
+    expect(line).toHaveTextContent('Searched 0 s ago · 4 releases · 1 fit the Profile · Alpha: Request limit reached, retry')
     expect(screen.getByText('HD · HD')).toBeInTheDocument()
     expect(screen.getByText('1 Wanted')).toBeInTheDocument()
 
@@ -259,30 +230,6 @@ describe('manual search', () => {
     await openManualSearch()
     await userEvent.click(screen.getByRole('button', { name: 'Search Again' }))
     await waitFor(() => expect(state.searches).toBe(2))
-  })
-
-  it('opens with the cached list and its age, and Search Again asks the indexers', async () => {
-    const bodies: unknown[] = []
-    fakeLibrary([row(1, 'Paddington', 'Paddington')])
-    server.use(
-      http.post('/versions/{id}/releases', async ({ request, response }) => {
-        const text = await request.clone().text()
-        const body = (text ? JSON.parse(text) : {}) as { refresh?: boolean }
-        bodies.push(body)
-        return response(200).json(
-          body.refresh ? releaseList({ items: releases(), cached: false }) : releaseList({ items: releases().slice(0, 1), cached: true, searched_at: new Date(Date.now() - 4 * 60_000).toISOString() }),
-        )
-      }),
-    )
-    await openManualSearch()
-
-    const line = await screen.findByText(/From a search/)
-    expect(line).toHaveTextContent('From a search 4 min ago · Search Again · 1 release · 1 fit the Profile')
-    expect(bodies).toEqual([{}])
-
-    await userEvent.click(within(line).getByRole('button', { name: 'Search Again' }))
-    await screen.findByText(/1 indexer searched/)
-    expect(bodies).toEqual([{}, { refresh: true }])
   })
 
   it('filters by Fits, Season packs, Episodes and Rejected for a Series, and only Fits and Rejected for a Movie', async () => {
@@ -310,7 +257,7 @@ describe('manual search', () => {
     fakeSearch(seriesReleases())
     await openManualSearch()
     const row = rowOf(/Show.S05E05/)
-    expect(row).toHaveTextContent('E05 · Dead Freight · BluRay 1080p · HDR10 · English · Alpha')
+    expect(row).toHaveTextContent('E05 · BluRay 1080p · HDR10 · English · Alpha')
     expect(row).toHaveTextContent('8 GB')
     expect(row).toHaveTextContent('2,050')
   })
@@ -471,8 +418,8 @@ describe('manual search', () => {
       fakeSearch(seriesReleases())
       const posted: unknown[] = []
       server.use(
-        http.post('/blocklist', async ({ request, response }) => {
-          posted.push(await request.clone().json())
+        on(blockRelease, ({ params, response }) => {
+          posted.push({ version_id: versionNumber(params), release_id: params.release_id })
           return response(204).empty()
         }),
       )
@@ -618,7 +565,7 @@ describe('manual search', () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => (release = resolve))
     server.use(
-      http.post('/versions/{id}/releases', async ({ response }) => {
+      on(listReleases, async ({ response }) => {
         await gate
         return response(200).json(releaseList({ items: releases() }))
       }),
@@ -671,7 +618,7 @@ describe('manual search', () => {
     const busy = screen.getByRole('table', { name: /releases/i }).closest('[aria-busy="true"]')!
     expect(busy).toContainElement(screen.getByRole('region', { name: 'Best fit' }))
     expect(within(table).getAllByRole('row').length).toBeGreaterThan(1)
-    expect(screen.getByText('Searching 1 indexer')).toBeInTheDocument()
+    expect(screen.getByText('Searching your indexers')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Search Again' })).toBeDisabled()
 
     release()

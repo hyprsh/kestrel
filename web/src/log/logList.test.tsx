@@ -1,3 +1,5 @@
+import { on } from '../test/v2'
+import { listReleases } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -203,7 +205,7 @@ describe('Follow Live', () => {
 describe('the Manual search action of a search that found nothing', () => {
   it('opens that Version’s Manual search, narrowed to the scope searched, and Back returns to the Log', async () => {
     fakeSeries()
-    server.use(http.post('/versions/{id}/releases', ({ response }) => response(200).json(releaseList())))
+    server.use(on(listReleases, ({ response }) => response(200).json(releaseList())))
     serve(() => [
       event(5, 'search', 'Searched by hand for S01 in 4K: nothing to grab', { title_id: 5, version_id: 52, data: { scope: 'S01', slot: '4K', releases: 0, grabbed: 0, result: 'nothing_fit' } }),
     ])

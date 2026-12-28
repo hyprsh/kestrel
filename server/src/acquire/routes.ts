@@ -1,8 +1,10 @@
 import * as contract from '../api/contract/acquire.ts'
 import { pauseGrabs } from '../api/contract/settings.ts'
+import type { SearchFinished } from '../api/contract/stream.ts'
 import { cursorOf, readCursor } from '../api/cursor.ts'
 import { conflict, invalidFields, notFound, Problem } from '../api/problem.ts'
 import { handle, type Handler } from '../api/router.ts'
+import type { Stream } from '../api/stream.ts'
 import { iso } from '../api/system.ts'
 import type { Store } from '../db/store.ts'
 import { NoClient } from '../downloads/downloads.ts'
@@ -28,6 +30,7 @@ export interface AcquireRoutesDeps {
   configFile: ConfigFile
   /** Wakes the sweep. */
   kickSearch: () => void
+  stream: Pick<Stream, 'send'>
 }
 
 interface GrabRow extends Tracked {
@@ -69,7 +72,7 @@ export function offerView(o: ReturnType<Acquire['offers']['list']>[number]) {
   }
 }
 
-export function acquireHandlers({ store: { db }, acquire, pause, history, configFile, kickSearch }: AcquireRoutesDeps): Handler[] {
+export function acquireHandlers({ store: { db }, acquire, pause, history, configFile, kickSearch, stream }: AcquireRoutesDeps): Handler[] {
   const grabs = (where: string, ...args: (number | null)[]) =>
     db
       .query<GrabRow, (number | null)[]>(
@@ -221,7 +224,15 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
     }),
     handle(contract.searchVersion, ({ params, body }) => {
       const { titleId, versionId } = versionOf(params)
-      acquire.searchNow(versionId, titleId, scopeOf(titleId, body.season, body.episode_ids), !!body.upgrade)
+      const searchId = crypto.randomUUID()
+      const upgrade = !!body.upgrade
+      const { title } = db.query<{ title: string }, [number]>('SELECT title FROM titles WHERE id = ?').get(titleId)!
+      acquire.searchNow(versionId, titleId, scopeOf(titleId, body.season, body.episode_ids), upgrade, undefined, (grabbed, error) => {
+        const outcome = grabbed.length ? 'grabbed' : error === undefined ? 'none' : 'failed'
+        const frame: SearchFinished = { search_id: searchId, title_id: titleId, version_id: versionId, title, upgrade, outcome, grabbed, error: error ?? null }
+        stream.send('search_finished', frame)
+      })
+      return { search_id: searchId }
     }),
     handle(contract.searchAllWanted, () => {
       const versions = [...acquire.searchWanted().values()].reduce((a, b) => a + b, 0)

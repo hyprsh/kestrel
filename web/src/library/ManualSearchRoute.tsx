@@ -6,7 +6,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useMemo } from 'react'
 import { useEpisodes, useProfiles, useTitle, type Episode, type EpisodeScope } from '../api/queries'
 import type { ManualSearchAt } from '../place'
-import { useSlotNames, slotVersions } from './slots'
+import { useSlotNames, slotVersions, cellOf } from './slots'
 import { episodeCode, seasonName } from './episodes'
 import { ManualSearch } from './ManualSearch'
 import { Button } from '../components/Button'
@@ -28,8 +28,13 @@ function resolveScope(code: string, episodes: Episode[]): { body: EpisodeScope; 
   const { season, numbers } = parseScope(code)
   if (numbers.length === 0) return { body: { season }, label: seasonName(season) }
   const found = numbers.map((n) => episodes.find((e) => e.season === season && e.number === n)).filter((e): e is Episode => !!e)
-  return { body: { season, episode_ids: found.map((e) => e.id) }, label: found.length === 1 ? episodeCode(found[0]) : `${found.length} episodes` }
+  // The indexers are asked for one episode or for the season.
+  return found.length === 1 ? { body: { season, episode_ids: [found[0].id] }, label: episodeCode(found[0]) } : { body: { season }, label: seasonName(season) }
 }
+
+/** The episodes of the season, or the ones chosen of it, that the Version still wants. */
+const wantedIn = (episodes: Episode[], { season, episode_ids }: EpisodeScope, slot: string) =>
+  episodes.filter((e) => e.season === season && (!episode_ids || episode_ids.includes(e.id)) && cellOf(e, slot)?.state === 'wanted').length
 
 function Gone({ children, onBack }: { children: string; onBack: () => void }) {
   return (
@@ -50,7 +55,7 @@ export function ManualSearchRoute({ at, titleName, onBack }: { at: ManualSearchA
   const profiles = useProfiles()
   const slots = useSlotNames()
   const needsEpisodes = namesEpisodes(at.scope)
-  const episodes = useEpisodes(at.titleId, needsEpisodes)
+  const episodes = useEpisodes(at.titleId, at.scope !== null)
   const version = (title.data ? slotVersions(title.data) : []).find((v) => v.id === at.versionId)
   const scope = useMemo(() => (at.scope && (!needsEpisodes || episodes.data) ? resolveScope(at.scope, episodes.data ?? []) : undefined), [at.scope, needsEpisodes, episodes.data])
   if (title.isError || episodes.isError) return <Gone onBack={onBack}>Could not load this Title.</Gone>
@@ -73,7 +78,9 @@ export function ManualSearchRoute({ at, titleName, onBack }: { at: ManualSearchA
       titleName={titleName}
       slotLabel={slots.name(version.slot)}
       profileName={profile?.name ?? version.profile_key}
-      versionId={version.id}
+      version={{ titleId: at.titleId, resolution: version.slot }}
+      // What no download is on its way to fill yet. Read live, so a Grab made here takes off it.
+      wanted={scope ? wantedIn(episodes.data ?? [], scope.body, version.slot) : version.coverage ? version.coverage.wanted - version.coverage.downloading : Number(version.state === 'wanted')}
       scope={scope}
       onBack={onBack}
     />

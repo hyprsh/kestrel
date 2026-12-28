@@ -1,10 +1,11 @@
+import { rawQueueItem, type QueueItem } from '../test/queue'
+import { on } from '../test/v2'
+import { searchAllWanted, listQueue } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { fakeLibrary, row, type FixtureRow } from '../test/library'
 import { server } from '../test/server'
 
@@ -36,8 +37,9 @@ const names = (list: HTMLElement) =>
 const filter = () => screen.getByRole('combobox', { name: 'Filter the Library' })
 
 /** A Grab in the queue for a Title's Version, `pct` per cent downloaded. */
-const grab = (titleId: number, slot: 'hd' | 'uhd', pct: number): components['schemas']['QueueItem'] => ({
+const grab = (titleId: number, slot: 'hd' | 'uhd', pct: number): QueueItem => ({
   grab_id: titleId * 100,
+  bytes_per_second: 0,
   title_id: titleId,
   has_poster: false,
   version_id: titleId * 10,
@@ -117,7 +119,7 @@ describe('the Library filter, typed', () => {
 
   it('counts a Title with a Grab on its way as Downloading', async () => {
     fakeLibrary(rows())
-    server.use(http.get('/queue', ({ response }) => response(200).json({ items: [grab(2, 'hd', 40)] })))
+    server.use(on(listQueue, ({ response }) => response(200).json({ items: [rawQueueItem(grab(2, 'hd', 40))], stalled: [] })))
     const list = await openLibrary()
     await within(list).findAllByRole('option')
     expect(await status('Downloading')).toHaveTextContent(/^Downloading1$/)
@@ -165,7 +167,7 @@ describe('Search All Wanted in the command menu', () => {
     fakeLibrary([])
     let posted = 0
     server.use(
-      http.post('/wanted/search', ({ response }) => {
+      on(searchAllWanted, ({ response }) => {
         posted++
         return response(202).json({ versions: 3 })
       }),
@@ -184,7 +186,7 @@ describe('Search All Wanted in the command menu', () => {
 
   it('confirms how many Versions it queued in a Toast, with no link and no strip', async () => {
     fakeLibrary([])
-    server.use(http.post('/wanted/search', ({ response }) => response(202).json({ versions: 2 })))
+    server.use(on(searchAllWanted, ({ response }) => response(202).json({ versions: 2 })))
     await openLibrary()
     await userEvent.keyboard('{Control>}k{/Control}')
     const menu = await screen.findByRole('dialog', { name: /command menu/i })
@@ -200,7 +202,7 @@ describe('Search All Wanted in the command menu', () => {
 
   it('says in a Toast when the search could not be queued', async () => {
     fakeLibrary([])
-    server.use(http.post('/wanted/search', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'boom', detail: 'the indexer is down' }, { status: 500 })))
+    server.use(on(searchAllWanted, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'boom', detail: 'the indexer is down' }, { status: 500 })))
     await openLibrary()
     await userEvent.keyboard('{Control>}k{/Control}')
     const menu = await screen.findByRole('dialog', { name: /command menu/i })

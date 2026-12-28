@@ -10,7 +10,7 @@ import type { Profiles, Resolution } from '../profiles/service.ts'
 import { createBlocklist } from './blocklist.ts'
 import { createCooldown } from './cooldown.ts'
 import { isNarrow, type Scope } from './episodes.ts'
-import { createFacts } from './facts.ts'
+import { createFacts, searchFailure } from './facts.ts'
 import { createGather } from './gather.ts'
 import { createSender, ReleaseExpired } from './grab.ts'
 import { createImporting, type Retry } from './importing.ts'
@@ -179,7 +179,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
   const byHand = { said: 'Searched by hand', why: 'by hand: Search now' }
 
   /** Search now: the automatic search for one Version, started by hand (or by a Report) and run in the background. */
-  function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean, { said, why } = byHand, finished?: (grabbed: string[]) => void): void {
+  function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean, { said, why } = byHand, finished?: (grabbed: string[], error?: string) => void): void {
     // Not a sweep, so the 80 % budget stop does not apply. The Log names whoever asked.
     const at = now()
     const say = (result: string) => history.record({ kind: 'search', titleId, versionId, message: `${said}: ${result}`, reason: why })
@@ -187,7 +187,8 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       .search(titleId, [versionId], { scope, upgrade, why, how: { manual: true, signal: stopped.signal } })
       .then((out) => {
         markSearched(versionId, titleId, at, out, scope, upgrade)
-        finished?.(out.grabbed.map((s) => s.releaseName))
+        const names = out.grabbed.map((s) => s.releaseName)
+        finished?.(names, searchFailure(versionId, out, indexers.enabledCount()))
         const grabbed = out.grabbed.length
         const nothing = upgrade ? (out.asked ? 'no better Release found' : 'nothing to upgrade') : 'nothing to grab'
         const failed = out.errors.length ? `; ${out.errors.length} could not be sent: ${out.errors[0]}` : ''
@@ -197,8 +198,9 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       .catch((error) => {
         if (stopped.signal.aborted) return
         console.warn(`acquire: Search now for Version ${versionId}: ${error}`)
-        say(`failed: ${error instanceof Error ? error.message : error}`)
-        finished?.([])
+        const message = error instanceof Error ? error.message : String(error)
+        say(`failed: ${message}`)
+        finished?.([], message)
       })
       .finally(() => running.delete(run))
     running.add(run)

@@ -1,3 +1,5 @@
+import { on } from '../test/v2'
+import { searchAllWanted } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -63,7 +65,7 @@ describe('the Search job row on Health', () => {
     search(12)
     let posted = 0
     server.use(
-      http.post('/wanted/search', ({ response }) => {
+      on(searchAllWanted, ({ response }) => {
         posted++
         return response(202).json({ versions: 12 })
       }),
@@ -77,7 +79,7 @@ describe('the Search job row on Health', () => {
 
   it('says in a Toast when the search could not be queued', async () => {
     search(3)
-    server.use(http.post('/wanted/search', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'boom', detail: 'the indexer is down' }, { status: 500 })))
+    server.use(on(searchAllWanted, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'boom', detail: 'the indexer is down' }, { status: 500 })))
     await userEvent.click(await card())
     expect(await findToast(/search all wanted failed: the indexer is down/i)).toBeInTheDocument()
   })
@@ -87,7 +89,7 @@ describe('the Search job row on Health', () => {
     let release: () => void = () => {}
     const held = new Promise<void>((r) => (release = r))
     server.use(
-      http.post('/wanted/search', async ({ response }) => {
+      on(searchAllWanted, async ({ response }) => {
         await held
         return response(202).json({ versions: 3 })
       }),

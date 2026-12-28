@@ -1,3 +1,5 @@
+import { searchVersion, listQueue } from '@contract/acquire.ts'
+import { versionNumber } from '../test/grabs'
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -81,7 +83,7 @@ describe('Activity', () => {
     fakeQueue([
       queueItem({ grab_id: 1, phase: 'queued', release_name: 'A.Queued-GRP' }),
       queueItem({ grab_id: 3, phase: 'downloading', release_name: 'C.Downloading-GRP', slot: 'uhd', episodes: ['S05E07'], title: 'Breaking Bad' }),
-      queueItem({ grab_id: 5, phase: 'importing', release_name: 'E.Importing-GRP', checking_files: 2 }),
+      queueItem({ grab_id: 5, phase: 'importing', release_name: 'E.Importing-GRP' }),
     ])
     fakeGrabs([
       grabEntry({ grab_id: 6, state: 'importing', stalled, release_name: 'F.Stalled-GRP' }),
@@ -105,7 +107,7 @@ describe('Activity', () => {
     expect(within(rows[1]).getByRole('img', { name: /^4K: Downloading/ })).toBeInTheDocument()
     expect(rows[1]).toHaveTextContent('Downloading · 75% · 2 min · ')
     expect(within(rows[1]).getByRole('progressbar', { name: 'C.Downloading-GRP progress' })).toBeInTheDocument()
-    expect(rows[2]).toHaveTextContent('Importing · checking 2 files')
+    expect(rows[2]).toHaveTextContent('Importing')
     expect(rows[3]).toHaveTextContent('Stalled · disk full')
 
     const history = within(screen.getByRole('region', { name: 'History' }))
@@ -542,8 +544,8 @@ describe('Activity', () => {
     const searched: string[] = []
     const scopes: unknown[] = []
     server.use(
-      http.post('/versions/{id}/search', async ({ params, request, response }) => {
-        searched.push(String(params.id))
+      on(searchVersion, async ({ params, request, response }) => {
+        searched.push(String(versionNumber(params)))
         scopes.push(await request.clone().json())
         return response(202).json({ search_id: 'search-1' })
       }),
@@ -587,7 +589,7 @@ describe('Activity', () => {
     expect(await within(item).findByText(/The release is blocklisted for the 4K Version\. S05E09 is still Wanted in 4K; the next search pass tries again in 3 h/)).toBeInTheDocument()
 
     await userEvent.click(within(item).getByRole('button', { name: 'Search S05E09 Now' }))
-    await waitFor(() => expect(searched).toEqual(['11']))
+    await waitFor(() => expect(searched).toEqual(['52']))
     expect(scopes).toEqual([{ episode_ids: [909] }])
     await userEvent.click(within(item).getByRole('button', { name: 'Remove from Blocklist' }))
     await waitFor(() => expect(steps.unblocked).toEqual([9]))
@@ -631,7 +633,7 @@ describe('Activity', () => {
     server.use(
       http.post('/grabs/{id}/retry-import', ({ response }) => response('default').json(refuse('disk offline'), { status: 500 })),
       http.post('/grabs/{id}/discard', ({ response }) => response('default').json(refuse('client offline'), { status: 500 })),
-      http.post('/versions/{id}/search', ({ response }) => response('default').json(refuse('the indexer is down'), { status: 500 })),
+      on(searchVersion, ({ response }) => response('default').json(refuse('the indexer is down'), { status: 500 })),
     )
     fakeSteps([stepsOf({ grab_id: 7, files: [], formats: [] })])
     fakeGrabs([grabEntry({ grab_id: 6, state: 'importing', stalled }), grabEntry({ grab_id: 7, state: 'failed', failure: 'download_failed', version_id: 11, title: 'Heat' })])
@@ -786,7 +788,7 @@ describe('Activity', () => {
   })
 
   it('reserves a poster box in each loading row', async () => {
-    server.use(http.get('/queue', () => new Promise(() => {})))
+    server.use(on(listQueue, () => new Promise<never>(() => {})))
     await openActivity()
 
     const region = await screen.findByRole('region', { name: 'Loading' })

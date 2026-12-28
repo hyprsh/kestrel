@@ -1,3 +1,5 @@
+import { listReleases, searchVersion } from '@contract/acquire.ts'
+import { versionNumber, searchedScope } from '../test/grabs'
 import { on } from '../test/v2'
 import { listEpisodes } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -5,7 +7,6 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
 import { releaseList } from '../test/grabs'
@@ -21,12 +22,12 @@ async function openLibrary() {
   const manual: Posted[] = []
   const fetched: number[] = []
   server.use(
-    http.post('/versions/{id}/search', async ({ params, request, response }) => {
-      searched.push({ version: Number(params.id), body: await request.json() })
+    on(searchVersion, async ({ params, request, response }) => {
+      searched.push({ version: versionNumber(params), body: await request.json() })
       return response(202).json({ search_id: 'search-1' })
     }),
-    http.post('/versions/{id}/releases', async ({ params, request, response }) => {
-      manual.push({ version: Number(params.id), body: await request.json() })
+    on(listReleases, async ({ params, request, response }) => {
+      manual.push({ version: versionNumber(params), body: searchedScope(request) })
       return response(200).json(releaseList())
     }),
   )

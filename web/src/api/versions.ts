@@ -1,11 +1,12 @@
 // Manage Versions: PUT and DELETE /titles/{id}/versions/{resolution}, DELETE /titles/{id}.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { deleteVersionFiles } from '@contract/imports.ts'
 import { putVersion, removeTitle, removeVersion } from '@contract/library.ts'
-import { api } from './client'
-import { failure, type EpisodeScope } from './queries'
+import type { Reply } from '@contract/route.ts'
+import type { VersionRef } from './grabs'
+import type { EpisodeScope } from './queries'
 import type { Resolution } from '../library/slots'
 import { call } from './v2'
-import type { components } from './schema.gen'
 
 function useChanged<T, V>(fn: (v: V) => Promise<T>) {
   const qc = useQueryClient()
@@ -32,18 +33,14 @@ export function useRemoveTitle(titleId: number) {
   })
 }
 
-export type DeletedFiles = components['schemas']['DeletedFiles']
+export type DeletedFiles = Reply<typeof deleteVersionFiles>
 
-/** Deletes files of a Version and keeps it (DELETE /versions/{id}/files); `blocklist` also blocklists their Releases. */
+/** Deletes files of a Version and keeps it; `blocklist` also blocklists their Releases. */
 export function useDeleteFiles() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ versionId, scope, blocklist }: { versionId: number; scope?: EpisodeScope; blocklist: boolean }): Promise<DeletedFiles> => {
-      const query = { ...scope, ...(blocklist ? { blocklist } : {}) }
-      const { data, error, response } = await api.DELETE('/versions/{id}/files', { params: { path: { id: versionId }, query } })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: ({ version, scope, blocklist }: { version: VersionRef; scope?: EpisodeScope; blocklist: boolean }) =>
+      call(deleteVersionFiles, { params: { id: version.titleId, resolution: version.resolution }, query: { ...scope, ...(blocklist ? { blocklist } : {}) } }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['titles'] }), qc.invalidateQueries({ queryKey: ['blocklist'] })]),
   })
 }

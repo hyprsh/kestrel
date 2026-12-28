@@ -1,3 +1,6 @@
+import { listReleases } from '@contract/acquire.ts'
+import type { Reply } from '@contract/route.ts'
+import type { Release } from '../api/grabs'
 import type { components } from '../api/schema.gen'
 import { http } from './handlers'
 import { server } from './server'
@@ -132,15 +135,62 @@ export function fakeSteps(steps: GrabSteps[]) {
   return state
 }
 
-type ReleaseList = components['schemas']['ReleaseList']
+type Listed = Reply<typeof listReleases>
+type Found = Listed['items'][number]
 
-/** A manual search's answer: the Releases and indexer errors given, searched now by one indexer, with nothing Wanted unless `over` says so. */
-export const releaseList = (over: Partial<ReleaseList> = {}): ReleaseList => ({
-  items: [],
-  indexer_errors: [],
-  searched_at: new Date().toISOString(),
-  indexers_searched: 1,
-  wanted: 0,
-  cached: false,
+/** The server's shape of a fixture Release, which the tests write as the screen reads it. */
+const rawRelease = ({ release_id, custom_formats, fits, rejections, season, episodes, pack, covers, size_limit, ...r }: Release): Found => ({
+  ...r,
+  video_codec: r.video_codec ?? '',
+  hdr: r.hdr ?? '',
+  audio_codec: r.audio_codec ?? '',
+  audio_channels: r.audio_channels ?? '',
+  id: release_id,
+  size: Math.round(r.size),
+  indexer_id: 1,
+  formats: custom_formats.map((f) => ({ id: f.name, name: f.name, score: f.points })),
+  fits: fits === 'this_slot' ? 'this_version' : fits === 'other_slot' ? 'other_version' : 'none',
+  rejections: rejections.map(({ code, overridable }) => ({ code, overridable })),
+  series: season === undefined ? null : { season, episodes: episodes ?? [], pack: !!pack },
+  covers: covers.map((c) => ({ episode: c.season === undefined || c.episode === undefined ? null : { season: c.season, episode: c.episode }, state: c.state, file_score: c.file_score ?? null })),
+  size_limit: { min: size_limit.min ?? 0, max: size_limit.max ?? 0 },
+})
+
+/** A Release that fits, as the screen reads it. */
+export const releaseOf = (release_id: string, name: string, over: Partial<Release> = {}): Release => ({
+  release_id,
+  name,
+  indexer: 'Alpha',
+  indexer_id: 1,
+  size: 8 * 1024 ** 3,
+  published_at: '2026-10-16T12:00:00Z',
+  quality: 'Bluray-1080p',
+  languages: ['English'],
+  custom_formats: [],
+  score: 0,
+  fits: 'this_slot',
+  rejections: [],
+  video_codec: '',
+  hdr: '',
+  audio_codec: '',
+  audio_channels: '',
+  group: '',
+  info_url: '',
+  grabs: 0,
+  covers: [],
+  size_limit: { per_episode: false },
   ...over,
 })
+
+/** A manual search's answer. */
+export const releaseList = ({ items = [], failures = [] }: { items?: Release[]; failures?: Listed['failures'] } = {}): Listed => ({ items: items.map(rawRelease), failures })
+
+/** The fixtures' Version ids: 11 is Title 1 in HD, 12 in 4K. */
+export const versionNumber = (params: { id: unknown; resolution: unknown }) => Number(params.id) * 10 + (params.resolution === 'uhd' ? 2 : 1)
+
+/** The season and episode a manual search asked for; null when it asked for the whole Version. */
+export function searchedScope(request: Request) {
+  const q = new URL(request.url).searchParams
+  if (!q.has('season') && !q.has('episode_id')) return null
+  return { ...(q.has('season') ? { season: Number(q.get('season')) } : {}), ...(q.has('episode_id') ? { episode_ids: [Number(q.get('episode_id'))] } : {}) }
+}

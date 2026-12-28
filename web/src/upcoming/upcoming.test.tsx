@@ -1,3 +1,5 @@
+import { searchVersion } from '@contract/acquire.ts'
+import { versionNumber } from '../test/grabs'
 import { QueryClient } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -6,7 +8,6 @@ import { App } from '../App'
 import { listRecentlyAdded, listUpcoming } from '@contract/library.ts'
 import type { Reply } from '@contract/route.ts'
 import { dayString, type UndatedItem, type UpcomingItem, type UpcomingSlot as Slot } from '../api/upcoming'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { fakeQueue, queueItem } from '../test/queue'
 import { serveDisplay } from '../test/serveDisplay'
@@ -346,8 +347,8 @@ describe('Upcoming: where each entry stands', () => {
     fakeAgenda([episode({ date: day(-1), slots: [slot('wanted', { version_id: 21 })] })])
     const searched: unknown[] = []
     server.use(
-      http.post('/versions/{id}/search', async ({ params, request, response }) => {
-        searched.push({ id: String(params.id), body: await request.json() })
+      on(searchVersion, async ({ params, request, response }) => {
+        searched.push({ id: String(versionNumber(params)), body: await request.json() })
         return response(202).json({ search_id: 'search-1' })
       }),
     )
@@ -359,11 +360,7 @@ describe('Upcoming: where each entry stands', () => {
 
   it('says in a Toast when the search could not start', async () => {
     fakeAgenda([episode({ date: day(-1), slots: [slot('wanted', { version_id: 21 })] })])
-    server.use(
-      http.post('/versions/{id}/search', ({ response }) =>
-        response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'the indexer is down' }, { status: 500 }),
-      ),
-    )
+    server.use(on(searchVersion, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'the indexer is down' }, { status: 500 })))
     await openUpcoming()
     await userEvent.click(within(rowOf(/The Handover/)).getByRole('button', { name: /search now/i }))
     expect(await findToast(/^Could not search .*: the indexer is down/)).toBeInTheDocument()
@@ -374,7 +371,7 @@ describe('Upcoming: search', () => {
   it('has one Search Now for a Title with both Slots Wanted, searching each Version', async () => {
     fakeAgenda([movie({ date: day(-1), slots: [slot('wanted'), slot('wanted', { slot: 'uhd', version_id: 12 })] })])
     const searched: string[] = []
-    server.use(http.post('/versions/{id}/search', ({ params, response }) => (searched.push(String(params.id)), response(202).json({ search_id: 'search-1' }))))
+    server.use(on(searchVersion, ({ params, response }) => (searched.push(String(versionNumber(params))), response(202).json({ search_id: 'search-1' }))))
     await openUpcoming()
     await userEvent.click(within(rowOf('Paddington')).getByRole('button', { name: /search now/i }))
     expect(searched.sort()).toEqual(['11', '12'])

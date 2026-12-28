@@ -4,12 +4,12 @@
 // BroadcastChannel. When it closes, the lock passes to another tab, which
 // opens the stream and tells everyone to refetch (nothing is replayed).
 import type { QueryClient } from '@tanstack/react-query'
-import { apiBaseUrl } from '../api/client'
+import { apiUrl } from '../api/v2'
 import { publishSearchFinished, type SearchFinished } from './searchFinished'
 
 const LOCK = 'kestrel-live-stream'
 const CHANNEL = 'kestrel-live'
-const EVENTS = ['changed', 'queue', 'activity', 'attention', 'search', 'jobs', 'search_finished'] as const
+const EVENTS = ['changed', 'activity', 'attention', 'jobs', 'search_finished'] as const
 
 /** A frame as relayed between tabs; `reset` means "refetch everything you show". */
 type Frame = { event: (typeof EVENTS)[number] | 'reset'; data?: unknown; /** A reset with `at` spares the queries that were updated at or after it. */ at?: number }
@@ -27,7 +27,7 @@ export type LiveDeps = {
 function browserDeps(): LiveDeps | null {
   if (typeof EventSource === 'undefined' || typeof BroadcastChannel === 'undefined') return null
   return {
-    url: `${apiBaseUrl}/stream`,
+    url: `${apiUrl}/stream`,
     EventSource,
     BroadcastChannel,
     locks: typeof navigator !== 'undefined' ? navigator.locks : undefined,
@@ -41,10 +41,8 @@ function browserDeps(): LiveDeps | null {
 function keysOf(h: ChangedHint): string[][] {
   switch (h.resource) {
     case 'title':
-      return [['titles'], ['releases'], ['requests'], ['slots']]
-    case 'slot':
-      // A Slot added, renamed, reordered or removed: its label shows on Titles, Requests and Activity as well.
-      return [['slots'], ['titles'], ['requests'], ['grabs']]
+      // Not ['releases']: a manual search asks the indexers, so it runs only when the person asks for it.
+      return [['titles'], ['requests']]
     case 'attention':
       return [['attention'], ['status']]
     case 'grab':
@@ -63,11 +61,7 @@ function applyFrame(qc: QueryClient, f: Frame) {
     case 'changed':
       for (const queryKey of keysOf(f.data as ChangedHint)) void qc.invalidateQueries({ queryKey })
       return
-    case 'queue':
-      qc.setQueryData(['queue'], (f.data as { items: unknown[] }).items)
-      return
     case 'activity':
-    case 'search':
     case 'jobs':
       qc.setQueryData([f.event], f.data)
       return
@@ -83,7 +77,7 @@ function applyFrame(qc: QueryClient, f: Frame) {
     case 'reset': {
       const at = f.at
       // Anything older than the connection, or still in flight, may have missed a change; what resolved after it did not.
-      void qc.invalidateQueries(at === undefined ? undefined : { predicate: (q) => q.state.fetchStatus === 'fetching' || q.state.dataUpdatedAt < at })
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'releases' && (at === undefined || q.state.fetchStatus === 'fetching' || q.state.dataUpdatedAt < at) })
     }
   }
 }

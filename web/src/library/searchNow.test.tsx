@@ -1,9 +1,11 @@
+import { on } from '../test/v2'
+import { listReleases, searchVersion } from '@contract/acquire.ts'
+import { versionNumber, searchedScope } from '../test/grabs'
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { fakeSeries } from '../test/series'
 import { server } from '../test/server'
@@ -24,13 +26,13 @@ function recordSearches({ gone = false } = {}) {
     return text ? JSON.parse(text) : null
   }
   server.use(
-    http.post('/versions/{id}/search', async ({ params, request, response }) => {
-      sent.push({ path: 'search', version: Number(params.id), body: await read(request) })
-      if (gone) return response(404).json({ type: 'about:blank', title: 'not found', status: 404, code: 'not_found', detail: 'no such Version' })
+    on(searchVersion, async ({ params, request, response }) => {
+      sent.push({ path: 'search', version: versionNumber(params), body: await read(request) })
+      if (gone) return response('default').json({ type: 'about:blank', title: 'not found', status: 404, code: 'not_found', detail: 'no such Version' }, { status: 404 })
       return response(202).json({ search_id: 'search-1' })
     }),
-    http.post('/versions/{id}/releases', async ({ params, request, response }) => {
-      sent.push({ path: 'releases', version: Number(params.id), body: await read(request) })
+    on(listReleases, async ({ params, request, response }) => {
+      sent.push({ path: 'releases', version: versionNumber(params), body: searchedScope(request) })
       return response(200).json(releaseList())
     }),
   )
@@ -53,7 +55,7 @@ describe('the Search button on the Title page', () => {
 
     await userEvent.click(within(pane).getByRole('button', { name: 'Search HD' }))
 
-    await waitFor(() => expect(sent).toEqual([{ path: 'search', version: 11, body: null }]))
+    await waitFor(() => expect(sent).toEqual([{ path: 'search', version: 11, body: {} }]))
     expect(await findToast('Search started for Paddington')).toBeInTheDocument()
     expect(within(await toastRegion()).getByRole('button', { name: 'Watch in Health' })).toBeInTheDocument()
     expect(screen.queryByText(/Searching…/)).not.toBeInTheDocument()
@@ -67,11 +69,11 @@ describe('the Search button on the Title page', () => {
 
     await userEvent.click(within(pane).getByRole('button', { name: 'Search HD' }))
     await findToast('Search started for Paddington')
-    act(() => publishSearchFinished({ ...finished, outcome: 'none' }))
+    act(() => publishSearchFinished({ ...finished, outcome: 'none', error: null }))
     expect(await findToast('No Release found to grab for Paddington in HD')).toBeInTheDocument()
 
     await userEvent.click(within(pane).getByRole('button', { name: 'Search HD' }))
-    act(() => publishSearchFinished({ ...finished, outcome: 'grabbed', grabbed: ['Paddington.2014.1080p.WEB-DL-GRP'] }))
+    act(() => publishSearchFinished({ ...finished, outcome: 'grabbed', error: null, grabbed: ['Paddington.2014.1080p.WEB-DL-GRP'] }))
     expect(await findToast('Grabbed Paddington.2014.1080p.WEB-DL-GRP for Paddington in HD')).toBeInTheDocument()
   })
 
@@ -83,7 +85,7 @@ describe('the Search button on the Title page', () => {
     // The row's main action, on its closed header; the menu below it holds the rest.
     const versions = within(await within(pane).findByRole('region', { name: 'Versions' }))
     await userEvent.click(await versions.findByRole('button', { name: 'Search Now' }))
-    await waitFor(() => expect(sent).toEqual([{ path: 'search', version: 11, body: null }]))
+    await waitFor(() => expect(sent).toEqual([{ path: 'search', version: 11, body: {} }]))
     const menu = await openVersionMenu(pane, 'HD')
     expect(within(menu).queryByRole('menuitem', { name: 'Search Now' })).not.toBeInTheDocument()
   })
@@ -114,7 +116,7 @@ describe('the Search button on the Title page', () => {
 
     await userEvent.click(within(pane).getByRole('button', { name: 'Search Wanted' }))
     await waitFor(() => expect([...sent.map((s) => s.version)].sort()).toEqual([51, 52]))
-    expect(sent.every((s) => s.path === 'search' && s.body === null)).toBe(true)
+    expect(sent.every((s) => s.path === 'search' && JSON.stringify(s.body) === '{}')).toBe(true)
 
     sent.length = 0
     await chooseSearchItem(pane, /Search All Versions/)

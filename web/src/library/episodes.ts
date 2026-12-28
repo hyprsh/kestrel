@@ -3,6 +3,7 @@
 import type { Episode } from '../api/queries'
 import type { Display } from '../display/useDisplay'
 import { cellOf } from './slots'
+import type { Resolution } from './slots'
 
 const two = (n: number) => String(n).padStart(2, '0')
 
@@ -37,7 +38,7 @@ export const episodeRow = (id: number) => `episode-${id}`
 export const seasonRow = (season: number) => `season-${season}`
 
 /** One of the Series' Versions as the episode grid's actions see it. */
-export type EpisodeVersion = { id: number; slot: string; /** The Slot's label. */ slotName: string; profileName: string }
+export type EpisodeVersion = { id: number; titleId: number; slot: Resolution; /** The Version's label. */ slotName: string; profileName: string }
 
 /** How a season stands, for its tab and summary line. An episode counts once: filled when every Slot has its file, else downloading or Wanted when a Slot is. */
 export type SeasonStanding = { total: number; filled: number; downloading: number; wanted: number }

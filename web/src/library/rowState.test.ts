@@ -1,14 +1,13 @@
+import type { QueueItem } from '../test/queue'
 import { describe, expect, it } from 'bun:test'
-import type { components } from '../api/schema.gen'
 import { row, type FixtureSlot } from '../test/library'
 import { posterBadge, shownSlots, stateLine } from './rowState'
-
-type QueueItem = components['schemas']['QueueItem']
 
 const now = Date.parse('2026-10-17T12:00:00Z')
 const slot = (state: FixtureSlot['state'], long_missing = false): FixtureSlot => ({ version_id: 1, profile: 'hd-primary', state, long_missing })
 const grab = (over: Partial<QueueItem> = {}): QueueItem => ({
   grab_id: 1,
+  bytes_per_second: 0,
   title_id: 1,
   has_poster: false,
   version_id: 1,

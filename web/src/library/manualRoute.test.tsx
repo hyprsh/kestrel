@@ -1,10 +1,11 @@
+import { on } from '../test/v2'
+import { listReleases } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { fakeGrabs, fakeSteps, grabEntry, releaseList, stepsOf } from '../test/grabs'
-import { http } from '../test/handlers'
+import { searchedScope, versionNumber, fakeGrabs, fakeSteps, grabEntry, releaseList, stepsOf } from '../test/grabs'
 import { fakeLibrary, row } from '../test/library'
 import { fakeSeries } from '../test/series'
 import { server } from '../test/server'
@@ -17,14 +18,8 @@ const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { 
 function fakeReleases() {
   const sent: unknown[] = []
   server.use(
-    http.post('/versions/{id}/releases', async ({ params, request, response }) => {
-      sent.push({
-        version: Number(params.id),
-        body: await request
-          .clone()
-          .json()
-          .catch(() => null),
-      })
+    on(listReleases, async ({ params, request, response }) => {
+      sent.push({ version: versionNumber(params), body: searchedScope(request) })
       return response(200).json(releaseList())
     }),
   )
