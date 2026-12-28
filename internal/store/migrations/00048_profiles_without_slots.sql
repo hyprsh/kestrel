@@ -1,6 +1,6 @@
 -- +goose NO TRANSACTION
 -- +goose Up
--- Owned by the profiles module (ADR 0024): a Profile no longer belongs to a Slot, so any Profile can fill any Slot. A
+-- Owned by the profiles module: a Profile no longer belongs to a Slot, so any Profile can fill any Slot. A
 -- Profile's own min_height/max_height are its only resolution rule, and the defaults for new Titles live on the Slot
 -- (`slots.default_movies/default_series`), not as flags on Profiles. So `slot`, `default_movies` and `default_series` go,
 -- with the CHECK that tied the heights to the Slot and the two "one default per Slot" indexes.

@@ -12,7 +12,7 @@ import (
 	mediaserver "github.com/hyprsh/kestrel/internal/plugin/mediaserver/v1"
 )
 
-// builtinPlugins is the explicit list of compiled-in plugins (ADR 0008). Adding an
+// builtinPlugins is the explicit list of compiled-in plugins. Adding an
 // adapter is one line here under its contract; adding a contract means declaring
 // its plugin.Contract in the contract package and registering adapters under it.
 func builtinPlugins() (*plugin.Registry, error) {

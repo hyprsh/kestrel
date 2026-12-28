@@ -6,7 +6,7 @@ import { useCreateSlot, usePatchSlot, useRenamePreview, type Slot, type SlotCrea
 import { plural } from '../format'
 import { useReport } from '../toasts'
 
-/** The file name the label shows in: `Title (Year) {tmdb-693134} - [Label][Bluray-1080p]-Group.mkv` (ADR 0003, ADR 0024). */
+/** The file name the label shows in: `Title (Year) {tmdb-693134} - [Label][Bluray-1080p]-Group.mkv`. */
 const previewName = (label: string, resolution: number) => `… {tmdb-693134} - [${label.trim() || 'Label'}][Bluray-${resolution}p]…`
 
 /** The sample resolution of the preview: that of the Slot's default Profile (Movies, else Series), 1080 while it has none. A Profile that also takes lower resolutions shows at most 1080. */

@@ -58,7 +58,7 @@ func TestARequestNamingNoSlotReadsTheDefaultFromTheSlotRecord(t *testing.T) {
 func TestARequestNamingNoSlotSkipsALaterSlotWhoseDefaultAnEarlierOneTookInsteadOfFailing(t *testing.T) {
 	t.Parallel()
 	s := newSearchBare(t)
-	// Both Slots are on for new Titles and share a default Profile: only a warning (ADR 0024), so the Request is not
+	// Both Slots are on for new Titles and share a default Profile: only a warning, so the Request is not
 	// refused. A Title's Versions use different Profiles, so the first Slot in order gets the Profile.
 	if r := s.valid("PATCH", "/slots/4k", `{"on_for_new_titles":true,"default_movies":"hd-primary"}`); r.Status != 200 {
 		t.Fatalf("PATCH /slots/4k = %d %s", r.Status, r.Body)

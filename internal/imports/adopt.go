@@ -219,7 +219,7 @@ type PlanFile struct {
 	Size int64  `json:"size"`
 	Slot Slot   `json:"slot"`
 	// SlotGuessed says the file's name gave no known Slot label, so its Slot was
-	// guessed from its resolution (ADR 0024). The review lists these.
+	// guessed from its resolution. The review lists these.
 	SlotGuessed bool   `json:"slot_guessed,omitempty"`
 	Profile     string `json:"profile"`
 	Score       int    `json:"score"`

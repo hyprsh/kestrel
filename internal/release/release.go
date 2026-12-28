@@ -1,5 +1,5 @@
 // Package release parses release names the way Radarr and Sonarr do. It is a
-// Go port of their parsers (ADR 0006): title, year, edition, quality
+// Go port of their parsers: title, year, edition, quality
 // (source, resolution, Proper/Repack), languages and release group come out
 // as a ParsedRelease. Language, quality, release group and revision parsing
 // are shared between kinds; title (and, for Series, episode and pack) parsing

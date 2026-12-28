@@ -1,6 +1,6 @@
 // Package plugin holds what every plugin contract shares: the typed Error, the
 // Describe manifest and its config-schema checks, the Connection a call gets,
-// and the explicit Registry the binary fills at start-up (ADR 0008).
+// and the explicit Registry the binary fills at start-up.
 //
 // A contract (download_client.v1, indexer.v1, ...) is a Go interface in its own
 // versioned package. It embeds Plugin and adds data-only methods. Adding a

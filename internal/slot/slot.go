@@ -1,4 +1,4 @@
-// Package slot holds the Slots of a library (ADR 0024) and the rules every one
+// Package slot holds the Slots of a library and the rules every one
 // of them obeys. The admin defines the Slots: Standard (up to 1080p, on for new
 // Titles) and 4K (2160p, off) are only what a library starts with. A Slot is not
 // a resolution class: resolution classes (SD, HD, UHD) stay for scoring,

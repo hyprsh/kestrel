@@ -11,7 +11,7 @@ import (
 
 var timeType = reflect.TypeOf(time.Time{})
 
-// RoundTrip proves T is data-only (ADR 0008): it fills every field of a T with
+// RoundTrip proves T is data-only: it fills every field of a T with
 // a non-zero value, marshals it to JSON, unmarshals into a fresh T and requires
 // the two to be deeply equal. A type with a pointer, channel, function or
 // unexported field fails, because none of them can cross a process boundary.

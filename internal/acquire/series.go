@@ -229,8 +229,8 @@ func inSeason(sc library.Scope, season int, eps []library.Episode) library.Scope
 // Wanted episode in a requested Version (Specials are never searched on their
 // own unless the scope names them), then one Decide over everything found, so
 // a finished season takes its pack and a running one its episodes. Only the
-// episodes within scope count. The indexers are asked by Indexer Priority
-// (ADR 0025): each group only for the seasons of the episodes the earlier
+// episodes within scope count. The indexers are asked by Indexer Priority:
+// each group only for the seasons of the episodes the earlier
 // groups left with nothing to grab, and its Releases count only for those.
 //
 // With upgrade it is the Upgrade sweep: the Filled Versions, with their files as

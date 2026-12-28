@@ -1,4 +1,4 @@
-// One live stream per browser (ADR 0010). Browsers allow six HTTP/1.1
+// One live stream per browser. Browsers allow six HTTP/1.1
 // connections per origin, so only one tab opens the EventSource: the one that
 // holds a Web Locks lock. It relays every frame to the other tabs over a
 // BroadcastChannel. When it closes, the lock passes to another tab, which

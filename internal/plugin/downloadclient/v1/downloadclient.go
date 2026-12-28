@@ -1,4 +1,4 @@
-// Package downloadclient is the download_client.v1 plugin contract (ADR 0008):
+// Package downloadclient is the download_client.v1 plugin contract:
 // hand a release to a download client, read its queue and history, and remove a
 // job. Every type is plain data and every call stateless; the host passes the
 // instance's Connection each time.

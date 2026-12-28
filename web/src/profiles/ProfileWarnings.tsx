@@ -1,7 +1,7 @@
 import { Note } from '@hyprsh/design'
 import { useSettings } from '../api/queries'
 
-/** What Settings warns about in the Profiles (ADR 0026): two Profiles that are the same recipe now that the Primary Language is the named one. */
+/** What Settings warns about in the Profiles: two Profiles that are the same recipe now that the Primary Language is the named one. */
 export function ProfileWarnings() {
   const settings = useSettings()
   const warnings = settings.data?.warnings?.filter((w) => w.code === 'duplicate_profile') ?? []

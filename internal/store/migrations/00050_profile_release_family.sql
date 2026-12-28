@@ -1,6 +1,6 @@
 -- +goose NO TRANSACTION
 -- +goose Up
--- Owned by the profiles module (ADR 0026): a Profile is a recipe, so it gains a Release Family (Bluray + WEB, Remux + WEB, WEB or SQP)
+-- Owned by the profiles module: a Profile is a recipe, so it gains a Release Family (Bluray + WEB, Remux + WEB, WEB or SQP)
 -- and its language rule may name a language ('en', 'de' or 'fr') beside 'primary' and 'original'. Every existing Profile
 -- becomes Bluray + WEB with the language rule it has, which backs it with the same TRaSH profiles as before, so no Release scores differently.
 -- Any stays Bluray + WEB: the CHECK says so.

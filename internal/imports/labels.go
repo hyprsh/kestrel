@@ -6,7 +6,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/slot"
 )
 
-// SlotLabels is where the Slots' current labels are stored (ADR 0024).
+// SlotLabels is where the Slots' current labels are stored.
 // *slots.Service satisfies it.
 type SlotLabels interface {
 	List(ctx context.Context) ([]slot.Record, error)

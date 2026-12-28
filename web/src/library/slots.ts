@@ -1,4 +1,4 @@
-// The Slots of the library as the screens see them: the stored records, in the admin's order, with their labels (ADR 0024).
+// The Slots of the library as the screens see them: the stored records, in the admin's order, with their labels.
 // A Title's page takes its Slots from its Versions, in that order. No Slot is special: nothing here knows an id.
 import { useMemo } from 'react'
 import type { Episode, TitleDetail } from '../api/queries'

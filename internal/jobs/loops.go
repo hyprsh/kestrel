@@ -37,7 +37,7 @@ const (
 	// Trash checks for newer TRaSH Custom Formats and profiles once a day (a Settings switch turns the updating off).
 	Trash = "trash"
 	// WatchAhead adds the next season to a Watch-ahead Request once anyone on
-	// the Plex or Silo server has played 2 episodes of its newest season (ADR 0019, ADR 0020).
+	// the Plex or Silo server has played 2 episodes of its newest season.
 	WatchAhead = "watch_ahead"
 )
 

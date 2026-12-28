@@ -17,13 +17,13 @@ import (
 )
 
 // Profile is a Profile with its per-Profile settings: one of the six builtin ones or a custom copy.
-// It has no Slot (ADR 0024): any Profile can fill any Slot, and the Slots name their default Profiles.
+// It has no Slot: any Profile can fill any Slot, and the Slots name their default Profiles.
 type Profile struct {
 	Key  string
 	Name string
 	// Any accepts SD too.
 	Any bool
-	// Family is the Release Family: Bluray + WEB, Remux + WEB, WEB or SQP (ADR 0026).
+	// Family is the Release Family: Bluray + WEB, Remux + WEB, WEB or SQP.
 	Family scoring.ReleaseFamily
 	Rule   scoring.LanguageRule
 	// Named is the language of a NamedLanguage rule, and empty otherwise.
@@ -43,7 +43,7 @@ type Profile struct {
 
 	// Custom marks a Profile made with "New Profile…": a copy of another that can be renamed and deleted.
 	Custom bool
-	// Overlay is what the household set on top of TRaSH's data (ADR 0023); zero leaves TRaSH's.
+	// Overlay is what the household set on top of TRaSH's data; zero leaves TRaSH's.
 	Overlay scoring.Overlay
 }
 
@@ -106,7 +106,7 @@ func ParseRule(key string) (scoring.LanguageRule, Language, bool) {
 	return 0, "", false
 }
 
-// NoBackingError says no TRaSH profile backs a Profile's recipe for some kind in the language its rule names (ADR 0026).
+// NoBackingError says no TRaSH profile backs a Profile's recipe for some kind in the language its rule names.
 type NoBackingError struct {
 	Profile string // the Profile's name
 	Recipe  string
@@ -197,7 +197,7 @@ func Builtin() []Profile {
 // for it is rejected `no_enabled_profile`.
 var ErrNoEnabledProfile = errors.New("no enabled Profile")
 
-// Resolve picks the Profile for a new Version in a Slot when the caller named none (ADR 0024):
+// Resolve picks the Profile for a new Version in a Slot when the caller named none:
 // the Slot, then the kind, then the Slot's default Profile. It returns ErrNoEnabledProfile when
 // the Slot has no default for the kind or its default is disabled.
 func Resolve(all []Profile, kind release.Kind, sl slot.Record) (Profile, error) {

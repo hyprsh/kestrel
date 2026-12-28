@@ -10,7 +10,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/library/db"
 )
 
-// This file holds Placeholder Episodes (ADR 0013): episodes Kestrel adds itself
+// This file holds Placeholder Episodes: episodes Kestrel adds itself
 // because a Release names them before TheTVDB lists them.
 
 // PlaceholderLimit is how far past the last episode TheTVDB lists in a season
