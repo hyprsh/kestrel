@@ -4,7 +4,7 @@ import { siteHref, spec, toPage } from './sync.ts'
 const exists = (path: string) => path === 'server/src/api/contract/'
 
 test('a link to another page goes to the page, with its anchor', () => {
-  expect(siteHref('docs/guide/api.md', 'concepts.md#slot', exists)).toBe('/kestrel/guide/concepts/#slot')
+  expect(siteHref('docs/guide/api.md', 'concepts.md#version', exists)).toBe('/kestrel/guide/concepts/#version')
   expect(siteHref('docs/guide/concepts.md', '../../CHANGELOG.md', exists)).toBe('/kestrel/changelog/')
 })
 

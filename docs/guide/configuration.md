@@ -27,7 +27,7 @@ Kestrel works with the answers you gave in the setup screen. To change something
 
 ### Folders and indexers
 
-- **Root folders** (Settings > Library): a list for Movies and one for Series. **Make Default** chooses the one new Titles start with, and **Move…** in a Title's **...** menu moves it. Keep every root folder on the same mount as your downloads, or Imports can't hardlink.
+- **Root folders** (Settings > Library): a list for Movies and one for Series. **Make Default** chooses the one new Titles start with, and **Move…**, under **Files** in a Title's **...** menu, moves it. Keep every root folder on the same mount as your downloads, or Imports can't hardlink.
 - **Indexers** (Settings > Downloads): indexers with the same priority are asked together, lowest number first, and the next priority is asked only for what the earlier ones left. Each can have [limits](troubleshooting.md#an-indexers-daily-limit).
 - **Media servers** (Settings > Media servers): Jellyfin, Plex and Silo are asked to refresh after an Import. All are optional.
 - **TRaSH** (Settings > Profiles): **Check TRaSH daily and update automatically** and **Update from TRaSH**.
@@ -43,7 +43,7 @@ The naming scheme, Custom Formats and their Scores, the download client (SABnzbd
 | ---------------------- | --------- | ---------------------------------------------------------------------------------- |
 | `PUID` / `PGID`        | `1000`    | The user and group Kestrel runs as. [Notes](#puid-and-pgid).                       |
 | `UMASK`                | `002`     | The permission mask for files Kestrel creates.                                     |
-| `TZ`                   | `UTC`     | Your time zone, for what counts as "today".                                        |
+| `TZ`                   | `UTC`     | Your time zone. Release days and daily limits go by UTC.                           |
 | `KESTREL_PORT`         | `7676`    | The port Kestrel listens on.                                                       |
 | `KESTREL_BASE_URL`     | empty     | A path prefix such as `/kestrel`, for a reverse proxy. [Notes](#kestrel_base_url). |
 | `KESTREL_CONFIG_DIR`   | `/config` | Holds the database, its backups and the poster cache.                              |
@@ -63,7 +63,7 @@ The prefix goes in front of every route, including `/ping` and the API. With `KE
 
 ### Logs
 
-Logs go to stdout as text: what failed, and every event Kestrel adds to the Log.
+Logs are text: what failed goes to stderr, and to stdout the events Kestrel adds to the Log, apart from routine ones such as searches.
 
 ### Provider keys
 
@@ -93,7 +93,7 @@ Kestrel copies the database into `backups/` in two cases, and keeps each kind ap
 
 Health shows the database's size and how long ago the last daily backup was taken ("84 MB · last backup 3 h ago"). Each copy is a full, consistent copy of the database made while Kestrel runs, about as large as `kestrel.db`, so seven of them need roughly eight times its size in `/config`. Your media is never in a backup.
 
-Kestrel never downgrades. If the database is newer than the binary, Kestrel refuses to start and names the backup to restore.
+Kestrel never downgrades. If the database is newer than the binary, Kestrel refuses to start and names the folder of backups to restore from.
 
 ### Updates
 
@@ -103,7 +103,7 @@ Once a day, unless you switch off Settings > General > Updates > "Check GitHub d
 
 A Config File is for a deployment that wants Kestrel set up the same way every time, such as a homelab you rebuild from Git. `KESTREL_CONFIG_FILE` names a YAML file that declares sections of the settings.
 
-On every start, after the database opens and before Kestrel serves anything, Kestrel checks the whole file with the rules the API uses. Then it brings each declared section to the file's state, writing only what differs. A file that fails a check stops startup before anything is written. The error names the file, the field and, where it can, the line. It never contains a secret.
+On every start, after the database opens and before Kestrel serves anything, Kestrel checks the whole file with the rules the API uses. Then it brings each declared section to the file's state, writing only what differs. A file that fails a check stops startup before anything is written. The error names the file and the field. It never contains a secret.
 
 ### An example
 
@@ -179,7 +179,7 @@ reverse_proxy: # all three fields, as in Settings > Security & Access > Reverse 
   header: Remote-User
 
 silo: # Watch-ahead for Silo; see "Watch-ahead for Silo"
-  watch_ahead: true # optional, off until set: the default for a Silo Series Request that names no seasons
+  watch_ahead: true # required in this section: the default for a Silo Series Request that names no seasons
   instance: Silo # the name of a silo plugin instance, whose playback history Watch-ahead reads; needed once watch_ahead is true
 
 display: # optional; each key you name is read-only in Settings > General > Display
@@ -220,8 +220,8 @@ With every section declared, setup is complete at startup and the first page is 
 
 ### How it behaves
 
-- **Every section is optional.** A section the file leaves out stays in the UI, exactly as without a file. A section key with nothing under it (`profiles:` alone) fails startup: leave the key out instead. An unknown key fails startup with its line.
-- **Declared sections are read-only.** The UI shows them disabled. The API answers `409 conflict`, naming the file, to every write to a declared section, a declared instance or the declared account, including the password change and `POST /setup/account`. GET responses report `from_config_file`. `kestrel reset-password` refuses a declared account. To change a declared value, change the file and restart.
+- **Every section is optional.** A section the file leaves out stays in the UI, exactly as without a file. A section key with nothing under it (`profiles:` alone) fails startup: leave the key out instead. An unknown key fails startup.
+- **Declared sections are read-only.** The UI shows them disabled. The API answers `409 conflict` to every write to a declared section, a declared instance or the declared account, including the password change and `POST /setup/account`. GET responses report `from_config_file`. `kestrel reset-password` refuses a declared account. To change a declared value, change the file and restart.
 - **A section dropped from the file keeps its last value** and is the UI's to change again.
 - **Secrets are never in the file.** A secret field is given only as `<field>_env`, naming the environment variable that holds it. A secret written inline, an unset or empty variable, or a value that isn't a variable name fails startup.
 - **Not in the file:** TRaSH's daily update (`trash.auto_update`) and the TMDB and TheTVDB key overrides stay in the UI. Use `KESTREL_TMDB_API_KEY` and `KESTREL_TVDB_API_KEY` for your own keys, and `KESTREL_API_KEY` for the API key.
@@ -314,7 +314,7 @@ All three fields, checked as in Settings > Security & Access > Reverse proxy.
 | `enabled`         | Adds login from `header`. Needs at least one trusted proxy. Keep it `false` unless an SSO portal sets the header.                                          |
 | `header`          | The header that carries the username, such as `Remote-User`.                                                                                               |
 
-Kestrel no longer believes `X-Forwarded-Proto` from an address outside `trusted_proxies`. If you upgrade, and a proxy that ends TLS sits in front of Kestrel with `trusted_proxies` empty, the session cookie used to get its `Secure` flag from that header and now silently doesn't. List the proxy in `trusted_proxies` (here or in Settings > Security & Access > Reverse proxy), with `enabled: false` if you want no header login.
+List a proxy that ends TLS in `trusted_proxies` (here or in Settings > Security & Access > Reverse proxy), with `enabled: false` if you want no header login: Kestrel believes `X-Forwarded-Proto` from no other address, and without it the session cookie gets no `Secure` flag.
 
 #### silo
 
@@ -322,7 +322,7 @@ Kestrel no longer believes `X-Forwarded-Proto` from an address outside `trusted_
 
 | Field         | Value                                                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `watch_ahead` | Optional, off until set.                                                                                                |
+| `watch_ahead` | Required: `true` or `false`.                                                                                            |
 | `instance`    | The name of a `silo` plugin instance, declared in the same file or made in the UI. Needed once `watch_ahead` is `true`. |
 
 #### display
@@ -397,7 +397,7 @@ Resolving or dismissing the issue in Silo stops the search; nothing comes off th
 
 ## Telling Silo about changed Title folders through Autoscan
 
-The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel changed, so Silo scans a new Import without the Silo media-server instance. The plugin's Kestrel Title folders scan source polls Kestrel's folder changes and hands Silo Autoscan the folders as paths. Kestrel keeps 30 days of changes and the plugin keeps no state: Silo stores the marker it polled up to, so a change Kestrel has recorded is still there after a restart of Kestrel or Silo. Kestrel records a Title folder's change once it settles, about 10 seconds after the last change to it, the same moment it tells the media servers.
+The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel changed, so Silo scans a new Import without the Silo media-server instance. The plugin's Kestrel Title folders scan source polls Kestrel's folder changes and hands Silo Autoscan the folders as paths. Kestrel keeps 30 days of changes and the plugin keeps no state: Silo stores the marker it polled up to, so a change Kestrel has recorded is still there after a restart of Kestrel or Silo. Kestrel records a Title folder's change once it settles, about 10 seconds after it changes, the same moment it tells the media servers.
 
 1. Install the Silo plugin and add its Kestrel connection (Kestrel's address and an API key from Settings), as in the plugin's setup steps.
 2. In Silo, open Admin > Libraries > Autoscan, enable Autoscan and choose Add source > Kestrel Title folders.

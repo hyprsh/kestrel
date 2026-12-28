@@ -4,6 +4,10 @@ Kestrel replaces Radarr and Sonarr with one app. You don't have to start over: K
 
 Read [Getting started](getting-started.md) first and set Kestrel up with a download client and an indexer. This page covers what is different.
 
+## Coming from an older Kestrel
+
+This Kestrel can't carry over the database of the earlier one, written in Go, and refuses to start on it. Move `kestrel.db` out of `/config`, set Kestrel up again, and take your files back in with [Adoption](#point-kestrel-at-your-library).
+
 ## How Kestrel compares
 
 | In Radarr and Sonarr                                                    | In Kestrel                                                                                                                                                                                                                                                                                                                                                                                                             |

@@ -141,7 +141,7 @@ Connect SABnzbd:
 | **Movie category**  | `movies`, as you named it in SABnzbd.                                                                                                    |
 | **Series category** | `tv`, as you named it in SABnzbd.                                                                                                        |
 
-Choose **Test Connection**, then **Save**. If it says SABnzbd refused the hostname, or on Kestrel 0.14.0 and older "SABnzbd rejected the API key" when the key is right, see [SABnzbd refused the hostname](troubleshooting.md#sabnzbd-refused-the-hostname).
+Choose **Test Connection**, then **Save**. If it says SABnzbd refused the hostname, see [SABnzbd refused the hostname](troubleshooting.md#sabnzbd-refused-the-hostname).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/02-setup-download-client-dark.png">
@@ -158,7 +158,7 @@ An indexer is the site that lists what's on usenet. Kestrel searches it and fetc
 | **API key**                                    | From your indexer account's profile or API page.                                                                           |
 | **Movie categories** and **Series categories** | Leave `2000` and `5000`, the Newznab standard for movies and TV.                                                           |
 | **Seconds between searches**                   | The least Kestrel waits between two searches of this indexer. Leave `2`; raise it if your indexer is strict. `0` for none. |
-| **API requests per day**                       | Your indexer's daily limit, or a little under it. Kestrel pauses searches to stay below it. Leave it empty for no limit.   |
+| **API requests per day**                       | Your indexer's daily limit, or a little under it. The automatic search stops at 80 % of it. Leave it empty for no limit.   |
 | **Grabs per day**                              | The same for downloads, if your indexer limits them.                                                                       |
 
 Choose **Test Connection**, then **Save**. You can add more indexers later in Settings > Downloads.
@@ -228,7 +228,7 @@ Choose **Add Movie** or **Add Series** (or press <kbd>⌘</kbd> <kbd>↵</kbd>);
 
 You don't need to do anything else. Kestrel does this on its own:
 
-1. **Searches.** A new Title is searched straight away. After that, Kestrel searches everything that is [Wanted](concepts.md#wanted) every five minutes.
+1. **Searches.** A new Title is searched straight away. After that, Kestrel searches what is [Wanted](concepts.md#wanted) on [a schedule](concepts.md#how-often-kestrel-searches).
 2. **Scores and grabs.** From the Releases the indexer lists, Kestrel picks the best one that fits the Version's Profile and sends it to SABnzbd.
 3. **Follows the download.** Activity shows each Grab from Searching to Downloading, with progress. A download that makes no progress is flagged as stuck ([Troubleshooting](troubleshooting.md#a-download-is-stuck)).
 4. **Imports.** When SABnzbd is done, Kestrel hardlinks the file into the Title's folder under your root folder and names it by its fixed scheme, such as `Paddington (2014) {tmdb-116149}/Paddington (2014) {tmdb-116149} - [Bluray-1080p][German DL]…-GROUP.mkv`.
@@ -242,7 +242,7 @@ You don't need to do anything else. Kestrel does this on its own:
 
 The Title page shows each Version as a card: its resolution and Profile, what it holds or is waiting for, and its next step, such as **Search Now** or **Search for Upgrade**. A Series' card adds a bar of its episodes, and below the cards comes the Seasons table, with a column per Version. Its rows start closed, and a click opens one. **All**, **Wanted**, **Downloading** and **Not aired** above the table filter the seasons and their episodes. To open seasons by themselves, turn on Open the newest season in Settings > General > Display.
 
-To search by hand, use **Search Wanted** at the top of the page, or **Search All Wanted in Season 1** in a season's **...** menu. **Manual Search…**, in the menu beside the button and in the **...** menus, lists every Release, so you can choose one yourself.
+To search by hand, use **Search Wanted** at the top of the page (it names the resolution, such as **Search HD**, when only one Version is Wanted), or **Search All Wanted in Season 1** in a season's **...** menu. **Manual Search…**, in the menu beside the button and in the **...** menus, lists every Release, so you can choose one yourself.
 
 **Upcoming** is the timeline of what is airing or being released, from the last two weeks to the next two months, and where each one stands. Narrow it with the filter field (press `/`) or the Filter button: free text matches the Title and the episode's name, `kind:movie` or `kind:series` picks a kind, `is:wanted` and `is:imported` pick what is still to find or already in the Library, and a minus excludes (`-is:imported`). `?q=` in the address holds the filter, and a new session starts from the defaults in Settings > General > Display. On every screen with a filter field, the × in the field, Escape in it, or **Clear All** at the top of the Filter menu empties the whole filter.
 

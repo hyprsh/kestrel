@@ -12,7 +12,7 @@ const here = import.meta.dirname
 const repo = resolve(here, '..')
 
 /** The repo files and folders the site is made from, for the dev server to watch. */
-export const sources = ['docs/guide', 'CONTRIBUTING.md', 'CHANGELOG.md', 'server/src/api/contract'].map((p) => join(repo, p))
+export const sources = ['docs/guide', 'CONTRIBUTING.md', 'CHANGELOG.md'].map((p) => join(repo, p))
 
 /** The page a repo file becomes, as a path under the content folder, or undefined if it is not on the site. */
 export function pageOf(source: string): string | undefined {

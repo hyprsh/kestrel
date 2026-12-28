@@ -26,7 +26,7 @@ For a Series, a Version holds one file per episode and fills episode by episode.
 
 A named quality-and-language target that a Version follows, such as HD, Any or 4K Remux. A Profile is a recipe of three choices, and is for HD or for 4K. Kestrel backs each recipe with the matching [TRaSH Guides](https://trash-guides.info) profile.
 
-- **Resolution:** HD (up to 1080p), 4K, or Any (every resolution up to 1080p, for Titles that never had an HD Release).
+- **Resolution:** HD (720p to 1080p), 4K, or Any (every resolution up to 1080p, for Titles that never had an HD Release).
 - **Release Family:** which kind of Releases it goes after, as TRaSH groups them. **Bluray + WEB** takes encodes from either source, **Remux + WEB** takes untouched Blu-ray remuxes and WEB downloads, **WEB** takes WEB downloads only, and **SQP** is TRaSH's streaming-quality set. Any is always Bluray + WEB.
 - **Language:** your Primary Language, the Title's Original Language, or one named language (English, German or French).
 
@@ -95,9 +95,11 @@ Other searches fit in like this:
 - Any search that completes counts as the Version's search, whatever started it: **Search Now**, a bulk Search, a retry or the schedule. The next scheduled search is counted from it.
 - A search that cannot finish (an indexer fails, a Grab cannot be sent) is tried again after 15 minutes, then 30 minutes, 1 hour and so on, but never later than the next scheduled search. A search that completes ends the backoff.
 - When an Import is rejected, or you cancel a Grab and blocklist it, Kestrel looks for the next best Release at once, and only for the season or episodes that Grab was for. If the same Version is rejected or blocklisted again, the next such retry waits 15 minutes, then 30 minutes, 1 hour and so on up to 24 hours. A successful Import ends the waiting. The scheduled search makes the retry that had to wait.
+- A failed download is followed by another search at once, too.
+- A Version that already has a file is searched for an Upgrade every 30 days.
 - **Search Now** always runs at once.
 
-The Title page shows **Last search** and **Next search** for a Wanted Version.
+The Title page shows the **Last search** of a Wanted Version.
 
 ## Long Missing
 
@@ -109,7 +111,7 @@ Example: a rare 4K Release of an old film that no indexer has. Three months afte
 
 Choosing a Release for a Version and handing it to the download client. Every download Kestrel tracks traces back to one Grab. Activity shows each Grab from searching to Import, grouped by stage.
 
-Example: Kestrel searches for _Paddington 2_, scores 12 Releases, and picks the best one that fits. It sends that NZB to SABnzbd. That is a Grab. If the download fails, the Release goes on the **Blocklist**, so Kestrel never grabs it again, and the next search picks another.
+Example: Kestrel searches for _Paddington 2_, scores 12 Releases, and picks the best one that fits. It sends that NZB to SABnzbd. That is a Grab. If the download fails because of the Release, it goes on the **Blocklist**, so Kestrel never grabs it again, and Kestrel looks for another at once. A failure of the download client itself blocklists nothing.
 
 ## Import
 
@@ -127,12 +129,12 @@ Example: you import a 1080p WEB-DL of a new film. Weeks later a BluRay Release w
 
 ## Views and the Filter menu
 
-Two ways to narrow a list that look alike and do different things. Both write into the same filter field, so what you pick shows there as text (`kind:errors`, `resolution:uhd`) and a bookmarked address (`?q=`) keeps it.
+Two ways to narrow a list that look alike and do different things.
 
-- **Views** are ready-made pages of a screen, in the side panel (on a phone, the first section of the Filter menu): the Log's Errors, Warnings and Grabs, Activity's In progress and Failed, Upcoming's Wanted when out and Recently out. You are on one View at a time, and each shows how many rows it holds. Choosing one replaces the filter with its own terms, and keeps only the sort.
-- **The Filter menu** refines the View you are on. Each section (Kind, Version and so on) lists values to tick. Ticking several values of one section shows rows that match any of them, and ticking in several sections shows rows that match all. Shift+click on a value excludes it (`-resolution:uhd`). The button counts the sections in use, and **Clear All** at the top empties the filter.
+- **Views** are ready-made pages of a screen, in the side panel (on a phone, the first section of the Filter menu): the Log's Errors, Warnings and Grabs, Activity's In progress and Failed, Upcoming's Wanted when out and Recently out. You are on one View at a time, and each shows how many rows it holds.
+- **The Filter menu** refines the View you are on. Each section (Kind, Version and so on) lists values to tick. Ticking several values of one section shows rows that match any of them, and ticking in several sections shows rows that match all. Shift+click on a value excludes it (`-resolution:uhd`). What you pick shows in the filter field as text (`kind:errors`, `resolution:uhd`), and a bookmarked address (`?q=`) keeps it. The button counts the sections in use, and **Clear All** at the top empties the filter.
 
-Example: in the Log, choose the **Errors** View for failures only, then tick **Version > 4K** in the Filter menu to see the failures of 4K Versions. Choosing **Grabs** next starts over from that View.
+Example: in the Log, choose the **Errors** View for failures only, then tick **Version > 4K** in the Filter menu to see the failures of 4K Versions. Choosing **Grabs** next starts over from that View, and keeps only the sort.
 
 ## Requests
 
