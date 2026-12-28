@@ -180,11 +180,13 @@ const newOriginalChoice = (rule: LanguageRule): OriginalChoice => (rule === 'ori
 export interface ProfilesDeps {
   store: Store
   history: History
+  /** Told after a change that can alter what stored files score: a Profile's under its key, or all of them. */
+  changed?: (why: string, key?: string) => void
   /** The active TRaSH snapshot. */
   snapshot: () => Snapshot
 }
 
-export function createProfiles({ store: { db }, history, snapshot }: ProfilesDeps) {
+export function createProfiles({ store: { db }, history, snapshot, changed }: ProfilesDeps) {
   if (!db.query('SELECT 1 FROM profiles LIMIT 1').get()) {
     db.transaction(() => {
       const add = db.query('INSERT INTO profiles (key, name, resolution, position, is_any, language_rule, original_language) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -389,7 +391,11 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     // the database holds a default to its Profile's resolution
     if (found && found.resolution !== next.resolution) dropDefaults((p) => p.key === key)
     if (!found) insert(next, key)
-    save(next)
+    db.transaction(() => {
+      save(next)
+      // Enabled and name change no Score.
+      if (found && (newRecipe || found.originalLanguage !== next.originalLanguage)) changed?.(`the Profile ${next.name} was edited`, key)
+    })()
     recordChange(history, [`profiles.${key}`], DECLARED)
   }
 
@@ -463,7 +469,11 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
         overlay: !Bun.deepEquals(next.overlay, current.overlay),
       }).flatMap(([field, changed]) => (changed ? [field] : []))
       if (!fields.length) return current
-      save(next)
+      // A re-score that fails takes the change back with it.
+      db.transaction(() => {
+        save(next)
+        if (fields.includes('overlay') || fields.includes('original_language')) changed?.(`the Profile ${next.name} was edited`, key)
+      })()
       history.record({ kind: 'profile_changed', message: `Profile "${next.name}" changed: ${fields.join(', ')}`, reason: 'edited by hand', data: { profile: key, name: next.name, fields } })
       return get(key)
     },
@@ -579,6 +589,7 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
       db.transaction(() => {
         for (const p of all) if (moved && p.enabled && !kindsOf(p, primary).length) db.query('UPDATE profiles SET enabled = 0 WHERE key = ?').run(p.key)
         db.query('INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2').run(REGION, JSON.stringify(next))
+        if (moved) changed?.('the Primary Language changed')
       })()
       return next
     },

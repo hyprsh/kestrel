@@ -12,6 +12,16 @@ import { completeSetup, setupState } from './auth/setup.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
 import { createDownloads } from './downloads/downloads.ts'
+import { createCleanup } from './imports/cleanup.ts'
+import { createContext } from './imports/context.ts'
+import { createFolderFeed } from './imports/folder-feed.ts'
+import { createImporter } from './imports/import.ts'
+import { importLoop } from './imports/loop.ts'
+import { createOrganiser } from './imports/organise.ts'
+import { createMediaRefresher } from './imports/refresher.ts'
+import { createRescorer } from './imports/rescore.ts'
+import { importsHandlers } from './imports/routes.ts'
+import { ffprobe, type Prober } from './probe/probe.ts'
 import { downloadHandlers } from './downloads/routes.ts'
 import { profileHandlers } from './profiles/api.ts'
 import { profileSections } from './profiles/config.ts'
@@ -52,6 +62,8 @@ export interface AppOptions {
   /** The routes of the pieces built on top, built from the core they record to, kick and stream through. */
   handlers?: (core: Core) => Handler[]
   stream?: StreamOptions
+  /** What reads a video file. Default: ffprobe on the PATH. */
+  prober?: Prober
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource
 }
@@ -82,7 +94,7 @@ function changedBy(event: NewEvent): [Resource, number | null][] {
 }
 
 /** Builds the modules, wires them and serves. Loops run after `jobs.start()`. */
-export function createApp({ config, store, version = 'dev', commit = '', env = process.env, guard: givenGuard, handlers, stream: streamOptions, trash = noTrash }: AppOptions) {
+export function createApp({ config, store, version = 'dev', commit = '', env = process.env, guard: givenGuard, handlers, stream: streamOptions, trash = noTrash, prober = ffprobe }: AppOptions) {
   const history = createHistory(store)
   const jobs = createRunner(store)
   const stream = createStream(streamOptions)
@@ -102,24 +114,42 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   })
 
   const instances = createInstances(store, builtins())
-  const updates = createUpdates({ store, history, source: trash, used: () => profiles.used(), kick: () => jobs.kick('trash') })
-  const profiles = createProfiles({ store, history, snapshot: updates.current })
+  // What a change to a Profile, the Primary Language or TRaSH's data does to the files already stored.
+  const rescore = (why: string, key?: string) => (key === undefined ? rescorer.all(why) : rescorer.profileKey(key, why))
+  const updates = createUpdates({ store, history, source: trash, used: () => profiles.used(), rescore, kick: () => jobs.kick('trash') })
+  const profiles = createProfiles({ store, history, snapshot: updates.current, changed: rescore })
 
   const tmdb = new Tmdb({ key: () => keys.key('tmdb'), baseUrl: config.tmdbApiUrl || undefined, imageBase: config.tmdbImageUrl || undefined })
   const tvdb = new Tvdb({ key: () => keys.key('tvdb'), baseUrl: config.tvdbApiUrl || undefined })
   const posters = new Posters({ configDir: config.configDir ?? dataDir, imageBase: config.tmdbImageUrl || undefined })
-  const library = createLibrary({ store, history, profiles })
+  const library = createLibrary({
+    store,
+    history,
+    profiles,
+    switched: (titleId, versionId, profile) => rescorer.version(titleId, versionId, `the Version moved to the Profile ${profile}`),
+    formats: (titleId) => rescorer.formats(titleId),
+  })
   const upcoming = createUpcoming({ store, profiles })
-  const refresher = createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents })
+
+  const feed = createFolderFeed(store)
+  const media = createMediaRefresher({ instances, feed })
+  const imports = createContext({ store, history, profiles, prober, placeholders: library.addPlaceholders, folderChanged: media.changed })
+  const rescorer = createRescorer(imports)
 
   // A download client may never delete in or above where the Library lives.
   const downloads = createDownloads({ instances, keep: () => Object.values(rootFolders(documents, dataDir)).flat() })
   const acquire = createAcquire({ store, history, downloads })
+  const organiser = createOrganiser(imports, (grabId, reason) => {
+    if (!acquire.blockGrab(grabId, reason)) throw new Error('the Grab is gone')
+  })
+  const cleanup = createCleanup(imports)
+  const refresher = createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, renamed: organiser.rename })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
     configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances)], env)
   })
+  updates.start()
   // What an earlier file declared goes back to the UI.
   if (!configFile.declares('plugin_instances')) instances.undeclare()
   else testDeclared(instances)
@@ -131,11 +161,13 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     run: () => {
       history.prune()
       accounts.pruneSessions()
+      feed.prune()
     },
     everyMs: 3_600_000,
   })
   jobs.add(updates.loop)
   jobs.add(refresher.loop)
+  jobs.add(importLoop(acquire, createImporter(imports)))
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
 
   const all = [
@@ -146,11 +178,12 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     }),
     ...authHandlers({ store, documents, accounts, configFile }),
     ...settingsHandlers({ store, documents, history, configFile, keys, dataDir }),
-    ...profileHandlers(profiles, configFile, history),
+    ...profileHandlers(profiles, configFile, history, rescorer.belowCutoff),
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire }),
+    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser }),
+    ...importsHandlers({ library, organiser, cleanup, feed }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard
@@ -191,6 +224,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     stream,
     async stop(): Promise<void> {
       await Promise.all([jobs.stop(), refresher.stop()])
+      await media.stop()
       stream.close()
       await server.stop()
     },

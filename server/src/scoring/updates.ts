@@ -1,9 +1,10 @@
 // internal/scoring/trashsync and jobs/trash.go: keeps Kestrel on TRaSH's latest Custom Formats and profiles. A daily
 // check, or "Update from TRaSH", downloads the newest set and takes it whole or not at all.
 //
-// Stored files are not re-scored here: Import, which writes them, has to do that too (docs/PLAN.md).
+// Stored files are re-scored under the new set before anything else decides on them, or the set is not taken.
 import type { Store } from '../db/store.ts'
 import type { History } from '../history/history.ts'
+import type { RescoreSummary } from '../imports/rescore.ts'
 import { type Trigger, triggerNow } from '../history/trigger.ts'
 import type { Loop, Pass } from '../jobs/runner.ts'
 import { recordChange } from '../settings/changes.ts'
@@ -36,6 +37,8 @@ export interface UpdatesDeps {
   source: TrashSource
   /** The Profiles in use, for the Log and for refusing a set that would leave one without its TRaSH profile. */
   used: () => (UsedProfile & { inUse: Kind[] })[]
+  /** Re-scores the stored files under the active set. */
+  rescore?: (why: string) => RescoreSummary
   /** Wakes the loop. */
   kick: () => void
   /** The set compiled into the binary. */
@@ -59,6 +62,14 @@ function load(files: TrashFiles, { commit, committedAt }: Ref): Snapshot {
 
 const embeddedFiles = () => Object.fromEntries(Object.entries(trashFiles).map(([path, json]) => [path, JSON.stringify(json)]))
 
+/** What the re-score did, as the end of the Log's sentence. */
+function rescored(sum: RescoreSummary | undefined): string {
+  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+  const files = (sum?.up ?? 0) + (sum?.down ?? 0)
+  const wanted = sum?.wanted.length ?? 0
+  return [files && `, ${count(files, 'file')} re-scored`, wanted && `, ${count(wanted, 'Title')} Wanted`].filter(Boolean).join('')
+}
+
 function summary(diff: TrashDiff | undefined): string {
   if (!diff) return "what changed isn't known"
   const formats = (op: string) => diff.changes.filter((c) => c.what === 'custom_format' && c.op === op).length
@@ -70,7 +81,7 @@ function summary(diff: TrashDiff | undefined): string {
   return parts.join(', ') || 'nothing you use changed'
 }
 
-export function createUpdates({ store: { db }, history, source, used, kick, bundled, now = Date.now }: UpdatesDeps) {
+export function createUpdates({ store: { db }, history, source, used, rescore, kick, bundled, now = Date.now }: UpdatesDeps) {
   const read = <T>(key: string): T | undefined => {
     const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key)
     return row ? (JSON.parse(row.value) as T) : undefined
@@ -83,7 +94,7 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
   const embedded = bundled?.snapshot ?? embeddedSnapshot()
   let current = embedded
   /** set when this binary brought a newer set than the one last in use; the first pass says so in the Log */
-  let brought: { from: Ref; old?: Snapshot } | undefined
+  let brought: { from: Ref; old?: Snapshot; library?: RescoreSummary } | undefined
 
   const kept = read<Kept>(KEPT)
   let old: Snapshot | undefined
@@ -105,7 +116,7 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
   let requested: Trigger | undefined
   let updating = false
 
-  async function recordUpdated(from: Ref, previous: Snapshot | undefined, trigger: Trigger, reason: string, signal: AbortSignal): Promise<void> {
+  async function recordUpdated(from: Ref, previous: Snapshot | undefined, library: RescoreSummary | undefined, trigger: Trigger, reason: string, signal: AbortSignal): Promise<void> {
     const to = current.commit
     const diff = previous && diffSnapshots(previous, current, used())
     let commits: Commit[] | undefined
@@ -121,7 +132,7 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
     }
     history.record({
       kind: 'trash_updated',
-      message: `TRaSH update ${short(from.commit)} → ${short(to)}: ${summary(diff)}`,
+      message: `TRaSH update ${short(from.commit)} → ${short(to)}: ${summary(diff)}${rescored(library)}`,
       reason,
       trigger,
       data: {
@@ -130,6 +141,7 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
         compare_url: compareUrl(from.commit, to),
         changes: diff?.changes ?? [],
         unused: diff?.unused ?? 0,
+        ...(library && { library }),
         ...(!diff && { previous_unknown: true }),
         ...(commits ? { commits } : { reasons_unavailable: true }),
       },
@@ -157,10 +169,21 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
       throw new Error(`TRaSH is unreachable: ${messageOf(error)}`, { cause: error })
     }
     if (!files) return pass.outcome('up_to_date', 'Already up to date with TRaSH')
+    let library: RescoreSummary | undefined
     try {
       const next = load(files, ref)
       check(next)
       current = next
+      try {
+        // With the set itself, so that no restart finds one without the other.
+        db.transaction(() => {
+          library = rescore?.(`the TRaSH Guides update ${short(next.commit)} changed the Custom Formats`)
+          keep(ref, files!)
+        })()
+      } catch (error) {
+        current = before
+        throw error
+      }
     } catch (error) {
       pass.outcome('rejected', 'TRaSH’s newest set was rejected. The previous one stays in use.')
       history.record({
@@ -172,17 +195,16 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
       })
       throw error
     }
-    keep(ref, files)
     pass.outcome('updated', `Updated to TRaSH commit ${short(ref.commit)}`)
-    await recordUpdated(before, before, trigger, reason, pass.signal)
+    await recordUpdated(before, before, library, trigger, reason, pass.signal)
   }
 
   async function run(pass: Pass): Promise<void> {
     const job: Trigger = { kind: 'job', actor: null, via: 'trash' }
     if (brought) {
-      const { from, old } = brought
+      const { from, old, library } = brought
       brought = undefined
-      await recordUpdated(from, old, { kind: 'startup', actor: null, via: null }, 'this Kestrel version bundles a newer TRaSH set', pass.signal)
+      await recordUpdated(from, old, library, { kind: 'startup', actor: null, via: null }, 'this Kestrel version bundles a newer TRaSH set', pass.signal)
     }
     const asked = requested
     requested = undefined
@@ -197,6 +219,10 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
   }
 
   return {
+    /** Re-scores under a set this binary brought, before anything decides on the files. Call it once, at startup. */
+    start(): void {
+      if (brought) brought.library = rescore?.('the active TRaSH snapshot had not scored the files yet')
+    },
     /** The active set. Take it once for a whole decision: an update swaps it. */
     current: () => current,
     status: () => ({ commit: current.commit, committedAt: current.committedAt, checkedAt: config().checked_at ?? null, autoUpdate: autoUpdate() }),

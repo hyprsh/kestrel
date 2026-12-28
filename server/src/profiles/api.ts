@@ -38,7 +38,7 @@ const toOverlay = (o: Overlay): ApiOverlay => {
   }
 }
 
-export function profileHandlers(profiles: Profiles, configFile: ConfigFile, history: History): Handler[] {
+export function profileHandlers(profiles: Profiles, configFile: ConfigFile, history: History, belowCutoff: () => Map<string, number>): Handler[] {
   const toApi = (p: Profile): Reply<typeof contract.createProfile> => ({
     key: p.key,
     name: p.name,
@@ -97,12 +97,13 @@ export function profileHandlers(profiles: Profiles, configFile: ConfigFile, hist
     }),
     handle(contract.listProfileDetails, () => {
       const titles = profiles.titleCounts()
+      const below = belowCutoff()
       return {
         items: profiles.list().map((p) => {
           const resolved = profiles.resolve(p)
           const trash = profiles.resolve({ ...p, overlay: {} })
           const of = (kind: Kind) => scoring(resolved?.sets[kind], trash?.sets[kind]?.ladder)
-          return { key: p.key, titles: titles.get(p.key) ?? 0, overlay: toOverlay(p.overlay), movies: of('movie'), series: of('series') }
+          return { key: p.key, titles: titles.get(p.key) ?? 0, below_cutoff: below.get(p.key) ?? 0, overlay: toOverlay(p.overlay), movies: of('movie'), series: of('series') }
         }),
       }
     }),

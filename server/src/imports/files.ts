@@ -1,0 +1,166 @@
+// What an Import takes from a finished download and how files reach the library and leave it.
+import { constants, existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFile, link, stat, unlink } from 'node:fs/promises'
+import { basename, dirname, extname, join, relative, sep } from 'node:path'
+import { languageToken } from './languages.ts'
+import { subtitleFileName } from './naming.ts'
+
+export const videoExts = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.wmv', '.ts', '.m2ts', '.mpg', '.mpeg', '.webm'])
+/** The subtitle formats Import keeps; image subtitles (.sub/.idx, .sup) are not. */
+export const textSubExts = new Set(['.srt', '.ass', '.ssa', '.vtt', '.smi'])
+
+export const sampleRx = /(^|[^a-z0-9])samples?([^a-z0-9]|$)/i
+export const extraRx = /[-._ ](trailer|featurette|interview|behindthescenes|deleted)([-._ ]|$)/i
+const partRx = /[-._ [(](cd|dis[ck]|part|pt)[-._ ]?(\d+)([-._ \])]|$)/i
+const archiveRx = /(\.(rar|7z|zip|r\d{2,})|-missing\.txt)$/i
+export const extraDirs = new Set(['extras', 'extra', 'featurettes', 'featurette', 'behind the scenes', 'deleted scenes', 'interviews', 'trailers', 'scenes', 'shorts', 'other', 'bonus'])
+
+export const extension = (path: string) => extname(path).toLowerCase()
+export const stemOf = (path: string) => path.slice(0, path.length - extname(path).length)
+
+/** Whether anything is at the path, a dangling link included. */
+export function exists(path: string): boolean {
+  try {
+    lstatSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export interface Subtitle {
+  path: string
+  /** Canonical code; "" when the name says none. */
+  lang: string
+  forced: boolean
+  sdh: boolean
+}
+
+export interface Selection {
+  /** The episode-sized videos, largest first; a Series download may hold one per episode. */
+  videos: string[]
+  multiPart: boolean
+  /** The client's unpack failed: archive parts or SABnzbd "-missing.txt" markers are left. */
+  archives: boolean
+  subs: Subtitle[]
+}
+
+/** A subtitle's language and flags, read off its file name. */
+export function subtitleOf(path: string): Subtitle {
+  const sub: Subtitle = { path, lang: '', forced: false, sdh: false }
+  for (const token of stemOf(basename(path))
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)) {
+    if (token === 'forced') sub.forced = true
+    if (token === 'sdh' || token === 'hi' || token === 'cc') sub.sdh = true
+    sub.lang ||= languageToken(token)
+  }
+  return sub
+}
+
+/** Walks a finished download, never picking samples, extras or junk. Throws ENOENT when it is not there. */
+export function selectFiles(source: string): Selection {
+  const selection: Selection = { videos: [], multiPart: false, archives: false, subs: [] }
+  if (!statSync(source).isDirectory()) {
+    if (videoExts.has(extension(source))) selection.videos.push(source)
+    return selection
+  }
+  const videos: { path: string; size: number }[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (!sampleRx.test(entry.name) && !extraDirs.has(entry.name.toLowerCase())) walk(path)
+        continue
+      }
+      const ext = extension(path)
+      const stem = stemOf(entry.name)
+      if (archiveRx.test(entry.name)) selection.archives = true
+      else if (videoExts.has(ext)) {
+        if (!sampleRx.test(stem) && !extraRx.test(stem)) videos.push({ path, size: statSync(path).size })
+      } else if (textSubExts.has(ext)) selection.subs.push(subtitleOf(path))
+    }
+  }
+  walk(source)
+  videos.sort((a, b) => b.size - a.size || (a.path < b.path ? -1 : 1))
+  selection.videos = videos.map((v) => v.path)
+  selection.multiPart = new Set(videos.flatMap((v) => partRx.exec(basename(v.path))?.[2] ?? [])).size >= 2
+  return selection
+}
+
+export type Link = (from: string, to: string) => Promise<void>
+
+export const codeOfError = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code
+
+export async function copyVerified(from: string, to: string): Promise<void> {
+  try {
+    await copyFile(from, to, constants.COPYFILE_EXCL)
+    if ((await stat(from)).size !== (await stat(to)).size) throw new Error('copy is shorter than the source')
+  } catch (error) {
+    if (codeOfError(error) !== 'EEXIST') await unlink(to).catch(() => {})
+    throw error
+  }
+}
+
+/** Puts `from` at `to` without disturbing it: a hardlink, or across filesystems a verified copy (`cross`). */
+export async function place(from: string, to: string, hardlink: Link = link): Promise<{ cross: boolean }> {
+  try {
+    await hardlink(from, to)
+    return { cross: false }
+  } catch (error) {
+    if (codeOfError(error) !== 'EXDEV') throw error
+  }
+  await copyVerified(from, to)
+  return { cross: true }
+}
+
+/** The subtitles named after a video. */
+export function sidecarsOf(video: string): string[] {
+  const dir = dirname(video)
+  const prefix = `${stemOf(basename(video))}.`
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((name) => name.startsWith(prefix) && textSubExts.has(extension(name)))
+    .map((name) => join(dir, name))
+}
+
+export function removeSidecars(video: string): void {
+  for (const sub of sidecarsOf(video)) rmSync(sub, { force: true })
+}
+
+export function removeWithSidecars(video: string): void {
+  try {
+    rmSync(video, { force: true })
+  } catch (error) {
+    console.warn(`deleting ${video} failed:`, error instanceof Error ? error.message : error)
+  }
+  removeSidecars(video)
+}
+
+/**
+ * Puts the subtitles in the Primary or Original Language next to `target`, named after it. Running it again is safe: a
+ * subtitle already there with the same content is not copied twice.
+ */
+export function copySubtitles(subs: Subtitle[], target: string, wanted: string[]): void {
+  const dir = dirname(target)
+  const stem = stemOf(basename(target))
+  for (const sub of subs) {
+    if (!sub.lang || !wanted.includes(sub.lang)) continue
+    try {
+      const body = readFileSync(sub.path)
+      const differs = (name: string) => existsSync(join(dir, name)) && !readFileSync(join(dir, name)).equals(body)
+      const to = join(dir, subtitleFileName(stem, sub.lang, sub.forced, sub.sdh, extension(sub.path), differs))
+      if (exists(to)) continue
+      writeFileSync(`${to}.tmp`, body)
+      renameSync(`${to}.tmp`, to)
+    } catch (error) {
+      console.warn(`keeping the subtitle ${sub.path} failed:`, error instanceof Error ? error.message : error)
+    }
+  }
+}
+
+/** Whether `path` lies under `dir`. */
+export const isInside = (path: string, dir: string) => {
+  const rel = relative(dir, path)
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`)
+}

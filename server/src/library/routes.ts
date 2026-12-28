@@ -1,4 +1,5 @@
 import type { Acquire } from '../acquire/acquire.ts'
+import type { createOrganiser } from '../imports/organise.ts'
 import * as contract from '../api/contract/library.ts'
 import { cursorOf, readCursor } from '../api/cursor.ts'
 import { invalidFields, notFound, Problem } from '../api/problem.ts'
@@ -31,6 +32,7 @@ export interface LibraryRoutesDeps {
   refresher: Refresher
   upcoming: UpcomingViews
   acquire: Pick<Acquire, 'cancelDownloads'>
+  organiser: Pick<ReturnType<typeof createOrganiser>, 'move' | 'removeWithFiles'>
 }
 
 /** How many of a search's first results are described further, and how long that may hold the search up. */
@@ -54,7 +56,7 @@ async function provider<T>(call: Promise<T>): Promise<T> {
   }
 }
 
-export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire }: LibraryRoutesDeps): Handler[] {
+export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser }: LibraryRoutesDeps): Handler[] {
   /** The poster is a nicety: one that fails to download is tried again when it is first asked for. */
   async function fetchPoster(id: number): Promise<void> {
     const { kind, tmdbId, posterPath } = library.poster(id)
@@ -183,18 +185,28 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
     handle(contract.getTitle, ({ params }) => library.detail(params.id)),
     handle(
       contract.patchTitle,
-      ({ params, body }) => {
-        library.patch(params.id, body)
+      async ({ params, body }) => {
+        const { root_folder: root, ...change } = body
+        if (root !== undefined) {
+          const { kind } = library.poster(params.id)
+          const folders = rootFolders(documents, dataDir)[kind === 'movie' ? 'movies' : 'series']
+          if (!folders.includes(root)) {
+            throw invalidFields([{ field: 'root_folder', code: 'invalid', message: `That is not one of the ${kind === 'movie' ? 'Movie' : 'Series'} Root folders` }])
+          }
+          await organiser.move(params.id, root)
+        }
+        library.patch(params.id, change)
         return library.detail(params.id)
       },
       ['title'],
     ),
     handle(
       contract.removeTitle,
-      async ({ params }) => {
+      async ({ params, query }) => {
         const { kind, tmdbId } = library.poster(params.id)
         await cancelDownloads(Object.values(library.detail(params.id).versions))
-        library.removeTitle(params.id)
+        if (query.delete_files) await organiser.removeWithFiles(params.id, null, () => library.removeTitle(params.id))
+        else library.removeTitle(params.id)
         await posters.remove(kind, tmdbId)
       },
       ['title'],
@@ -206,9 +218,10 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
     handle(contract.putVersion, ({ params, body }) => library.putVersion(params.id, params.resolution, body.profile_key), ['title']),
     handle(
       contract.removeVersion,
-      async ({ params }) => {
+      async ({ params, query }) => {
         await cancelDownloads([library.detail(params.id).versions[params.resolution]])
-        library.removeVersion(params.id, params.resolution)
+        if (query.delete_files) await organiser.removeWithFiles(params.id, params.resolution, () => library.removeVersion(params.id, params.resolution))
+        else library.removeVersion(params.id, params.resolution)
       },
       ['title'],
     ),
