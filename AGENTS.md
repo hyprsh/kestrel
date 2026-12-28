@@ -7,7 +7,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 ## The rewrite
 
 - New server code is TypeScript on Bun 1.5. Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
-- Working assumption, not yet confirmed: the TypeScript server is a drop-in replacement, with the same API, database and config.
+- It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
 - The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
 - The docs move to Starlight and stay in this repo.
 - CI is being cut to a minimum.
