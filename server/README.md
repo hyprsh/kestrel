@@ -25,6 +25,12 @@ Against the Go schema: one account and API key table instead of JSON in settings
 foreign keys to plugin instances and Profiles, and no Slots. A Title has at most one HD and one UHD Version. Each Profile
 belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off).
 
+## Metadata
+
+`src/metadata/` talks to TMDB and TheTVDB and caches posters. Nothing serves it yet. Whoever wires it up reads
+`KESTREL_TMDB_API_KEY` and `KESTREL_TVDB_API_KEY` in `src/config.ts`, and passes the release build the project's keys
+(`--define KESTREL_EMBEDDED_TMDB_KEY` and `..._TVDB_KEY`, see `keys.ts`).
+
 ## Build
 
 `bun run build` compiles with [`--aot --trim`](https://bun.com/docs/compiler/aot). Bun calls `--aot` experimental, so
