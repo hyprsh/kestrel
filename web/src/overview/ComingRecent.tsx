@@ -1,3 +1,4 @@
+// On a phone "Recently added" is instead a row of every latest Import as posters.
 // "Recently added" (the latest Imports) and "Coming this week" (the next 7 days of Upcoming): compact cards like "Recent
 // requests", three rows at most, each with a link in the header to its screen. Their rows are part of the Overview's one j/k
 // selection (see OverviewNav).
@@ -88,7 +89,7 @@ function TitleRows({
   );
 }
 
-/** Its rows come last in the j/k selection, after "Recent requests". */
+/** Its rows come last in the j/k selection, after "Recent requests"; before it on a phone. */
 export function Coming({
   onOpenTitle,
   nav,
@@ -170,7 +171,9 @@ export function RecentlyAdded({
       <PosterRow
         title="Recently added"
         link={{ label: "Library", onOpen: () => openPlace("/library") }}
-        items={items}
+        count={recent.data?.total}
+        items={items.map(({ right, ...item }) => ({ ...item, tag: right }))}
+        nav={nav}
         onOpenTitle={onOpenTitle}
       />
     );
