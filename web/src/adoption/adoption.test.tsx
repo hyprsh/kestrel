@@ -3,14 +3,15 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { actionBar, queryActionBar, runQuiet } from '../test/actionBar'
 import { server } from '../test/server'
 import { findToast, toastRegion } from '../test/toasts'
+import type { Adoption, AdoptionBulkRowResult, AdoptionFile, AdoptionRow, AdoptionRowsBulk } from '../api/adoption'
+import { bulkAdoptionRows, commitAdoption, discardAdoption, getAdoption, listAdoptionRows, patchAdoption, patchAdoptionRow, scanAdoption } from '@contract/adoption.ts'
+import { previewCleanup } from '@contract/imports.ts'
+import { on } from '../test/v2'
 
-type Adoption = components['schemas']['Adoption']
-type Row = components['schemas']['AdoptionRow']
+type Row = AdoptionRow
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -25,13 +26,12 @@ const summary = (rows: Row[]): Adoption['summary'] => ({
   replacement: rows.filter((r) => r.files.some((f) => f.action === 'replace' && !f.left)).length,
 })
 
-const file = (name: string, over: Partial<components['schemas']['AdoptionFile']> = {}): components['schemas']['AdoptionFile'] => ({
+const file = (name: string, over: Partial<AdoptionFile> = {}): AdoptionFile => ({
   path: `/data/media/movies/old/${name}.mkv`,
   to: `/data/media/movies/Paddington (2014) {tmdb-116149}/Paddington (2014) {tmdb-116149} - [HD] ${name}.mkv`,
   size: 8 << 30,
-  slot: 'hd',
-  slot_guessed: false,
-  profile: 'hd-primary',
+  resolution: 'hd',
+  profile_key: 'hd-primary',
   score: 1750,
   action: 'create',
   held_score: null,
@@ -43,17 +43,23 @@ const file = (name: string, over: Partial<components['schemas']['AdoptionFile']>
 })
 
 const matched: Row = {
+  monitor: null,
+  outcome: null,
+  error: null,
   id: 1,
   kind: 'movie',
   status: 'matched',
   skip_reason: null,
   entry: '/data/media/movies/Paddington.2014.1080p',
   ticked: true,
-  match: { tmdb_id: 116149, title: 'Paddington', year: 2014, title_id: null, source: 'name', folder: 'Paddington (2014) {tmdb-116149}' },
+  match: { tmdb_id: 116149, title: 'Paddington', year: 2014, title_id: null, tvdb_id: null, has_poster: false, source: 'name', folder: 'Paddington (2014) {tmdb-116149}' },
   candidates: [],
   files: [file('main'), file('copy', { left: 'duplicate', score: 10 })],
 }
 const doubtful: Row = {
+  monitor: null,
+  outcome: null,
+  error: null,
   id: 2,
   kind: 'movie',
   status: 'needs_choice',
@@ -65,6 +71,9 @@ const doubtful: Row = {
   files: [],
 }
 const broken: Row = {
+  monitor: null,
+  outcome: null,
+  error: null,
   id: 3,
   kind: 'movie',
   status: 'skipped',
@@ -77,13 +86,16 @@ const broken: Row = {
 }
 
 const series: Row = {
+  monitor: null,
+  outcome: null,
+  error: null,
   id: 4,
   kind: 'series',
   status: 'matched',
   skip_reason: null,
   entry: '/data/media/tv/Breaking Bad',
   ticked: true,
-  match: { tmdb_id: 1396, tvdb_id: 81189, title: 'Breaking Bad', year: 2008, title_id: null, source: 'tag', folder: 'Breaking Bad (2008) {tvdb-81189}' },
+  match: { tmdb_id: 1396, tvdb_id: 81189, title: 'Breaking Bad', year: 2008, title_id: null, has_poster: false, source: 'tag', folder: 'Breaking Bad (2008) {tvdb-81189}' },
   candidates: [],
   files: [
     file('e1', { episodes: [{ season: 1, number: 1 }] }),
@@ -93,7 +105,7 @@ const series: Row = {
         { season: 1, number: 3 },
       ],
     }),
-    file('uhd', { slot: 'uhd', episodes: [{ season: 2, number: 1 }] }),
+    file('uhd', { resolution: 'uhd', episodes: [{ season: 2, number: 1 }] }),
     file('stray', { left: 'unmatched', ticked: false }),
   ],
 }
@@ -113,7 +125,7 @@ const inFilter = (r: Row, f: string | undefined) => {
   }
 }
 
-type Bulk = components['schemas']['AdoptionRowsBulk']
+type Bulk = AdoptionRowsBulk
 
 export function fakeAdoption(rows: Row[] = [matched, doubtful, broken]) {
   const state = {
@@ -131,7 +143,7 @@ export function fakeAdoption(rows: Row[] = [matched, doubtful, broken]) {
   }
   const adoption = (): Adoption => ({
     state: state.plan,
-    progress: { done: 0, total: 0 },
+    progress: { done: 0, total: 0, current: null },
     summary: summary(state.plan === 'planned' ? state.rows : []),
     revision: state.revision,
     error: null,
@@ -140,20 +152,20 @@ export function fakeAdoption(rows: Row[] = [matched, doubtful, broken]) {
     monitor: state.monitor,
   })
   server.use(
-    http.get('/adoption', ({ response }) => response(200).json(adoption())),
-    http.patch('/adoption', async ({ request, response }) => {
+    on(getAdoption, ({ response }) => response(200).json(adoption())),
+    on(patchAdoption, async ({ request, response }) => {
       const body = (await request.clone().json()) as { monitor: Adoption['monitor'] }
       state.planPatches.push(body)
       state.monitor = body.monitor
       state.revision++
       return response(200).json(adoption())
     }),
-    http.post('/adoption/scan', ({ response }) => {
+    on(scanAdoption, ({ response }) => {
       state.plan = 'planned'
       state.revision++
       return response(202).json(adoption())
     }),
-    http.get('/adoption/rows', ({ request, response }) => {
+    on(listAdoptionRows, ({ request, response }) => {
       const q = new URL(request.url).searchParams
       state.pages.push({ limit: q.get('limit'), cursor: q.get('cursor'), filter: q.get('filter') })
       const kept = state.rows.filter((r) => inFilter(r, q.get('filter') ?? undefined))
@@ -166,41 +178,43 @@ export function fakeAdoption(rows: Row[] = [matched, doubtful, broken]) {
         counts: summary(state.rows),
       })
     }),
-    http.post('/adoption/rows/bulk', async ({ request, response }) => {
+    on(bulkAdoptionRows, async ({ request, response }) => {
       const body = (await request.clone().json()) as Bulk
       state.bulks.push(body)
       const targets = state.rows.filter((r) => (body.row_ids ? body.row_ids.includes(r.id) : inFilter(r, body.filter)))
-      const items: components['schemas']['AdoptionBulkRowResult'][] = []
+      const items: AdoptionBulkRowResult[] = []
+      const item = (row_id: number, result: AdoptionBulkRowResult['result'], over: Partial<AdoptionBulkRowResult>) =>
+        items.push({ row_id, result, reason: null, message: null, status: null, skip_reason: null, ...over })
       for (const r of targets) {
         const pick = r.candidates.find((c) => c.suggested)
         if (body.action === 'accept_suggested') {
-          if (r.status !== 'needs_choice') items.push({ row_id: r.id, result: 'left', reason: 'not_needs_choice' })
-          else if (!pick?.confident) items.push({ row_id: r.id, result: 'left', reason: pick ? 'not_confident' : 'no_suggestion' })
+          if (r.status !== 'needs_choice') item(r.id, 'left', { reason: 'not_needs_choice' })
+          else if (!pick?.confident) item(r.id, 'left', { reason: pick ? 'not_confident' : 'no_suggestion' })
           else {
             Object.assign(r, {
               status: 'matched',
               ticked: true,
-              match: { tmdb_id: pick.tmdb_id, title: pick.title, year: pick.year, title_id: null, source: 'chosen', folder: 'x' },
+              match: { tmdb_id: pick.tmdb_id, title: pick.title, year: pick.year, title_id: null, tvdb_id: null, has_poster: false, source: 'chosen', folder: 'x' },
               files: [file('x')],
             })
-            items.push({ row_id: r.id, result: 'changed', status: 'matched' })
+            item(r.id, 'changed', { status: 'matched' })
           }
         } else if (body.action === 'set_monitor') {
-          if (r.match?.title_id) items.push({ row_id: r.id, result: 'left', reason: 'tracked' })
+          if (r.match?.title_id) item(r.id, 'left', { reason: 'tracked' })
           else {
-            r.monitor = body.monitor
-            items.push({ row_id: r.id, result: 'changed', status: r.status })
+            r.monitor = body.monitor!
+            item(r.id, 'changed', { status: r.status })
           }
-        } else if (r.status !== 'matched') items.push({ row_id: r.id, result: 'left', reason: 'not_matched' })
+        } else if (r.status !== 'matched') item(r.id, 'left', { reason: 'not_matched' })
         else {
           r.ticked = body.action === 'tick'
-          items.push({ row_id: r.id, result: 'changed', status: 'matched' })
+          item(r.id, 'changed', { status: 'matched' })
         }
       }
       state.revision++
       return response(200).json({ revision: state.revision, items })
     }),
-    http.patch('/adoption/rows/{id}', async ({ params, request, response }) => {
+    on(patchAdoptionRow, async ({ params, request, response }) => {
       const body = await request.clone().json()
       state.patches.push({ id: String(params.id), body })
       state.revision++
@@ -213,7 +227,7 @@ export function fakeAdoption(rows: Row[] = [matched, doubtful, broken]) {
                 ...r,
                 status: 'matched',
                 ticked: true,
-                match: { tmdb_id: 77, title: 'The Lost Film', year: 2020, title_id: null, source: 'chosen', folder: 'The Lost Film (2020) {tmdb-77}' },
+                match: { tmdb_id: 77, title: 'The Lost Film', year: 2020, title_id: null, tvdb_id: null, has_poster: false, source: 'chosen', folder: 'The Lost Film (2020) {tmdb-77}' },
                 files: [file('lost')],
               }
             : r,
@@ -221,7 +235,7 @@ export function fakeAdoption(rows: Row[] = [matched, doubtful, broken]) {
       }
       return response(200).json(state.rows.find((r) => String(r.id) === String(params.id))!)
     }),
-    http.post('/adoption/commit', async ({ request, response }) => {
+    on(commitAdoption, async ({ request, response }) => {
       state.commits.push(await request.clone().json())
       state.plan = 'idle'
       return response(202).json(adoption())
@@ -245,9 +259,9 @@ describe('Adoption while loading', () => {
     const held = new Promise<void>((resolve) => (release = resolve))
     fakeAdoption()
     server.use(
-      http.get('/adoption', async ({ response }) => {
+      on(getAdoption, async ({ response }) => {
         await held
-        return response(200).json({ state: 'idle', progress: { done: 0, total: 0 }, summary: summary([]), revision: 1, error: null, scanned_at: null, result: null, monitor: 'all' })
+        return response(200).json({ state: 'idle', progress: { done: 0, total: 0, current: null }, summary: summary([]), revision: 1, error: null, scanned_at: null, result: null, monitor: 'all' })
       }),
     )
     renderApp()
@@ -319,7 +333,7 @@ describe('Adoption review', () => {
 
   it('says in a Toast that the scan started, that a plan was discarded, and why a call failed', async () => {
     fakeAdoption()
-    server.use(http.delete('/adoption', ({ response }) => response(204).empty()))
+    server.use(on(discardAdoption, ({ response }) => response(204).empty()))
     const user = await openAdoption()
 
     await user.click(await screen.findByRole('button', { name: /scan for unmanaged files/i }))
@@ -331,9 +345,7 @@ describe('Adoption review', () => {
 
   it('shows why a scan could not start, inline', async () => {
     fakeAdoption()
-    server.use(
-      http.post('/adoption/scan', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 409, code: 'conflict', detail: 'a scan is already running' }, { status: 409 })),
-    )
+    server.use(on(scanAdoption, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 409, code: 'conflict', detail: 'a scan is already running' }, { status: 409 })))
     const user = await openAdoption()
 
     await user.click(await screen.findByRole('button', { name: /scan for unmanaged files/i }))
@@ -345,7 +357,7 @@ describe('Adoption review', () => {
 
   it('shows why adopting the plan failed, and no started Toast', async () => {
     fakeAdoption()
-    server.use(http.post('/adoption/commit', ({ response }) => response('default').json(conflict('the plan changed under you'), { status: 409 })))
+    server.use(on(commitAdoption, ({ response }) => response('default').json(conflict('the plan changed under you'), { status: 409 })))
     const user = await openAdoption()
     await user.click(await screen.findByRole('button', { name: /scan for unmanaged files/i }))
 
@@ -357,7 +369,7 @@ describe('Adoption review', () => {
 
   it('shows why discarding the plan failed, and no discarded Toast', async () => {
     fakeAdoption()
-    server.use(http.delete('/adoption', ({ response }) => response('default').json(conflict('a commit is running'), { status: 409 })))
+    server.use(on(discardAdoption, ({ response }) => response('default').json(conflict('a commit is running'), { status: 409 })))
     const user = await openAdoption()
     await user.click(await screen.findByRole('button', { name: /scan for unmanaged files/i }))
 
@@ -371,10 +383,10 @@ describe('Adoption review', () => {
     const previews: unknown[] = []
     fakeAdoption()
     server.use(
-      http.get('/adoption', ({ response }) =>
+      on(getAdoption, ({ response }) =>
         response(200).json({
           state: 'idle',
-          progress: { done: 0, total: 0 },
+          progress: { done: 0, total: 0, current: null },
           summary: { matched: 0, needs_choice: 0, skipped: 0, duplicate: 0, replacement: 0, adopting: 0 },
           revision: 3,
           error: null,
@@ -383,7 +395,7 @@ describe('Adoption review', () => {
           result: { adopted: 2, failed: 0, title_ids: [3, 4], outcomes: { adopted: 2, failed: 0, skipped: 0, not_chosen: 0, unticked: 0 } },
         }),
       ),
-      http.post('/cleanup/preview', async ({ request, response }) => {
+      on(previewCleanup, async ({ request, response }) => {
         previews.push(await request.clone().json())
         return response(200).json({ preview_id: 'p1', categories: [] })
       }),

@@ -14,6 +14,7 @@ import { reverseProxy } from '@contract/settings.ts'
 import { getSystem } from '@contract/system.ts'
 import { on } from './v2'
 import type { PluginManifest } from '../api/queries'
+import { getAdoption } from '@contract/adoption.ts'
 
 /** MSW's `http`, typed from openapi.yaml: unknown paths and mismatched bodies fail to compile. */
 export const http = createOpenApiHttp<paths>({ baseUrl: apiBaseUrl })
@@ -104,10 +105,10 @@ export const handlers = [
     }),
   ),
   on(reverseProxy.get, ({ response }) => response(200).json({ enabled: false, trusted_proxies: [], header: 'Remote-User', untrusted: [], from_config_file: false })),
-  http.get('/adoption', ({ response }) =>
+  on(getAdoption, ({ response }) =>
     response(200).json({
       state: 'idle',
-      progress: { done: 0, total: 0 },
+      progress: { done: 0, total: 0, current: null },
       summary: { adopting: 0, matched: 0, needs_choice: 0, skipped: 0, duplicate: 0, replacement: 0 },
       revision: 0,
       error: null,

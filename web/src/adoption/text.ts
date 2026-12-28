@@ -4,7 +4,7 @@ import type { AdoptionCurrent } from '../api/adoption'
 export const skipText: Record<string, string> = {
   invalid: 'No readable video file',
   no_video: 'No video file',
-  no_enabled_profile: 'No enabled Profile for its Slot',
+  no_enabled_profile: 'No enabled Profile for one of its files, HD or 4K',
   not_on_tvdb: 'Kestrel could not find it on TheTVDB, so it cannot manage it',
 }
 

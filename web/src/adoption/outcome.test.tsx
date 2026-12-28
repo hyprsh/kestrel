@@ -3,13 +3,14 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
+import type { Adoption, AdoptionCurrent, AdoptionOutcome, AdoptionRow } from '../api/adoption'
+import { getAdoption, listAdoptionRows, reopenAdoption, retryAdoption, scanAdoption } from '@contract/adoption.ts'
+import { previewCleanup } from '@contract/imports.ts'
+import { on } from '../test/v2'
 
-type Adoption = components['schemas']['Adoption']
-type Row = components['schemas']['AdoptionRow']
-type Ended = components['schemas']['AdoptionFinalOutcome']
+type Row = AdoptionRow
+type Ended = AdoptionOutcome
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -25,6 +26,8 @@ const kept = (id: number, outcome: Ended, over: Partial<Row> = {}): Row => ({
   match: null,
   candidates: [],
   files: [],
+  monitor: null,
+  error: null,
   outcome,
   ...over,
 })
@@ -43,7 +46,7 @@ function finished() {
   const counts = () => ({ adopted: 1, failed: state.plan === 'planned' ? 0 : 1, skipped: 1, not_chosen: state.plan === 'planned' ? 0 : 1, unticked: 1 })
   const plan = (): Adoption => ({
     state: state.plan,
-    progress: { done: 0, total: 0 },
+    progress: { done: 0, total: 0, current: null },
     summary: state.plan === 'planned' ? { ...none, needs_choice: 1 } : none,
     monitor: 'all',
     revision: 5,
@@ -52,28 +55,28 @@ function finished() {
     result: state.plan === 'idle' || state.plan === 'planned' ? { adopted: 1, failed: 1, title_ids: [9], outcomes: counts() } : null,
   })
   server.use(
-    http.get('/adoption', ({ response }) => response(200).json(plan())),
-    http.get('/adoption/rows', ({ request, response }) => {
+    on(getAdoption, ({ response }) => response(200).json(plan())),
+    on(listAdoptionRows, ({ request, response }) => {
       const outcome = new URL(request.url).searchParams.get('outcome')
       const items = rows.filter((r) => (outcome ? r.outcome === outcome : state.plan === 'planned' && r.outcome === 'not_chosen'))
       return response(200).json({ items, next_cursor: null, total: items.length, counts: none })
     }),
-    http.post('/adoption/retry', ({ response }) => {
+    on(retryAdoption, ({ response }) => {
       state.retries++
       state.plan = 'planned'
       return response(202).json(plan())
     }),
-    http.post('/adoption/reopen', ({ response }) => {
+    on(reopenAdoption, ({ response }) => {
       state.reopens++
       state.plan = 'planned'
       return response(200).json(plan())
     }),
-    http.post('/adoption/scan', ({ response }) => {
+    on(scanAdoption, ({ response }) => {
       state.scans++
       state.plan = 'planned'
       return response(202).json(plan())
     }),
-    http.post('/cleanup/preview', async ({ request, response }) => {
+    on(previewCleanup, async ({ request, response }) => {
       state.cleanups.push(await request.clone().json())
       return response(200).json({ preview_id: 'p1', categories: [] })
     }),
@@ -100,7 +103,7 @@ describe('The Adoption summary after a commit', () => {
     expect(within(failed).getByText('none of the files could be adopted')).toBeInTheDocument()
     const skipped = screen.getByRole('region', { name: 'Skipped (1)' })
     expect(await within(skipped).findByText('/data/media/movies/skipped 3')).toBeInTheDocument()
-    expect(within(skipped).getByText('No enabled Profile for its Slot')).toBeInTheDocument()
+    expect(within(skipped).getByText('No enabled Profile for one of its files, HD or 4K')).toBeInTheDocument()
     const notChosen = screen.getByRole('region', { name: 'Not chosen (1)' })
     expect(await within(notChosen).findByText('/data/media/movies/not_chosen 4')).toBeInTheDocument()
     const left = screen.getByRole('region', { name: 'Left out (1)' })
@@ -159,10 +162,10 @@ describe('The Adoption summary after a commit', () => {
   it('shows no group for outcomes that did not happen', async () => {
     finished()
     server.use(
-      http.get('/adoption', ({ response }) =>
+      on(getAdoption, ({ response }) =>
         response(200).json({
           state: 'idle',
-          progress: { done: 0, total: 0 },
+          progress: { done: 0, total: 0, current: null },
           summary: none,
           monitor: 'all',
           revision: 5,
@@ -181,15 +184,15 @@ describe('The Adoption summary after a commit', () => {
 })
 
 describe('The current item of a running scan or commit', () => {
-  const running = (state: 'scanning' | 'committing', current: components['schemas']['AdoptionCurrent']) =>
+  const running = (state: 'scanning' | 'committing', current: AdoptionCurrent) =>
     server.use(
-      http.get('/adoption', ({ response }) =>
+      on(getAdoption, ({ response }) =>
         response(200).json({ state, monitor: 'all', progress: { done: 120, total: 450, current }, summary: none, revision: 2, error: null, scanned_at: null, result: null }),
       ),
     )
 
   it('names the entry being scanned, the step and the file count', async () => {
-    running('scanning', { entry: '/data/media/tv/Breaking Bad', step: 'probing', files: 62 })
+    running('scanning', { entry: '/data/media/tv/Breaking Bad', step: 'probing', files: 62, title: null })
     await openAdoption()
 
     expect(await screen.findByText('Scanning… 120 of 450')).toBeInTheDocument()
@@ -205,7 +208,7 @@ describe('The current item of a running scan or commit', () => {
   })
 
   it('says what it is doing in plain words when the step covers no files', async () => {
-    running('scanning', { entry: '/data/media/movies/Dune', step: 'matching' })
+    running('scanning', { entry: '/data/media/movies/Dune', step: 'matching', files: null, title: null })
     await openAdoption()
 
     expect(await screen.findByText('Finding the Title for /data/media/movies/Dune')).toBeInTheDocument()
