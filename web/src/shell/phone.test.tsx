@@ -274,9 +274,12 @@ describe("the Library on a phone", () => {
     fakeLibrary(rows());
     history.replaceState(null, "", "/library/2");
     renderApp();
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Heat" }),
-    ).toBeInTheDocument();
+    // The heading is there while the Title loads, and is drawn again over the artwork.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Heat" }),
+      ).toBeInTheDocument(),
+    );
   });
 
   it("leads with posters of what was added, which give way to the list while filtering", async () => {
