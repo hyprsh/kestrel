@@ -8,8 +8,8 @@ import (
 	"github.com/hyprsh/kestrel/internal/library"
 )
 
-// SearchStatus is the search pipeline as the Search loop sees it, from memory
-// (ADR 0007): what waits for a search, how far the pass running now has got and
+// SearchStatus is the search pipeline as the Search loop sees it, from memory:
+// what waits for a search, how far the pass running now has got and
 // how the last one went.
 type SearchStatus struct {
 	// Due is what waits for a search: what the last pass found due, less what

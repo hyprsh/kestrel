@@ -226,7 +226,7 @@ func (r *Refresher) Enqueue(id int64) {
 			r.d.Logger.Warn("refreshing a Title failed", "title", id, "err", err)
 		}
 		// The live views reload the Title whether or not its names changed: the
-		// stream learns of it from the events log (ADR 0010).
+		// stream learns of it from the events log.
 		r.d.History.Record(ctx, history.Event{
 			Kind: history.TitleRefreshed, TitleID: id, Message: "Refreshed from the metadata providers",
 			Trigger: history.Job(history.TriggerJob, "refresh"), Reason: "refresh: the Title was queued for a metadata refresh",

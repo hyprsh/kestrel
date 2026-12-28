@@ -7,7 +7,7 @@ import (
 )
 
 // group is the indexers one round of a search asks: those of one Indexer
-// Priority, or every enabled indexer at once (ADR 0025).
+// Priority, or every enabled indexer at once.
 type group struct {
 	priority int
 	all      bool

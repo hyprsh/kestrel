@@ -1,5 +1,5 @@
 -- +goose Up
--- Owned by the slot module (ADR 0024): the labels a Slot used to have. Renaming a Slot's label renames its files and keeps
+-- Owned by the slot module: the labels a Slot used to have. Renaming a Slot's label renames its files and keeps
 -- the old label here, so Adoption still recognises files and folders named before the change. Only Adoption reads it.
 -- Matching ignores case, so the key does too.
 CREATE TABLE slot_aliases (

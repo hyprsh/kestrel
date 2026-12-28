@@ -7,7 +7,7 @@ import (
 )
 
 // LoadWatchAhead reads the Silo instance whose play history Watch-ahead reads
-// from the `silo` settings. Watch-ahead is off while none is named (ADR 0020).
+// from the `silo` settings. Watch-ahead is off while none is named.
 func LoadWatchAhead(ctx context.Context, s *settings.Settings) (instances []string, err error) {
 	silo, err := loadSilo(ctx, s)
 	if err != nil {

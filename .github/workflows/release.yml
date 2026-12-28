@@ -1,6 +1,6 @@
 name: Release
 
-# Publishing a vX.Y.Z GitHub release (the release skill does it with
+# Publishing a vX.Y.Z GitHub release (by hand, with
 # `gh release create`) starts this workflow. It attaches the Silo plugin
 # binaries, checksums, silo-repository.json and the notices (GoReleaser) and
 # pushes the multi-arch image, with build-provenance attestations for all of them.

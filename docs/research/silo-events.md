@@ -6,7 +6,7 @@ Answers hyprsh/kestrel issues #90 and #252. Short answer: no. Silo publishes no 
 
 - **SDK:** `github.com/Silo-Server/silo-plugin-sdk` v0.28.0, read from the Go module cache. Cited as `sdk:<path>`.
 - **Silo server:** `github.com/Silo-Server/silo-server`, `main` at `d31eecb8010d1aabba92d55e819c398fd98fc76b` (committed 2026-10-31), shallow clone, nothing run. Cited as `silo:<path>`.
-- "Silo request" below means Silo's `media_requests` row, which Kestrel's Request router capability serves. Domain words follow `GLOSSARY.md`.
+- "Silo request" below means Silo's `media_requests` row, which Kestrel's Request router capability serves.
 
 ## Which events a plugin can subscribe to
 

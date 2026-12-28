@@ -52,7 +52,7 @@ type Instance struct {
 	Enabled  bool
 	Priority int
 	Config   map[string]any
-	// Declared marks an instance the Config File declares (ADR 0014).
+	// Declared marks an instance the Config File declares.
 	Declared bool
 	// LastCheck is the latest check or observed call, nil before the first.
 	LastCheck *Check

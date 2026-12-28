@@ -1,8 +1,7 @@
 # Parser test data
 
-The Movie parser in `internal/release` is a Go port of Radarr's parser
-([ADR 0006](../../../docs/adr/0006-port-arr-parsers.md)). Both data sets below
-come from the same pinned upstream.
+The Movie parser in `internal/release` is a Go port of Radarr's parser. Both data sets
+below come from the same pinned upstream.
 
 | | |
 |---|---|

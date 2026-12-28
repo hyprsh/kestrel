@@ -8,8 +8,8 @@ import (
 	"github.com/hyprsh/kestrel/internal/library/db"
 )
 
-// This file holds the one rule for when an episode counts as released (see
-// Wanted in the glossary). It is worked out from stored data whenever it is
+// This file holds the one rule for when an episode counts as released (a Version
+// that waits for it is Wanted). It is worked out from stored data whenever it is
 // needed, never stored.
 
 // airClock is when in its air date a Series' episodes air: the time of day

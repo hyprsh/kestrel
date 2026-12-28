@@ -13,8 +13,8 @@ import (
 // episodeCodeRx is the `S01E02` or `S01E02-E03` and ` - ` that precede a Series file's label.
 var episodeCodeRx = regexp.MustCompile(`(?i)^S\d+E\d+(?:-E\d+)? - `)
 
-// labelAt is the text of the first bracket at the fixed place of a Slot label
-// (ADR 0024): right after the Title's name up to the label, as Kestrel writes
+// labelAt is the text of the first bracket at the fixed place of a Slot label:
+// right after the Title's name up to the label, as Kestrel writes
 // it (labelPrefix), and for an episode after its `SxxEyy - ` code. base is the
 // file name without extension; a loose file reads the same as one in a folder.
 // It is "" when the file does not follow that shape, so the same words later in

@@ -14,7 +14,7 @@ import (
 var ErrSlotTaken = errors.New("the Slot already holds a Version")
 
 // ErrProfileTaken means another Version of the Title already uses that Profile: within one Title every
-// Version has a different Profile (ADR 0024).
+// Version has a different Profile.
 var ErrProfileTaken = errors.New("another Version of the Title already uses that Profile")
 
 // Find returns the id of the Title of kind that has the TMDB or TheTVDB id

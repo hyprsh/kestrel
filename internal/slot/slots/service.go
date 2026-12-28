@@ -1,4 +1,4 @@
-// Package slots stores the Slots of a library (ADR 0024) and applies the rules
+// Package slots stores the Slots of a library and applies the rules
 // of package slot to every change, whether it comes from the API or from a
 // Config File's `slots` section.
 package slots
@@ -41,7 +41,7 @@ func (s *Service) InTx(tx *sql.Tx) *Service {
 func (s *Service) Notify() { s.changed() }
 
 // OnRelabel sets what runs for each Slot whose label was changed, after the
-// change is saved: it renames the Slot's files (ADR 0003). The API and a Config
+// change is saved: it renames the Slot's files. The API and a Config
 // File both change labels through this Service, so one hook covers both.
 func (s *Service) OnRelabel(f func(ctx context.Context, id slot.Slot)) { s.onRelabel = f }
 
@@ -148,7 +148,7 @@ func (s *Service) write(ctx context.Context, f func(*db.Queries) error) error {
 }
 
 // profileKeys checks that each key names a Profile; field names the field in the error. With enabled
-// the Profile must also be enabled, as a default is (ADR 0024): a Config File skips that here, because
+// the Profile must also be enabled, as a default is: a Config File skips that here, because
 // it declares the Profiles' settings in the same pass.
 func profileKeys(ctx context.Context, q *db.Queries, field string, enabled bool, keys ...string) error {
 	return checkProfileKeys(ctx, q, field, enabled, enabled, keys...)

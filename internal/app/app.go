@@ -234,7 +234,7 @@ func New(opts Options) *App {
 	if err != nil {
 		panic("app: Import cannot start: " + err.Error())
 	}
-	// A new Slot label, from the API or the Config File, renames that Slot's files (ADR 0024).
+	// A new Slot label, from the API or the Config File, renames that Slot's files.
 	// The rename runs as a persisted background job, so saving a label (and a
 	// Config File applied at startup) never waits for the files.
 	slotRenamer := imports.NewSlotRenamer(imports.SlotRenamerDeps{

@@ -2,7 +2,7 @@
 
 `radarr-cf.json` and `sonarr-cf.json` record which TRaSH Custom Formats the
 pinned Radarr and Sonarr match for a corpus of release names (PRD #22 Settled
-26, ADR 0006). The tests replay them offline, with no Docker, and require
+26). The tests replay them offline, with no Docker, and require
 `scoring` to match set for set. The Score is not recorded, only the matched
 Custom Formats.
 

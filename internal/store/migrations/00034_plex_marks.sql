@@ -1,5 +1,5 @@
 -- +goose Up
--- Owned by the plexmarks module (ADR 0019): one row per Title Kestrel marked in
+-- Owned by the plexmarks module: one row per Title Kestrel marked in
 -- Plex. `item_id` and `section_key` name the Title's item (Plex's ratingKey and
 -- library section) and `item_kind` is movie or series. `labels` is a JSON array
 -- of only the labels Kestrel itself added, which are the only ones it takes
