@@ -124,6 +124,13 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
     return { searched, versions }
   }
 
+  /** Whether an Upgrade search of the Version within scope has anything to look for. */
+  function upgradable(titleId: number, versionId: number, scope: Scope): boolean {
+    const subject = subjectOf(titleId)
+    if (!subject || (subject.title.kind === 'movie' && subject.title.monitored !== 1)) return false
+    return wantedOf(subject, [versionId], scope, true).versions.length > 0
+  }
+
   /** The groups an automatic search asks in turn: one per Indexer Priority, or everyone at once while they share one. */
   function groups(): Group[] {
     const priorities = indexers.priorities()
@@ -323,7 +330,7 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
     return { items, failures, subject }
   }
 
-  return { search, releases, grab, grabPlans, unpaused, queued, decide }
+  return { search, releases, grab, grabPlans, unpaused, queued, decide, upgradable }
 }
 
 export type Search = ReturnType<typeof createSearch>

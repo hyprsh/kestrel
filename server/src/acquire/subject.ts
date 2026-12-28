@@ -61,11 +61,12 @@ interface FileRow {
   score: number | null
   misfit: number
   original_only: number
+  reported: number
   release_name: string
   quality: string | null
 }
 
-const heldFile = (r: FileRow): HeldFile => ({ score: r.score, misfit: r.misfit === 1, original: r.original_only === 1, releaseName: r.release_name, quality: r.quality ?? '' })
+const heldFile = (r: FileRow): HeldFile => ({ score: r.score, misfit: r.misfit === 1, original: r.original_only === 1 || r.reported === 1, releaseName: r.release_name, quality: r.quality ?? '' })
 
 export function createSubjects({ store: { db }, profiles, now }: { store: Store; profiles: Profiles; now: () => number }) {
   return function subjectOf(titleId: number): Subject | null {
@@ -77,7 +78,8 @@ export function createSubjects({ store: { db }, profiles, now }: { store: Store;
     const aliases = db.query<{ alias: string }, [number]>('SELECT alias FROM title_aliases WHERE title_id = ?').all(titleId)
     const files = db
       .query<FileRow, [number]>(
-        `SELECT f.version_id, fe.episode_id, f.score, f.misfit, f.original_only, f.release_name, json_extract(f.parsed_release, '$.quality.quality.name') AS quality
+        `SELECT f.version_id, fe.episode_id, f.score, f.misfit, f.original_only, f.release_name, json_extract(f.parsed_release, '$.quality.quality.name') AS quality,
+           EXISTS (SELECT 1 FROM report_units u JOIN reports r ON r.id = u.report_id WHERE r.status = 'open' AND u.file_id = f.id AND u.episode_id IS fe.episode_id) AS reported
          FROM files f JOIN versions v ON v.id = f.version_id LEFT JOIN file_episodes fe ON fe.file_id = f.id WHERE v.title_id = ? ORDER BY f.id`,
       )
       .all(titleId)

@@ -72,6 +72,8 @@ export interface HealthRoutesDeps {
   grabsPaused?: () => boolean
   /** Rows that are read from what is there now, not raised: stalled Imports and stuck downloads. */
   liveRows?: () => Infer<typeof contract.attentionRow>[]
+  /** Dismisses one of the live rows; false when the id is none that can be. */
+  dismissLive?: (id: string) => boolean
   originals?: () => Infer<typeof contract.attention>['originals']['items']
   now?: () => number
 }
@@ -94,6 +96,7 @@ export function healthHandlers(deps: HealthRoutesDeps): Handler[] {
     disk = diskSpace,
     grabsPaused,
     liveRows = () => [],
+    dismissLive = () => false,
     originals = () => [],
     now = Date.now,
   } = deps
@@ -244,6 +247,7 @@ export function healthHandlers(deps: HealthRoutesDeps): Handler[] {
     handle(
       contract.dismissAttention,
       ({ params }) => {
+        if (dismissLive(params.id)) return
         const id = /^health-(\d+)$/.exec(params.id)?.[1]
         const outcome = id ? issues.dismiss(Number(id)) : 'not_found'
         if (outcome === 'not_found') throw notFound('no such Needs attention row')

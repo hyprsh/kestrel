@@ -41,15 +41,15 @@ export const createReport = route({
     season: s.optional(s.nullable(s.int({ min: 0 }))),
     episode: s.optional(s.nullable(s.int({ min: 0 }))),
     /** Whose numbers season and episode are: "tvdb", "tmdb"; left out when the source cannot tell. */
-    numbering: s.optional(s.string()),
+    numbering: s.optional(s.nullable(s.string())),
     /** Finds an episode numbered another way, as does its air date (YYYY-MM-DD). */
     episode_tvdb_id: s.optional(s.nullable(s.int())),
     episode_air_date: s.optional(s.nullable(s.string())),
     /** The resolution of the file played, such as "2160p": it picks the Version when the Title has both. */
-    played_resolution: s.optional(s.string()),
+    played_resolution: s.optional(s.nullable(s.string())),
     category: s.string(),
     reporter: s.string(),
-    message: s.optional(s.string()),
+    message: s.optional(s.nullable(s.string())),
   }),
   response: report,
   status: 201,
