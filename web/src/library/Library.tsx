@@ -537,6 +537,7 @@ export function Library({
         <PageHeader
           title={current?.title ?? ""}
           parent={{ label: "Library", href: "library", onClick: onCloseTitle }}
+          actions={<AddTitle onAdd={onAdd} />}
         />
         <div className="flex min-h-0 flex-1">{titlePage}</div>
       </div>

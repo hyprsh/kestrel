@@ -20,7 +20,7 @@ import { TitleBadges } from "./TitleBadges";
 import { Skeleton } from "../components/Skeleton";
 
 /**
- * A Title's page: its header with its search button and menu, its Versions, and a Series' episodes under them.
+ * A Title's page: its header with its search button and menu, its Versions, and a Series' episodes (beside the Versions where the page is wide).
  * It takes the width it is given.
  */
 export const TitleDetail = forwardRef<

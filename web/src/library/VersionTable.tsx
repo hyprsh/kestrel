@@ -78,13 +78,13 @@ export function VersionTable({
       <section
         ref={cardsRef}
         aria-label="Versions"
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-3 @min-[56rem]:col-start-2 @min-[56rem]:row-start-1"
       >
         <h3 className="text-base font-semibold tracking-tight">Versions</h3>
         <div
           role="list"
           aria-label="Versions"
-          className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1 max-sm:gap-2.5"
+          className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1 max-sm:gap-2.5 @min-[56rem]:grid-cols-1"
         >
           {versions.map((v: Version) => (
             <VersionCard
@@ -117,7 +117,10 @@ export function VersionTable({
           />
         )}
       </section>
-      <section aria-label="Seasons" className="flex flex-col gap-3">
+      <section
+        aria-label="Seasons"
+        className="flex min-w-0 flex-col gap-3 @min-[56rem]:col-start-1 @min-[56rem]:row-start-1"
+      >
         <h3 className="text-base font-semibold tracking-tight">Seasons</h3>
         {filter}
         <div
