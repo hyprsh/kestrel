@@ -16,7 +16,7 @@ This guide takes you from nothing to your first download, in about fifteen minut
 4. [Walk through Kestrel's setup screen](#walk-through-kestrels-setup).
 5. [Add a Title](#add-your-first-title) and watch it arrive.
 
-New words such as Title, Slot and Profile are explained as they come up, and [Concepts](concepts.md) has them all in plain words.
+New words such as Title, Version and Profile are explained as they come up, and [Concepts](concepts.md) has them all in plain words.
 
 ## The /data layout
 
@@ -111,7 +111,7 @@ Short on time? These answers work for most people:
 | Download client    | `http://sabnzbd:8080`, its API key, and the categories as prefilled. |
 | Indexer            | Your indexer's URL and API key. Leave the rest.                      |
 | Root folders       | Leave them, if you used the layout above.                            |
-| Slots              | **Use** the **One copy** preset.                                     |
+| Version defaults   | **HD** for Movies and Series in HD, **None** for UHD.                |
 | Profiles and Adopt | Skip them.                                                           |
 | Summary            | **Finish Setup**.                                                    |
 
@@ -141,7 +141,7 @@ Connect SABnzbd:
 | **Movie category**  | `movies`, as you named it in SABnzbd.                                                                                                    |
 | **Series category** | `tv`, as you named it in SABnzbd.                                                                                                        |
 
-Choose **Test Connection**, then **Save**. If it says SABnzbd refused the hostname, or on Kestrel 0.14.0 and older "SABnzbd rejected the API key" when the key is right, see [SABnzbd refused the hostname](troubleshooting.md#sabnzbd-refused-the-hostname).
+Choose **Test Connection**, then **Save**. If it says SABnzbd refused the hostname, see [SABnzbd refused the hostname](troubleshooting.md#sabnzbd-refused-the-hostname).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/02-setup-download-client-dark.png">
@@ -158,7 +158,7 @@ An indexer is the site that lists what's on usenet. Kestrel searches it and fetc
 | **API key**                                    | From your indexer account's profile or API page.                                                                           |
 | **Movie categories** and **Series categories** | Leave `2000` and `5000`, the Newznab standard for movies and TV.                                                           |
 | **Seconds between searches**                   | The least Kestrel waits between two searches of this indexer. Leave `2`; raise it if your indexer is strict. `0` for none. |
-| **API requests per day**                       | Your indexer's daily limit, or a little under it. Kestrel pauses searches to stay below it. Leave it empty for no limit.   |
+| **API requests per day**                       | Your indexer's daily limit, or a little under it. The automatic search stops at 80 % of it. Leave it empty for no limit.   |
 | **Grabs per day**                              | The same for downloads, if your indexer limits them.                                                                       |
 
 Choose **Test Connection**, then **Save**. You can add more indexers later in Settings > Downloads.
@@ -172,31 +172,22 @@ Choose **Test Connection**, then **Save**. You can add more indexers later in Se
 
 The root folders are where Kestrel puts your Movies and your Series. They are prefilled for the layout above: `/data/media/movies` and `/data/media/tv`. Each folder must exist and be writable by Kestrel. Keep them on the same mount as your downloads, or Imports can't hardlink. Add a second folder if you want one for another audience, such as `/data/media/movies-kids`. The first is the default.
 
-### 6. Slots (required)
+### 6. Version defaults (required)
 
-This step decides how many Versions of a Title Kestrel keeps. A **Slot** is a named place in every Title that holds at most one Version, such as Standard or 4K. Each Slot has a default **Profile**, the rule for which Release to grab, for a new Movie and for a new Series.
+A Title can be kept in HD, in 4K or both, and each of the two is a [Version](concepts.md#version) with its own file. This step chooses the **Profile**, the rule for which Release to grab, that a new Movie and a new Series get for each. Settings calls 4K **UHD**.
 
-A fresh Kestrel starts with one Slot, Standard, and no Profiles. The quickest way to set both up is a preset. Under **Start from a preset**, choose one and **Use** it. If you're not sure, choose **One copy**:
-
-- **One copy:** Standard, HD for Movies and Series.
-- **Standard + 4K:** Standard as above, plus a 4K Slot with 4K as its default. You turn it on for each Title you want in 4K.
-- **Streaming + Remux archive:** Standard as above, plus a Remux Slot that defaults to 4K Remux for Movies and to no Profile for Series. You turn it on for each Title.
-- **Your language + Original,** named for your Primary Language, such as **German + Original:** a Slot in your Primary Language, plus an Original Slot that wants the Title's Original Language. Every new Title gets both.
-
-A preset replaces the Slots below it, adds each Profile it needs and enables it, in one step. It is only offered while the library holds no Version, and not while the Config File declares `slots` or `profiles`. Change anything afterwards in the editor under the presets, or skip them and set the Slots up yourself. Finishing the setup needs a default Profile for Movies and one for Series in every Slot that is on for new Titles. [Slot](concepts.md#slot) explains them in full.
+A new Movie and a new Series each need at least one. If you're not sure, choose **HD** for both and leave UHD on **None**: you can still add a 4K Version to any Title later. **None** means a new Title starts without that Version. A change saves at once.
 
 ### 7. Profiles (optional)
 
-You can skip this step: the Profiles your Slots use are on already. Enable more only if you want to switch some Titles to them later, such as HD Original for anime you want in Japanese, or Any for old Titles that never had an HD Release.
-
-Every Profile you have is listed, ticked while it is enabled. Under them the wizard lists suggestions that fit: the Original-Language twin of each default (HD gives HD Original) and Any for each HD default. Tick one to add it. **More…** and Settings > Slots & Profiles list every suggestion ([Concepts](concepts.md#profile) explains the recipes). Settings > Slots & Profiles looks like this:
+You can skip this step: the Profiles your Version defaults use are on already. Every Profile you have is listed, ticked while it is enabled, and under them the wizard lists suggestions that fit: the Original-Language twin of each default (HD gives HD Original) and Any for each HD default. Tick one to add it. Settings > Profiles lists every suggestion ([Concepts](concepts.md#profile) explains the recipes) and looks like this:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/07-profiles-dark.png">
-  <img alt="Settings, Slots & Profiles: the default Profile each Slot gives new Titles, then one card per Profile with its qualities, sizes and where Upgrades stop" src="images/07-profiles-light.png">
+  <img alt="Settings, Profiles: the Version defaults, then the Profiles with their qualities, sizes and where Upgrades stop" src="images/07-profiles-light.png">
 </picture>
 
-Each Profile also has a **Cutoff** and size limits. Neither needs setting now. After setup, choose **Edit** on a Profile in Settings > Slots & Profiles (the sheet below shows them):
+Each Profile also has a **Cutoff** and size limits. Neither needs setting now. After setup, open a Profile in Settings > Profiles (the sheet below shows them):
 
 - **Cutoff:** **Good enough at** names a quality, and **Upgrade until Score** a Score. Once a file reaches both, Kestrel stops upgrading it. A Profile with no Cutoff never stops ([Upgrade](concepts.md#upgrade)).
 - **Size limits:** **Size per episode** and **Size per Movie** give the smallest and the largest a Release may be, in GB. Leave a side empty for no limit there.
@@ -212,7 +203,7 @@ If you already have files in those folders, Kestrel can scan them and take them 
 
 ### 9. Summary (required)
 
-The last step lists what is set up. Choose **Finish Setup**, and you land on the Overview. If a required step was missed, Finish names it instead. The links in the step, to the **Overview**, to **Health** and to **Slots & Profiles**, finish setup first and then open that place. Media servers are not a step: Kestrel works without Jellyfin or Plex, and you connect them later in Settings > Media servers.
+The last step lists what is set up. Choose **Finish Setup**, and you land on the Overview. If a required step was missed, Finish names it instead. The links in the step, to the **Overview**, to **Health** and to **Profiles**, finish setup first and then open that place. Media servers are not a step: Kestrel works without Jellyfin or Plex, and you connect them later in Settings > Media servers.
 
 Now look at the **Health** button near the bottom of the rail. Green means the download client, the indexer and the disks are fine. If it is amber or red, open it to see what is wrong.
 
@@ -227,7 +218,7 @@ Choose **+** at the top of the Library's side panel (on a phone, in the top bar)
 
 Choose a result (<kbd>↵</kbd>) and its page opens inside the menu, with its poster, facts and overview over the choices. They start from your defaults, and a choice you change says **Changed**. Each choice opens its own list: choose one (<kbd>↵</kbd>) to pick it and return, and <kbd>Esc</kbd> goes back one step (at the first step it closes the menu).
 
-- **One row per Slot:** such as Standard and 4K. A Slot's list holds **Off** (no file in that Slot) and each Profile; each switched-on Slot gets its own file, under the Profile you pick. With a single Slot, there is nothing to switch off.
+- **HD** and **4K:** one row each. A row's list holds **Off** (no Version) and the Profiles of that resolution; each row you switch on gets its own file, under the Profile you pick. At least one has to be on.
 - **Monitor** (Series only): which episodes to want: all of them, only future ones, the first or latest season, a pick of seasons, or none.
 - **Root Folder:** where the Title is filed, the first one unless you pick another.
 
@@ -237,21 +228,21 @@ Choose **Add Movie** or **Add Series** (or press <kbd>⌘</kbd> <kbd>↵</kbd>);
 
 You don't need to do anything else. Kestrel does this on its own:
 
-1. **Searches.** A new Title is searched straight away. After that, Kestrel searches everything that is [Wanted](concepts.md#wanted) every five minutes.
+1. **Searches.** A new Title is searched straight away. After that, Kestrel searches what is [Wanted](concepts.md#wanted) on [a schedule](concepts.md#how-often-kestrel-searches).
 2. **Scores and grabs.** From the Releases the indexer lists, Kestrel picks the best one that fits the Version's Profile and sends it to SABnzbd.
 3. **Follows the download.** Activity shows each Grab from Searching to Downloading, with progress. A download that makes no progress is flagged as stuck ([Troubleshooting](troubleshooting.md#a-download-is-stuck)).
-4. **Imports.** When SABnzbd is done, Kestrel hardlinks the file into the Title's folder under your root folder and names it by its fixed scheme, such as `Paddington (2014) {tmdb-116149}/Paddington (2014) {tmdb-116149} - [Standard] …`.
+4. **Imports.** When SABnzbd is done, Kestrel hardlinks the file into the Title's folder under your root folder and names it by its fixed scheme, such as `Paddington (2014) {tmdb-116149}/Paddington (2014) {tmdb-116149} - [Bluray-1080p][German DL]…-GROUP.mkv`.
 5. **Tells your media server.** If you have connected Jellyfin or Plex in Settings > Media servers, Kestrel asks it to refresh.
 6. **Keeps upgrading.** If a better Release appears later, Kestrel replaces the file, until it reaches the Cutoff of the Version's Profile, if you set one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/04-series-dark.png">
-  <img alt="A Series page: a card for its Standard and 4K Versions, each with a bar of how many episodes are filled, and the Seasons table below" src="images/04-series-light.png">
+  <img alt="A Series page: a card for its HD and 4K Versions, each with a bar of how many episodes are filled, and the Seasons table below" src="images/04-series-light.png">
 </picture>
 
-The Title page shows each Version as a card: its Slot and Profile, what it holds or is waiting for, and its next step, such as **Search Now** or **Search for Upgrade**. A Series' card adds a bar of its episodes, and below the cards comes the Seasons table, with a column per Version. Its rows start closed, and a click opens one. **All**, **Wanted**, **Downloading** and **Not aired** above the table filter the seasons and their episodes. To open seasons by themselves, turn on Open the newest season in Settings > General > Display.
+The Title page shows each Version as a card: its resolution and Profile, what it holds or is waiting for, and its next step, such as **Search Now** or **Search for Upgrade**. A Series' card adds a bar of its episodes, and below the cards comes the Seasons table, with a column per Version. Its rows start closed, and a click opens one. **All**, **Wanted**, **Downloading** and **Not aired** above the table filter the seasons and their episodes. To open seasons by themselves, turn on Open the newest season in Settings > General > Display.
 
-To search by hand, use **Search Wanted** at the top of the page, or **Search All Wanted in Season 1** in a season's **...** menu. **Manual Search…**, in the menu beside the button and in the **...** menus, lists every Release, so you can choose one yourself.
+To search by hand, use **Search Wanted** at the top of the page (it names the resolution, such as **Search HD**, when only one Version is Wanted), or **Search All Wanted in Season 1** in a season's **...** menu. **Manual Search…**, in the menu beside the button and in the **...** menus, lists every Release, so you can choose one yourself.
 
 **Upcoming** is the timeline of what is airing or being released, from the last two weeks to the next two months, and where each one stands. Narrow it with the filter field (press `/`) or the Filter button: free text matches the Title and the episode's name, `kind:movie` or `kind:series` picks a kind, `is:wanted` and `is:imported` pick what is still to find or already in the Library, and a minus excludes (`-is:imported`). `?q=` in the address holds the filter, and a new session starts from the defaults in Settings > General > Display. On every screen with a filter field, the × in the field, Escape in it, or **Clear All** at the top of the Filter menu empties the whole filter.
 
@@ -264,7 +255,7 @@ To search by hand, use **Search Wanted** at the top of the page, or **Search All
 
 - Make Kestrel fit your household: [Settings in the app](configuration.md#settings-in-the-app) lists what you can change and where.
 - Connect Jellyfin or Plex in Settings > Media servers, so new files show up at once.
-- Let the people you share Plex with ask for Titles themselves: [Requesters](configuration.md#requesters-plex-sign-in).
+- Using Silo? [Kestrel's Silo plugin](configuration.md#silo-requests) sends its Requests to Kestrel.
 - Coming from Radarr and Sonarr? [Moving from Radarr and Sonarr](moving-from-radarr-and-sonarr.md).
 - Want the same setup every time? Declare it in a [Config File](configuration.md#the-config-file).
 - Something not working? [Troubleshooting](troubleshooting.md).

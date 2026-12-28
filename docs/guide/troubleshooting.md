@@ -6,8 +6,6 @@ Start with the Overview. Its **Happening now** list (which holds Needs attention
 
 **Test Connection** says `SABnzbd refused the hostname "sabnzbd"`. SABnzbd refuses a request that asks for it by a name it doesn't know, before it looks at the API key. SABnzbd's log says `Refused connection with hostname "sabnzbd"`.
 
-Kestrel 0.14.0 and older report this as "SABnzbd rejected the API key", so if you see that and the key is right, this is the cause too.
-
 - **A new install:** add `hostname: sabnzbd` to the `sabnzbd` service in your `compose.yaml`, as in [Getting started](getting-started.md#start-kestrel-and-sabnzbd), before SABnzbd's first start. SABnzbd trusts its own hostname from then on.
 - **A SABnzbd that already ran:** in SABnzbd, open Config > Special, add `sabnzbd` to `host_whitelist`, and choose **Save**. Keep what is already there, separated by a comma. Restart SABnzbd if it doesn't take effect at once.
 
@@ -18,7 +16,7 @@ Using SABnzbd's IP address as the URL also works, but a container's address can 
 Needs attention says "Download of … is stuck". Kestrel flags a Grab when the download client has it paused, or when its downloaded amount hasn't grown for an hour. It clears by itself as soon as the download moves again. The row offers two buttons:
 
 - **Search Again** cancels the download, puts the Release on the Blocklist and searches for the next best Release.
-- **Cancel Download** cancels it and removes its job and files from the download client, without blocklisting the Release.
+- **Cancel download** cancels it and removes its job and files from the download client, without blocklisting the Release.
 
 Whoever requested the Title sees "Taking longer than usual".
 
@@ -26,8 +24,8 @@ Whoever requested the Title sees "Taking longer than usual".
 
 Needs attention says "Silo stopped asking about the Request for …. It may have been cancelled in Silo." Silo polls Kestrel for each Request it made, and this one hasn't been polled for over six hours. Choose:
 
-- **Open the Request** to look at it in Requests.
-- **End** to close it as a rejected Request is closed. Kestrel stops asking for it on Silo's behalf, but the Title and its Versions stay Wanted, since someone else may want them too.
+- **Show the Request** to look at it in Requests.
+- **End Request** to close it as a rejected Request is closed. Kestrel stops asking for it on Silo's behalf, but the Title and its Versions stay Wanted, since someone else may want them too.
 - **Dismiss** to hide the row. It comes back if Silo goes quiet again.
 
 ## Imports are copied, not hardlinked
@@ -88,11 +86,11 @@ Release ages, the days in Upcoming, sign-in sessions and the times in the Log al
 
 Many indexers allow only so many API requests, and so many downloads, a day. In Settings > Downloads, each indexer has two optional limits:
 
-- **Seconds between searches:** the least Kestrel waits between two searches of this indexer, 2 by default. A search you start by hand waits half as long, and the automatic search at least 10 seconds. When an indexer starts answering much slower than usual, Kestrel doubles the wait (up to 30 seconds) until its answers are quick again; Activity says so.
-- **API requests per day:** Kestrel stays under it by pausing searches. Set it a little under your indexer's limit.
+- **Seconds between searches:** the least Kestrel waits between two searches of this indexer, 2 by default. A search you start by hand waits half as long. While no daily limit is known, the automatic search waits at least 10 seconds. When an indexer starts answering much slower than usual, Kestrel doubles the wait (up to 30 seconds) until its answers are quick again; Activity says so.
+- **API requests per day:** the automatic search stops at 80 % of it. A search you start by hand, a new Title's first search and the RSS feed still go out, so set it a little under your indexer's limit. A limit the indexer itself reports replaces this one.
 - **Grabs per day:** once it is reached, Kestrel stops grabbing from that indexer until the UTC day ends.
 
-Health shows how fast the indexers that answer are, from the searches Kestrel really made over the last day ("Answering · 0.6 – 0.9 s" is the range of their median times). If the indexer reports its limits, Kestrel shows them on the Health screen next to the indexer ("18 searches today"). An indexer that says it is rate limiting Kestrel is left alone for as long as it asks.
+Health shows how fast the indexers that answer are, from the searches Kestrel really made over the last day ("Answering · 0.6 – 0.9 s" is the range of their median times). With one indexer, Health also shows its searches today ("18 of 100 searches today" when the limit is known), and Activity shows how many each indexer has left. An indexer that says it is rate limiting Kestrel is left alone for as long as it asks.
 
 To stop downloads altogether for a while, such as when you reach a monthly cap, switch off **Grab automatically** in Settings > Downloads > Automatic Grabs. Health then shows "Automatic Grabs are paused". Searches keep running, so Wanted and Upgrade candidates still show up, but nothing is sent to the download client on its own. A Release you grab by hand still goes through. Switch it back on and the next search sweep grabs as usual.
 
@@ -104,7 +102,7 @@ Check these in order:
 2. **Is Grab automatically switched off?** See above.
 3. **Is Needs attention asking for something?** A Release in your language may have been held back, because the Profile offers Releases that have only the Original Language ([Concepts](concepts.md#profile)). Accept or dismiss it.
 4. **Did the search find a Release that scores well enough?** Open the Title and choose Manual Search. It lists every Release with its Score, and says why one was rejected. "Grab Anyway" overrides most rejections.
-5. **Are the download client and indexer healthy?** Health shows each with a status. Settings > Downloads has a Test connection button.
+5. **Are the download client and indexer healthy?** Health shows each with a status. Settings > Downloads has a **Test** button for each.
 6. **Has the indexer run out of API requests or grabs for today?** See above.
 
 ## I forgot my password
@@ -138,13 +136,13 @@ To follow a single Grab, open **Activity** and choose its row in the History. It
 2. **Downloaded:** when it started and finished in the download client, its size and the average speed.
 3. **Imported** (with the files it wrote and how many it replaced) or **Download failed** or **Import rejected**, with the reason.
 
-Under a failed Grab, **Now** says whether its Release is blocklisted and whether the Title is still Wanted. If it is, the next search pass tries the next best Release, or choose **Search … Now**.
+Under a failed Grab, **Now** says whether its Release is blocklisted and whether the Title is still Wanted. If it is, Kestrel looks for the next best Release at once, or choose **Search … Now**.
 
 ## Where are the logs and backups?
 
 - **What Kestrel did:** the Log screen lists every search, Grab, Import and rename as a sentence with its Title, under a strip of the last days, and you can filter it with the side panel's Views (Everything, Errors, Warnings, Grabs, Imports, Adoption, Searches) or the filter field (try `kind:` and `title:`). Its **...** menu opens the Blocklist. Done and Failed Grabs in Activity reach back 7 days. The Log keeps routine events for 30 days.
-- **The server's own output:** `docker logs kestrel`. At the default `info` level it shows each background job's passes and every event it adds to the Log. Set `KESTREL_LOG_LEVEL=warn` for only what failed or wants a look, or `debug` when something misbehaves: it adds each indexer query, why each search rejected its Releases and which one it picked, and each Grab a download poll moved. [Configuration](configuration.md#kestrel_log_level) has the details.
-- **Database backups:** `/config/backups/` (the host folder you mount as `/config`, then `backups/`). Kestrel copies the database there before each schema migration (the newest five are kept) and once a day (`kestrel-daily-<timestamp>.db`, the newest seven are kept). Health shows when the last daily one was taken; if it says "no backup yet" or the Backup job shows a failed run, check that `/config` is writable and has room for another copy of the database. To go back to one, stop Kestrel and copy the backup over `/config/kestrel.db`. Kestrel never downgrades: a database newer than the binary stops startup and names the backup to restore.
+- **The server's own output:** `docker logs kestrel` shows what failed, and the events Kestrel adds to the Log, apart from routine ones.
+- **Database backups:** `/config/backups/` (the host folder you mount as `/config`, then `backups/`). Kestrel copies the database there before each schema migration (the newest five are kept) and once a day (`kestrel-daily-<timestamp>.db`, the newest seven are kept). Health shows when the last daily one was taken; if it says "no backup yet" or the Backup job shows a failed run, check that `/config` is writable and has room for another copy of the database. To go back to one, stop Kestrel and copy the backup over `/config/kestrel.db`, and delete `kestrel.db-wal` and `kestrel.db-shm` if they are there. Kestrel never downgrades: a database newer than the binary stops startup.
 - **Where it keeps everything else:** the database and poster cache are in `/config`. Your media is never in it.
 
 ## Common questions
@@ -153,10 +151,10 @@ Under a failed Grab, **Now** says whether its Release is blocklisted and whether
 
 **Does it work with Prowlarr?** Kestrel has no Prowlarr integration. It talks to Newznab indexers directly: add each indexer's Newznab URL and API key in Settings > Downloads.
 
-**Can I change how files are named?** No. Kestrel uses one fixed naming scheme, so that Plex and Jellyfin group a Title's Versions as one item, and a Slot's label is part of the file name.
+**Can I change how files are named?** No. Kestrel uses one fixed naming scheme, so that Plex and Jellyfin group a Title's Versions as one item.
 
-**Can a Title have more than Standard and 4K?** Yes, up to four copies. A Title has at most one Version per Slot, and you define the Slots in Settings > Slots & Profiles > Slots ([Slots](concepts.md#slot)). Which one plays, and who may watch 4K, is your media server's choice.
+**Can a Title have more than two copies?** No. A Title has at most one HD and one 4K [Version](concepts.md#version). Which one plays, and who may watch 4K, is your media server's choice.
 
-**Can I edit the Scores?** No. Custom Formats and Scores come from [TRaSH Guides](https://trash-guides.info), and Kestrel updates them daily unless you switch that off in Settings > Slots & Profiles > TRaSH. [Moving from Radarr and Sonarr](moving-from-radarr-and-sonarr.md#what-has-no-equivalent) lists what else is different.
+**Can I edit the Scores?** No. Custom Formats and Scores come from [TRaSH Guides](https://trash-guides.info), and Kestrel updates them daily unless you switch that off in Settings > Profiles > TRaSH. [Moving from Radarr and Sonarr](moving-from-radarr-and-sonarr.md#what-has-no-equivalent) lists what else is different.
 
 **Something else is wrong.** [Open an issue](https://github.com/hyprsh/kestrel/issues) with your Kestrel version (Settings > About) and the Log lines around the problem. Remove API keys first. Report a security problem privately, as [SECURITY.md](../../SECURITY.md) says.

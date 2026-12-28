@@ -48,8 +48,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
     naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
   - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
 - Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
-  platform) with `silo-repository.json`, give it `cmd/kestrel-silo`'s place, and rewrite the guide's "Silo requests and
-  Slots" for HD and UHD.
+  platform) with `silo-repository.json`, and give it `cmd/kestrel-silo`'s place.
 - The web app uses the new API, and the demo runs on the new server, which serves the app's
   build. Docker releases wait.
 - Not ported with the web app's Library: "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page
@@ -60,7 +59,6 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
   files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
 - Not ported with the web app's Activity: the episodes and the Release count of the search running now (it names the
   Title, and the season where it is one).
-- The guide still describes the Go version's Slots; rewrite it for HD and UHD Versions at the switch.
 
 ## Wanted, not built yet
 
