@@ -30,7 +30,7 @@ export function createBlocklist({ store: { db }, history, now = Date.now }: { st
         now(),
       )
       history.record({
-        kind: 'blocklisted',
+        kind: 'blocklist',
         titleId: e.titleId,
         versionId: e.versionId,
         grabId: e.grabId,

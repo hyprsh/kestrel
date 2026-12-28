@@ -3,6 +3,7 @@ import type { Store } from '../db/store.ts'
 import type { Downloads } from '../downloads/downloads.ts'
 import type { History } from '../history/history.ts'
 import { PluginError } from '../plugins/plugin.ts'
+import type { ParsedRelease } from '../release/types.ts'
 import type { Blocklist } from './blocklist.ts'
 
 /** A finished Grab ready for its Import, with where the download client put the files. */
@@ -10,9 +11,11 @@ export interface ImportJob {
   id: number
   titleId: number
   versionId: number
+  /** The Versions the download fills: with one per resolution, that is `versionId` alone. */
+  versionIds: number[]
   releaseName: string
   /** The Release's parsed name, as taken at the Grab. */
-  parsed: unknown
+  parsed: ParsedRelease
   /** The episodes a Series Grab is for. */
   episodeIds: number[]
   outputPath: string
@@ -102,15 +105,17 @@ export function createImporting({ store: { db }, history, downloads, blocklist, 
    * longer lists, is left to the download poll.
    */
   async function dueImports(signal?: AbortSignal): Promise<ImportJob[]> {
-    const rows = db
-      .query<GrabRecord, [number]>(
-        `SELECT * FROM grabs WHERE title_id IS NOT NULL AND version_id IS NOT NULL
-           AND (state = 'completed' OR (state = 'importing' AND (stalled_since IS NULL OR next_import_at <= ?))) ORDER BY id`,
-      )
-      .all(now())
-    if (!rows.length) return []
+    const due = () =>
+      db
+        .query<GrabRecord, [number]>(
+          `SELECT * FROM grabs WHERE title_id IS NOT NULL AND version_id IS NOT NULL
+             AND (state = 'completed' OR (state = 'importing' AND (stalled_since IS NULL OR next_import_at <= ?))) ORDER BY id`,
+        )
+        .all(now())
+    if (!due().length) return []
     const listed = await downloads.list(signal)
-    return rows.flatMap((row) => {
+    // Read again: a Grab can be canceled while the client answers.
+    return due().flatMap((row) => {
       const found = listed.find((l) => l.instanceId === row.client_instance_id && l.item.clientId === row.client_job_id)
       if (!found) return []
       db.query("UPDATE grabs SET state = 'importing', updated_at = ? WHERE id = ? AND state = 'completed'").run(now(), row.id)
@@ -120,6 +125,7 @@ export function createImporting({ store: { db }, history, downloads, blocklist, 
           id: row.id,
           titleId: row.title_id!,
           versionId: row.version_id!,
+          versionIds: [row.version_id!],
           releaseName: row.release_name,
           parsed: JSON.parse(row.parsed),
           episodeIds: episodes.map((e) => e.episode_id),
@@ -167,11 +173,12 @@ export function createImporting({ store: { db }, history, downloads, blocklist, 
   /**
    * Records how a Grab's Import ended. `imported` and `rejected` end the Grab, and its job is removed with the data once
    * the client lets go of the files. A rejected Release goes on the Blocklist and the next best one is looked for.
-   * `stalled` keeps the Grab `importing` and sets when to try again.
+   * `stalled` keeps the Grab `importing` and sets when to try again. A Grab canceled while its Import ran has nothing
+   * left to record.
    */
   async function recordImport(grabId: number, canRemove: boolean, outcome: ImportOutcome): Promise<void> {
     const row = db.query<GrabRecord, [number]>('SELECT * FROM grabs WHERE id = ?').get(grabId)
-    if (!row) throw new Error(`there is no grab ${grabId}`)
+    if (!row) return
     const at = now()
     const event = { titleId: row.title_id ?? undefined, versionId: row.version_id ?? undefined, grabId }
 
@@ -200,19 +207,11 @@ export function createImporting({ store: { db }, history, downloads, blocklist, 
         'UPDATE grabs SET state = ?, failure = ?, import_replaced = ?, stalled_reason = NULL, stalled_since = NULL, next_import_at = NULL, import_checking = NULL, updated_at = ? WHERE id = ?',
       ).run(rejected === null ? 'imported' : 'failed', rejected, outcome.status === 'imported' ? outcome.replaced : null, at, grabId)
       // An Import ends a run of rejections.
-      if (rejected === null && row.version_id !== null) cooldown.clear(row.version_id)
-    })()
-
-    if (outcome.status === 'imported') {
-      const { paths, inconclusive } = outcome
-      history.record({
-        ...event,
-        kind: 'import_done',
-        message: `Imported ${row.release_name} as ${paths.join(' and ')}${inconclusive ? ' (probe inconclusive: the parsed languages stand)' : ''}`,
-        reason: "imported: the download finished and the Release passed the Import's checks",
-        data: { paths, ...(inconclusive && { probe_inconclusive: true }) },
-      })
-    } else {
+      if (rejected === null) {
+        if (row.version_id !== null) cooldown.clear(row.version_id)
+        return
+      }
+      // With the Grab's end, so that an unfit Release is never left off the Blocklist.
       blocklist.block({
         releaseName: row.release_name,
         indexerId: row.indexer_id,
@@ -222,6 +221,18 @@ export function createImporting({ store: { db }, history, downloads, blocklist, 
         reason: `import rejected: ${rejected}`,
         ...event,
       })
+    })()
+
+    if (outcome.status === 'imported') {
+      const { paths, inconclusive } = outcome
+      history.record({
+        ...event,
+        kind: 'import',
+        message: `Imported ${row.release_name} as ${paths.join(' and ')}${inconclusive ? ' (probe inconclusive: the parsed languages stand)' : ''}`,
+        reason: "imported: the download finished and the Release passed the Import's checks",
+        data: { path: paths[0], ...(paths.length > 1 && { paths }), ...(inconclusive && { probe_inconclusive: true }) },
+      })
+    } else {
       history.record({ ...event, kind: 'import_rejected', message: `Import of ${row.release_name} rejected: ${rejected}`, reason: `rejected: ${rejected}` })
     }
     recordEpisodes(row, outcome.episodes ?? [])

@@ -129,7 +129,8 @@ left alone. The loop has no "Run now", since it works at most once a day. `upcom
 ## Acquire
 
 `src/acquire/` has the seam to Import so far: `dueImports` and `recordImport`, the Blocklist, the cooldown between the
-retries rejected Imports start, and cancelling the downloads of a removed Title or Version. Nothing searches or grabs.
+retries rejected Imports start, and cancelling the downloads of a removed Title or Version, which a download client that
+cannot be reached stops. Nothing searches or grabs.
 
 ## Metadata
 

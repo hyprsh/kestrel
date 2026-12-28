@@ -43,7 +43,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - The health warning for a login header from an untrusted address is part of 11.
 - Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
 - Left by 6 for the pieces that own them:
-  - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, and a Movie Version showing `downloading`, and giving a Release's unlisted episodes Placeholder Episodes (`unlistedOf`, `addPlaceholders`).
+  - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, a Movie Version showing `downloading`, the retry after a rejected Import (`retry` in `acquire.ts` does nothing), and giving a Release's unlisted episodes Placeholder Episodes (`unlistedOf`, `addPlaceholders`).
   - Import (8): moving a Title to another Root folder, deleting files with a Title or Version, re-scoring files when a Profile is switched, a file's quality, languages and Custom Formats (Upcoming lists no quality yet), and renaming a Title's folder and files when a refresh changes its English title or year.
   - Requests and Reports (10): who asked for a Title and which files are reported.
   - Health (11): "Title gone upstream". A refresh only logs it to the console and keeps what is stored.
