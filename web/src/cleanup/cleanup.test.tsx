@@ -9,6 +9,7 @@ import { fakeLibrary, row } from "../test/library";
 import type { CleanupCategory, CleanupPreview } from "../api/cleanup";
 import { previewCleanup, runCleanup } from "@contract/imports.ts";
 import { on } from "../test/v2";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 type Preview = CleanupPreview;
 type Cat = CleanupCategory;
@@ -164,7 +165,7 @@ describe("Clean up", () => {
     );
     expect(previews).toEqual([{}]);
 
-    await user.click(screen.getByRole("button", { name: "Library" }));
+    await openFromLibrary(/paddington/i);
     await chooseTitleItem(document.body, "Clean Up…", "Files");
     await user.click(
       await screen.findByRole("button", { name: /look for unmanaged files/i }),

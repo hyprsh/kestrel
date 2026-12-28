@@ -14,6 +14,7 @@ import {
 } from "../test/library";
 import { fakeQueue, queueItem } from "../test/queue";
 import { server } from "../test/server";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 async function openPaddington() {
   render(
@@ -23,7 +24,7 @@ async function openPaddington() {
       }
     />,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(/paddington/i);
   const pane = await screen.findByRole("region", { name: /paddington/i });
   await within(pane).findByRole("button", { name: "Title actions" });
   return pane;

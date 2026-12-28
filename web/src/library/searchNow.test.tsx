@@ -17,6 +17,7 @@ import {
 import { findToast, toastRegion } from "../test/toasts";
 import { releaseList } from "../test/grabs";
 import { publishSearchFinished } from "../live/searchFinished";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -70,7 +71,7 @@ function recordSearches({ gone = false } = {}) {
 
 async function openPane(title: RegExp) {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(title);
   const pane = await screen.findByRole("region", { name: title });
   await within(pane).findByRole("button", { name: "Title actions" });
   return pane;

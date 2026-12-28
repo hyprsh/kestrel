@@ -9,6 +9,7 @@ import { detail, version } from "../test/library";
 import { cell, episode, fakeSeries, seriesRow } from "../test/series";
 import { server } from "../test/server";
 import { on } from "../test/v2";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 afterEach(() => localStorage.clear());
 
@@ -30,7 +31,7 @@ async function openSeries(
       }
     />,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   const grid = await screen.findByRole("rowgroup", {
     name: "Season 1 episodes",
   });
@@ -197,9 +198,7 @@ describe("4K per episode", () => {
         }
       />,
     );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findByRole("rowgroup", { name: "Season 1 episodes" });
     await userEvent.click(
       screen.getByRole("button", { name: "Season 1 Actions" }),

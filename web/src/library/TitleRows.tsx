@@ -34,20 +34,26 @@ const OVERSCAN = 8;
  * so the scrollbar and the separators stay as they were. A scroller that cannot be measured (it has no height yet) draws all.
  * `scrollTo` keeps the cursor's row in view: a row that is not drawn has nothing to scroll into view.
  */
-function useWindowedRows(
+export function useWindowedRows(
   count: number,
   listRef: RefObject<HTMLDivElement | null>,
   index: number,
   phone: boolean,
   topOffset: number,
-  keepsPlace: boolean,
+  /** Where the scroller was when it was last drawn, to start there. */
+  initialOffset = 0,
+  /** A row's height before it is measured. */
+  estimate: number = phone ? ROW_ESTIMATE.phone : ROW_ESTIMATE.desktop,
+  /** A list that keeps its own place does not scroll to the cursor it opens with. */
+  keepsPlace = false,
 ) {
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => listRef.current,
-    estimateSize: () => (phone ? ROW_ESTIMATE.phone : ROW_ESTIMATE.desktop),
+    estimateSize: () => estimate,
     overscan: OVERSCAN,
     scrollMargin: topOffset,
+    initialOffset,
     // The scroller is measured only after the first commit. Until then the list is taken to be as tall as the window, so
     // that commit draws a screenful of rows rather than every Title (a Library opened from another screen has its Titles cached).
     initialRect: {
@@ -57,11 +63,17 @@ function useWindowedRows(
   });
   // A list that keeps its own place (scrollMemory) does not scroll to the cursor it opens with.
   const opened = useRef<number | null>(keepsPlace ? index : null);
+  const mounted = useRef(false);
   useEffect(() => {
+    const first = !mounted.current;
+    mounted.current = true;
     if (opened.current === index) return;
     opened.current = null;
-    if (index >= 0 && index < count)
-      virtualizer.scrollToIndex(index, { align: "auto" });
+    if (index < 0 || index >= count) return;
+    // The table's first row belongs under its column names: to it is to the very top, where a new table already is.
+    if (index === 0 && !phone) {
+      if (!first) virtualizer.scrollToOffset(0);
+    } else virtualizer.scrollToIndex(index, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
   const all = virtualizer.getVirtualItems(); // sets `scrollRect` from `initialRect` before it is measured
@@ -131,6 +143,8 @@ export function TitleRows({
     index,
     phone,
     topOffset,
+    undefined,
+    undefined,
     scrollMemory !== undefined,
   );
   useLayoutEffect(() => {

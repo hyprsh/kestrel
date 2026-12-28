@@ -66,7 +66,7 @@ describe("Library rows: Version chips", () => {
     const list = await openLibrary();
     const saul = await within(list).findByRole("option", { name: /saul/i });
     expect(saul).toHaveTextContent("Not monitored");
-    expect(saul.querySelector("[data-slot]")).toHaveAttribute(
+    expect(saul.querySelector('[data-slot="hd"]')).toHaveAttribute(
       "data-state",
       "unmonitored",
     );
@@ -77,7 +77,7 @@ describe("Library rows: Version chips", () => {
     ).toHaveAttribute("data-state", "unmonitored");
     const glass = within(list).getByRole("option", { name: /glass/i });
     expect(glass).toHaveTextContent("Not out yet");
-    expect(glass.querySelector("[data-slot]")).toHaveAttribute(
+    expect(glass.querySelector('[data-slot="hd"]')).toHaveAttribute(
       "data-state",
       "unreleased",
     );
@@ -213,8 +213,11 @@ describe("Library rows: Version chips", () => {
         );
       }),
     );
+    // Back from the Title's page, to the list.
+    await userEvent.click(screen.getByRole("link", { name: "Library" }));
+    const back = await screen.findByRole("listbox", { name: "Library" });
     await userEvent.click(
-      within(within(list).getByRole("option", { name: /heat/i })).getByRole(
+      within(within(back).getByRole("option", { name: /heat/i })).getByRole(
         "button",
         { name: /^HD: Have/ },
       ),

@@ -25,6 +25,7 @@ import {
   seriesRow,
 } from "../test/series";
 import { server } from "../test/server";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -201,7 +202,7 @@ async function openSeries() {
     ),
   };
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   const grid = await screen.findByRole("rowgroup", {
     name: "Season 1 episodes",
   });
@@ -366,9 +367,9 @@ describe("the episode list", () => {
       within(grid).getByRole("row", { name: /Cat's in the Bag/ }),
     ).toHaveFocus();
 
-    // The keys stayed inside the list: the Library selection did not move.
+    // The keys stayed inside the list: the page still shows this Series.
     expect(
-      screen.getByRole("option", { name: /breaking bad/i, selected: true }),
+      screen.getByRole("heading", { name: "Breaking Bad" }),
     ).toBeInTheDocument();
 
     await userEvent.keyboard("{End}");
@@ -402,9 +403,7 @@ describe("the episode list", () => {
   it("is not shown for a Movie", async () => {
     fakeLibrary([row(1, "Heat", "Heat")]);
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findByRole("heading", { name: "Heat" });
     expect(
       screen.queryByRole("rowgroup", { name: /episodes$/ }),

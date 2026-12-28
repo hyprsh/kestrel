@@ -157,13 +157,7 @@ describe("a Title page in the command menu", () => {
     expect(await findToast("HD")).toBeInTheDocument(); // what was added, under it
     await userEvent.click(await screen.findByRole("button", { name: "Open" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Library" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("option", {
-        name: /paddington/i,
-        selected: true,
-      }),
+      await screen.findByRole("region", { name: /paddington/i }),
     ).toBeInTheDocument();
   });
 

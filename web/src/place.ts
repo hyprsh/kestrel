@@ -45,9 +45,9 @@ export function manualSearchPath(at: ManualSearchAt): string {
 }
 
 /**
- * The path of a screen with its filter text, and a section of it such as an open Title's id on a phone. A Series'
+ * The path of a screen with its filter text, and a section of it such as an open Title's id. A Series'
  * season tab and found episode follow as `season` and `episode` ("/library?season=2&episode=5"), and the Slot a Title page opens at as
- * `slot` ("/library/12?slot=uhd" on a phone).
+ * `slot` ("/library/12?slot=uhd").
  */
 export function placePath(
   screen: string,
@@ -202,10 +202,10 @@ export function showPlace(path: string): void {
 }
 
 /** Shows `path` as a new history entry, so the browser's Back returns to where it was (a Title page opened from a list). */
-export function pushPlace(path: string): void {
+export function pushPlace(path: string, state: { fromList?: true } = {}): void {
   const url = placeURL(path);
   if (url.href !== location.href) {
-    history.pushState({ pushedPlace: true }, "", url);
+    history.pushState({ pushedPlace: true, ...state }, "", url);
     urlChanged();
   }
 }
@@ -244,6 +244,9 @@ export function usePageParam(): [number, (page: number) => void] {
 
 /** Whether the current history entry was added by `pushPlace`, so Back stays inside the app. */
 export const pushedPlace = (): boolean => history.state?.pushedPlace === true;
+
+/** Whether the current history entry is a Title opened from the Library's list, which is then the entry before. */
+export const openedFromList = (): boolean => history.state?.fromList === true;
 
 /**
  * Opens a place by its path. The Shell provides it, so a screen links to another (a Title page

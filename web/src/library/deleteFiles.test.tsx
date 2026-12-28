@@ -18,6 +18,7 @@ import {
 import { server } from "../test/server";
 import { findToast } from "../test/toasts";
 import { actionBar } from "../test/actionBar";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -96,7 +97,7 @@ async function openFilledMovie() {
     ),
   );
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(/paddington/i);
   const pane = await screen.findByRole("region", { name: /paddington/i });
   return within(pane).findByRole("listitem", { name: "HD" });
 }
@@ -240,7 +241,7 @@ async function openSeriesWithFiles() {
   ];
   const sent = recordDeletes();
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   const grid = await screen.findByRole("rowgroup", {
     name: "Season 1 episodes",
   });
@@ -365,9 +366,7 @@ describe("deleting files from the episode table", () => {
       ),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });

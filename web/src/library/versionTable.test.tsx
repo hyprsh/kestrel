@@ -10,7 +10,7 @@ import { App } from "../App";
 import { server } from "../test/server";
 import { releaseList } from "../test/grabs";
 import { cell, episode, fakeSeries } from "../test/series";
-import { goTo } from "../test/goTo";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -63,7 +63,7 @@ function series() {
 
 async function openSeries() {
   renderApp();
-  await goTo("Library");
+  await openFromLibrary();
   await screen.findByRole("button", { name: /^Season 1:/ });
   return within(screen.getByRole("table", { name: "Seasons" }));
 }
@@ -282,10 +282,7 @@ describe("the Series table on a phone", () => {
   it("stacks the Version cards one per row with their short labels, over a table of narrow columns", async () => {
     series();
     renderApp();
-    await goTo("Library");
-    await userEvent.click(
-      await screen.findByRole("option", { name: /breaking bad/i }),
-    );
+    await openFromLibrary(/breaking bad/i);
     const cards = within(await screen.findByRole("list", { name: "Versions" }));
     expect(
       cards.getAllByRole("listitem").map((c) => c.getAttribute("aria-label")),
@@ -302,10 +299,7 @@ describe("the Series table on a phone", () => {
     series();
     const sent = recordSearches();
     renderApp();
-    await goTo("Library");
-    await userEvent.click(
-      await screen.findByRole("option", { name: /breaking bad/i }),
-    );
+    await openFromLibrary(/breaking bad/i);
     await userEvent.click(
       await screen.findByRole("button", { name: "Season 1, 4K: 2 Wanted" }),
     );

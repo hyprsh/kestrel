@@ -19,6 +19,7 @@ import { queueItem } from "../test/queue";
 import { fakeSeries, seriesRow } from "../test/series";
 import { server } from "../test/server";
 import { openTitleMenu } from "../test/titleHeader";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 /** The Monitored button of the header, named by the state it shows. */
 const MONITORING = /^Monitoring: /;
@@ -67,9 +68,7 @@ describe("monitoring a Movie", () => {
   it("shows a green Monitored button that stops monitoring; an unmonitored Movie keeps its header, with the one monitoring button and Search disabled", async () => {
     const state = fakeMovie();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary("Heat");
     const pane = await screen.findByRole("region", { name: "Heat" });
     const button = await within(pane).findByRole("button", {
       name: "Monitored",
@@ -146,9 +145,7 @@ describe("the header of a Movie that is not monitored", () => {
   };
   const open = async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary("El Camino");
     return screen.findByRole("region", { name: "El Camino" });
   };
 
@@ -206,9 +203,7 @@ describe("monitoring a Series", () => {
   it("has a Monitored · all episodes button next to Search, not on the meta line, with the three modes and two switches in its menu", async () => {
     const fake = fakeSeries();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary("Breaking Bad");
     const pane = await screen.findByRole("region", { name: "Breaking Bad" });
     const button = await within(pane).findByRole("button", {
       name: MONITORING,
@@ -270,9 +265,7 @@ describe("monitoring a Series", () => {
   it("turns Monitor New Seasons and Monitor Specials on and off", async () => {
     const fake = fakeSeries();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary("Breaking Bad");
     const pane = await screen.findByRole("region", { name: "Breaking Bad" });
     await userEvent.click(
       await within(pane).findByRole("button", { name: MONITORING }),
@@ -312,9 +305,7 @@ describe("monitoring a Series", () => {
   it("has no Monitoring… item in the Title menu any more", async () => {
     fakeSeries();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary("Breaking Bad");
     const pane = await screen.findByRole("region", { name: "Breaking Bad" });
     const menu = await openTitleMenu(pane);
     expect(
@@ -327,9 +318,7 @@ describe("the switches of the Monitoring menu", () => {
   it("say what they do, and are off and say when it applies while the Series is not monitored, keeping their values", async () => {
     fakeSeries();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await userEvent.click(
       await screen.findByRole("button", { name: MONITORING }),
     );
@@ -373,9 +362,7 @@ describe("a Series that is not monitored", () => {
   it("shows an outline Not monitored button and says why Search Wanted is disabled", async () => {
     const fake = fakeSeries();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await userEvent.click(
       await screen.findByRole("button", { name: MONITORING }),
     );
@@ -431,9 +418,7 @@ describe("a Series in mode Not monitored with a monitored episode", () => {
       ),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const button = await screen.findByRole("button", {
       name: "Monitoring: monitored",
     });

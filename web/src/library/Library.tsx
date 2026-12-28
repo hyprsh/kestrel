@@ -21,7 +21,10 @@ import { filterChips } from "../filter/chips";
 import { FilterBar } from "../filter/FilterBar";
 import { useKey, useListNav } from "../keys";
 import { FacetFilterButton, SortButton } from "../layout/FilterButton";
+import { PageHeader } from "../layout/PageHeader";
 import { FilterChips, SidePanel } from "../layout/SidePanel";
+import { TableFrame } from "../layout/TableFrame";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ManualSearchAt } from "../place";
 import { usePhone } from "../responsive";
 import { useSelection } from "../selection";
@@ -41,6 +44,8 @@ import { useSlotNames, cellOf } from "./slots";
 import {
   filterLibrary,
   libraryQualifiers,
+  stateTabs,
+  type StateTab,
   tabCounts,
   tabOf,
   withTab,
@@ -56,6 +61,7 @@ import {
   type ManualSearchTarget,
 } from "./TitleDetail";
 import { TitleRows } from "./TitleRows";
+import { TitleTable } from "./TitleTable";
 import { useEpisodeResults, type EpisodeHit } from "./useEpisodeResults";
 import { Button } from "../components/Button";
 import { Skeleton } from "../components/Skeleton";
@@ -68,20 +74,15 @@ const ManualSearchRoute = lazy(() =>
 const noHits: EpisodeHit[] = [];
 
 /**
- * The Library. Two panes: on the left the SidePanel (wide), which holds the name, the Library-wide "…" menu and Add Title, the
- * filter field, the Filter button (whose Status section holds the `is:` states, each with its count) and the Sort button,
- * the active filters as chips, the filterable list and, in its footer, the keys and the count; on the right the selected
- * Title, from the top of the window down.
+ * The Library. Two screens: the list, and a Title's page (`titleOpen`, kept by the Shell in the address bar so Back
+ * returns to the list). On a desktop the list is a table under the statuses, the filter and the Filter and Sort buttons;
+ * on a phone the SidePanel is its header, rows of posters (./LibraryRows.tsx) lead the list until it is filtered or
+ * ticked, and the rows show tick boxes once Select Titles in the "…" menu asks for them.
  *
- * Everything is reachable from the keyboard: j/k and the arrows move, Enter steps into the Title,
- * Escape steps back, `/` filters (with qualifiers such as is:wanted, see ./filter.ts, kept in the address bar), x ticks
- * the Title under the cursor. While Titles are ticked a bar floats over the foot of the list with what can be done to
- * them together, and Escape clears the ticks.
- *
- * On a phone the list and the Title page are two screens: tapping a Title opens its page full screen (`titleOpen`,
- * kept by the Shell in the address bar so Back returns to the list), the SidePanel is the list screen's header, rows of
- * posters (./LibraryRows.tsx) lead the list until it is filtered or ticked, and
- * the rows show tick boxes once Select Titles in the "…" menu asks for them.
+ * Everything is reachable from the keyboard: j/k and the arrows move, Enter opens the Title, Escape steps back, `/`
+ * filters (with qualifiers such as is:wanted, see ./filter.ts, kept in the address bar), x ticks the Title under the
+ * cursor. While Titles are ticked a bar floats over the foot of the list with what can be done to them together, and
+ * Escape clears the ticks.
  */
 export function Library({
   selectedId,
@@ -98,7 +99,7 @@ export function Library({
 }: {
   selectedId: number | null;
   onSelect: (id: number) => void;
-  /** Phone only: whether the Title page shows instead of the list, and how a tap opens a Title and Back closes it. */
+  /** Whether the Title page shows instead of the list, and how a click opens a Title and Back closes it. */
   titleOpen: boolean;
   onOpenTitle: (id: number) => void;
   onCloseTitle: () => void;
@@ -119,8 +120,6 @@ export function Library({
   const profiles = useProfiles().data;
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
-  // A phone's list is away while a Title page is open; Back returns to the same place in it.
-  const scrollMemory = useRef(0);
 
   const all = useMemo(() => titles.data ?? [], [titles.data]);
   const slots = useSlotNames();
@@ -160,7 +159,10 @@ export function Library({
     0,
     rows.findIndex((r) => r.id === selectedId),
   ); // the first row until something is picked
-  const current = rows[index] as TitleRow | undefined;
+  // A Title's page shows the Title the address names, in the filter or not; the list shows the cursor's.
+  const current = titleOpen
+    ? all.find((r) => r.id === selectedId)
+    : (rows[index] as TitleRow | undefined);
   // The Episode and Season results above the Titles (a filter such as "harbour s2e5"): the cursor moves
   // through them and then the Titles. `hitKey` is the result it is on, null while it is on a Title.
   // Episode results fetch Series, so they wait for a pause in the typing.
@@ -194,18 +196,36 @@ export function Library({
   const firstHit = hits[0]?.key ?? null;
   useEffect(() => {
     setHitKey(firstHit);
-    if (hits[0]) onSelect(hits[0].title.id);
+    if (hits[0] && !titleOpen) onSelect(hits[0].title.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstHit]);
   // A manual search replaces the Title pane; it has its own address (the Shell keeps it), and picking another Title in the list closes it.
   const searching = search !== null && search.titleId === current?.id;
   // The listbox (EntityList takes no ref), inside the scroller that holds the ref.
+  // Without preventScroll the browser scrolls the whole list into view, past the column names above it.
   const focusList = () =>
     listRef.current
       ?.querySelector<HTMLElement>("[role=listbox]")
       ?.focus({ preventScroll: true });
-  useEffect(focusList, []);
-  const keys = !searching && !(phone && titleOpen);
+  // Keys work at once on either desktop screen, and going back lands on the list again.
+  useEffect(() => {
+    if (!titleOpen) focusList();
+  }, [phone ? null : titleOpen]);
+  // The page takes focus once its Title is there: a deep link waits for the list, a jump draws another page.
+  const pageId = !phone && titleOpen && !searching ? current?.id : undefined;
+  useEffect(() => {
+    if (pageId !== undefined) paneRef.current?.focus();
+  }, [pageId]);
+  // The open Title was removed: its page has nothing to show.
+  const shown = useRef<number | null>(null);
+  useEffect(() => {
+    if (!titleOpen) shown.current = null;
+    else if (current) shown.current = current.id;
+    else if (titles.isSuccess && shown.current === selectedId) onCloseTitle();
+  }, [titleOpen, current?.id, selectedId, titles.isSuccess]);
+  // Where the list was scrolled to, for the way back from a Title's page.
+  const listScroll = useRef(0);
+  const keys = !searching && !titleOpen;
   useListNav(
     "lib",
     hits.length + rows.length,
@@ -214,11 +234,8 @@ export function Library({
     () => {
       if (hit) {
         showHit(hit);
-        if (phone) onOpenTitle(hit.title.id);
-        else paneRef.current?.focus();
-      } else if (phone) {
-        if (current) onOpenTitle(current.id);
-      } else paneRef.current?.focus();
+        onOpenTitle(hit.title.id);
+      } else if (current) onOpenTitle(current.id);
     },
     keys,
   );
@@ -332,17 +349,14 @@ export function Library({
   const pick = (r: TitleRow) => {
     setHitKey(null);
     onSelect(r.id);
-    if (phone) onOpenTitle(r.id);
-    else {
-      focusList();
-    }
+    onOpenTitle(r.id);
   };
   // A chip's popover (or the "+N" list) opens the Title at that Slot: its page scrolls to the Version and marks it, the address names it.
   const openSlot = (r: TitleRow, slot: string) => {
     setHitKey(null);
     onSelect(r.id);
     episodeView?.setView({ titleId: r.id, season: null, episode: null, slot });
-    if (phone) onOpenTitle(r.id);
+    onOpenTitle(r.id);
   };
   // Sorting keeps a phone's poster rows; a filter or ticking takes them away, to leave the list.
   const leads =
@@ -355,57 +369,17 @@ export function Library({
     // Tick boxes are asked for from the header, so show the top of the list they appear on.
     if (selection.active && listRef.current) listRef.current.scrollTop = 0;
   }, [selection.active]);
-  const items = (
-    <TitleRows
-      rows={rows}
-      index={hit ? -1 : index}
-      loading={titles.isPending}
-      grabs={grabs}
-      now={now}
-      selection={selection}
-      ticks={!phone || selection.active}
+  const hitRows = (
+    <EpisodeHitRows
+      hits={hits}
+      current={hit}
+      actionsOf={actionsOf}
       phone={phone}
-      listRef={listRef}
-      onPick={pick}
-      header={
-        leads ? (
-          <LibraryRows
-            all={all}
-            profiles={profiles ?? []}
-            qualifiers={qualifiers}
-            grabs={grabs}
-            now={now}
-            onOpenTitle={pick}
-            query={query}
-            onQuery={(q) => {
-              // The rows go away with the filter, the pressed button among them.
-              if (listRef.current) listRef.current.scrollTop = 0;
-              onQuery(q);
-              focusList();
-            }}
-          />
-        ) : undefined
-      }
-      scrollMemory={phone ? scrollMemory : undefined}
-      lead={
-        <EpisodeHitRows
-          hits={hits}
-          current={hit}
-          actionsOf={actionsOf}
-          phone={phone}
-          onPick={(h) => {
-            showHit(h);
-            if (phone) onOpenTitle(h.title.id);
-            else focusList();
-          }}
-        />
-      }
-      navOffset={hits.length}
-      activeId={hit ? hitDomId(hit) : undefined}
-      onOpenSlot={openSlot}
-      foot={bulk}
-      single={singleSlot(all)}
-      profileName={(key) => profiles?.find((p) => p.key === key)?.name ?? key}
+      table={!phone}
+      onPick={(h) => {
+        showHit(h);
+        onOpenTitle(h.title.id);
+      }}
     />
   );
   const nothing = titles.isPending ? (
@@ -435,6 +409,57 @@ export function Library({
       ) : null}
     </div>
   );
+  const listProps = {
+    rows,
+    index: hit ? -1 : index,
+    loading: titles.isPending,
+    grabs,
+    now,
+    selection,
+    listRef,
+    onPick: pick,
+    lead: hitRows,
+    navOffset: hits.length,
+    activeId: hit ? hitDomId(hit) : undefined,
+    onOpenSlot: openSlot,
+    // An empty list says why under its columns.
+    foot:
+      !phone && rows.length === 0 && hits.length === 0 && !titles.isPending
+        ? nothing
+        : bulk,
+    single: singleSlot(all),
+    profileName: (key: string) =>
+      profiles?.find((p) => p.key === key)?.name ?? key,
+  };
+  const items = phone ? (
+    <TitleRows
+      {...listProps}
+      ticks={selection.active}
+      phone
+      scrollMemory={listScroll}
+      header={
+        leads ? (
+          <LibraryRows
+            all={all}
+            profiles={profiles ?? []}
+            qualifiers={qualifiers}
+            grabs={grabs}
+            now={now}
+            onOpenTitle={pick}
+            query={query}
+            onQuery={(q) => {
+              // The rows go away with the filter, the pressed button among them.
+              if (listRef.current) listRef.current.scrollTop = 0;
+              onQuery(q);
+              focusList();
+            }}
+          />
+        ) : undefined
+      }
+    />
+  ) : (
+    <TitleTable {...listProps} scroll={listScroll} />
+  );
   const startSearchFor = (titleId: number, s: ManualSearchTarget) =>
     onSearch({ titleId, versionId: s.versionId, scope: s.scope?.code ?? null });
   const startSearch = (s: ManualSearchTarget) =>
@@ -459,8 +484,8 @@ export function Library({
       },
     };
   }
-  // The selected Title's page, or the manual search that replaces it; `onEscape` is where Escape in the page goes.
-  const titlePage = (onEscape: () => void) =>
+  // The selected Title's page, or the manual search that replaces it.
+  const titlePage =
     current && searching ? (
       <Suspense fallback={<TitlePending />}>
         <ManualSearchRoute
@@ -477,9 +502,13 @@ export function Library({
         key={current.id}
         ref={paneRef}
         row={current}
-        onEscape={onEscape}
+        onEscape={onCloseTitle}
         onManualSearch={startSearch}
       />
+    ) : titleOpen && titles.isSuccess ? (
+      <div className="flex flex-1 items-center justify-center p-8 text-muted-foreground">
+        This Title is not in the Library.
+      </div>
     ) : (
       nothing
     );
@@ -495,42 +524,7 @@ export function Library({
             title={current?.title}
           />
         )}
-        {titlePage(onCloseTitle)}
-      </div>
-    );
-
-  // The panel's parts. On a phone they are the list screen's header; on a desktop, the column beside the Title.
-  const panel = {
-    title: "Library",
-    actions: (
-      <>
-        {menu}
-        <AddTitle onAdd={onAdd} />
-      </>
-    ),
-    filter: field,
-    controls: (
-      <>
-        <FacetFilterButton
-          query={query}
-          onQuery={onQuery}
-          qualifiers={qualifiers}
-          lead={status}
-          leadActive={parsed.terms.some((t) => t.name === "is") ? 1 : 0}
-        />
-        <SortButton query={query} onQuery={onQuery} qualifiers={qualifiers} />
-      </>
-    ),
-    chips: <FilterChips chips={filterChips(query, onQuery, qualifiers)} />,
-  };
-
-  if (phone)
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <SidePanel {...panel} />
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          {rows.length === 0 && !titles.isPending ? nothing : items}
-        </div>
+        {titlePage}
       </div>
     );
 
@@ -540,11 +534,95 @@ export function Library({
       <KeyboardInput small>k</KeyboardInput> move
     </span>
   );
+  const filterControls = (
+    <>
+      <FacetFilterButton
+        query={query}
+        onQuery={onQuery}
+        qualifiers={qualifiers}
+        lead={status}
+        leadActive={parsed.terms.some((t) => t.name === "is") ? 1 : 0}
+      />
+      <SortButton query={query} onQuery={onQuery} qualifiers={qualifiers} />
+    </>
+  );
+  const chips = <FilterChips chips={filterChips(query, onQuery, qualifiers)} />;
+  if (phone)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <SidePanel
+          title="Library"
+          actions={
+            <>
+              {menu}
+              <AddTitle onAdd={onAdd} />
+            </>
+          }
+          filter={field}
+          controls={filterControls}
+          chips={chips}
+        />
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {rows.length === 0 && !titles.isPending ? nothing : items}
+        </div>
+      </div>
+    );
+
+  if (titleOpen)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <PageHeader
+          title={current?.title ?? ""}
+          parent={{ label: "Library", href: "library", onClick: onCloseTitle }}
+        />
+        <div className="flex min-h-0 flex-1">{titlePage}</div>
+      </div>
+    );
+
   return (
-    <div className="flex min-h-0 flex-1">
-      <SidePanel
-        {...panel}
-        width="wide"
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title="Library"
+        actions={
+          <>
+            {menu}
+            <AddTitle onAdd={onAdd} />
+          </>
+        }
+      />
+      <div className="flex shrink-0 flex-col gap-2.5 p-4">
+        {/* The filter drops under the statuses where the two do not fit side by side. */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The same statuses as the Filter menu's, a click away where there is room. */}
+          <div className="max-xl:hidden">
+            <Tabs
+              value={tabOf(parsed)}
+              onValueChange={(tab) =>
+                onQuery(withTab(query, tab as StateTab, qualifiers))
+              }
+            >
+              <TabsList aria-label="Status">
+                {stateTabs.map((t) => (
+                  <TabsTrigger key={t.value} value={t.value}>
+                    {t.label}
+                    {counts && (
+                      <span className="text-muted-foreground tabular-nums">
+                        {counts[t.value]}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            <div className="w-80 min-w-0 shrink">{field}</div>
+            {filterControls}
+          </div>
+        </div>
+        {chips}
+      </div>
+      <TableFrame
         footer={
           <>
             {hints}
@@ -552,9 +630,8 @@ export function Library({
           </>
         }
       >
-        <div className="relative flex min-h-0 flex-1 flex-col">{items}</div>
-      </SidePanel>
-      {titlePage(focusList)}
+        {items}
+      </TableFrame>
     </div>
   );
 }

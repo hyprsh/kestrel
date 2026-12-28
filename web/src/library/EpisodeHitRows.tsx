@@ -1,6 +1,7 @@
 // The Episode and Season result rows of the Library list (see useEpisodeResults.ts), above the Titles: the poster, which
 // Series and episode or season, its state, and Search and Manual… on the row. They are options of the list's cursor
 // listbox, so j/k reach them, `s` and `m` act on the one under the cursor and Enter opens the Title on that season.
+import { TableCell, TableRow } from "@/components/ui/table";
 import { Entity } from "../components/Entity";
 import type { ReactNode } from "react";
 import type { Episode } from "../api/queries";
@@ -17,6 +18,7 @@ import { toneText, type Tone } from "./rowState";
 import type { EpisodeVersion } from "./episodes";
 import { Button } from "../components/Button";
 import { cellOf } from "./slots";
+import { restCells } from "./TitleTable";
 
 type State = "wanted" | "downloading" | "unreleased" | "unmonitored" | "filled";
 
@@ -63,16 +65,26 @@ type Props = {
   /** A click on a row (not on its buttons). */
   onPick: (hit: EpisodeHit) => void;
   phone: boolean;
+  /** As rows of the desktop's table rather than of the phone's list. */
+  table?: boolean;
 };
 
-const heading = (text: string): ReactNode => (
-  <li
-    role="presentation"
-    className="text-xs px-2.5 pt-2.5 pb-1 text-muted-foreground"
-  >
-    {text}
-  </li>
-);
+const heading = (text: string, table: boolean): ReactNode =>
+  table ? (
+    <tr role="presentation" data-lead="">
+      <td colSpan={4} className="text-xs px-3 pt-3 pb-1 text-muted-foreground">
+        {text}
+      </td>
+      {restCells}
+    </tr>
+  ) : (
+    <li
+      role="presentation"
+      className="text-xs px-2.5 pt-2.5 pb-1 text-muted-foreground"
+    >
+      {text}
+    </li>
+  );
 
 /** The result rows, under a heading each for Episode and Season; the Titles' own heading follows them. */
 export function EpisodeHitRows({
@@ -81,6 +93,7 @@ export function EpisodeHitRows({
   actionsOf,
   onPick,
   phone,
+  table = false,
 }: Props) {
   if (hits.length === 0) return null;
   const episodes = hits.filter((h) => h.kind === "episode");
@@ -113,6 +126,75 @@ export function EpisodeHitRows({
       };
     }
     const on = current?.key === h.key;
+    const poster = (
+      <TitlePoster
+        id={h.title.id}
+        hasPoster={h.title.has_poster}
+        size={phone ? "md" : "sm"}
+      />
+    );
+    // The buttons are the row's own: a click on them does not also pick the row.
+    const buttons = (
+      <span
+        className="flex items-center justify-end gap-1"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {h.episode ? (
+          <RowButtons actions={actions} episode={h.episode} />
+        ) : (
+          <SeasonButtons
+            actions={actions}
+            season={h.season}
+            episodes={h.episodes}
+          />
+        )}
+      </span>
+    );
+    const title = (
+      <span className="block truncate">
+        {h.title.title}{" "}
+        <span className="text-[13px]/4 font-normal text-muted-foreground">
+          {code ?? seasonName(h.season)}
+        </span>
+      </span>
+    );
+    const description = (
+      <span className={`block truncate ${toneText[line.tone]}`}>
+        {line.text}
+      </span>
+    );
+    if (table)
+      return (
+        <TableRow
+          key={h.key}
+          id={hitDomId(h)}
+          // chrome-ok: a row of the cursor listbox; Select and Combobox are pickers
+          role="option"
+          aria-selected={on}
+          aria-current={on ? "true" : undefined}
+          data-state={on ? "selected" : undefined}
+          data-nav={`lib-${hits.indexOf(h)}`}
+          data-lead=""
+          className="cursor-pointer"
+          onClick={() => onPick(h)}
+        >
+          <TableCell />
+          <TableCell>
+            <span className="flex items-center gap-3">
+              {poster}
+              <span className="min-w-0">
+                <span className="block font-medium">{title}</span>
+                {description}
+              </span>
+            </span>
+          </TableCell>
+          {/* The type column's cell, then the buttons over status and versions. */}
+          <TableCell className="p-0 max-xl:hidden" />
+          <TableCell colSpan={2}>{buttons}</TableCell>
+          <TableCell className="p-0 max-lg:hidden" />
+          <TableCell className="p-0 max-lg:hidden" />
+        </TableRow>
+      );
     return (
       <Entity
         key={h.key}
@@ -124,57 +206,20 @@ export function EpisodeHitRows({
         current={on && !phone}
         data-nav={`lib-${hits.indexOf(h)}`}
         onClick={() => onPick(h)}
-        left={
-          <TitlePoster
-            id={h.title.id}
-            hasPoster={h.title.has_poster}
-            size={phone ? "md" : "sm"}
-          />
-        }
-        right={
-          // The buttons are the row's own: a click on them does not also pick the row.
-          <span
-            className="flex items-center gap-1"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {h.episode ? (
-              <RowButtons actions={actions} episode={h.episode} />
-            ) : (
-              <SeasonButtons
-                actions={actions}
-                season={h.season}
-                episodes={h.episodes}
-              />
-            )}
-          </span>
-        }
+        left={poster}
+        right={buttons}
       >
-        <Entity.Content
-          fill
-          title={
-            <span className="block truncate">
-              {h.title.title}{" "}
-              <span className="text-[13px]/4 font-normal text-muted-foreground">
-                {code ?? seasonName(h.season)}
-              </span>
-            </span>
-          }
-          description={
-            <span className={`block truncate ${toneText[line.tone]}`}>
-              {line.text}
-            </span>
-          }
-        />
+        <Entity.Content fill title={title} description={description} />
       </Entity>
     );
   };
   return (
     <>
-      {episodes.length > 0 && heading("Episode")}
+      {episodes.length > 0 && heading("Episode", table)}
       {episodes.map(row)}
-      {seasons.length > 0 && heading("Season")}
+      {seasons.length > 0 && heading("Season", table)}
       {seasons.map(row)}
-      {heading("Title")}
+      {heading("Title", table)}
     </>
   );
 }
