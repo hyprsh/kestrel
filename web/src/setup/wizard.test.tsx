@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { listProfiles } from '@contract/profiles.ts'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
@@ -10,6 +11,8 @@ import { fakeSetup } from '../test/fakeSetup'
 import { rootFolders } from '@contract/settings.ts'
 import { settingsDefaults, settingsHandlers } from '../test/settings'
 import { on } from '../test/v2'
+import { profile, profileList, versionDefaultsHandlers } from '../test/profiles'
+import { findToast } from '../test/toasts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -302,6 +305,26 @@ describe('what each step asks of you', () => {
     expect(await within(profiles).findByText(/Good enough at/)).toHaveTextContent(/Cutoff/)
     expect(profiles).toHaveTextContent(/size limits/)
     expect(profiles).toHaveTextContent(/Profiles/)
+  })
+
+  it('keeps the Version defaults step open while they are being chosen', async () => {
+    fakeSettings()
+    const setup = fakeSetup({ ...doneAll, version_defaults: 'todo' })
+    fakeAdoption()
+    server.use(
+      on(listProfiles, ({ response }) => response(200).json(profileList([profile('hd-primary', 'HD'), profile('uhd-primary', '4K', { resolution: 'uhd' })]))),
+      // As the server: done as soon as Movies and Series each have one default.
+      ...versionDefaultsHandlers({ movie: { hd: null, uhd: null }, series: { hd: 'hd-primary', uhd: null }, from_config_file: false }, () => {
+        setup.sections.version_defaults = 'done'
+      }),
+    )
+    renderApp()
+    const step = await stepOf('Version defaults')
+    await userEvent.selectOptions(await within(step).findByLabelText('HD default for Movies'), 'hd-primary')
+    expect(await findToast('Saved the HD default for Movies')).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Summary' })).queryByText(/still to do/)).not.toBeInTheDocument())
+    await userEvent.selectOptions(within(step).getByLabelText('UHD default for Movies'), 'uhd-primary')
+    expect(within(step).getByLabelText('UHD default for Movies')).toHaveValue('uhd-primary')
   })
 
   it('ends with a Summary that links to the Overview and Health and says media servers are connected in Settings', async () => {

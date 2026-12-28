@@ -481,7 +481,7 @@ function PageView({ page, content, summary, target, headingHidden }: { page: Pag
 
 /** A Part with its own heading, unless its content brings one (the download client and indexers draw theirs). */
 function SettingsSectionPart({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  const own = id === 'settings-download-client' || id === 'settings-indexers' || id === 'settings-slots'
+  const own = id === 'settings-download-client' || id === 'settings-indexers'
   return <div id={id}>{own ? children : <SettingsSection title={title}>{children}</SettingsSection>}</div>
 }
 

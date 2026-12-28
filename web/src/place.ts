@@ -67,7 +67,6 @@ export function placeOf(path: string): Place {
   // "/activity/jobs" and "/activity/running" at its Background jobs.
   // About is a page of Settings; "/about" opens it.
   if (screen === 'about') return { screen: 'settings', section: 'about', q: '', search: null, season: null, episode: null }
-  // Slots and Profiles are one Settings page; the old Profiles address and the Slots anchor open it.
   if (screen === 'activity' && section === 'health') return { screen: 'health', section: '', q: '', search: null, season: null, episode: null }
   if (screen === 'activity' && (section === 'jobs' || section === 'running')) return { screen: 'health', section: 'jobs', q: '', search: null, season: null, episode: null }
   return { screen, section, q: url.searchParams.get('q') ?? '', search, season, episode: season === null ? null : count(url.searchParams.get('episode')), slot, open }

@@ -133,6 +133,7 @@ export function Wizard({ signedIn, onLeave }: { signedIn: boolean; onLeave: () =
               title="Version defaults"
               need="required"
               state={sections.version_defaults}
+              staysOpen
               summary={<DefaultsSummary />}
               description="A Title can be kept in HD, in UHD or both. Choose the Profile a new Movie and a new Series get for each; each needs at least one."
             >
@@ -325,6 +326,7 @@ function Section({
   description,
   state,
   checked,
+  staysOpen,
   summary,
   children,
 }: {
@@ -337,10 +339,13 @@ function Section({
   state?: 'done' | 'todo'
   /** Shows the check mark without folding, for a step that has no form once done. */
   checked?: boolean
+  /** For a form that saves as it is filled in: once shown open, it doesn't fold when it becomes done. */
+  staysOpen?: boolean
   summary?: ReactNode
   children: ReactNode
 }) {
   const [editing, setEditing] = useState(false)
+  if (staysOpen && state === 'todo' && !editing) setEditing(true)
   const folded = state === 'done' && !editing
   const done = state === 'done' || checked
   return (

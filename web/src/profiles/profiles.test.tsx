@@ -618,6 +618,18 @@ describe('Settings', () => {
     expect(overlay.series.cutoff).toBe('WEBDL-1080p')
   })
 
+  it('says why a default Profile cannot be turned off', async () => {
+    fakeProfiles()
+    serveDetails()
+    server.use(on(patchProfile, ({ response }) => response('default').json(problem(409, 'conflict', 'New Titles default to that Profile: choose another default first'), { status: 409 })))
+    await open('Profiles')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit HD' }))
+    const sheet = await screen.findByRole('dialog', { name: 'HD' })
+    await userEvent.click(await within(sheet).findByRole('switch', { name: 'Enabled' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('choose another default first')
+  })
+
   it('refuses a smallest size above the largest before sending anything', async () => {
     const sent = fakeProfiles()
     serveDetails()

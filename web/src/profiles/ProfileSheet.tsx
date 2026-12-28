@@ -331,7 +331,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
         )}
         {patch.isError && (
           <Note variant="error" size="small">
-            {patch.error instanceof ApiError && patch.error.status === 422 ? patch.error.message : 'Could not save. Try again.'}
+            {patch.error instanceof ApiError && (patch.error.status === 422 || patch.error.status === 409) ? patch.error.message : 'Could not save. Try again.'}
           </Note>
         )}
         {p.custom && !declared && (
