@@ -53,6 +53,6 @@ Once a day, unless Settings > General > Updates > "Check GitHub daily" is off, K
 
 - **Contract first.** Declare a route in `server/src/api/contract/`, then answer it ([how](server/README.md)).
 - **Tests at the seams.** Server: `bun test` over HTTP against a real temp-dir SQLite, with fakes for outside services. Web app: `bun test` and Testing Library with MSW handlers typed from the contract (`web/src/test/v2.ts`), so a handler that drifts from it does not compile.
-- **Migrations.** Add `server/src/db/migrations/NNNN_name.sql`. Migrations only go forward.
+- **Migrations.** Add `server/src/db/migrations/NNNN_name.sql` and import it in `server/src/db/migrations.ts`, which lists what runs. Migrations only go forward.
 - **Commits** are [Conventional Commits](https://www.conventionalcommits.org/) with all types allowed (`feat fix docs style refactor perf test build ci chore revert`), checked by `scripts/check-commit-header.sh` on each commit after `make hooks`. Squash merges take the PR title as the header, so check it with `make commit-check`. Only `feat`, `fix` and `perf` reach the changelog.
 - **Base URL.** `web/index.html` carries `<base href="/" />` and the server rewrites it to `KESTREL_BASE_URL`, so the web app uses relative URLs and the API client resolves against `document.baseURI`.

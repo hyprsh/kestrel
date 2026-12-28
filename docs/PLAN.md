@@ -33,23 +33,20 @@ The Go API (`api/openapi.yaml` on `main`) was the starting point. A route kept i
 - The image (Docker releases wait), with the release and edge workflows.
 - Parser and scoring test data can't be recorded again: the recorders were Go (`scripts/portfixtures` and `scripts/regen-*-golden.sh` on `main`). Port them before moving to a newer TRaSH snapshot or upstream parser.
 - `KESTREL_LOG_LEVEL` is not read, until there are log levels.
-- Left by 7:
-  - Switch over (12), if the web app still wants them: `next_search_at` on a Version,
-    one Log entry for a bulk change (each Title writes its own now), a Log entry of its own for pausing and resuming Grabs (it reads "Settings changed"),
-    naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
-  - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
-- Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
-  platform) with `silo-repository.json`, and give it `cmd/kestrel-silo`'s place.
-- The web app uses the new API, and the demo runs on the new server, which serves the app's
-  build. Docker releases wait.
-- Not ported with the web app's Library: "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page
-  (the API does not say whether a file is below the Cutoff), the time of the next search (`next_search_at` above), and what
-  the last search found, on the Overview's Searching card.
-- Not ported with the web app's search and downloads: how many indexers a manual search asked and reusing its
-  answers (`reuse.go` above), manual search of several chosen episodes (it searches their season), "checking N
-  files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
-- Not ported with the web app's Activity: the episodes and the Release count of the search running now (it names the
-  Title, and the season where it is one).
+- Releasing the Silo plugin's binaries (one build machine per platform) with `silo-repository.json`.
+- Not ported from the Go version, if still wanted:
+  - `next_search_at` on a Version, so the time of the next search.
+  - One Log entry for a bulk change (each Title writes its own), a Log entry of its own for pausing and resuming
+    Grabs (it reads "Settings changed"), naming who asked for a bulk search or "Search all Wanted", and a deadline
+    on the manual search.
+  - Reusing a search's answers for a moment (`reuse.go` on `main`) and the log of skipped Releases (`skips.go`).
+  - "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page (the API does not say
+    whether a file is below the Cutoff), and what the last search found, on the Overview's Searching card.
+  - How many indexers a manual search asked, manual search of several chosen episodes (it searches their season),
+    "checking N files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
+  - On Activity, the episodes and the Release count of the search running now (it names the Title, and the season
+    where it is one).
+  - Gzip on the API's JSON answers.
 
 ## Wanted, not built yet
 

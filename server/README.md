@@ -216,6 +216,7 @@ know what comes with it:
 - It only builds for the platform it runs on: an arm64 and an x64 image each need a builder of their own.
 - Built-in objects are read-only, which some packages do not survive. CI runs the tests compiled to catch that early.
 - A type error fails the build.
+- On Alpine the executable needs `libstdc++` and `libgcc`, which the base image lacks.
 
 A build from source calls itself `dev`, which is never offered an update or warned about an advisory. A release names
 itself, and an edge build its commit too:
@@ -223,8 +224,6 @@ itself, and an edge build its commit too:
 ```sh
 bun run build --define KESTREL_VERSION='"1.2.3"' --define KESTREL_COMMIT='"abc1234"'
 ```
-- On Alpine the executable needs `libstdc++` and `libgcc`, which the base image lacks.
-
 Measured on the first skeleton with Bun 1.5.0 on Linux x64:
 
 | Build                  | Executable | Start to first ping | Idle memory |

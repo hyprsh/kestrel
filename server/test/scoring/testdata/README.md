@@ -1,7 +1,7 @@
 # Scoring parity data
 
-`radarr-cf.json` and `sonarr-cf.json` record which TRaSH Custom Formats the
-pinned Radarr and Sonarr match for a corpus of release names . The tests replay them offline, with no Docker, and require
+`golden/radarr-cf.json` and `golden/sonarr-cf.json` record which TRaSH Custom Formats the
+pinned Radarr and Sonarr match for a corpus of release names. The tests replay them offline, with no Docker, and require
 `scoring` to match set for set. The Score is not recorded, only the matched
 Custom Formats.
 

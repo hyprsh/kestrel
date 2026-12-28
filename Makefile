@@ -18,7 +18,7 @@ install: ## Install what the server, web app and Silo plugin need
 
 test: test-server test-web test-silo ## Run all tests
 
-test-server: ## Server tests, compiled ahead of time as CI runs them (needs ffprobe on PATH for Import)
+test-server: ## Server tests, compiled ahead of time as CI runs them (the probe tests skip without ffmpeg and ffprobe)
 	cd server && bun test --aot
 
 test-web: ## Web app tests (bun test + MSW)
