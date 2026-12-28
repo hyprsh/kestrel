@@ -16,7 +16,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 ## Commands
 
-- `web` and the `Makefile` still call npm. Move them to Bun rather than add to that; until then, install with `npm --prefix web ci`
+- `web`, `scripts/demo` and the `Makefile` still use npm and Node. Move them to Bun rather than add to that; until then, install with `npm --prefix web ci`
 - Run: `make dev-api` and `make dev-web` in two terminals
 - Check: `make check` (commit generated output first: the drift check fails on uncommitted changes). `make help` lists the narrower targets
 - One Go test: `go test ./internal/<module> -run <name>`
