@@ -2,7 +2,8 @@
 import { useAbout } from '../api/about'
 import { useStatus } from '../api/attention'
 import { useAuth, usePluginInstances, useProfiles, useReverseProxy } from '../api/queries'
-import { useDisplaySettings, useLanguageRegion, useRootFolders } from '../api/settings'
+import { useDisplaySettings, useLanguageRegion, useRootFolders, useVersionDefaults } from '../api/settings'
+import { defaultFor } from '../profiles/recipe'
 import { plural } from '../format'
 import { versionLabel } from '../about/versionLabel'
 
@@ -30,7 +31,7 @@ export function usePageSummaries(): Record<string, string> {
   ].filter(Boolean)
   return {
     general: 'Language, how screens start, and updates.',
-    'slots-profiles': 'The Slots a Title can have a Version in, what each Profile accepts and which ones new Titles get.',
+    profiles: 'What each Profile accepts and which ones new Titles get.',
     library: 'Where files go, existing files Kestrel can take over, and the keys used to look Titles up.',
     downloads: ['Where Kestrel finds releases and where it sends them.', ...problems].join(' '),
     'media-servers': 'The servers Kestrel tells about new files, and Watch-ahead for Silo.',
@@ -46,6 +47,7 @@ export function useSectionLines(): Record<string, Line> {
   const view = useDisplaySettings()
   const folders = useRootFolders()
   const profiles = useProfiles()
+  const defaults = useVersionDefaults()
   const status = useStatus()
   const instances = usePluginInstances()
   const auth = useAuth()
@@ -67,9 +69,9 @@ export function useSectionLines(): Record<string, Line> {
     const low = status.data?.disks.some((d) => d.free_bytes < d.low_free_bytes)
     out.library = { text: `${plural(n, 'root folder')}${low ? ' · low disk space' : ''}`, warn: !!low }
   }
-  if (profiles.data) {
-    const names = [...new Set(profiles.data.filter((p) => p.default_movies || p.default_series).map((p) => p.name))]
-    out['slots-profiles'] = { text: names.length > 0 ? `${names.join(' and ')} in use` : 'No defaults', warn: false }
+  if (profiles.data && defaults.data) {
+    const names = [...new Set(profiles.data.filter((p) => defaultFor(p.key, defaults.data)).map((p) => p.name))]
+    out.profiles = { text: names.length > 0 ? `${names.join(' and ')} in use` : 'No defaults', warn: false }
   }
   if (status.data || instances.data) {
     const client = status.data?.download_client
@@ -98,6 +100,6 @@ export function useSectionLines(): Record<string, Line> {
     out.about = status.data?.update
       ? { text: `Kestrel ${versionLabel(about.data.version, about.data.commit)} · ${status.data.update.version} available`, warn: true }
       : { text: `Kestrel ${versionLabel(about.data.version, about.data.commit)} · up to date`, warn: false }
-  for (const id of ['general', 'slots-profiles', 'library', 'downloads', 'media-servers', 'account', 'access', 'about']) out[id] ??= none
+  for (const id of ['general', 'profiles', 'library', 'downloads', 'media-servers', 'account', 'access', 'about']) out[id] ??= none
   return out
 }

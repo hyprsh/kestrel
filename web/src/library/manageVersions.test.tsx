@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { listProfiles } from '@contract/profiles.ts'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
@@ -7,6 +8,8 @@ import { http } from '../test/handlers'
 import { detail, fakeLibrary, row } from '../test/library'
 import { server } from '../test/server'
 import { slotRecord } from '../test/slots'
+import { profile, profileList } from '../test/profiles'
+import { on } from '../test/v2'
 import { chooseTitleItem, openVersionMenu } from '../test/titleHeader'
 import { findToast } from '../test/toasts'
 
@@ -68,29 +71,11 @@ describe('manage Versions', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add Version' })).not.toBeInTheDocument())
   })
 
-  const fourK = ['4k-movies', '4k-series'].map((key, i) => ({
-    key,
-    name: key === '4k-movies' ? '4K movies' : '4K series',
-    slot: '4k' as const,
-    release_family: 'bluray-web' as const,
-    resolution: 'hd' as const,
-    kinds: ['movie', 'series'] as ('movie' | 'series')[],
-    language_rule: 'primary' as const,
-    original_language: 'reject' as const,
-    original_fallback: false,
-    from_config_file: false,
-    enabled: true,
-    default_movies: i === 0,
-    default_series: i === 1,
-    min_height: 0,
-    max_height: 2160,
-    trash_profile_movies: 'uhd-bluray-web',
-    trash_profile_series: 'uhd-bluray-web',
-  }))
+  const fourK = profileList([profile('4k-movies', '4K movies', { resolution: 'uhd' }), profile('4k-series', '4K series', { resolution: 'uhd' })])
 
   it("selects a Movie's default Profile in the Add Version dropdown", async () => {
     fakeManage()
-    server.use(http.get('/profiles', ({ response }) => response(200).json({ items: fourK })))
+    server.use(on(listProfiles, ({ response }) => response(200).json(fourK)))
     const pane = await openPane()
     await chooseTitleItem(pane, 'Add Version…')
     expect(await screen.findByRole('combobox', { name: 'Profile' })).toHaveValue('4k-movies')
@@ -100,7 +85,7 @@ describe('manage Versions', () => {
     const series = row(7, 'Dark', 'Dark', { kind: 'series', slots: { standard: null, '4k': null } })
     fakeLibrary([series])
     server.use(
-      http.get('/profiles', ({ response }) => response(200).json({ items: fourK })),
+      on(listProfiles, ({ response }) => response(200).json(fourK)),
       http.get('/slots', ({ response }) =>
         response(200).json({ items: [slotRecord('standard', 'Standard', 0), slotRecord('4k', '4K', 1, { default_movies: '4k-movies', default_series: '4k-series' })] }),
       ),

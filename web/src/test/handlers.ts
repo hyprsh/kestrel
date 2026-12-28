@@ -1,3 +1,5 @@
+import { getSetup } from '@contract/auth.ts'
+import { noProfileHandlers } from './profiles'
 import { settingsHandlers } from './settings'
 import { emptyStats } from './statsData'
 import { createOpenApiHttp } from 'openapi-msw'
@@ -60,17 +62,15 @@ export const handlers = [
   on(getMe, ({ response }) => response(200).json({ username: 'admin', role: 'admin', method: 'session', proxy_user: null, from_config_file: false })),
   http.get('/settings/silo', ({ response }) => response(200).json({ watch_ahead: false, instance: null, from_config_file: false })),
   on(getApiKey, ({ response }) => response(200).json({ prefix: null, created_at: null, from_environment: false })),
-  http.get('/setup', ({ response }) =>
+  on(getSetup, ({ response }) =>
     response(200).json({
       account_exists: true,
       completed: true,
-      sections: { account: 'done', language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', slots: 'done' },
+      sections: { account: 'done', language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', version_defaults: 'done' },
     }),
   ),
   ...settingsHandlers(undefined, undefined, { keep: false }),
-  http.get('/profiles', ({ response }) => response(200).json({ items: [] })),
-  http.get('/profiles/suggestions', ({ response }) => response(200).json({ groups: [] })),
-  http.get('/profiles/details', ({ response }) => response(200).json({ items: [] })),
+  ...noProfileHandlers(),
   on(getDownloads, ({ response }) => response(200).json({ download_client: null, indexers: [] })),
   http.get('/titles', ({ response }) => response(200).json({ items: [], next_cursor: null })),
   http.get('/queue', ({ response }) => response(200).json({ items: [] })),

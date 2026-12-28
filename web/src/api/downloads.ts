@@ -1,14 +1,13 @@
 // Settings' Downloads and Slots & Profiles pages: the download client's live status, the Grabs per indexer, a saved instance's Test
 // and the Profiles' details.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { listProfileDetails } from '@contract/profiles.ts'
+import type { Reply } from '@contract/route.ts'
 import { getDownloads, testPluginInstance, updatePluginInstance } from '@contract/plugins.ts'
-import { api } from './client'
-import { failure } from './queries'
-import type { components } from './schema.gen'
 import { call } from './v2'
 
-export type ProfileDetail = components['schemas']['ProfileDetail']
-export type ProfileScoring = components['schemas']['ProfileScoring']
+export type ProfileDetail = Reply<typeof listProfileDetails>['items'][number]
+export type ProfileScoring = NonNullable<ProfileDetail['movies']>
 
 /** The enabled download client, asked now (version, queue, free space), and the Grabs of each indexer in the last 30 days. */
 export function useDownloadsStatus() {
@@ -17,14 +16,7 @@ export function useDownloadsStatus() {
 
 /** What each Profile accepts and what uses it. */
 export function useProfileDetails() {
-  return useQuery({
-    queryKey: ['profile-details'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/profiles/details')
-      if (!data) throw failure(error, response)
-      return data.items
-    },
-  })
+  return useQuery({ queryKey: ['profile-details'], queryFn: async () => (await call(listProfileDetails)).items })
 }
 
 /** Tests a saved instance with its own settings, which counts as a check of it: its row, its latency and Health follow. */

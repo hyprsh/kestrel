@@ -74,7 +74,7 @@ describe('Settings on a phone', () => {
     const user = userEvent.setup()
     history.replaceState(null, '', '/settings')
     renderApp()
-    const names = ['General', 'Slots & Profiles', 'Library', 'Downloads', 'Media servers', 'Account', 'Security & Access', 'About']
+    const names = ['General', 'Profiles', 'Library', 'Downloads', 'Media servers', 'Account', 'Security & Access', 'About']
     for (const name of names) {
       const list = await screen.findByRole('navigation', { name: 'Settings sections' })
       const start = new RegExp(`^${name.replace('&', '\\&')}`)

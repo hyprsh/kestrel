@@ -44,10 +44,10 @@ function draftOf(p: Profile, d: ProfileDetail): Draft {
     enabled: p.enabled,
     name: p.name,
     original: p.original_language,
-    ladder: { series: d.series.ladder, movies: d.movies.ladder },
-    cutoff: { series: d.series.cutoff ?? '', movies: d.movies.cutoff ?? '' },
+    ladder: { series: d.series?.ladder ?? [], movies: d.movies?.ladder ?? [] },
+    cutoff: { series: d.series?.cutoff ?? '', movies: d.movies?.cutoff ?? '' },
     until: d.overlay.upgrade_until == null ? '' : String(d.overlay.upgrade_until),
-    minScore: String((d.series.ladder.length > 0 ? d.series : d.movies).min_score),
+    minScore: String(((d.series?.ladder.length ? d.series : d.movies) ?? d.series)?.min_score ?? 0),
     episode: [toGb(d.overlay.episode_size.min), toGb(d.overlay.episode_size.max)],
     movie: [toGb(d.overlay.movie_size.min), toGb(d.overlay.movie_size.max)],
   }
@@ -95,7 +95,7 @@ function overlayOf(d: Draft, start: Draft, detail: ProfileDetail): { overlay: Pr
   if ('error' in movie) return { overlay: null, invalid: movie.error }
   const kind = (k: Kind) => {
     const own = detail[k]
-    return { cutoff: effectiveCutoff(d, k) || null, qualities: sameLadder(d.ladder[k], own.trash_ladder) ? null : d.ladder[k] }
+    return { cutoff: effectiveCutoff(d, k) || null, qualities: !own || sameLadder(d.ladder[k], own.trash_ladder) ? null : d.ladder[k] }
   }
   const overlay: ProfileOverlay = {
     min_score: minScore,
@@ -141,7 +141,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
   const report = useReport()
   const [start] = useState(() => draftOf(p, detail))
   const [draft, setDraft] = useState(start)
-  const [kind, setKind] = useState<Kind>(detail.series.ladder.length === 0 ? 'movies' : 'series')
+  const [kind, setKind] = useState<Kind>(detail.series?.ladder.length ? 'series' : 'movies')
   const [allFormats, setAllFormats] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [live, setLive] = useState('')
@@ -156,13 +156,13 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
   const toggle = (name: string) => setLadder(ladder.map((q) => (q.name === name ? { ...q, accepted: !q.accepted } : q)))
   const reset = () => {
     setDraft((d) => {
-      const trash = scoring.trash_ladder
+      const trash = scoring?.trash_ladder ?? []
       const keep = trash.some((q) => q.accepted && q.name === d.cutoff[kind]) ? d.cutoff[kind] : ''
-      return { ...d, ladder: { ...d.ladder, [kind]: trash }, cutoff: { ...d.cutoff, [kind]: keep }, minScore: String(scoring.trash_min_score) }
+      return { ...d, ladder: { ...d.ladder, [kind]: trash }, cutoff: { ...d.cutoff, [kind]: keep }, minScore: String(scoring?.trash_min_score ?? 0) }
     })
     setLive('The qualities are back as TRaSH has them')
   }
-  const atTrash = sameLadder(ladder, scoring.trash_ladder) && draft.minScore === String(scoring.trash_min_score)
+  const atTrash = !scoring || (sameLadder(ladder, scoring.trash_ladder) && draft.minScore === String(scoring.trash_min_score))
 
   const { overlay, invalid } = overlayOf(draft, start, detail)
   const changes: ProfilePatch = {}
@@ -171,11 +171,11 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
   if (p.custom && draft.name.trim() !== p.name) changes.name = draft.name.trim()
   if (overlay) changes.overlay = overlay
   const dirty = Object.keys(changes).length > 0
-  const nameMissing = !!p.custom && draft.name.trim() === ''
+  const nameMissing = p.custom && draft.name.trim() === ''
 
-  const formats = scoring.custom_formats
+  const formats = scoring?.custom_formats ?? []
   const shown = allFormats ? formats : formats.slice(0, 3)
-  const noSnapshot = detail.series.ladder.length === 0 && detail.movies.ladder.length === 0
+  const noSnapshot = !detail.series?.ladder.length && !detail.movies?.ladder.length
 
   const save = async () => {
     const r = await report(patch.mutateAsync({ key: p.key, patch: changes }), { done: `Saved ${draft.name.trim() || p.name}` })
@@ -187,7 +187,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto px-5 py-4">
         {declared && <Note size="small">The Config File sets the Profiles, so nothing here can be changed. Change the file and restart Kestrel instead.</Note>}
         {p.custom && <Input size="small" label="Name" value={draft.name} disabled={declared} onChange={(e) => set({ name: e.target.value })} />}
-        {detail.movies.ladder.length > 0 && detail.series.ladder.length > 0 && (
+        {!!detail.movies?.ladder.length && !!detail.series?.ladder.length && (
           <Select
             size="small"
             label="Show for"
@@ -277,7 +277,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
               aria-label="Minimum Score"
               inputMode="numeric"
               className="w-32"
-              title={`TRaSH has ${scoring.trash_min_score}`}
+              title={scoring ? `TRaSH has ${scoring.trash_min_score}` : undefined}
               value={draft.minScore}
               disabled={declared || ladder.length === 0}
               onChange={(e) => set({ minScore: e.target.value })}
@@ -344,9 +344,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
         )}
       </div>
       <Sheet.Footer>
-        <span className="text-[13px]/4 min-w-0 flex-1 self-center text-muted-foreground">
-          {detail.rescores > 0 ? `Saving rescores ${plural(detail.rescores, 'file')}` : 'Saving rescores no files'}
-        </span>
+        <span className="text-[13px]/4 min-w-0 flex-1 self-center text-muted-foreground">Saving rescores the files under it</span>
         <Button size="small" variant="secondary" onClick={onClose}>
           Cancel
         </Button>

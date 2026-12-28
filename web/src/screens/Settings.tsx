@@ -25,7 +25,6 @@ import { TrashForm } from '../trash/Trash'
 import { RootFoldersForm } from '../rootfolders/RootFolders'
 import { SiloSettingsForm } from './SiloSettings'
 import { ProfilesSection } from '../profiles/ProfilesSection'
-import { SlotsSection } from '../slots/SlotsSection'
 import { DisplayRows, LanguageRows, SetupRow, UpdatesRow } from '../settings/GeneralRows'
 import { DraftProvider, guardLeave, useDraftForm } from '../settings/draft'
 import { useSectionLines, usePageSummaries, type Line } from '../settings/status'
@@ -53,13 +52,12 @@ const pages: Page[] = [
     ],
   },
   {
-    id: 'slots-profiles',
-    title: 'Slots & Profiles',
+    id: 'profiles',
+    title: 'Profiles',
     group: 'General',
     icon: <BadgeCheck />,
     parts: [
-      { id: 'slots', title: 'Slots', rows: ['Slots', 'Add Slot', 'Slot label'] },
-      { id: 'profiles', title: 'Profiles', rows: ['Defaults per Slot', 'Profiles'] },
+      { id: 'profiles', title: 'Profiles', rows: ['Version defaults', 'Profiles'] },
       { id: 'trash', title: 'TRaSH', rows: ['Custom Formats and profiles'] },
     ],
   },
@@ -232,7 +230,6 @@ export function Settings({
         </StackedSetting>
       </SettingsCard>
     ),
-    slots: <SlotsSection />,
     adoption: (
       <SettingsCard>
         <SettingRow label="Adopt existing library" help="Scan the Movie and Series Root folders for files Kestrel does not manage yet and take them over without downloading again.">

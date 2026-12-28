@@ -17,7 +17,7 @@ const only = (groups: readonly Group[], keep: (s: ProfileSuggestion) => boolean)
  * starts open when `startOpen` (the wizard, or Settings while there are no Profiles) and closed otherwise. The Primary and
  * Original recipes come first; the named-language ones wait under "Other languages", closed. Each row ends with a chip
  * naming the language the recipe uses with the current Primary Language. Nothing while there are none, and read-only
- * when the Config File declares the Profiles. Settings, Slots & Profiles and the wizard's Profiles step share it.
+ * when the Config File declares the Profiles. Settings, Profiles and the wizard's Profiles step share it.
  */
 export function Suggested({ declared = false, startOpen = false }: { declared?: boolean; startOpen?: boolean }) {
   const suggestions = useProfileSuggestions()
@@ -42,7 +42,7 @@ export function Suggested({ declared = false, startOpen = false }: { declared?: 
       <Entity.List>
         {g.items.map((s) => (
           <Entity
-            key={`${s.resolution}-${s.language_rule}`}
+            key={`${s.resolution}-${s.any}-${s.language_rule}`}
             right={
               <Button size="small" variant="secondary" aria-label={`Add ${s.name}`} disabled={declared || add.isPending} onClick={() => void run(s)}>
                 Add

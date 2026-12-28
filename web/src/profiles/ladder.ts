@@ -1,9 +1,9 @@
 // What the Profile pages say about a Profile's qualities, sizes and cutoff, worked out from the API's data. No React in here.
-import type { components } from '../api/schema.gen'
+import type { ProfileDetail, ProfileScoring } from '../api/downloads'
 
-export type ProfileQuality = components['schemas']['ProfileQuality']
-export type ProfileOverlay = components['schemas']['ProfileOverlay']
-export type ProfileSize = components['schemas']['ProfileSize']
+export type ProfileQuality = ProfileScoring['ladder'][number]
+export type ProfileOverlay = ProfileDetail['overlay']
+type ProfileSize = ProfileOverlay['movie_size']
 export type Kind = 'series' | 'movies'
 
 /** "WEB-DL 2160p", "BluRay 1080p", "Remux 1080p": a quality as the Profile pages name it. */

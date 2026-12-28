@@ -1,7 +1,8 @@
-import { http } from './handlers'
+import { completeSetup, getSetup } from '@contract/auth.ts'
 import { server } from './server'
+import { on } from './v2'
 
-export type SectionKey = 'account' | 'language' | 'download_client' | 'indexer' | 'root_folders' | 'slots'
+export type SectionKey = 'account' | 'language' | 'download_client' | 'indexer' | 'root_folders' | 'version_defaults'
 export type SetupFake = { completed: boolean; sections: Record<SectionKey, 'done' | 'todo'>; finishCalls: number }
 
 const names: Record<SectionKey, string> = {
@@ -10,7 +11,7 @@ const names: Record<SectionKey, string> = {
   download_client: 'Download client',
   indexer: 'Indexer',
   root_folders: 'Root folders',
-  slots: 'Slots',
+  version_defaults: 'Version defaults',
 }
 
 /**
@@ -21,11 +22,11 @@ export function fakeSetup(over: Partial<Record<SectionKey, 'done' | 'todo'>> = {
   const state: SetupFake = {
     completed,
     finishCalls: 0,
-    sections: { account: 'done', language: 'todo', download_client: 'todo', indexer: 'todo', root_folders: 'todo', slots: 'todo', ...over },
+    sections: { account: 'done', language: 'todo', download_client: 'todo', indexer: 'todo', root_folders: 'todo', version_defaults: 'todo', ...over },
   }
   server.use(
-    http.get('/setup', ({ response }) => response(200).json({ account_exists: true, completed: state.completed, sections: state.sections })),
-    http.post('/setup/complete', ({ response }) => {
+    on(getSetup, ({ response }) => response(200).json({ account_exists: true, completed: state.completed, sections: state.sections })),
+    on(completeSetup, ({ response }) => {
       state.finishCalls++
       const missing = (Object.keys(state.sections) as SectionKey[]).filter((k) => state.sections[k] !== 'done')
       if (missing.length > 0) {
