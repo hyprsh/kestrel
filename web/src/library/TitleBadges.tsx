@@ -4,6 +4,7 @@ import { placePath, useOpenPlace } from "../place";
 import { ago, span, useNow } from "../time";
 import { useEpisodes, type TitleDetail } from "../api/queries";
 import { plural } from "../format";
+import { usePhone } from "../responsive";
 import { episodeCode, seasonStanding } from "./episodes";
 import { dotOf } from "./bits";
 import { FileDetailsPopover } from "./EpisodeFilePopover";
@@ -51,6 +52,7 @@ export function TitleBadges({
   profileName: (key: string) => string;
   onManualSearch: (t: ManualSearchTarget) => void;
 }) {
+  const phone = usePhone();
   // One wrapping row: the Slot chips (or a Series' counts), the release, then monitoring and the Cutoff and the Requests.
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -63,7 +65,8 @@ export function TitleBadges({
           onManualSearch={onManualSearch}
         />
       )}
-      <MonitoringChip title={title} />
+      {/* A phone's header button, just above, already says it. */}
+      {!phone && <MonitoringChip title={title} />}
       <RequestChips title={title} />
     </div>
   );
