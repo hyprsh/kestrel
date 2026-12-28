@@ -31,9 +31,9 @@ export default defineConfig({
       // The API reference is its own page (public/), so the validator cannot see it.
       plugins: [starlightLinksValidator({ exclude: [`${base}api/reference/`], errorOnLocalLinks: false })],
       sidebar: [
-        { label: 'Getting started', items: ['guide/getting-started', 'guide/customizing'] },
-        { label: 'Guides', items: ['guide/slots', 'guide/moving-from-radarr-and-sonarr', 'guide/troubleshooting'] },
-        { label: 'Reference', items: ['guide/configuration', 'guide/concepts', 'glossary', 'guide/api', { label: 'API reference', link: '/api/reference/' }] },
+        { label: 'Getting started', items: ['guide/getting-started', 'guide/configuration'] },
+        { label: 'Guides', items: ['guide/concepts', 'guide/moving-from-radarr-and-sonarr', 'guide/troubleshooting'] },
+        { label: 'Reference', items: ['glossary', 'guide/api', { label: 'API reference', link: '/api/reference/' }] },
         { label: 'Project', items: ['development/contributing', 'changelog'] },
       ],
     }),

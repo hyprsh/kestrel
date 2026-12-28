@@ -95,11 +95,9 @@ Then:
 The docs are at **<https://hyprsh.github.io/kestrel/>**.
 
 - [Getting started](https://hyprsh.github.io/kestrel/guide/getting-started): the first run, screen by screen.
-- [Customizing](https://hyprsh.github.io/kestrel/guide/customizing): what you can change, from Versions and quality to folders, indexers and Requests, and where.
-- [Concepts](https://hyprsh.github.io/kestrel/guide/concepts): Title, Slot, Version, Profile and the other words, in plain language.
-- [Slots](https://hyprsh.github.io/kestrel/guide/slots): the copies a Title keeps, and how to define your own.
+- [Concepts](https://hyprsh.github.io/kestrel/guide/concepts): Title, Slot, Version, Profile and the other words, and how to define your own Slots.
 - [Moving from Radarr and Sonarr](https://hyprsh.github.io/kestrel/guide/moving-from-radarr-and-sonarr): adopt your library, and what maps to what.
-- [Configuration](https://hyprsh.github.io/kestrel/guide/configuration): environment variables, the Config File and Requesters.
+- [Configuration](https://hyprsh.github.io/kestrel/guide/configuration): the settings, environment variables, the Config File and Requesters.
 - [Troubleshooting](https://hyprsh.github.io/kestrel/guide/troubleshooting): connecting SABnzbd, hardlinks, permissions, indexer limits, a forgotten password, and where the logs are.
 - [API](https://hyprsh.github.io/kestrel/guide/api): the REST API, defined by [`api/openapi.yaml`](api/openapi.yaml). A running Kestrel serves interactive docs at `/api/docs`.
 - [Contributing](https://hyprsh.github.io/kestrel/development/contributing): build it, change it, release it.

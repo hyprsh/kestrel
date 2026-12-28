@@ -12,9 +12,49 @@ Example: _Paddington_ (2014) is a Movie, and _Breaking Bad_ is a Series. Kestrel
 
 ## Slot
 
-A named place in a Title for one copy of it, and the name of that copy's file. You define them: a fresh install starts with **Standard**, a library that already existed keeps **Standard** and **4K**, and you can add, rename, reorder and remove Slots, up to four. A Title has at most one copy per Slot, and at least one copy overall. A Slot says which copy a Version is; a Profile says which Release to grab for it. [Slots](slots.md) has the rest, with a Remux and a dub as examples.
+A named place in a Title for one copy of it, such as **Standard** or **4K**. A Title has at most one copy per Slot, and at least one copy overall. A Slot says which copy a Version is, and its label is part of the file name (`Dune (2021) {tmdb-438631} - [Standard][Bluray-1080p].mkv`). A [Profile](#profile) says which Release to grab for it. So you can switch a Version from HD to Any, for a film with no HD Release, and its file stays where it is. Silo tiers, Requests and "on for new Titles" all point at a Slot, never at a Profile.
 
-Example: you keep _Cyberpunk: Edgerunners_ in Standard only, because the TV in the living room is 1080p. Film nights want _Dune_ in both, so the 4K projector gets the 4K file and the tablet in the kitchen gets the Standard one. Which copy plays is the media server's choice. Kestrel never decides who may watch 4K.
+Example: you keep _Cyberpunk: Edgerunners_ in Standard only, and _Dune_ in both, so the 4K projector gets the 4K file and the kitchen tablet the Standard one. Which copy plays is the media server's choice.
+
+A fresh install starts with one Slot, Standard. Each Slot names a default Profile for Movies and one for Series. You can use your own Slots for a second copy at the same resolution:
+
+- **A Remux next to a streaming copy:** Standard on HD, plus a `Remux` Slot with `HD Remux` as its default (add that Profile from Suggested first).
+- **A dub next to the Original Language:** with German as Primary Language, Standard on `HD Original` plus a `German` Slot on `HD`.
+
+Give two Slots different default Profiles, because a Title can't use one Profile in two Versions. For kids and mobile copies, Silo's request routes and per-device caps usually serve better than another Slot ([Silo requests](configuration.md#silo-requests-and-slots)).
+
+The rules:
+
+- At most four Slots, at least one, and at least one on for new Titles.
+- A label is 1 to 24 letters, digits, spaces, `-` or `+`, unique ignoring case. A Slot's id, such as `standard`, is fixed when it is made.
+- The root folder is per Title, not per Slot, so Plex, Jellyfin and Silo group a Title's Versions as one item.
+
+### Managing Slots
+
+Settings > Slots & Profiles > Slots lists them. If the Config File declares `slots`, everything here is read-only.
+
+- **Add Slot...** asks for a label, a default Profile for Movies and for Series (or None), and whether new Titles get it. It reaches existing Titles only if you tick **Also add to existing Movies / Series**. The new Versions start Wanted. A Title that already uses that Profile in another Slot is skipped.
+- **Edit...** renames a Slot and its files on disk, after showing how many. The old label stays as an alias that Adoption still recognises.
+- **Reorder** by dragging a row, or with its handle and the arrow keys. This is the order everywhere in Kestrel, and Adoption uses it to guess a Slot.
+- **Delete...** never merges. A Slot with Versions deletes their files from disk and asks you to type its label. The last Slot, the last one on for new Titles and a Slot the Config File declares can't be deleted.
+
+### Start from a preset
+
+While the library holds no Version (and the Config File declares neither `slots` nor `profiles`), the setup screen offers presets. Settings > General > Setup opens it again. A preset replaces your Slots, adds or reuses the Profiles they default to, and changes nothing if a Profile it needs isn't available in your Primary Language or its name is taken.
+
+| Preset | Slots |
+| --- | --- |
+| One copy | Standard on HD, on for new Titles. |
+| Standard + 4K | Standard as above, and 4K on 4K, off for new Titles. |
+| Streaming + Remux archive | Standard as above, and Remux on 4K Remux for Movies and none for Series, off for new Titles. |
+| Your language + Original, such as German + Original | A Slot named for your Primary Language on HD, and Original on HD Original, both on for new Titles. |
+
+### Slots elsewhere
+
+- **Adding a Title** ticks the Slots that are on for new Titles and have an enabled default Profile. With one Slot, the Slot controls disappear.
+- **Requests** that name no Slot get every Slot that is on for new Titles.
+- **Adoption** reads a label right after `<folder name> - ` in a file name. A file without a known label goes to the first Slot whose default Profile accepts its resolution, else the first Slot, and the review lists every guess.
+- **One Release for two Versions** is downloaded once and hardlinked under each label. Upgrades still run per Version. A manual Grab is one Version at a time.
 
 ## Version
 
@@ -30,7 +70,7 @@ A named quality-and-language target that a Version follows, such as HD, Any or 4
 - **Release Family:** which kind of Releases it goes after, as TRaSH groups them. **Bluray + WEB** takes encodes from either source, **Remux + WEB** takes untouched Blu-ray remuxes and WEB downloads, **WEB** takes WEB downloads only, and **SQP** is TRaSH's streaming-quality set. Any is always Bluray + WEB.
 - **Language:** your Primary Language, the Title's Original Language, or one named language (English, German or French).
 
-A fresh install starts with no Profiles: you add the ones you want from a Slot preset in the setup, or from **Suggested** in Settings > Slots & Profiles ([Slots](slots.md#start-from-a-preset)). An install that already had Profiles keeps its six, listed below. A Profile that names a language, such as "HD German", always wants that language, whatever your Primary Language is.
+A fresh install starts with no Profiles: you add the ones you want from a Slot preset in the setup, or from **Suggested** in Settings > Slots & Profiles ([presets](#start-from-a-preset)). Six are built in. A Profile that names a language, such as "HD German", always wants that language, whatever your Primary Language is.
 
 | Profile      | Resolution | Release Family | Language                            |
 | ------------ | ---------- | -------------- | ----------------------------------- |
@@ -49,7 +89,18 @@ Not every recipe exists, because Kestrel never falls back to another language or
 
 You can switch a Version to another Profile at any time. A Title can't use the same Profile in two Versions.
 
-In Settings > Slots & Profiles you can also change what each Profile accepts, on top of what TRaSH gives it: reorder or switch off qualities, choose where Upgrades stop (see [Upgrade](#upgrade)), set a minimum Score, set a smallest and largest size per Movie and per episode, and choose what happens to a Release that has only the Original Language. **New Profile…** copies a Profile to start from. [Customizing](customizing.md#quality-profiles) walks through it.
+**New Profile…** copies a Profile to start from, and **Edit** opens its sheet:
+
+| Setting | What it does |
+| --- | --- |
+| **Enabled** | Whether you can use the Profile. One that a Slot names as its default stays enabled. |
+| **Qualities, best first** | Reorder them, or switch one off so it is never grabbed. |
+| **Good enough at**, **Upgrade until Score** | Where [Upgrades](#upgrade) stop. |
+| **Minimum Score** | A Release below it is rejected. |
+| **Size per episode**, **Size per Movie** | The smallest and largest a Release may be, in GB. Empty for no limit. |
+| **Audio** | What to do with a Release that has only the Original Language: reject it, offer it in Needs attention, or accept it. |
+
+The sheet also lists the Custom Formats behind the Score.
 
 ## Custom Format and Score
 
