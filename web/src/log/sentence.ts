@@ -124,7 +124,7 @@ export type SearchResult = { scope: string; slot: string; result: string; grabbe
  * its own: "Searched in Standard: nothing to grab", "Searched for Upgrades in 4K: grabbed 1 Release". Null when it does not read so.
  */
 export function searchResult(message: string): SearchResult | null {
-  const m = /^Searched(?: by hand| for (Upgrades))?(?: for (.+?))? in (.+?)(?::| and failed:)(.*)$/.exec(message)
+  const m = /^Searched(?: by hand| for a replacement| for (Upgrades))?(?: for (.+?))? in (.+?)(?::| and failed:)(.*)$/.exec(message)
   if (!m) return null
   const failed = / and failed:/.test(message)
   const tail = m[4].trim()
@@ -158,7 +158,7 @@ export function searchParts(e: LogEvent): string[] {
   if (!r) return [e.message]
   const releases = typeof data.releases === 'number' ? plural(data.releases, 'release') : undefined
   const end = releases ? searchEnd(data) : undefined
-  return [str(data.scope) ?? r.scope, str(data.slot) ?? r.slot, releases ?? r.result, end].filter((p): p is string => !!p)
+  return [str(data.scope) ?? r.scope, r.slot, releases ?? r.result, end].filter((p): p is string => !!p)
 }
 
 /** The failure of a failed Grab: "Download failed (encrypted): R" -> "encrypted". */
@@ -294,7 +294,12 @@ export function sentence(e: LogEvent, title?: string, recovery?: Recovery | null
     }
     case 'monitoring':
       return make('Monitoring changed', 'event', details(m))
-    case 'placeholder': {
+    case 'version_changed': {
+      const m2 = /: the (.+?) Version is now under (.+)$/.exec(m)
+      return m2 ? make('Changed a Version of', 'event', details(m2[1], m2[2])) : make(m, 'event', '', 'plain', false)
+    }
+    case 'placeholder':
+    case 'placeholder_added': {
       const code = /for (S\d+E\d+)$/.exec(m)?.[1]
       return make('Placeholder Episode added', 'event', details(code))
     }
@@ -342,6 +347,7 @@ export const kindNames: Record<string, string> = {
   health_cleared: 'Needs attention cleared',
   original_offered: 'Original Offer',
   placeholder: 'Placeholder Episode',
+  placeholder_added: 'Placeholder Episode',
   file_misfit: 'Misfit file',
   file_rescored: 'File re-scored',
   indexer_paused: 'Indexer paused',
@@ -349,24 +355,17 @@ export const kindNames: Record<string, string> = {
   indexer_slow: 'Indexer slow',
   indexer_sweep_stopped: 'Sweeps stopped',
   indexer_recovered: 'Indexer recovered',
-  search_skipped: 'Search skipped',
   title_added: 'Title added',
   title_removed: 'Title removed',
   version_added: 'Version added',
+  version_changed: 'Version changed',
   version_removed: 'Version removed',
   monitoring: 'Monitoring',
   profile_created: 'Profile created',
   profile_changed: 'Profile changed',
   profile_deleted: 'Profile deleted',
-  slot_created: 'Slot created',
-  slot_changed: 'Slot changed',
-  slot_deleted: 'Slot deleted',
-  slots_preset: 'Slot preset',
   settings_changed: 'Settings changed',
-  grabs_paused: 'Grabs paused',
-  grabs_resumed: 'Grabs resumed',
   blocklist_removed: 'Blocklist entry removed',
-  bulk: 'Bulk action',
   trash_updated: 'TRaSH update',
   trash_rejected: 'TRaSH update rejected',
 }
@@ -384,7 +383,6 @@ const healthPlaces: Record<string, { label: string; path: string }> = {
   media_server_unreachable: { label: 'Open Media Servers', path: '/settings/media-servers' },
   plex_no_section: { label: 'Open Media Servers', path: '/settings/media-servers' },
   refresh_failed: { label: 'Open Media Servers', path: '/settings/media-servers' },
-  slot_rename_failed: { label: 'Open Profiles', path: '/settings/profiles' },
 }
 
 /** The one action an event offers, or none: its Health place, else its Title. */

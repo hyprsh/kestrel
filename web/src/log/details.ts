@@ -1,6 +1,7 @@
 // What an opened event shows: its stored fields as key/value pairs, and what makes one error the same as another.
 // Only what the event holds is listed: its message, its payload and the Title it is about. The facts of a Grab, which the
 // event does not hold, come from the Grab itself (see GrabFacts in EventDetail.tsx).
+import { slotNames } from '../library/slots'
 import type { LogEvent } from '../api/log'
 import { plural } from '../format'
 import { rejectionText } from '../rejection'
@@ -106,10 +107,10 @@ export function fields(e: LogEvent, title?: string, recovery?: Recovery | null):
       const r = searchResult(m)
       if (r) {
         add('Scope', r.scope || 'The whole Title')
-        add('Slot', str(data.slot) ?? r.slot)
+        add('Version', r.slot)
         if (typeof data.releases === 'number') add('Releases', String(data.releases))
         add('Result', (typeof data.releases === 'number' ? searchEnd(data) : undefined) ?? r.result, r.result.startsWith('failed'))
-        use('scope', 'slot', 'releases', 'grabbed', 'result')
+        use('scope', 'resolution', 'releases', 'grabbed', 'result')
       } else add('Message', m)
       break
     }
@@ -154,7 +155,8 @@ export function fields(e: LogEvent, title?: string, recovery?: Recovery | null):
       add('Message', m)
   }
   if (e.kind === 'grab') use('by')
-  for (const [k, v] of Object.entries(data)) if (!used.has(k) && v !== null && v !== undefined && v !== '') add(label(k), valueText(v), typeof v === 'string' && /[/\\.]/.test(v))
+  for (const [k, v] of Object.entries(data))
+    if (!used.has(k) && v !== null && v !== undefined && v !== '') add(label(k), k === 'resolution' ? slotNames.name(String(v)) : valueText(v), typeof v === 'string' && /[/\\.]/.test(v))
   // Who or what started it and why, from the entry's trigger and reason; a reason a kind's own lines already show is not said twice.
   add('Started by', triggerText(e.trigger) ?? undefined)
   const reason = reasonText(e)

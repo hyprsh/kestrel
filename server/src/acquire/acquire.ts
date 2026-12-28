@@ -10,9 +10,10 @@ import type { Profiles, Resolution } from '../profiles/service.ts'
 import { createBlocklist } from './blocklist.ts'
 import { createCooldown } from './cooldown.ts'
 import { isNarrow, type Scope } from './episodes.ts'
-import { createFacts, searchFailure } from './facts.ts'
+import { createFacts, searchEnd, searchFailure } from './facts.ts'
 import { createGather } from './gather.ts'
 import { createSender, ReleaseExpired } from './grab.ts'
+import { createSearchLog, type Searched } from './searchlog.ts'
 import { createImporting, type Retry } from './importing.ts'
 import { createOffers } from './offers.ts'
 import { createBlocked, createCache } from './releases.ts'
@@ -144,7 +145,8 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
 
   const syncRss = createRss({ store, indexers, searches, cache, subjectOf, noteOffers: offers.note, blocked, markReleaseSeen: library.markReleaseSeen, grabsPaused, now })
   const schedule = createDue({ store, profiles, now })
-  const sweep = createSweep({ schedule, search: searches.search, indexers, history, now })
+  const logSearch = createSearchLog({ store, history })
+  const sweep = createSweep({ schedule, search: searches.search, indexers, logSearch, now })
 
   const loops: Loop[] = [
     {
@@ -182,7 +184,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
   function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean, { said, why } = byHand, finished?: (grabbed: string[], error?: string) => void): void {
     // Not a sweep, so the 80 % budget stop does not apply. The Log names whoever asked.
     const at = now()
-    const say = (result: string) => history.record({ kind: 'search', titleId, versionId, message: `${said}: ${result}`, reason: why })
+    const say = (end: Omit<Searched, 'said' | 'titleId' | 'versionId' | 'scope' | 'why'>) => logSearch({ said, titleId, versionId, scope, why, ...end })
     const run = searches
       .search(titleId, [versionId], { scope, upgrade, why, how: { manual: true, signal: stopped.signal } })
       .then((out) => {
@@ -193,13 +195,18 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
         const nothing = upgrade ? (out.asked ? 'no better Release found' : 'nothing to upgrade') : 'nothing to grab'
         const failed = out.errors.length ? `; ${out.errors.length} could not be sent: ${out.errors[0]}` : ''
         const silent = out.failures.length ? `; ${out.failures.length} indexer${out.failures.length > 1 ? 's' : ''} did not answer` : ''
-        say(`${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? 's' : ''}` : nothing}${grabsPaused() && !grabbed ? ' while Grabs are paused' : ''}${silent}${failed}`)
+        say({
+          tail: `${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? 's' : ''}` : nothing}${grabsPaused() && !grabbed ? ' while Grabs are paused' : ''}${silent}${failed}`,
+          releases: out.entries.length,
+          grabbed,
+          result: searchEnd(versionId, out, indexers.enabledCount()),
+        })
       })
       .catch((error) => {
         if (stopped.signal.aborted) return
         console.warn(`acquire: Search now for Version ${versionId}: ${error}`)
         const message = error instanceof Error ? error.message : String(error)
-        say(`failed: ${message}`)
+        say({ failure: message, grabbed: 0, result: 'error' })
         finished?.([], message)
       })
       .finally(() => running.delete(run))
@@ -246,6 +253,26 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     blocklist.block({ releaseName: r.title, indexerId: r.indexerId, guid: r.guid, publishedAt: r.publishDate, size: r.size, reason, titleId: version.titleId, versionId })
   }
 
+  /** Whether what a Grab was for is Wanted now: the Movie's Version, or any episode it covered. */
+  function stillWanted(titleId: number, versionId: number, grabId: number): boolean {
+    const subject = subjectOf(titleId)
+    const version = subject?.versions.find((v) => v.id === versionId)
+    if (!subject || !version) return false
+    if (subject.title.kind === 'movie') return version.state === 'wanted'
+    const covered = new Set(
+      db
+        .query<{ id: number }, [number]>('SELECT episode_id AS id FROM grab_episodes WHERE grab_id = ?')
+        .all(grabId)
+        .map((e) => e.id),
+    )
+    // One another Grab is still fetching is looked after, not Wanted.
+    const running = db
+      .query<{ id: number }, [number]>("SELECT ge.episode_id AS id FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id WHERE g.version_id = ? AND g.state NOT IN ('imported', 'failed')")
+      .all(versionId)
+    for (const e of running) covered.delete(e.id)
+    return subject.episodes.some((e) => covered.has(e.id) && e.cells[version.resolution]?.state === 'wanted')
+  }
+
   /** Cancels what searching runs in the background and waits for it. */
   async function stop(): Promise<void> {
     stopped.abort()
@@ -274,6 +301,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     startUpgradeSearch,
     offers,
     blockRelease,
+    stillWanted,
     searchWanted: schedule.searchWanted,
     searchedSince: schedule.searchedSince,
     loops,

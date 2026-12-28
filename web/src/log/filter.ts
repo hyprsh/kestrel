@@ -1,5 +1,6 @@
 // The Log's qualifiers (kind:, resolution:, title:, by:, routine:) and how a parsed filter becomes the
 // structured GET /events parameters. The grammar is filter/query.ts's (parseQuery).
+import type { Resolution } from '../library/slots'
 import type { LogFilter } from '../api/log'
 import type { TitleRow } from '../api/queries'
 import { parseQuery, termText, valuesOf, type Query } from '../filter/query'
@@ -38,7 +39,7 @@ const groupText: Record<string, { label: string }> = {
  * refines what the Views do not cover: the single kinds, the Slot and routine events. Groups are typed (`kind:errors`) but not
  * offered, and Titles are suggested while typing `title:` but have no menu section.
  */
-/** The kinds as the Filter menu lists them, in groups (Grabs and Imports, Searches, Library changes, Configuration, Indexers, Health, Other): one entry for each kind internal/history records. */
+/** The kinds as the Filter menu lists them, in groups (Grabs and Imports, Searches, Library changes, Configuration, Indexers, Health, Other): one entry for each kind the server records. */
 const menuOrder = [
   'grab',
   'grab_downloading',
@@ -54,14 +55,15 @@ const menuOrder = [
   'cleanup',
   'blocklist',
   'search',
-  'search_skipped',
   'original_offered',
   'title_added',
   'title_removed',
   'version_added',
+  'version_changed',
   'version_removed',
   'monitoring',
   'placeholder',
+  'placeholder_added',
   'file_misfit',
   'file_rescored',
   'rename',
@@ -71,13 +73,7 @@ const menuOrder = [
   'profile_created',
   'profile_changed',
   'profile_deleted',
-  'slot_created',
-  'slot_changed',
-  'slot_deleted',
-  'slots_preset',
   'settings_changed',
-  'grabs_paused',
-  'grabs_resumed',
   'blocklist_removed',
   'trash_updated',
   'trash_rejected',
@@ -91,7 +87,6 @@ const menuOrder = [
   'request',
   'request_ended',
   'watch_ahead',
-  'bulk',
 ]
 
 /** The menu's own wording for the kinds it has always listed; every other kind takes the name the opened event gives it (`kindNames`). */
@@ -183,8 +178,8 @@ export function logFilter(q: Query, titles: readonly TitleRow[]): LogFilter {
   return {
     kinds: valuesOf(q, 'kind', expand),
     excludeKinds: expand(negated('kind')),
-    slots: valuesOf(q, 'resolution'),
-    excludeSlots: [...new Set(negated('resolution'))],
+    slots: valuesOf(q, 'resolution') as Resolution[] | null,
+    excludeSlots: [...new Set(negated('resolution'))] as Resolution[],
     titleIds: valuesOf(q, 'title', named),
     excludeTitleIds: named(negated('title')),
     // Routine events are in the Log unless routine:no leaves them out; they show folded.

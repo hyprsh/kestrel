@@ -14,6 +14,7 @@ import { isAbsoluteNumbering } from '../release/index.ts'
 import { recordChange } from '../settings/changes.ts'
 import type { ConfigFile } from '../settings/config-file.ts'
 import { sizeLimit } from '../scoring/profile.ts'
+import { grabSteps } from './steps.ts'
 import type { Acquire } from './acquire.ts'
 import { overridable } from './decide.ts'
 import { episodesOf } from './episodes.ts'
@@ -73,7 +74,8 @@ export function offerView(o: ReturnType<Acquire['offers']['list']>[number]) {
   }
 }
 
-export function acquireHandlers({ store: { db }, acquire, pause, history, configFile, kickSearch, stream }: AcquireRoutesDeps): Handler[] {
+export function acquireHandlers({ store, acquire, pause, history, configFile, kickSearch, stream }: AcquireRoutesDeps): Handler[] {
+  const { db } = store
   const grabs = (where: string, ...args: (number | null)[]) =>
     db
       .query<GrabRow, (number | null)[]>(
@@ -263,6 +265,11 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
       return { items: rows.slice(0, limit).map(view), next_cursor: rows.length > limit ? cursorOf(rows[limit - 1]!.id) : null }
     }),
     handle(contract.getGrab, ({ params }) => view(one(params.id))),
+    handle(contract.getGrabSteps, ({ params }) => {
+      const steps = grabSteps(store, params.id, acquire.stillWanted)
+      if (!steps) throw notFound('no such Grab')
+      return steps
+    }),
     handle(
       contract.cancelGrab,
       async ({ params, body }) => {

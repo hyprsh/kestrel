@@ -1,8 +1,9 @@
 // The sweep: searches what is due, new Versions first, then what is missing, then a few Upgrades.
-import type { History } from '../history/history.ts'
 import type { Indexers } from '../indexers/indexers.ts'
 import type { Due, Schedule } from '../library/due.ts'
+import { searchEnd } from './facts.ts'
 import type { Outcome, Search } from './search.ts'
+import type { SearchLog } from './searchlog.ts'
 
 /** Keeps the Upgrade sweep from searching a whole library in one pass; the rest follow on later passes. */
 const upgradesPerPass = 5
@@ -10,23 +11,26 @@ const upgradesPerPass = 5
 export interface SweepDeps {
   schedule: Schedule
   search: Search['search']
-  indexers: Pick<Indexers, 'canSweep'>
-  history: History
+  indexers: Pick<Indexers, 'canSweep' | 'enabledCount'>
+  logSearch: SearchLog
   now: () => number
 }
 
-export function createSweep({ schedule, search, indexers, history, now }: SweepDeps) {
+export function createSweep({ schedule, search, indexers, logSearch, now }: SweepDeps) {
   /** The Log's line for each Version the indexers were asked about. */
   function note(titleId: number, out: Outcome, upgrade: boolean, why: string): void {
     for (const versionId of out.searched) {
       const grabbed = out.grabbed.filter((g) => g.versionId === versionId).length
       const failed = out.failures.length
-      history.record({
-        kind: 'search',
+      logSearch({
+        said: upgrade ? 'Searched for Upgrades' : 'Searched',
         titleId,
         versionId,
-        message: `${upgrade ? 'Searched for Upgrades' : 'Searched'}: ${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? 's' : ''}` : 'nothing to grab'}${failed ? `; ${failed} indexer(s) did not answer` : ''}`,
-        reason: why,
+        why,
+        tail: `${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? 's' : ''}` : 'nothing to grab'}${failed ? `; ${failed} indexer(s) did not answer` : ''}`,
+        releases: out.entries.length,
+        grabbed,
+        result: searchEnd(versionId, out, indexers.enabledCount()),
       })
     }
   }

@@ -3,15 +3,15 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { server } from '../test/server'
 import { chooseTitleItem } from '../test/titleHeader'
 import { findToast } from '../test/toasts'
-
-type Event = components['schemas']['Event']
-type Blocked = components['schemas']['BlocklistEntry']
+import type { LogEvent as Event } from '../api/log'
+import type { BlocklistEntry as Blocked } from '../activity/stages'
+import { listBlocklist, unblock } from '@contract/acquire.ts'
+import { getEventsHistogram, getEventsSummary, listEvents } from '@contract/events.ts'
+import { on } from '../test/v2'
 
 const event = (id: number, kind: string, message: string, routine = false): Event => ({
   id,
@@ -24,7 +24,7 @@ const event = (id: number, kind: string, message: string, routine = false): Even
   grab_id: null,
   request_id: null,
   message,
-  trigger: null,
+  trigger: { kind: '', actor: null, via: null },
   reason: '',
   data: null,
 })
@@ -38,6 +38,7 @@ const blocked: Blocked = {
   published_at: '2026-10-17T12:00:00Z',
   created_at: '2026-10-17T12:00:00Z',
   title_id: null,
+  title: null,
   grab_id: null,
 }
 
@@ -52,7 +53,7 @@ async function openLog() {
 function events(items: Event[] = [event(2, 'grab', 'Sent Paddington to the download client'), event(1, 'import', 'Imported Paddington')]) {
   const sent: URLSearchParams[] = []
   server.use(
-    http.get('/events', ({ request, response }) => {
+    on(listEvents, ({ request, response }) => {
       sent.push(new URL(request.url).searchParams)
       return response(200).json({ items })
     }),
@@ -82,7 +83,7 @@ describe('Log', () => {
 
     await expect.poll(() => sent.at(-1)?.get('routine')).toBe('true')
     expect(sent.at(-1)?.getAll('kind')).toEqual(['grab_failed', 'import_rejected'])
-    expect(sent.at(-1)?.getAll('slot')).toEqual(['uhd'])
+    expect(sent.at(-1)?.getAll('resolution')).toEqual(['uhd'])
   })
 
   it('expands kind groups, sends excluded kinds apart, and finds Titles by name', async () => {
@@ -108,9 +109,9 @@ describe('Log', () => {
     await user.type(filter(), '-resolution:uhd -title:paddington -routine:no')
 
     await expect.poll(() => sent.at(-1)?.getAll('exclude_title_id')).toEqual(['3'])
-    expect(sent.at(-1)?.getAll('exclude_slot')).toEqual(['uhd'])
+    expect(sent.at(-1)?.getAll('exclude_resolution')).toEqual(['uhd'])
     expect(sent.at(-1)?.get('routine')).toBe('true')
-    expect(sent.at(-1)?.has('slot')).toBe(false)
+    expect(sent.at(-1)?.has('resolution')).toBe(false)
     expect(sent.at(-1)?.has('title_id')).toBe(false)
 
     await user.clear(filter())
@@ -325,7 +326,7 @@ describe('Log', () => {
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
     expect(await screen.findByRole('combobox', { name: 'Filter the Log' })).toHaveValue('resolution:uhd heat')
-    await expect.poll(() => sent.at(-1)?.getAll('slot')).toEqual(['uhd'])
+    await expect.poll(() => sent.at(-1)?.getAll('resolution')).toEqual(['uhd'])
   })
 
   it('opens from a Title page, filtered to that Title', async () => {
@@ -358,7 +359,7 @@ describe('Log', () => {
   it('sets the filter from a view, marks the current one and counts each from the summary', async () => {
     const sent = events()
     server.use(
-      http.get('/events/summary', ({ response }) =>
+      on(getEventsSummary, ({ response }) =>
         response(200).json({
           counts: [
             { kind: 'grab', count: 4, routine: false },
@@ -457,8 +458,8 @@ describe('Log', () => {
   it('removes a Blocklist entry from the Blocklist view', async () => {
     let items = [blocked]
     server.use(
-      http.get('/blocklist', ({ response }) => response(200).json({ items })),
-      http.delete('/blocklist/{id}', ({ response }) => {
+      on(listBlocklist, ({ response }) => response(200).json({ items })),
+      on(unblock, ({ response }) => {
         items = []
         return response(204).empty()
       }),
@@ -475,8 +476,8 @@ describe('Log', () => {
 
   it('says in a Toast when a Blocklist entry could not be removed', async () => {
     server.use(
-      http.get('/blocklist', ({ response }) => response(200).json({ items: [blocked] })),
-      http.delete('/blocklist/{id}', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'database locked' }, { status: 500 })),
+      on(listBlocklist, ({ response }) => response(200).json({ items: [blocked] })),
+      on(unblock, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'database locked' }, { status: 500 })),
     )
     const user = await openLog()
     await user.click(screen.getByRole('button', { name: 'Log actions' }))
@@ -506,7 +507,7 @@ describe('Log on a phone', () => {
   it('lists each event as a compact sentence with the time on the right, under a week line and a Views-and-filter button', async () => {
     fakeLibrary([row(3, 'Paddington', 'Paddington')])
     events([{ ...event(2, 'grab_failed', 'Download failed (encrypted): R'), title_id: 3 }, event(1, 'import', 'Imported Paddington as /x.mkv')])
-    server.use(http.get('/events/histogram', ({ response }) => response(200).json({ bucket: '4h', buckets: [{ at: '2026-10-17T08:00:00Z', events: 870, warnings: 12, errors: 3 }] })))
+    server.use(on(getEventsHistogram, ({ response }) => response(200).json({ bucket: '4h', buckets: [{ at: '2026-10-17T08:00:00Z', events: 870, warnings: 12, errors: 3 }] })))
     await openPhoneLog()
 
     await ready()
@@ -521,8 +522,8 @@ describe('Log on a phone', () => {
   it('lists the Blocklist as stacked entries with a button to remove each', async () => {
     let items = [blocked]
     server.use(
-      http.get('/blocklist', ({ response }) => response(200).json({ items })),
-      http.delete('/blocklist/{id}', ({ response }) => {
+      on(listBlocklist, ({ response }) => response(200).json({ items })),
+      on(unblock, ({ response }) => {
         items = []
         return response(204).empty()
       }),

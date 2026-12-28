@@ -3,6 +3,7 @@
  * is in now with those it last told the Log of, and gives one event per difference. The request that made the
  * difference supplies the trigger; a condition that merely runs out is noticed by the next request or sweep check.
  */
+import type { EventKind } from '../api/contract/events.ts'
 import type { NewEvent } from '../history/history.ts'
 import { triggerNow } from '../history/trigger.ts'
 import type { Instance } from '../plugins/instances.ts'
@@ -38,7 +39,7 @@ export function changes(instance: Instance, state: State, now: number): NewEvent
   for (const condition of conditions) {
     if (isIn[condition] === state.shown.has(condition)) continue
     const data: Record<string, unknown> = { indexer_id: instance.id, indexer_name: instance.name }
-    const add = (kind: string, message: string, reason: string) => events.push({ kind, message, reason, trigger, data })
+    const add = (kind: EventKind, message: string, reason: string) => events.push({ kind, message, reason, trigger, data })
     const name = instance.name
     if (!isIn[condition]) {
       state.shown.delete(condition)

@@ -5,7 +5,6 @@
 import { Entity, EntityContent } from '../components/Entity'
 import { StatusDot } from '../components/StatusDot'
 import type { GrabEntry } from '../api/activity'
-import type { components } from '../api/schema.gen'
 import type { TitleRow } from '../api/queries'
 import { size } from '../library/bits'
 import type { RowNav } from '../keys'
@@ -17,8 +16,8 @@ import { GrabDetail } from './GrabDetail'
 import type { Entry } from './stages'
 import { SlotTag } from '../library/SlotPills'
 import { dayName, hhmm, shortWhy, whatOf, whyFailed } from './words'
+import type { BlocklistEntry } from './stages'
 
-type BlocklistEntry = components['schemas']['BlocklistEntry']
 export type Ended = Extract<Entry, { type: 'grab' | 'blocked' }>
 
 /** When the row's Grab ended: an imported or failed Grab, or the Release blocklisted without a Grab. */

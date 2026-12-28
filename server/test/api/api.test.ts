@@ -162,6 +162,7 @@ describe('the contract', () => {
       '/grabs/{id}/cancel',
       '/grabs/{id}/discard',
       '/grabs/{id}/retry-import',
+      '/grabs/{id}/steps',
       '/jobs',
       '/jobs/{name}/run',
       '/late',

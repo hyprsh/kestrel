@@ -1,9 +1,11 @@
 // Activity's reads and actions beyond the queue: GET /grabs (stalled and finished Grabs, the finished ones a page at a time) and its summary,
 // POST /grabs/{id}/retry-import and POST /grabs/{id}/discard, and the stream's `activity` frames.
-import { skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
 import { ApiError, usePluginInstances } from './queries'
 import type { components } from './schema.gen'
+import { getGrabSteps, unblock } from '@contract/acquire.ts'
+import { call } from './v2'
 
 export type GrabEntry = components['schemas']['GrabEntry']
 type ActivitySnapshot = components['schemas']['ActivitySnapshot']
@@ -112,29 +114,27 @@ export function useStalledImport() {
   })
 }
 
-export type GrabSteps = components['schemas']['GrabSteps']
+/** A Grab's steps with its Custom Formats as the facts list reads them. */
+export const grabSteps = (id: number | null) =>
+  queryOptions({
+    queryKey: ['grabs', 'steps', id],
+    enabled: id !== null,
+    queryFn: () => call(getGrabSteps, { params: { id: id! } }),
+    select: (s) => ({ ...s, formats: s.formats.map((f) => ({ name: f.name, points: f.score })) }),
+  })
+
+export type GrabSteps = ReturnType<NonNullable<ReturnType<typeof grabSteps>['select']>>
 
 /** What happened to one Grab (GET /grabs/{id}/steps), read when its History row is opened. */
 export function useGrabSteps(id: number | null) {
-  return useQuery({
-    queryKey: ['grabs', 'steps', id],
-    enabled: id !== null,
-    queryFn: async () => {
-      const { data, error } = await api.GET('/grabs/{id}/steps', { params: { path: { id: id! } } })
-      if (!data) throw error
-      return data
-    },
-  })
+  return useQuery(grabSteps(id))
 }
 
 /** Takes a Grab's Release off the Blocklist (DELETE /blocklist/{id}); the opened row's steps and the Blocklist reload. */
 export function useRemoveFromBlocklist() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (id: number) => {
-      const { error, response } = await api.DELETE('/blocklist/{id}', { params: { path: { id } } })
-      if (!response.ok) throw problemOf(error, response.status, 'Could not remove the Release from the Blocklist')
-    },
+    mutationFn: (id: number) => call(unblock, { params: { id } }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['grabs'] }), qc.invalidateQueries({ queryKey: ['blocklist'] })]),
   })
 }

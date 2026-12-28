@@ -1,11 +1,13 @@
 // Activity's pipeline: which stage each Grab is in, from the queue, GET /grabs and the Blocklist.
+import type { listBlocklist } from '@contract/acquire.ts'
+import type { Reply } from '@contract/route.ts'
 import type { GrabEntry } from '../api/activity'
 import type { TitleRow } from '../api/queries'
 import type { QueueItem } from '../api/queue'
-import type { components } from '../api/schema.gen'
+
 import { phases } from '../grabs/phase'
 
-type BlocklistEntry = components['schemas']['BlocklistEntry']
+export type BlocklistEntry = Reply<typeof listBlocklist>['items'][number]
 
 /** The stages in pipeline order; `stage:` takes these names. */
 export const stages = ['searching', 'queued', 'downloading', 'processing', 'importing', 'stalled', 'done', 'failed'] as const
