@@ -19,4 +19,4 @@ This is what the Go server does. The rewrite keeps these unless a change is deci
 
 ## Outside input
 
-- Release names come from indexers and are untrusted. Every regular expression over them needs a bound. Go gives each one 100 ms. JavaScript cannot interrupt one, so the TypeScript server reads nothing from a name longer than 512 characters, and runs the parser patterns that can backtrack for seconds on its own matcher, which gives up after 100 ms. New code that runs a regular expression over outside text goes through `server/src/release/index.ts`.
+- Release names come from indexers and are untrusted. Every regular expression over them needs a bound. Go gives each one 100 ms. JavaScript cannot interrupt one, so the TypeScript server reads nothing from a name longer than 512 characters, and runs the parser patterns that can backtrack for seconds on its own matcher, which gives up after 100 ms. New code that runs a regular expression that can backtrack over outside text goes through `server/src/release/index.ts`.

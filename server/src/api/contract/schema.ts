@@ -96,6 +96,9 @@ export function object<F extends Fields>(fields: F): Schema<ObjectOf<F>> & { rea
   return { fields, json, check }
 }
 
+/** Any JSON value, such as a setting's default. */
+export const unknown = () => schema<unknown>({}, (v) => v)
+
 /** A JSON object whose shape depends on something else, such as an event's data. */
 export const record = () =>
   schema<Record<string, unknown>>({ type: 'object', additionalProperties: true }, (v, f, issues) =>

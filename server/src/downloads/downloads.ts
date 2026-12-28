@@ -1,0 +1,128 @@
+/**
+ * The host of the download_client.v1 plugins. One download client is enabled at a time; the host picks its category per
+ * kind of Title and hands it NZBs, reads its queue and history for the download poll, and removes jobs.
+ */
+import type { DownloadClient, FolderLeft, Item } from '../plugins/download-client.ts'
+import { connectionOf, type Instance, type Instances } from '../plugins/instances.ts'
+import type { Connection } from '../plugins/plugin.ts'
+import { isDownloadClient } from '../plugins/registry.ts'
+
+/** No download client is enabled. */
+export class NoClient extends Error {
+  override name = 'NoClient'
+  constructor() {
+    super('no download client is enabled')
+  }
+}
+
+export type Kind = 'movie' | 'series'
+
+export interface Job {
+  kind: Kind
+  /** The release's name, which labels the job in the client. */
+  name: string
+  nzb: Uint8Array
+}
+
+/** Where a job went: the Grab keeps these to join on. */
+export interface Sent {
+  instanceId: number
+  /** The client's own id for the job. */
+  clientId: string
+  category: string
+}
+
+export interface Listed {
+  instanceId: number
+  item: Item
+}
+
+export interface DownloadsDeps {
+  instances: Instances
+  /**
+   * Where the Library lives: the paths a client must never delete downloaded files in or above. A throw stops a removal
+   * with data.
+   */
+  keep: () => string[] | Promise<string[]>
+}
+
+const categoryOf = (conn: Connection, kind: Kind): string => {
+  const set = conn.config[kind === 'movie' ? 'movie_category' : 'tv_category']
+  return typeof set === 'string' && set ? set : kind === 'movie' ? 'movies' : 'tv'
+}
+
+export function createDownloads({ instances, keep }: DownloadsDeps) {
+  function clientOf(instance: Instance): DownloadClient {
+    const plugin = instances.registry.get(instance.pluginId)
+    if (!plugin || !isDownloadClient(plugin)) throw new NoClient()
+    return plugin
+  }
+
+  function enabled(): { instance: Instance; client: DownloadClient } | null {
+    const instance = instances.enabled('download_client.v1')[0]
+    return instance ? { instance, client: clientOf(instance) } : null
+  }
+
+  // Records how a call went as the instance's last check.
+  async function observed<T>(instance: Instance, call: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    try {
+      const result = await call()
+      instances.observe(instance.id)
+      return result
+    } catch (error) {
+      if (!signal?.aborted) instances.observe(instance.id, error)
+      throw error
+    }
+  }
+
+  return {
+    /** Tests the enabled client's connection; false with none enabled. */
+    async ping(signal?: AbortSignal): Promise<boolean> {
+      const found = enabled()
+      if (!found) return false
+      await observed(found.instance, () => found.client.test(connectionOf(found.instance), signal), signal)
+      return true
+    },
+
+    /** Hands the job to the enabled client, in its Movie or Series category. */
+    async add({ kind, name, nzb }: Job, signal?: AbortSignal): Promise<Sent> {
+      const found = enabled()
+      if (!found) throw new NoClient()
+      const conn = connectionOf(found.instance)
+      const category = categoryOf(conn, kind)
+      const clientId = await found.client.add(conn, { nzb, filename: name, category }, signal)
+      return { instanceId: found.instance.id, clientId, category }
+    },
+
+    /** The enabled client's jobs in the categories Kestrel uses; empty with none enabled. */
+    async list(signal?: AbortSignal): Promise<Listed[]> {
+      const found = enabled()
+      if (!found) return []
+      const conn = connectionOf(found.instance)
+      const used = [...new Set([categoryOf(conn, 'movie'), categoryOf(conn, 'series')])]
+      return observed(
+        found.instance,
+        async () => {
+          const out: Listed[] = []
+          for (const category of used) {
+            for (const item of await found.client.list(conn, category, signal)) out.push({ instanceId: found.instance.id, item })
+          }
+          return out
+        },
+        signal,
+      )
+    },
+
+    /** Deletes a job from the instance that holds it. A FolderLeft means the job is gone but its folder is not. */
+    async remove(instanceId: number, clientId: string, deleteData: boolean, signal?: AbortSignal): Promise<FolderLeft | null> {
+      const instance = instances.get(instanceId)
+      const client = clientOf(instance)
+      const conn = connectionOf(instance)
+      // Without the Library's paths no folder may be deleted, so their failure stops the removal.
+      if (deleteData) conn.keep = await keep()
+      return client.remove(conn, clientId, deleteData, signal)
+    },
+  }
+}
+
+export type Downloads = ReturnType<typeof createDownloads>

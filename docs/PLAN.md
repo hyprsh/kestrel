@@ -29,7 +29,6 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | # | Piece | Folders | From Go | Needs |
 |---|---|---|---|---|
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
-| 4 | Plugins: contracts, instances, SABnzbd, Newznab, Plex, Jellyfin and Silo adapters, indexer budgets | `plugins/`, `indexers/`, `downloads/` | `plugin`, `indexers`, `downloads` | 1 |
 | 6 | Library: lookup, add, Titles, Versions, episodes, monitoring, refresh, upcoming | `library/` | `library` | 1, 3 |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
 | 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
@@ -39,7 +38,8 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
 - Pieces 1 and 2, the HTTP core and accounts with settings, are built. `server/README.md` says how to add a route and a Config File section.
-- A piece brings its own settings and Config File sections: language, Trash, pausing Grabs, the update check, Version defaults, plugin instances, the Silo router.
+- Piece 4, the plugins with indexers and downloads, is built.
+- A piece brings its own settings and Config File sections: language, Trash, pausing Grabs, the update check, Version defaults, the Silo router.
 - The health warning for a login header from an untrusted address is part of 11.
 - Not read yet: `KESTREL_TMDB_API_URL`, `KESTREL_TMDB_IMAGE_URL` and `KESTREL_TVDB_API_URL` come with 6, and `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
 - After 3, 4: 6. After 6: 7 and 8 in parallel, and 11 at any time after 4.
