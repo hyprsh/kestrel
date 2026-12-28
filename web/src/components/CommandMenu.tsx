@@ -126,7 +126,7 @@ export function CommandMenu({
       popup.focus({ preventScroll: true })
     }
     const end = (e: TouchEvent) => {
-      if (!held || !moved || swiped) return
+      if (!held || !moved || swiped || e.touches?.length) return
       // So that no click of the browser's own can follow and open the row a second time.
       e.preventDefault()
       ;(e.target as Element).closest<HTMLElement>('[role="option"], button, a')?.click()

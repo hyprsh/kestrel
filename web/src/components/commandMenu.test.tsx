@@ -106,6 +106,10 @@ describe('CommandMenu on a phone', () => {
     expect(gesture(202)).toBe(false)
     expect(picked).toHaveBeenCalledTimes(1)
     expect(gesture(230, 201)).toBe(true)
+    // A second finger still down: the first one lifting is no tap.
+    fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 200 }] })
+    fireEvent.touchMove(row, { touches: [{ clientX: 100, clientY: 202 }] })
+    expect(fireEvent.touchEnd(row, { touches: [{ clientX: 40, clientY: 40 }] })).toBe(true)
     expect(picked).toHaveBeenCalledTimes(1)
   })
 
