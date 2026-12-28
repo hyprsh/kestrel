@@ -1,4 +1,5 @@
-import { parseQuery, TitleBar } from '@hyprsh/design'
+import { parseQuery } from '@hyprsh/design'
+import { TitleBar } from '../components/TitleBar'
 import { KeyboardInput } from '../components/KeyboardInput'
 import { EmptyState } from '../components/EmptyState'
 import { Note } from '../components/Note'
@@ -336,7 +337,7 @@ export function Library({
   if (phone && titleOpen)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        {!searching && <TitleBar hideFrom={false} back={{ onClick: onCloseTitle }} title={current?.title} />}
+        {!searching && <TitleBar always back={{ onClick: onCloseTitle }} title={current?.title} />}
         {titlePage(onCloseTitle)}
       </div>
     )

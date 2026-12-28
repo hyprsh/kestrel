@@ -1,6 +1,7 @@
 // The Log: what Kestrel did, as a strip of the last days over one card of events as sentences, filtered by one field of
 // qualifiers (kind:, slot:, title:, routine:) and free text; and the Blocklist view, where an entry can be removed.
-import { NavItem, parseQuery, withValue } from '@hyprsh/design'
+import { parseQuery, withValue } from '@hyprsh/design'
+import { NavItem } from '../components/NavList'
 import { Entity } from '../components/Entity'
 import { Pager } from '../components/Pager'
 import { Table } from '../components/Table'

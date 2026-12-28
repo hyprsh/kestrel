@@ -1,4 +1,5 @@
-import { NavItem, NavList, TitleBar } from '@hyprsh/design'
+import { NavItem, NavList } from '../components/NavList'
+import { TitleBar } from '../components/TitleBar'
 import { Entity } from '../components/Entity'
 import { Snippet } from '../components/Snippet'
 import { SettingRow } from '../components/SettingRow'
@@ -288,7 +289,7 @@ function PhonePage({ page, onBack, view }: { page: Page; onBack: () => void; vie
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div id={`settings-${page.id}-bar`} className="contents">
-        <TitleBar hideFrom={false} back={{ onClick: onBack }} title={page.title} />
+        <TitleBar always back={{ onClick: onBack }} title={page.title} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto tab-clear p-4">{view}</div>
     </div>

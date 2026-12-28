@@ -1,4 +1,5 @@
-import { CommandMenuGroup, CommandMenuInput, CommandMenuList, TitleBar } from '@hyprsh/design'
+import { CommandMenuGroup, CommandMenuInput, CommandMenuList } from '@hyprsh/design'
+import { TitleBar } from '../components/TitleBar'
 import { Note } from '../components/Note'
 import { Ban, Bookmark, ChevronRight, Folder, Layers, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject, type TouchEvent } from 'react'
@@ -370,7 +371,7 @@ export function AddFlow({
   return (
     <div key={trail.length} ref={wrap} className={`cmd-level ${dir} flex min-h-0 flex-1 flex-col`} onTouchStart={phone ? edge : undefined} onTouchEnd={phone ? edge : undefined}>
       {phone ? (
-        <TitleBar hideFrom={false} opaque back={{ label: trail.length > 1 ? `Back to ${crumbs.at(-2)}` : level ? `Back to ${result.title}` : 'Back to Results', onClick: onPop }} title={head} />
+        <TitleBar always opaque back={{ label: trail.length > 1 ? `Back to ${crumbs.at(-2)}` : level ? `Back to ${result.title}` : 'Back to Results', onClick: onPop }} title={head} />
       ) : (
         <CommandMenuInput
           prefix={

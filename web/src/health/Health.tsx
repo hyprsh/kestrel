@@ -1,6 +1,6 @@
 // The Health screen: the verdict first, in words, then what runs now, the checks in groups and the background jobs. The
 // side panel's Views jump between the three sections and its footer says the version, the uptime and how fresh the checks are.
-import { NavItem } from '@hyprsh/design'
+import { NavItem } from '../components/NavList'
 import { Note } from '../components/Note'
 import { Clock, HeartPulse, Loader } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'

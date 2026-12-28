@@ -2,7 +2,8 @@
 // "/activity?q=stage:done" opens it on the Imported view. The Shell owns the filter text, so a change is handed to it.
 // The side panel holds the filter and the Views, which are presets of the `stage:` term; the Pipeline fills the rest.
 // The background jobs and what runs now moved to the Health screen.
-import { NavItem, parseQuery, termText, valuesOf, withoutValue } from '@hyprsh/design'
+import { parseQuery, termText, valuesOf, withoutValue } from '@hyprsh/design'
+import { NavItem } from '../components/NavList'
 import { useMemo } from 'react'
 import { CircleCheck, CircleX, List, Loader } from 'lucide-react'
 import { FilterBar } from '../filter/FilterBar'

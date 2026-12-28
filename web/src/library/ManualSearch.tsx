@@ -1,4 +1,4 @@
-import { Pane } from '@hyprsh/design'
+import { Pane } from '../components/Pane'
 import { Entity } from '../components/Entity'
 import { Link } from '../components/Link'
 import { Pager } from '../components/Pager'

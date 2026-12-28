@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
 import { useState } from 'react'
-import { NavItem } from '@hyprsh/design'
+import { NavItem } from '../components/NavList'
 const slotKeys = ['standard', '4k']
 import type { Facet } from '../filter/qualifiers'
 import { FacetFilterButton, FilterButton, SortButton } from './FilterButton'

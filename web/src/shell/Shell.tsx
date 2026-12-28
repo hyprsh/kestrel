@@ -1,7 +1,9 @@
 // The Geist shell: a thin icon rail, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from '../activity/running'
-import { Rail, ThemeSwitcher, TitleBar } from '@hyprsh/design'
+import { Rail } from '../components/Rail'
+import { ThemeSwitcher } from '../components/ThemeSwitcher'
+import { TitleBar } from '../components/TitleBar'
 import { StatusDot } from '../components/StatusDot'
 import { useToasts } from '../components/Toast'
 import { Activity as ActivityIcon, CalendarClock, Eraser, FolderInput, HeartPulse, Inbox, Info, LibraryBig, ListPlus, Plus, ScrollText, Search, Settings } from 'lucide-react'
@@ -432,7 +434,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
               <div className="flex min-w-0 flex-1 flex-col">
                 {phone && !panelScreens.includes(screen) && (
                   <TitleBar
-                    hideFrom={false}
+                    always
                     title={current.label}
                     actions={
                       <>
@@ -572,7 +574,7 @@ function AppRail({
       <RailRunning running={running} onOpen={onOpenRunning} />
       {/* Applies the choice to <html> and saves it; the command menu's "Switch theme" moves it through the same value. */}
       <HealthButton tooltipPosition="right" active={screen === 'health'} />
-      <ThemeSwitcher variant="cycle" attribute="class" storageKey={THEME_KEY} value={theme} onChange={onTheme} tooltipPosition="right" />
+      <ThemeSwitcher variant="cycle" storageKey={THEME_KEY} value={theme} onChange={onTheme} tooltipPosition="right" />
       {/* Last of the bottom group, below Health and the theme switcher. */}
       <Rail.Item value="settings" label="Settings" icon={<Settings />} />
     </Rail>

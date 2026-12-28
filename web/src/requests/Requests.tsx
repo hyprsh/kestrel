@@ -1,7 +1,8 @@
 // The Requests screen, behind the Overview's "View all": every Request from outside Kestrel,
 // newest first, filtered by status:, requester: and source: (asked of the server) and free text
 // on the Title and who asked (over the rows loaded). Off the rail; its place is "/requests".
-import { parseQuery, TitleBar } from '@hyprsh/design'
+import { parseQuery } from '@hyprsh/design'
+import { TitleBar } from '../components/TitleBar'
 import { LoadMoreButton } from '../components/LoadMoreButton'
 import { EmptyState } from '../components/EmptyState'
 import { Note } from '../components/Note'
@@ -79,7 +80,7 @@ export function Requests({
   if (phone && requestId !== null) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <TitleBar hideFrom={false} back={{ onClick: onCloseRequest }} title="Request" />
+        <TitleBar always back={{ onClick: onCloseRequest }} title="Request" />
         <div className="min-h-0 flex-1 overflow-auto tab-clear">
           <RequestDetail id={requestId} onOpenTitle={onOpenTitle} onClose={onCloseRequest} />
         </div>
