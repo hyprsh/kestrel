@@ -35,7 +35,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 6 | Library: lookup, add, Titles, Versions, episodes, monitoring, refresh, upcoming | `library/` | `library` | 1, 3 |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
 | 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
-| 9 | Adoption | `adoption/` | `imports/adopt*` | 5, 6, 8 |
+| 9 | Adoption | `adoption/` | `imports/adopt*` | 6, 8 |
 | 10 | Requests, Reports and Watch-ahead | `requests/`, `reports/` | `requests`, `reports`, `watchahead` | 6, 7 |
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
