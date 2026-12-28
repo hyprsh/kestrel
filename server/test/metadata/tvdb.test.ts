@@ -1,6 +1,8 @@
-import { expect, test } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { seriesIn, Tvdb, type TvdbOptions } from '../../src/metadata/tvdb.ts'
-import { fakeTvdb, tvdbKey } from './fake.ts'
+import { fakeTvdb, listen, tvdbKey, stopFakes } from './fake.ts'
+
+afterEach(stopFakes)
 
 function setup(key = tvdbKey, options: Partial<TvdbOptions> = {}) {
   const fake = fakeTvdb()
@@ -107,4 +109,15 @@ test('translations that cannot be fetched fail nothing else', async () => {
   const series = await seriesIn(tvdb, 81189, 'de')
   expect(series.episodes).toHaveLength(8)
   expect(series.episodes.every((e) => e.primaryName === null)).toBe(true)
+})
+
+test('an answer without the record is unavailable, not an empty series', async () => {
+  const answering = (data: unknown) => new Tvdb({ key: () => 'k', baseUrl: listen(() => Response.json({ data: { token: 't', ...(data as object) } })) })
+  await expect(answering({}).series(1)).rejects.toMatchObject({ code: 'unavailable' })
+  await expect(answering({ id: 1, episodes: 'none' }).series(1)).rejects.toMatchObject({ code: 'unavailable' })
+})
+
+test("the caller's abort ends the wait for a login", async () => {
+  const tvdb = new Tvdb({ key: () => 'k', baseUrl: listen(() => new Promise<Response>(() => {})) })
+  await expect(tvdb.searchSeries('q', AbortSignal.timeout(50))).rejects.toMatchObject({ name: 'TimeoutError' })
 })

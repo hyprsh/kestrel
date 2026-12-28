@@ -1,15 +1,15 @@
 // Fake TMDB and TheTVDB, answering the endpoints Kestrel calls from the files under fixtures/. The fixtures follow the
 // providers' response shapes and are written by hand, because no project key exists to record them with.
-import { afterEach } from 'bun:test'
 import { join } from 'node:path'
 
 export const tmdbKey = 'fixture-key'
 export const tvdbKey = 'fixture-tvdb-key'
 
 const servers: Bun.Server<undefined>[] = []
-afterEach(async () => {
+/** Each test file runs this `afterEach`: a hook registered here would bind to the first file that imports it only. */
+export async function stopFakes(): Promise<void> {
   for (const server of servers.splice(0)) await server.stop(true)
-})
+}
 
 export function listen(fetch: (request: Request) => Response | Promise<Response>): string {
   const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch })

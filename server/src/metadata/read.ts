@@ -1,3 +1,5 @@
+import { MetadataError } from './error.ts'
+
 // Provider answers are untrusted JSON. These read a field as the type it should have, and anything else as absent.
 
 export type Json = Record<string, unknown>
@@ -19,4 +21,11 @@ export function calendarDay(v: unknown): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
   const at = new Date(`${day}T00:00:00Z`)
   return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(day) ? day : null
+}
+
+/** A record's own id. An answer without one is not the record, and must not be stored as an empty one. */
+export function recordId(provider: string, record: Json): number {
+  const id = positive(record.id)
+  if (!id) throw new MetadataError('unavailable', `${provider} sent an answer without the record`)
+  return id
 }

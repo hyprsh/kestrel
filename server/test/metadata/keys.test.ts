@@ -1,7 +1,9 @@
-import { expect, test } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { embeddedKeys, Keys, type KeyOverrides, type OverrideStore } from '../../src/metadata/keys.ts'
 import { Tmdb } from '../../src/metadata/tmdb.ts'
-import { fakeTmdb, tmdbKey } from './fake.ts'
+import { fakeTmdb, tmdbKey, stopFakes } from './fake.ts'
+
+afterEach(stopFakes)
 
 function memory(initial: KeyOverrides = {}): OverrideStore {
   let stored = initial

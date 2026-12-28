@@ -1,6 +1,6 @@
 import { MetadataError } from './error.ts'
 import { getJson, type Fetch } from './http.ts'
-import { calendarDay, number, object, objects, positive, strings, text, textOrNull, type Json } from './read.ts'
+import { calendarDay, number, object, objects, positive, recordId, strings, text, textOrNull, type Json } from './read.ts'
 import type { AudienceRating, Brief, ExternalIds, Kind, MovieDetails, ReleaseDate, ReleaseType, SearchResult, SeriesDetails } from './types.ts'
 
 /** What callers need of TMDB; `Tmdb` satisfies it and tests can swap it. */
@@ -132,7 +132,7 @@ export class Tmdb implements TmdbProvider {
       }),
     )
     return {
-      tmdbId: number(r.id),
+      tmdbId: recordId('TMDB', r),
       imdbId: textOrNull(r.imdb_id) ?? textOrNull(object(r.external_ids).imdb_id),
       title: text(r.title),
       originalTitle: text(r.original_title),
@@ -154,7 +154,7 @@ export class Tmdb implements TmdbProvider {
     const external = object(r.external_ids)
     const firstAired = calendarDay(r.first_air_date) ?? ''
     return {
-      tmdbId: number(r.id),
+      tmdbId: recordId('TMDB', r),
       tvdbId: positive(external.tvdb_id),
       imdbId: textOrNull(external.imdb_id),
       title: text(r.name),

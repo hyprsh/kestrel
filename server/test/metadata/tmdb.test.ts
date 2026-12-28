@@ -1,9 +1,11 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 import { MetadataError, standingOf } from '../../src/metadata/error.ts'
 import { certificationFor, dateOf, releasedOn } from '../../src/metadata/release-dates.ts'
 import { clockOf, Tmdb, type TmdbOptions } from '../../src/metadata/tmdb.ts'
 import { releaseType, titleIn, type ReleaseDate, type ReleaseType } from '../../src/metadata/types.ts'
-import { fakeTmdb, listen, tmdbKey } from './fake.ts'
+import { fakeTmdb, listen, tmdbKey, stopFakes } from './fake.ts'
+
+afterEach(stopFakes)
 
 function setup(key = tmdbKey, options: Partial<TmdbOptions> = {}) {
   const fake = fakeTmdb()
@@ -145,6 +147,12 @@ describe('errors', () => {
   test('an unreadable answer is unavailable', async () => {
     const tmdb = new Tmdb({ key: () => 'k', baseUrl: listen(() => new Response('<html>')) })
     await expect(tmdb.search('x')).rejects.toMatchObject({ code: 'unavailable' })
+  })
+
+  test.each(['[]', '{}', '{"id":"603","title":"A"}'])('an answer without the record is not an empty one: %s', async (body) => {
+    const tmdb = new Tmdb({ key: () => 'k', baseUrl: listen(() => new Response(body)) })
+    await expect(tmdb.movie(603)).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(tmdb.series(603)).rejects.toMatchObject({ code: 'unavailable' })
   })
 
   test('never carry the key', async () => {

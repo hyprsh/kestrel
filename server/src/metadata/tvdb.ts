@@ -1,6 +1,6 @@
 import { MetadataError } from './error.ts'
 import { getJson, type Fetch } from './http.ts'
-import { calendarDay, number, object, objects, positive, strings, text, textOrNull, type Json } from './read.ts'
+import { calendarDay, number, object, objects, positive, recordId, strings, text, textOrNull, type Json } from './read.ts'
 import { timezoneOfCountry } from './timezones.ts'
 
 /** One aired-order episode from TheTVDB. */
@@ -94,13 +94,13 @@ export class Tvdb implements TvdbProvider {
   }
 
   // One login at a time: calls that need a token while one is under way share it, so no caller's signal may abort it.
-  #bearer(refused?: string): Promise<string> {
+  #bearer(refused?: string, signal?: AbortSignal): Promise<string> {
     const token = this.#token
     if (token && token.value !== refused && this.#now() < token.expires) return Promise.resolve(token.value)
     this.#login ??= this.#logIn().finally(() => {
       this.#login = null
     })
-    return this.#login
+    return abortable(this.#login, signal)
   }
 
   async #logIn(): Promise<string> {
@@ -116,12 +116,12 @@ export class Tvdb implements TvdbProvider {
   // An authenticated GET; a refused token is replaced once.
   async #get(path: string, signal?: AbortSignal): Promise<Json> {
     const send = (token: string) => this.#request(path, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } }, signal)
-    const token = await this.#bearer()
+    const token = await this.#bearer(undefined, signal)
     try {
       return await send(token)
     } catch (error) {
       if (!(error instanceof MetadataError) || error.code !== 'auth') throw error
-      return send(await this.#bearer(token))
+      return send(await this.#bearer(token, signal))
     }
   }
 
@@ -137,6 +137,7 @@ export class Tvdb implements TvdbProvider {
   async series(id: number, signal?: AbortSignal): Promise<TvdbSeries> {
     // The extended record is the base one plus the air time and the networks.
     const data = object((await this.#get(`/series/${id}/extended?short=true`, signal)).data)
+    const seriesId = recordId('TheTVDB', data)
     const latest = object(data.latestNetwork)
     const network = text(latest.name) ? latest : object(data.originalNetwork)
     const zone = timezoneOfCountry(text(network.country) || text(data.originalCountry))
@@ -145,7 +146,10 @@ export class Tvdb implements TvdbProvider {
     await this.#pages(
       (page) => `/series/${id}/episodes/official?page=${page}`,
       (list) => {
-        for (const e of objects(object(list).episodes)) {
+        // An unreadable list must not read as a Series without episodes. TheTVDB sends null for an empty one.
+        const page = object(list).episodes
+        if (page !== null && !Array.isArray(page)) throw new MetadataError('unavailable', 'TheTVDB sent an answer without the episodes')
+        for (const e of objects(page)) {
           episodes.push({
             id: number(e.id),
             season: number(e.seasonNumber),
@@ -159,7 +163,7 @@ export class Tvdb implements TvdbProvider {
       signal,
     )
     return {
-      id: number(data.id),
+      id: seriesId,
       name: text(data.name),
       aliases: objects(data.aliases)
         .map((a) => text(a.name))
@@ -221,6 +225,17 @@ export class Tvdb implements TvdbProvider {
     )
     return [...ids]
   }
+}
+
+// Waits for `promise`, or stops waiting when the caller aborts. The work behind it carries on.
+function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason)
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+  })
 }
 
 /** TheTVDB's "21:00" as "HH:MM", or null for anything else. */

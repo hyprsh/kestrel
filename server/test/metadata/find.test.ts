@@ -1,8 +1,10 @@
-import { expect, test } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { find } from '../../src/metadata/find.ts'
 import { fold } from '../../src/metadata/fold.ts'
 import { Tmdb } from '../../src/metadata/tmdb.ts'
-import { fakeTmdb, tmdbKey } from './fake.ts'
+import { fakeTmdb, tmdbKey, stopFakes } from './fake.ts'
+
+afterEach(stopFakes)
 
 function setup() {
   const fake = fakeTmdb()

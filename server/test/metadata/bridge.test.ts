@@ -1,8 +1,10 @@
-import { describe, expect, spyOn, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { bridgeLookup, tvdbIdOf, type BridgedDetails } from '../../src/metadata/bridge.ts'
 import { Tmdb } from '../../src/metadata/tmdb.ts'
 import { Tvdb, type TvdbCandidate, type TvdbProvider } from '../../src/metadata/tvdb.ts'
-import { fakeTmdb, fakeTvdb, tmdbKey, tvdbKey } from './fake.ts'
+import { fakeTmdb, fakeTvdb, tmdbKey, tvdbKey, stopFakes } from './fake.ts'
+
+afterEach(stopFakes)
 
 function setup() {
   const tmdb = new Tmdb({ key: () => tmdbKey, baseUrl: fakeTmdb().apiBase })

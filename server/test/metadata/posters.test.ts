@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Posters } from '../../src/metadata/posters.ts'
-import { fakeTmdb, listen } from './fake.ts'
+import { fakeTmdb, listen, stopFakes } from './fake.ts'
+
+afterEach(stopFakes)
 
 const dirs: string[] = []
 afterEach(() => {
