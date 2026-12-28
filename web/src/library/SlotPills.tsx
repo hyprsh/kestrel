@@ -76,20 +76,20 @@ function More({ rest }: { rest: ChipData[] }) {
     <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key !== 'Escape' && e.key !== 'Tab' && e.stopPropagation()} className="inline-flex">
       <Popover trigger={trigger} label={`${rest.length} more Slots`} position="bottom-end" width={280}>
         <div className="flex flex-col gap-2">
-          <p className="label-12 font-semibold text-gray-900">{rest.length === 1 ? '1 more Slot' : `${rest.length} more Slots`}</p>
+          <p className="text-xs font-semibold text-muted-foreground">{rest.length === 1 ? '1 more Slot' : `${rest.length} more Slots`}</p>
           {rest.map((c) => {
             const row = (
               <>
                 <StateDot state={c.state} />
                 <span className="truncate text-left">
-                  <b className="font-medium">{c.more?.name ?? c.short}</b> {c.more?.profile && <span className="text-gray-900">{c.more.profile}</span>}
+                  <b className="font-medium">{c.more?.name ?? c.short}</b> {c.more?.profile && <span className="text-muted-foreground">{c.more.profile}</span>}
                 </span>
                 <span className="tabular-nums">{c.more?.text ?? c.tip}</span>
               </>
             )
-            const cls = 'label-13 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2'
+            const cls = 'text-[13px]/4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2'
             return c.onOpen ? (
-              <button key={c.key} type="button" onClick={c.onOpen} className={`${cls} -mx-1.5 rounded-sm px-1.5 py-1 hover:bg-gray-alpha-100`}>
+              <button key={c.key} type="button" onClick={c.onOpen} className={`${cls} -mx-1.5 rounded-sm px-1.5 py-1 hover:bg-foreground/5`}>
                 {row}
               </button>
             ) : (

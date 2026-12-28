@@ -99,20 +99,20 @@ export function Strip({ buckets, days, now, onJump }: { buckets: readonly Bucket
   return (
     <section aria-label="Events over time" className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="heading-16 m-0">{stripHeading(days)}</h2>
-        <span className="label-13 text-gray-900">{stripSummary(buckets)}</span>
+        <h2 className="text-base font-semibold tracking-tight m-0">{stripHeading(days)}</h2>
+        <span className="text-[13px]/4 text-muted-foreground">{stripSummary(buckets)}</span>
         <span className="flex-1" />
-        <span className="label-12 inline-flex gap-3 text-gray-900" aria-hidden>
+        <span className="text-xs inline-flex gap-3 text-muted-foreground" aria-hidden>
           <span className="inline-flex items-center gap-1.5">
-            <Key className="bg-gray-500" />
+            <Key className="bg-muted-foreground/40" />
             Events
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Key className="bg-amber-700" />
+            <Key className="bg-amber-500" />
             Warnings
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Key className="bg-red-700" />
+            <Key className="bg-destructive" />
             Errors
           </span>
         </span>
@@ -136,36 +136,36 @@ export function Strip({ buckets, days, now, onJump }: { buckets: readonly Bucket
               onBlur={() => setHover(null)}
               onKeyDown={(e) => move(e, i)}
             >
-              <span aria-hidden className="block rounded-t-xs bg-gray-500" style={{ height: px(b.events) }} />
-              <span aria-hidden className="block rounded-t-xs bg-amber-700" style={{ height: px(b.warnings) }} />
-              <span aria-hidden className="block rounded-t-xs bg-red-700" style={{ height: px(b.errors) }} />
+              <span aria-hidden className="block rounded-t-xs bg-muted-foreground/40" style={{ height: px(b.events) }} />
+              <span aria-hidden className="block rounded-t-xs bg-amber-500" style={{ height: px(b.warnings) }} />
+              <span aria-hidden className="block rounded-t-xs bg-destructive" style={{ height: px(b.errors) }} />
             </button>
           ))}
         </div>
         {shown && hover !== null && (
           <div
             role="tooltip"
-            className="label-12 pointer-events-none absolute bottom-full z-10 mb-1 -translate-x-1/2 rounded-md bg-background-100 px-2.5 py-1.5 whitespace-nowrap shadow-border-medium"
+            className="text-xs pointer-events-none absolute bottom-full z-10 mb-1 -translate-x-1/2 rounded-md bg-card px-2.5 py-1.5 whitespace-nowrap shadow-md ring-1 ring-foreground/10"
             style={{ left: `clamp(80px, ${((hover + 0.5) / buckets.length) * 100}%, calc(100% - 80px))` }}
           >
-            <div className="text-gray-900">{bucketTime(shown)}</div>
+            <div className="text-muted-foreground">{bucketTime(shown)}</div>
             {(
               [
-                ['bg-gray-500', shown.events, 'events'],
-                ['bg-amber-700', shown.warnings, 'warnings'],
-                ['bg-red-700', shown.errors, 'errors'],
+                ['bg-muted-foreground/40', shown.events, 'events'],
+                ['bg-amber-500', shown.warnings, 'warnings'],
+                ['bg-destructive', shown.errors, 'errors'],
               ] as const
             ).map(([color, n, name]) => (
               <div key={name} className="flex items-center gap-2">
                 <span aria-hidden className={`inline-block h-0.5 w-3 ${color}`} />
-                <b className="tabular text-gray-1000">{n.toLocaleString()}</b>
-                <span className="text-gray-900">{name}</span>
+                <b className="tabular font-medium text-foreground">{n.toLocaleString()}</b>
+                <span className="text-muted-foreground">{name}</span>
               </div>
             ))}
           </div>
         )}
       </div>
-      <div aria-hidden className="label-12 relative h-4 text-gray-900">
+      <div aria-hidden className="text-xs relative h-4 text-muted-foreground">
         {axis(buckets, now).map((a) => (
           <span key={a.label + a.at} className="absolute" style={{ left: `${a.at * 100}%` }}>
             {a.label}

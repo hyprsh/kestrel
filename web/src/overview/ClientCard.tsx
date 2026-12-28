@@ -9,8 +9,8 @@ import { durationText, periodText, periodWord, rangeName, speedText } from './st
 function Figure({ value, label, danger }: { value: string; label: string; danger?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <span className={`heading-20 ${danger ? 'text-red-900' : ''}`}>{value}</span>
-      <span className="label-12 text-gray-900">{label}</span>
+      <span className={`text-xl font-semibold tracking-tight ${danger ? 'text-destructive' : ''}`}>{value}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
     </div>
   )
 }
@@ -35,7 +35,7 @@ export function ClientCard({ stats }: { stats: Stats }) {
       label="Download client"
       aside={
         state && (
-          <span className="label-12 inline-flex items-center gap-1.5 text-gray-900">
+          <span className="text-xs inline-flex items-center gap-1.5 text-muted-foreground">
             <Swatch round className={c.state === 'ok' ? mark.imported : mark.failed} />
             {c.state === 'ok' && c.current_bytes_per_second ? `${state} · ${speedText(c.current_bytes_per_second)} now` : state}
           </span>
@@ -43,7 +43,7 @@ export function ClientCard({ stats }: { stats: Stats }) {
       }
     >
       {c.state === 'none' ? (
-        <p className="label-13 m-0 text-gray-900">No download client is enabled.</p>
+        <p className="text-[13px]/4 m-0 text-muted-foreground">No download client is enabled.</p>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
@@ -53,7 +53,7 @@ export function ClientCard({ stats }: { stats: Stats }) {
             <Figure value={String(c.failed)} label="failed in the client" danger={c.failed > 0} />
           </div>
           {speeds.length === 0 ? (
-            <p className="label-12 m-0 text-gray-900">Speeds appear once a download has been timed.</p>
+            <p className="text-xs m-0 text-muted-foreground">Speeds appear once a download has been timed.</p>
           ) : (
             <>
               <ColumnChart
@@ -63,7 +63,7 @@ export function ClientCard({ stats }: { stats: Stats }) {
                 valueFormatter={speedText}
                 data={columns.map((d) => ({ label: periodText(d.day, d.to), values: { speed: d.bytes_per_second ?? 0 } }))}
               />
-              <span className="label-12 text-gray-900">
+              <span className="text-xs text-muted-foreground">
                 Speed per {word}, {rangeName(stats.range)}
               </span>
             </>

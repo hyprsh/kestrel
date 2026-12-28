@@ -31,7 +31,7 @@ export function App({ client }: { client?: QueryClient }) {
  */
 function Gate() {
   const { data, isError } = useAuth()
-  if (isError) return <div className="flex h-full items-center justify-center text-gray-900">Offline: cannot reach Kestrel.</div>
+  if (isError) return <div className="flex h-full items-center justify-center text-muted-foreground">Offline: cannot reach Kestrel.</div>
   if (!data) return <PageSkeleton />
   switch (data.state) {
     case 'setup_required':

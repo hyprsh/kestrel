@@ -59,7 +59,7 @@ export function Cleanup({ titleIds }: { titleIds?: number[] }) {
       />
       <PanelContent reading>
         <div className="flex flex-col gap-4">
-          <p className="copy-14 text-gray-900">Lists the files in your tracked Titles' folders that no Version holds. Deleting is permanent. Nothing is deleted until you confirm.</p>
+          <p className="text-sm text-muted-foreground">Lists the files in your tracked Titles' folders that no Version holds. Deleting is permanent. Nothing is deleted until you confirm.</p>
           {failed instanceof ApiError && (
             <Note variant="error" size="small">
               {failed.message}
@@ -132,7 +132,7 @@ function Review({
               <Collapse variant="inline" title="Show files">
                 <ul className="flex flex-col gap-1">
                   {c.files.map((f) => (
-                    <li key={f.path} className="copy-13 flex min-w-0 items-center gap-2">
+                    <li key={f.path} className="text-[13px]/4.5 flex min-w-0 items-center gap-2">
                       <Checkbox checked={!skipped.has(f.path)} onChange={() => setSkipped(toggle(skipped, f.path))} aria-label={`Delete ${baseName(f.path)}`} />
                       <Code title={f.path} className="min-w-0 break-all">
                         {baseName(f.path)}

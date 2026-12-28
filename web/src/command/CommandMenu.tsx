@@ -61,7 +61,6 @@ function stateLine(t: TitleRow): string {
  * commands and TMDB together. A TMDB result is a page inside the menu (see AddFlow) whose choices each open their own list, and
  * Esc goes back one level, closing at the root. A result already in the Library opens that Title instead.
  */
-// chrome-ok: the Kestrel screen that fills the command menu component with its Titles and actions, not a copy of it
 export function CommandMenu({
   initialMode,
   actions,
@@ -344,7 +343,7 @@ export function CommandMenu({
       ) : (
         <>
           <CommandMenuInput
-            prefix={mode === 'add' ? <span className="label-14 text-gray-1000">Add Title</span> : undefined}
+            prefix={mode === 'add' ? <span className="text-sm text-foreground">Add Title</span> : undefined}
             aria-label={mode === 'add' ? 'Search a Movie or Series to add' : 'Search, add or run a command'}
             placeholder={mode === 'add' ? 'Type a title to search both Movies and Series…' : phone ? 'Search or add a Title' : 'Search the Library, add a Title or run a command…'}
             hideClose={phone}

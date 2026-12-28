@@ -42,7 +42,7 @@ export function RequestRow({ request: r, nav, onOpenTitle, posterSize = 'sm' }: 
             <Badge variant="red" contrast="low" size="sm">
               Rejected
             </Badge>
-            <span className="label-12">{reason.text}</span>
+            <span className="text-xs">{reason.text}</span>
             {reason.fix && (
               <Button
                 variant="tertiary"
@@ -66,7 +66,7 @@ export function RequestRow({ request: r, nav, onOpenTitle, posterSize = 'sm' }: 
         title={
           <>
             {r.title ?? 'Unknown title'}
-            {r.seasons.length > 0 && <span className="font-normal text-gray-900"> · {seasonsText(r.seasons)}</span>}
+            {r.seasons.length > 0 && <span className="font-normal text-muted-foreground"> · {seasonsText(r.seasons)}</span>}
           </>
         }
         description={[`${r.requester.name} via ${sourceName(r.source)}`, ago(r.created_at, now), reason ? null : requestStatus(r, queue, slots)].filter(Boolean).join(' · ')}

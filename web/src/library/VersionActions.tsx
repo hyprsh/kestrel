@@ -113,7 +113,7 @@ export function VersionActions({
               File Details…
             </MenuItem>
           )}
-          <MenuItem suffix={<span className="label-12-mono text-gray-900">{profileName(v.profile)}</span>} onSelect={() => setMode('switch')}>
+          <MenuItem suffix={<span className="font-mono text-xs text-muted-foreground">{profileName(v.profile)}</span>} onSelect={() => setMode('switch')}>
             Switch Profile…
           </MenuItem>
           <MenuItem prefix={<ScrollText aria-hidden className="size-4" />} onSelect={() => openPlace(placePath('log', termText({ name: 'title', values: [title.title], excluded: false })))}>

@@ -23,7 +23,7 @@ export function Finished({ outcomes, actions }: { outcomes: AdoptionOutcomes; ac
   if (open.length === 0) return null
   return (
     <div className="flex flex-col gap-4">
-      <p className="copy-14 text-gray-900">
+      <p className="text-sm text-muted-foreground">
         These entries were not adopted. Their files stay where they are as Unmanaged files, and the next scan finds them again. The summary stays until the next scan.
       </p>
       {open.map((g) => (
@@ -45,7 +45,7 @@ function Group({ outcome, title, why, count, actions }: { outcome: AdoptionOutco
   return (
     <section aria-label={label}>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="label-14">{label}</h2>
+        <h2 className="text-sm">{label}</h2>
         {outcome === 'failed' && actions && (
           <Button size="small" onClick={actions.onRetry} disabled={actions.busy}>
             Try Again
@@ -71,9 +71,9 @@ function Group({ outcome, title, why, count, actions }: { outcome: AdoptionOutco
             <Entity key={r.id}>
               <Entity.Content
                 fill
-                title={<span className="copy-13-mono break-all whitespace-normal">{r.entry}</span>}
+                title={<span className="font-mono text-[13px]/4.5 break-all whitespace-normal">{r.entry}</span>}
                 description={
-                  <span className="copy-13 whitespace-normal">
+                  <span className="text-[13px]/4.5 whitespace-normal">
                     {outcome === 'failed' ? (r.error ?? 'It could not be adopted') : outcome === 'skipped' ? (skipText[r.skip_reason ?? ''] ?? r.skip_reason) : why}
                   </span>
                 }

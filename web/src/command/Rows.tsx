@@ -31,15 +31,15 @@ export type RowProps = {
   run: () => void
 }
 
-const tone = { accent: 'text-accent-900', error: 'text-red-900' }
+const tone = { accent: 'text-primary', error: 'text-destructive' }
 
 export function Row({ id, poster, icon, title, year, sub, trail, trailTone, check, chevron, keys, disabled, closes, run }: RowProps) {
   const suffix =
     trail || check || chevron || keys ? (
       <>
-        {trail && <span className={`label-12 whitespace-nowrap ${trailTone ? tone[trailTone] : 'text-gray-900'}`}>{trail}</span>}
-        {check && <Check role="img" aria-label="Current" className="size-4 text-accent-900" />}
-        {chevron && <ChevronRight aria-hidden className="size-4 text-gray-700" />}
+        {trail && <span className={`text-xs whitespace-nowrap ${trailTone ? tone[trailTone] : 'text-muted-foreground'}`}>{trail}</span>}
+        {check && <Check role="img" aria-label="Current" className="size-4 text-primary" />}
+        {chevron && <ChevronRight aria-hidden className="size-4 text-muted-foreground" />}
         {keys?.map((k) => (
           <KeyboardInput key={k.key} small meta={k.meta}>
             {k.key}
@@ -54,8 +54,8 @@ export function Row({ id, poster, icon, title, year, sub, trail, trailTone, chec
         poster ? (
           <span className="flex size-9 items-center justify-center">{poster}</span>
         ) : (
-          // chrome-ok: the leading slot's icon tile, which no design component draws
-          <span className="flex size-9 items-center justify-center rounded-lg bg-gray-200 text-gray-900 [&_svg]:size-4">{icon}</span>
+          // chrome-ok: the leading slot's icon tile, which no component draws
+          <span className="flex size-9 items-center justify-center rounded-lg bg-foreground/10 text-muted-foreground [&_svg]:size-4">{icon}</span>
         )
       }
       suffix={suffix}
@@ -64,16 +64,16 @@ export function Row({ id, poster, icon, title, year, sub, trail, trailTone, chec
       onSelect={run}
     >
       <span data-row={id ?? ''} className="flex min-w-0 flex-col gap-0.5">
-        <span className="label-14 truncate">
+        <span className="text-sm truncate">
           {title}
           {year ? (
             <>
               {' '}
-              <span className="text-gray-900">{year}</span>
+              <span className="text-muted-foreground">{year}</span>
             </>
           ) : null}
         </span>{' '}
-        {sub ? <span className="label-12 truncate text-gray-900">{sub}</span> : null}
+        {sub ? <span className="text-xs truncate text-muted-foreground">{sub}</span> : null}
       </span>
     </CommandMenuItem>
   )
@@ -84,7 +84,7 @@ export function Hints({ hints }: { hints: { label: string; keys: { meta?: boolea
   return (
     <div className="shrink-0 max-sm:hidden [@media(hover:none)]:hidden">
       <Separator />
-      <div className="label-12 flex items-center gap-4 px-4 py-2.5 text-gray-900">
+      <div className="text-xs flex items-center gap-4 px-4 py-2.5 text-muted-foreground">
         {hints.map((h) => (
           <span key={h.label} className="flex items-center gap-1.5">
             {h.keys.map((k) => (

@@ -107,12 +107,12 @@ export function SeasonRows({
         const meta = [eps.length > 0 ? plural(eps.length, 'episode') : null, years(eps, now)].filter(Boolean).join(' · ')
         const label = `${name}: ${standing(states, monitored)}${monitored ? `, ${tallies.map((t, i) => say(t, slots[i].name)).join('; ')}` : ''}`
         return (
-          <div key={n} role="presentation" data-monitored={monitored ? 'on' : 'off'} data-season={n} data-open={isOpen ? '' : undefined} className="border-t border-gray-alpha-200">
+          <div key={n} role="presentation" data-monitored={monitored ? 'on' : 'off'} data-season={n} data-open={isOpen ? '' : undefined} className="border-t border-border">
             {/* A click anywhere in the row opens or closes the season, except on its buttons and in the menus they open (portals, outside the row). */}
             <div
               role="row"
               style={grid.style}
-              className={`${grid.className} ${phone ? 'min-h-14 px-1.5 py-2' : 'min-h-16'} cursor-pointer hover:bg-gray-alpha-100 ${isOpen ? 'bg-gray-alpha-100' : ''}`}
+              className={`${grid.className} ${phone ? 'min-h-14 px-1.5 py-2' : 'min-h-16'} cursor-pointer hover:bg-foreground/5 ${isOpen ? 'bg-foreground/5' : ''}`}
               onClick={(e) => {
                 const target = e.target as HTMLElement
                 if (e.currentTarget.contains(target) && !target.closest('button, a, input')) onToggle(n)
@@ -124,19 +124,19 @@ export function SeasonRows({
                   aria-expanded={isOpen}
                   aria-label={air ? `${label} · ${air.text}` : label}
                   onClick={() => onToggle(n)}
-                  className={`flex min-w-0 cursor-pointer items-center rounded-lg p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--focus-color) ${phone ? 'gap-2' : 'gap-3'}`}
+                  className={`flex min-w-0 cursor-pointer items-center rounded-lg p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ring) ${phone ? 'gap-2' : 'gap-3'}`}
                 >
-                  <ChevronRight aria-hidden className={`size-4 shrink-0 text-gray-900 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+                  <ChevronRight aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-90' : ''}`} />
                   <span className="flex min-w-0 flex-col gap-0.5 text-left">
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className={`${phone ? 'label-14' : 'text-[15px]'} label-14-strong ${monitored ? '' : 'text-gray-900 opacity-75'}`}>{name}</span>
+                      <span className={`${phone ? 'text-sm' : 'text-[15px]'} text-sm font-medium ${monitored ? '' : 'text-muted-foreground opacity-75'}`}>{name}</span>
                       {air && (
                         <Badge variant={air.tone} contrast="low" size="sm">
                           {air.text}
                         </Badge>
                       )}
                     </span>
-                    <span className={`${phone ? 'label-12' : 'label-13'} truncate text-gray-900 ${monitored ? '' : 'opacity-75'}`}>{meta}</span>
+                    <span className={`${phone ? 'text-xs' : 'text-[13px]/4'} truncate text-muted-foreground ${monitored ? '' : 'opacity-75'}`}>{meta}</span>
                   </span>
                 </button>
               </span>
@@ -146,7 +146,7 @@ export function SeasonRows({
                 const cellItems = v ? items.season(v, n, eps, tallies[i], monitored, onShowWanted) : []
                 const cellLabel = `${name}, ${s.name}: ${view.say}`
                 return (
-                  <span key={s.key} role="cell" className="flex min-w-0 items-center justify-center max-sm:border-l max-sm:border-gray-alpha-200">
+                  <span key={s.key} role="cell" className="flex min-w-0 items-center justify-center max-sm:border-l max-sm:border-border">
                     {v && <CellButton kind={view.kind} count={view.count} label={cellLabel} title={`${name} · ${s.name}`} status={view.say} items={cellItems} phone={phone} />}
                   </span>
                 )

@@ -55,7 +55,7 @@ export function Wizard({ signedIn, onLeave }: { signedIn: boolean; onLeave: () =
   return (
     <PrimaryDraft.Provider value={primaryDraft}>
       <WidePage>
-        <div className="heading-24 mb-6 flex items-center gap-2">
+        <div className="text-2xl font-semibold tracking-tight mb-6 flex items-center gap-2">
           <KestrelLogo className="size-6" /> Set up Kestrel
         </div>
         <Section
@@ -152,10 +152,10 @@ export function Wizard({ signedIn, onLeave }: { signedIn: boolean; onLeave: () =
             >
               <div className="flex flex-col gap-3">
                 <EnableProfiles />
-                <p className="copy-13 text-gray-900">
-                  Every Profile also has a <strong>Cutoff</strong> (&ldquo;Good enough at&rdquo;): Kestrel stops upgrading a file once it reaches that quality and the Score you set, and a Profile with
-                  no Cutoff never stops. It has size limits too, the smallest and largest a Release may be per episode and per Movie. Neither needs setting now. Open a Profile in Settings &rsaquo;
-                  Slots &amp; Profiles after setup to set them.
+                <p className="text-[13px]/4.5 text-muted-foreground">
+                  Every Profile also has a <strong className="font-medium">Cutoff</strong> (&ldquo;Good enough at&rdquo;): Kestrel stops upgrading a file once it reaches that quality and the Score you
+                  set, and a Profile with no Cutoff never stops. It has size limits too, the smallest and largest a Release may be per episode and per Movie. Neither needs setting now. Open a Profile
+                  in Settings &rsaquo; Slots &amp; Profiles after setup to set them.
                 </p>
               </div>
             </Section>
@@ -222,18 +222,18 @@ function Summary({ n, sections, completed, onLeave }: { n: number; sections: Rec
             <Need need="required" />
           </div>
           <Fieldset.Subtitle>Finish setup to open Kestrel. If a required step was missed, Finish names it.</Fieldset.Subtitle>
-          <ul className="copy-14 flex flex-col gap-1">
+          <ul className="text-sm flex flex-col gap-1">
             {Object.entries(sectionTitles).map(([key, title]) => (
               <li key={key}>
                 {title}: {key === 'account' || sections[key] === 'done' ? 'done' : 'still to do'}
               </li>
             ))}
           </ul>
-          <p className="copy-14">
+          <p className="text-sm">
             After setup, open the <Link {...link('/')}>Overview</Link> to see what needs attention, or <Link {...link('/health')}>Health</Link> to check that the download client, indexers and disks
             are fine. Set each Profile&rsquo;s Cutoff and size limits in <Link {...link('/settings/slots-profiles')}>Slots &amp; Profiles</Link>.
           </p>
-          <p className="copy-14">
+          <p className="text-sm">
             Jellyfin and Plex are not part of setup, and Kestrel works without them. Connect your media servers in Settings, under <Link {...link('/settings/media-servers')}>Media servers</Link>, so
             new files show up at once.
           </p>

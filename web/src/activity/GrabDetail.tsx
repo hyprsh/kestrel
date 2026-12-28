@@ -87,8 +87,8 @@ function Timeline({ steps }: { steps: Step[] }) {
           <span className="mt-0.5">
             <StatusDot state={s.dot} label={false} aria-hidden />
           </span>
-          <span className="label-12-mono text-gray-900">{s.when}</span>
-          <span className={cx(s.tone === 'red' && 'text-red-900')}>{s.text}</span>
+          <span className="font-mono text-xs text-muted-foreground">{s.when}</span>
+          <span className={cx(s.tone === 'red' && 'text-destructive')}>{s.text}</span>
         </li>
       ))}
     </ol>
@@ -96,12 +96,12 @@ function Timeline({ steps }: { steps: Step[] }) {
 }
 
 function Files({ steps }: { steps: GrabSteps }) {
-  if (steps.files.length === 0) return <span className="label-13 text-gray-900">No files were imported.</span>
+  if (steps.files.length === 0) return <span className="text-[13px]/4 text-muted-foreground">No files were imported.</span>
   return (
     <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px]">
       {steps.files.map((f) => (
         <div key={f.path} className="contents">
-          <dt className="text-gray-900">{f.episode ?? 'File'}</dt>
+          <dt className="text-muted-foreground">{f.episode ?? 'File'}</dt>
           <dd className="m-0 min-w-0">
             <EndOfPath path={f.path} />
           </dd>
@@ -134,17 +134,17 @@ export function GrabDetail({ grab: g, onOpenTitle, onManualSearch }: { grab: Gra
       <div className="grid grid-cols-2 gap-x-8 gap-y-4 max-sm:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-2">
           <span className="flex items-center gap-2">
-            <span className="label-13 font-semibold">What happened</span>
+            <span className="text-[13px]/4 font-semibold">What happened</span>
             {g.slot && <SlotTag slot={g.slot} state={failed ? 'wanted' : 'filled'} />}
           </span>
           {steps ? <Timeline steps={stepsOf(g, steps, client?.name ?? 'the download client')} /> : <Skeleton width="100%" height={60} />}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <span className="label-13 font-semibold">{failed ? 'Now' : 'Files'}</span>
+          <span className="text-[13px]/4 font-semibold">{failed ? 'Now' : 'Files'}</span>
           {!steps ? (
             <Skeleton width="100%" height={60} />
           ) : failed ? (
-            <span className="label-13 text-gray-900">{nowNote(g, steps, search?.next_pass_at ?? null, now, slots)}</span>
+            <span className="text-[13px]/4 text-muted-foreground">{nowNote(g, steps, search?.next_pass_at ?? null, now, slots)}</span>
           ) : (
             <Files steps={steps} />
           )}

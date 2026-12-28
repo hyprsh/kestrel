@@ -54,6 +54,13 @@
 }
 
 :root {
+  color-scheme: light;
+  /* What floats over the page, lowest first. */
+  --z-drawer: 200;
+  --z-modal: 300;
+  --z-menu: 2001;
+  --z-toast: 5000;
+  --z-tooltip: 99999;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -89,6 +96,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -127,7 +135,11 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-sm text-foreground antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--color-blue-500) 30%, transparent);
   }
   html {
     @apply font-sans;
@@ -136,24 +148,6 @@
   :is(h1, h2)[tabindex='-1'] {
     outline: none;
   }
-}
-
-/*
- * The text styles and colour names still come from @hyprsh/design (geist.css). Its tokens get the preset's values here,
- * so the whole app has one look. Delete this block with that import.
- */
-:root,
-.light,
-.dark {
-  --font-sans: 'Inter Variable', sans-serif;
-  --background-100: var(--card);
-  --background-200: var(--background);
-  --gray-100: var(--muted);
-  --gray-900: var(--muted-foreground);
-  --gray-1000: var(--foreground);
-  --gray-alpha-400: var(--border);
-  --accent-700: var(--primary);
-  --accent-800: color-mix(in oklch, var(--primary), var(--background) 15%);
 }
 
 /* The room the floating tab bar takes on a phone: screens keep their last row clear of it. 0 without one. */

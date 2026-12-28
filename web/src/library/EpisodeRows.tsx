@@ -171,7 +171,7 @@ export function EpisodeRows({
 function FoldRow({ fold }: { fold: UnairedFold }) {
   const Icon = fold.expanded ? ChevronUp : ChevronDown
   return (
-    <div role="row" className="flex border-t border-gray-alpha-100 bg-gray-alpha-100 px-3 py-1">
+    <div role="row" className="flex border-t border-border bg-foreground/5 px-3 py-1">
       <span role="cell" className="flex min-w-0 max-w-full">
         <Button
           variant="tertiary"
@@ -240,7 +240,7 @@ function EpisodeRow({
             onManual={() => actions.manual(version, { season: episode.season, episode_ids: [episode.id] }, code)}
             trigger={
               <Button variant="tertiary" size="small" svgOnly aria-label={`${label}: Have`} title={`${s.name}: Have`} data-cell="" tabIndex={-1} onFocus={onFocus}>
-                <Check aria-hidden className="size-3.5 text-gray-600" />
+                <Check aria-hidden className="size-3.5 text-muted-foreground" />
               </Button>
             }
           />
@@ -263,7 +263,7 @@ function EpisodeRow({
       }
     }
     return (
-      <span key={s.key} role="cell" className="flex min-w-0 items-center justify-center max-sm:border-l max-sm:border-gray-alpha-200">
+      <span key={s.key} role="cell" className="flex min-w-0 items-center justify-center max-sm:border-l max-sm:border-border">
         {body}
       </span>
     )
@@ -282,18 +282,18 @@ function EpisodeRow({
         tabIndex={tabbable ? 0 : -1}
         onFocus={(e) => e.target === e.currentTarget && onFocus()}
         style={grid.style}
-        className={`group/row ${grid.className} min-h-12 border-t border-gray-alpha-100 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-color) ${
-          found ? 'bg-blue-alpha-100 ring-2 ring-blue-700 ring-inset' : ticked ? 'bg-gray-alpha-200' : 'bg-gray-alpha-100'
+        className={`group/row ${grid.className} min-h-12 border-t border-border outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) ${
+          found ? 'bg-blue-500/10 ring-2 ring-blue-600 ring-inset' : ticked ? 'bg-foreground/10' : 'bg-foreground/5'
         }`}
       >
         <span role="rowheader" className={`flex min-w-0 items-center gap-2.5 py-1.5 ${phone ? 'gap-1.5 pr-1 pl-7' : 'pr-2 pl-5'}`}>
           {(!phone || actions.selection.active) && <EpisodeTick actions={actions} episode={episode} tabIndex={-1} onFocus={onFocus} />}
-          <span className={`label-12-mono shrink-0 ${dim ? 'opacity-75' : ''} ${phone ? '' : 'w-[26px]'}`}>E{String(episode.number).padStart(2, '0')}</span>
+          <span className={`font-mono text-xs shrink-0 ${dim ? 'opacity-75' : ''} ${phone ? '' : 'w-[26px]'}`}>E{String(episode.number).padStart(2, '0')}</span>
           <span className="flex min-w-0 flex-col gap-px">
-            <span className={`label-13 min-w-0 truncate ${dim ? 'text-gray-700 opacity-75' : ''}`}>
+            <span className={`text-[13px]/4 min-w-0 truncate ${dim ? 'text-muted-foreground opacity-75' : ''}`}>
               <EpisodeName episode={episode} />
             </span>
-            {!phone && <span className={`label-12 text-gray-900 ${dim ? 'opacity-75' : ''}`}>{episode.air_date ? airedText(episode.air_date) : '—'}</span>}
+            {!phone && <span className={`text-xs text-muted-foreground ${dim ? 'opacity-75' : ''}`}>{episode.air_date ? airedText(episode.air_date) : '—'}</span>}
           </span>
         </span>
         {cells}

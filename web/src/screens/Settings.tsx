@@ -304,19 +304,23 @@ function PhoneList({ lines, onOpen }: { lines: Record<string, Line>; onOpen: (id
     <div key="list" className="flex min-h-0 flex-1 flex-col">
       <SidePanel title="Settings" filter={<FindField value={find} onChange={setFind} onEnter={() => matches[0] && onOpen(matches[0].part?.id ?? matches[0].page.id)} />} />
       <nav aria-label="Settings sections" className="min-h-0 flex-1 overflow-auto tab-clear">
-        {matches.length === 0 && <p className="label-13 px-4 py-3 text-gray-900">No setting matches “{find.trim()}”.</p>}
+        {matches.length === 0 && <p className="text-[13px]/4 px-4 py-3 text-muted-foreground">No setting matches “{find.trim()}”.</p>}
         {groups.map((g) => {
           const inGroup = matches.filter(({ page }) => page.group === g)
           if (inGroup.length === 0) return null
           return (
             <section key={g} aria-label={g}>
-              <h2 className="label-12 px-4 pt-3.5 pb-1.5 text-gray-900">{g}</h2>
+              <h2 className="text-xs px-4 pt-3.5 pb-1.5 text-muted-foreground">{g}</h2>
               <Entity.List>
                 {inGroup.map(({ page, part, note }) => {
                   const line = lines[page.id]
                   return (
-                    <Entity key={page.id} as="button" left={page.icon} right={<ChevronRight aria-hidden className="size-4 text-gray-900" />} onClick={() => onOpen(part?.id ?? page.id)}>
-                      <Entity.Content fill title={page.title} description={note ?? (line?.text ? <span className={line.warn ? 'text-amber-900' : ''}>{line.text}</span> : undefined)} />
+                    <Entity key={page.id} as="button" left={page.icon} right={<ChevronRight aria-hidden className="size-4 text-muted-foreground" />} onClick={() => onOpen(part?.id ?? page.id)}>
+                      <Entity.Content
+                        fill
+                        title={page.title}
+                        description={note ?? (line?.text ? <span className={line.warn ? 'text-amber-700 dark:text-amber-400' : ''}>{line.text}</span> : undefined)}
+                      />
                     </Entity>
                   )
                 })}
@@ -412,7 +416,7 @@ function DesktopSettings({ content, summaries, initial }: { content: Record<stri
         }
         views={
           <NavList aria-label="Settings sections">
-            {matches.length === 0 && <p className="label-13 px-2.5 py-2 text-gray-900">No setting matches “{find.trim()}”.</p>}
+            {matches.length === 0 && <p className="text-[13px]/4 px-2.5 py-2 text-muted-foreground">No setting matches “{find.trim()}”.</p>}
             {groups.map((g) => {
               const inGroup = matches.filter(({ page }) => page.group === g)
               if (inGroup.length === 0) return null
@@ -431,7 +435,7 @@ function DesktopSettings({ content, summaries, initial }: { content: Record<stri
                       {note ? (
                         <span className="min-w-0">
                           <span className="block truncate">{page.title}</span>
-                          <span className="label-12 block truncate font-normal text-gray-900">{note}</span>
+                          <span className="text-xs block truncate font-normal text-muted-foreground">{note}</span>
                         </span>
                       ) : (
                         page.title
@@ -570,7 +574,7 @@ function ApiKeyRow() {
         <div className="flex max-w-lg flex-col gap-3">
           {shown ? (
             <div className="flex flex-col gap-2">
-              <p className="copy-13 text-gray-900">This is the only time the key is shown. Copy it now.</p>
+              <p className="text-[13px]/4.5 text-muted-foreground">This is the only time the key is shown. Copy it now.</p>
               <Snippet text={shown} />
               <Button size="small" variant="primary" onClick={() => setShown(null)} className="self-start">
                 Done
@@ -579,13 +583,13 @@ function ApiKeyRow() {
           ) : (
             <>
               {info.data && (
-                <p className="copy-13">
+                <p className="text-[13px]/4.5">
                   {exists ? (
                     <>
                       <Code>{info.data.prefix}…</Code>, {fromEnv ? 'set from the environment' : `created ${new Date(info.data.created_at ?? '').toLocaleDateString()}`}
                     </>
                   ) : (
-                    <span className="text-gray-900">No API key yet.</span>
+                    <span className="text-muted-foreground">No API key yet.</span>
                   )}
                 </p>
               )}
@@ -598,11 +602,11 @@ function ApiKeyRow() {
                 {exists ? 'Rotate API Key' : 'Generate API Key'}
               </Button>
               {fromEnv ? (
-                <p className="copy-13 text-gray-900">
+                <p className="text-[13px]/4.5 text-muted-foreground">
                   The <Code>KESTREL_API_KEY</Code> environment variable sets this key, so it cannot be rotated here. Change the variable and restart Kestrel instead.
                 </p>
               ) : (
-                exists && <p className="copy-13 text-gray-900">Rotating stops the old key at once.</p>
+                exists && <p className="text-[13px]/4.5 text-muted-foreground">Rotating stops the old key at once.</p>
               )}
             </>
           )}

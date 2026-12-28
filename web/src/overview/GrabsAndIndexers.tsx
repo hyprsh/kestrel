@@ -27,7 +27,7 @@ export function GrabsCard({ stats }: { stats: Stats }) {
       }
     >
       {grabsTotal(stats) === 0 ? (
-        <p className="label-13 m-0 text-gray-900">No Grabs finished in this range.</p>
+        <p className="text-[13px]/4 m-0 text-muted-foreground">No Grabs finished in this range.</p>
       ) : (
         <>
           <ColumnChart
@@ -45,7 +45,7 @@ export function GrabsCard({ stats }: { stats: Stats }) {
               openPlace(placePath('activity', activityQuery(col.from === col.to ? { day: col.from, stage } : { from: col.from, to: col.to, stage })))
             }}
           />
-          {sentence && <p className="label-12 m-0 text-gray-900">{sentence}</p>}
+          {sentence && <p className="text-xs m-0 text-muted-foreground">{sentence}</p>}
         </>
       )}
     </StatCard>
@@ -70,7 +70,7 @@ export function IndexersCard({ stats }: { stats: Stats }) {
       }
     >
       {ixs.length === 0 ? (
-        <p className="label-13 m-0 text-gray-900">No indexer was asked or grabbed from in this range.</p>
+        <p className="text-[13px]/4 m-0 text-muted-foreground">No indexer was asked or grabbed from in this range.</p>
       ) : (
         <>
           <BarList
@@ -90,12 +90,12 @@ export function IndexersCard({ stats }: { stats: Stats }) {
               columns: {
                 hit: hitText(i.hit_rate),
                 answer: answerText(i.median_answer_ms),
-                failed: <span className={i.failed > 2 ? 'text-red-900' : undefined}>{i.failed}</span>,
+                failed: <span className={i.failed > 2 ? 'text-destructive' : undefined}>{i.failed}</span>,
               },
             }))}
             onOpen={(item) => openPlace(placePath('activity', activityQuery({ indexer: Number(item.key), from: stats.from, to: stats.to })))}
           />
-          <p className="label-12 m-0 text-gray-900">
+          <p className="text-xs m-0 text-muted-foreground">
             {noRates ? 'Hit and Answer fill in as searches run. ' : ''}
             Hit: searches that returned a release that fit. Answer: median response time.
           </p>

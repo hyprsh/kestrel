@@ -1,5 +1,5 @@
 // chrome: domain-visual
-// Kestrel's own mark, a brand asset that follows the design Logo's rules (currentColor, 20-24px, never
+// Kestrel's own mark, a brand asset that follows the logo's rules (currentColor, 20-24px, never
 // recoloured), and the `cx` class joiner.
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')

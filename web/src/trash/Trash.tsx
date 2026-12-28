@@ -29,7 +29,7 @@ export function TrashForm() {
         Check TRaSH daily and update automatically
       </Checkbox>
       {snapshot && (
-        <p className="label-12 text-gray-900">
+        <p className="text-xs text-muted-foreground">
           Using TRaSH commit <Code>{snapshot.commit.slice(0, 7)}</Code>, {snapshotAge(snapshot.committed_at)}.
           {latest && (
             <>

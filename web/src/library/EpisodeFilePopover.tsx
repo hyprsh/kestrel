@@ -60,7 +60,7 @@ async function copyText(text: string): Promise<boolean> {
 export function EndOfPath({ path, className }: { path: string; className?: string }) {
   // The right-to-left box clips and ellipsises at the start; <bdi> keeps the slashes and dots of the path in reading order.
   return (
-    <span dir="rtl" title={path} className={cx('label-12-mono block min-w-0 truncate text-left text-gray-900', className)}>
+    <span dir="rtl" title={path} className={cx('font-mono text-xs block min-w-0 truncate text-left text-muted-foreground', className)}>
       <bdi>{path}</bdi>
     </span>
   )
@@ -124,11 +124,11 @@ export function FileDetailsPopover({
         >
           <div className="flex items-center gap-2">
             <StatusDot state={dot.state} variant={dot.variant} label={false} title={null} aria-hidden />
-            <p className="label-14-strong">{heading}</p>
+            <p className="text-sm font-medium">{heading}</p>
           </div>
-          {releaseName && <p className="label-12-mono break-all text-gray-900">{releaseName}</p>}
+          {releaseName && <p className="font-mono text-xs break-all text-muted-foreground">{releaseName}</p>}
           <ReleaseFacts layout="narrow" facts={{ ...file, size: size(file.size), group: file.release_group, formats: file.custom_formats }} extra={extra} />
-          {note && <p className="label-12 text-gray-900">{note}</p>}
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
           <EndOfPath path={file.path} />
           <div className="flex gap-2">
             {onUpgrade && (
@@ -159,10 +159,10 @@ export function FileDetailsPopover({
               {copy === 'copied' ? 'Copied' : 'Copy Path'}
             </Button>
           </div>
-          <span className="hy-sr" aria-live="polite">
+          <span className="sr-only" aria-live="polite">
             {copy === 'copied' ? 'Copied to clipboard' : copy === 'failed' ? 'Copy failed. Select the path and copy it manually.' : ''}
           </span>
-          {copy === 'failed' && <p className="label-12 text-red-900">Copy failed. Select the path and copy it manually.</p>}
+          {copy === 'failed' && <p className="text-xs text-destructive">Copy failed. Select the path and copy it manually.</p>}
         </div>
       )}
     </Popover>

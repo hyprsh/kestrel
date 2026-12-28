@@ -24,7 +24,7 @@ export function StatusSection({ selected, counts, onSelect }: { selected: StateT
             checked={selected === t.value}
             prefix={t.value === 'unmonitored' ? <Bookmark aria-hidden className="size-4" /> : undefined}
             onSelect={() => onSelect(t.value)}
-            suffix={n === undefined ? undefined : <span className={`tabular-nums ${t.value === 'long_missing' && n > 0 ? 'text-red-900' : 'text-gray-900'}`}>{n}</span>}
+            suffix={n === undefined ? undefined : <span className={`tabular-nums ${t.value === 'long_missing' && n > 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{n}</span>}
           >
             {t.label}
           </MenuItem>

@@ -184,7 +184,7 @@ export function AddFlow({
       const on = !!profileOf(picked, r.id, lib)
       const changed = profileChanged(r.id)
       const err = profileError(r.id)
-      const sub = err ? <span className="text-red-900">{err}</span> : on ? `Profile ${nameOfProfile(profileOf(picked, r.id, lib))}${changed ? '' : ' · the default'}` : 'Not added'
+      const sub = err ? <span className="text-destructive">{err}</span> : on ? `Profile ${nameOfProfile(profileOf(picked, r.id, lib))}${changed ? '' : ' · the default'}` : 'Not added'
       if (!matches(query, slots.name(r.id), typeof sub === 'string' ? sub : '')) continue
       rows.push(
         <Row
@@ -377,9 +377,9 @@ export function AddFlow({
           prefix={
             <span className="flex items-center gap-1.5">
               {crumbs.map((c, i) => (
-                <span key={i} className="label-14 flex items-center gap-1.5 whitespace-nowrap text-gray-1000">
+                <span key={i} className="text-sm flex items-center gap-1.5 whitespace-nowrap text-foreground">
                   {c}
-                  <ChevronRight aria-hidden className="size-3.5 text-gray-700" />
+                  <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
                 </span>
               ))}
             </span>
@@ -394,16 +394,16 @@ export function AddFlow({
           <div className="flex gap-3.5 px-4 py-3.5">
             <Poster src={detail?.poster ?? result.poster} alt={`${result.title} poster`} size={phone ? 'sheet' : 'brief'} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="heading-16">
+              <div className="text-base font-semibold tracking-tight">
                 {result.title}
-                {result.year ? <span className="label-14 ml-1.5 text-gray-900">{result.year}</span> : null}
+                {result.year ? <span className="text-sm ml-1.5 font-normal text-muted-foreground">{result.year}</span> : null}
               </div>
-              <p className="label-12 text-gray-900">
+              <p className="text-xs text-muted-foreground">
                 {factsLine(result, series)}
                 <Ratings ratings={detail?.ratings ?? result.ratings} lead />
               </p>
               {detail ? (
-                detail.overview && <p className="label-12 line-clamp-2 text-gray-900">{detail.overview}</p>
+                detail.overview && <p className="text-xs line-clamp-2 text-muted-foreground">{detail.overview}</p>
               ) : suggestion.isError ? null : (
                 <LoadingRegion label="Loading the Title">
                   <Skeleton width="90%" height={14} />
@@ -453,7 +453,7 @@ export function AddFlow({
         <div className="shrink-0">
           <Separator />
           <div className="flex flex-col gap-2 px-4 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
-            <span className="label-12 text-center text-gray-900">{versions.length === 0 ? 'Switch on a Slot to add it' : summary}</span>
+            <span className="text-xs text-center text-muted-foreground">{versions.length === 0 ? 'Switch on a Slot to add it' : summary}</span>
             <Button variant="primary" size="large" className="w-full" onClick={add} disabled={!ready} loading={create.isPending}>
               {`Add ${kindWord}`}
             </Button>

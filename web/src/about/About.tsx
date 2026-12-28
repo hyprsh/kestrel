@@ -22,7 +22,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <Fieldset>
         <Fieldset.Content>
           <Fieldset.Title as="h2">{title}</Fieldset.Title>
-          <div className="copy-14 pt-3">{children}</div>
+          <div className="text-sm pt-3">{children}</div>
         </Fieldset.Content>
       </Fieldset>
     </section>
@@ -49,7 +49,7 @@ export function About() {
       <Card title="Kestrel">
         {a ? (
           <div className="flex flex-col gap-1.5">
-            <Description layout="horizontal" termWidth="9.25rem" title="Version" content={<span className="copy-14-mono">{versionLabel(a.version, a.commit)}</span>} />
+            <Description layout="horizontal" termWidth="9.25rem" title="Version" content={<span className="font-mono text-sm">{versionLabel(a.version, a.commit)}</span>} />
             <Description layout="horizontal" termWidth="9.25rem" title="Licence" content={`${a.license} (GNU General Public License v3.0)`} />
             <Description
               layout="horizontal"
@@ -66,7 +66,7 @@ export function About() {
               termWidth="9.25rem"
               title="TRaSH commit"
               content={
-                <span className="copy-14-mono" title="The TRaSH Guides commit whose Custom Formats and profiles score Releases now">
+                <span className="font-mono text-sm" title="The TRaSH Guides commit whose Custom Formats and profiles score Releases now">
                   {a.trash_commit ? a.trash_commit.slice(0, 7) : 'unknown'}
                 </span>
               }
@@ -113,7 +113,7 @@ export function About() {
           </Link>
           .
         </p>
-        <p className="mt-2 text-gray-900">
+        <p className="mt-2 text-muted-foreground">
           Custom Formats and quality profiles come from the{' '}
           <Link href="https://github.com/TRaSH-Guides/Guides" target="_blank" rel="noreferrer">
             TRaSH Guides
@@ -145,14 +145,14 @@ export function About() {
       </Card>
 
       <Card title="Third-party notices">
-        <p className="mb-2 text-gray-900">The ported Radarr and Sonarr code, TRaSH data and every dependency, with their licences.</p>
+        <p className="mb-2 text-muted-foreground">The ported Radarr and Sonarr code, TRaSH data and every dependency, with their licences.</p>
         {showNotices ? (
           notices.data !== undefined ? (
             <Code block aria-label="Notices text">
               {notices.data}
             </Code>
           ) : notices.isError ? (
-            <p className="text-gray-900">Could not load the notices.</p>
+            <p className="text-muted-foreground">Could not load the notices.</p>
           ) : (
             <LoadingRegion label="Loading the notices">
               <Skeleton height={192} />

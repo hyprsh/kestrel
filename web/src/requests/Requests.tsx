@@ -91,7 +91,7 @@ export function Requests({
 
   const filter = <FilterBar id="requests-filter" label="Filter Requests" placeholder="Filter, e.g. status:open requester:Anna …  /" value={query} onChange={onQuery} qualifiers={qualifiers} />
   const menu = <FacetFilterButton query={query} onQuery={onQuery} qualifiers={qualifiers} />
-  const total = list.data && <span className="label-12 text-gray-900 tabular">{list.data.pages[0].total} in all</span>
+  const total = list.data && <span className="text-xs text-muted-foreground tabular">{list.data.pages[0].total} in all</span>
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {phone ? (
@@ -107,7 +107,7 @@ export function Requests({
         />
       ) : (
         <>
-          <h1 className="heading-20 px-4 pt-6 pb-2">Requests</h1>
+          <h1 className="text-xl font-semibold tracking-tight px-4 pt-6 pb-2">Requests</h1>
           <FilterStrip>
             {filter}
             {menu}

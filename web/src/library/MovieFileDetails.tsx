@@ -12,7 +12,7 @@ export function MovieFileDetails({ name, file: f, onClose }: { name: string; fil
   const on = importedOn(f.imported_at)
   const extra: Row[] = []
   if (on) extra.push(['Imported', on])
-  extra.push(['Path', <EndOfPath key="path" path={f.path} className="label-12-mono text-gray-900" />])
+  extra.push(['Path', <EndOfPath key="path" path={f.path} className="font-mono text-xs text-muted-foreground" />])
   return (
     <Modal
       open
@@ -27,7 +27,7 @@ export function MovieFileDetails({ name, file: f, onClose }: { name: string; fil
     >
       <div className="flex flex-col gap-3">
         <ReleaseFacts facts={{ ...f, size: size(f.size), group: f.release_group, formats: f.custom_formats }} extra={extra} />
-        {f.misfit && <span className="label-12 text-red-900">No longer fits this Profile</span>}
+        {f.misfit && <span className="text-xs text-destructive">No longer fits this Profile</span>}
       </div>
     </Modal>
   )

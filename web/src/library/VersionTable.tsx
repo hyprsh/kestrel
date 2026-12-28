@@ -66,7 +66,7 @@ export function VersionTable({
   return (
     <>
       <section ref={cardsRef} aria-label="Versions" className="flex flex-col gap-3">
-        <h3 className="heading-16">Versions</h3>
+        <h3 className="text-base font-semibold tracking-tight">Versions</h3>
         <div role="list" aria-label="Versions" className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1 max-sm:gap-2.5">
           {versions.map((v: Version) => (
             <VersionCard key={v.id} {...card} version={v} downloads={downloads.slot(v.slot)} now={now} marked={marked === v.slot} />
@@ -82,16 +82,16 @@ export function VersionTable({
         {adding && <AddVersion title={title} profiles={profiles} onClose={() => setAdding(false)} />}
       </section>
       <section aria-label="Seasons" className="flex flex-col gap-3">
-        <h3 className="heading-16">Seasons</h3>
+        <h3 className="text-base font-semibold tracking-tight">Seasons</h3>
         {filter}
-        <div role="table" aria-label="Seasons" className="rounded-lg shadow-border">
-          <div role="row" style={grid.style} className={`${grid.className} rounded-t-lg border-b border-gray-alpha-200 bg-background-200`}>
+        <div role="table" aria-label="Seasons" className="rounded-lg ring-1 ring-foreground/10">
+          <div role="row" style={grid.style} className={`${grid.className} rounded-t-lg border-b border-border bg-background`}>
             {phone ? (
-              <span role="columnheader" className="label-12 py-2 pl-3 text-gray-900">
+              <span role="columnheader" className="text-xs py-2 pl-3 text-muted-foreground">
                 Season
               </span>
             ) : (
-              <span role="columnheader" className="label-13 truncate px-5 py-3 text-gray-900">
+              <span role="columnheader" className="text-[13px]/4 truncate px-5 py-3 text-muted-foreground">
                 {plural(seasonCount, 'season')} · {plural(episodeCount, 'episode')}
               </span>
             )}
@@ -100,7 +100,7 @@ export function VersionTable({
                 key={s.key}
                 role="columnheader"
                 aria-label={s.name}
-                className={`flex items-end justify-center truncate text-center text-gray-900 ${phone ? 'label-12' : 'label-13 items-center px-1 py-3'}`}
+                className={`flex items-end justify-center truncate text-center text-muted-foreground ${phone ? 'text-xs' : 'text-[13px]/4 items-center px-1 py-3'}`}
               >
                 {phone ? s.short : s.name}
               </span>
@@ -125,7 +125,7 @@ const legend: { kind: Exclude<CellKind, 'done'>; label: string }[] = [
 /** What the dots in the table's cells mean, in the colours the cells use. */
 function Legend() {
   return (
-    <ul aria-label="Legend" className="label-12 flex flex-wrap gap-x-4 gap-y-1 text-gray-900">
+    <ul aria-label="Legend" className="text-xs flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
       {legend.map((l) => (
         <li key={l.kind} className="flex items-center gap-1.5">
           <span aria-hidden className={`size-[7px] shrink-0 rounded-full ${dotClass[l.kind]}`} />

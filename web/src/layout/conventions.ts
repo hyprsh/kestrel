@@ -1,10 +1,10 @@
 // The layout module and the chrome check (hyprsh/kestrel#205). Read this before adopting a screen.
 //
 // WHAT THE MODULE IS
-// Kestrel owns its layout: the strips, headers, footers and pages that frame the design components. They live
+// Kestrel owns its layout: the strips, headers, footers and pages that frame the components. They live
 // here, one file per piece, and there is no index file: import from the piece's own file
 // (`import { FilterStrip } from '../layout/FilterStrip'`), so area tickets add pieces without touching each
-// other's files. A piece uses design tokens and documented utilities only, takes `children` (and a callback or
+// other's files. A piece uses theme tokens and Tailwind utilities only, takes `children` (and a callback or
 // a count where it needs one), and never takes `className`, `style` or any other styling prop. If a screen
 // needs a piece to look different, change the piece or add another; do not pass styling in.
 //
@@ -41,9 +41,9 @@
 // THE SIDE PANEL (the full-width top bar is gone)
 // Each screen has a SidePanel beside the rail, and the main content runs the full height of the window. The panel is
 // the old top bar: the screen renders it as the first child of its own row, content after it. Its rules:
-//   - The title is the screen name, in the panel's h1 (`heading-20`) and its accessible name. A screen has one panel, and
-//     no other heading above its content. A screen without a panel (Overview, Requests, Adoption, Clean up) has a plain h1 in `heading-20`
-//     at the top of its content, no bar and no border; a phone has the design TitleBar instead.
+//   - The title is the screen name, in the panel's h1 (`text-xl`) and its accessible name. A screen has one panel, and
+//     no other heading above its content. A screen without a panel (Overview, Requests, Adoption, Clean up) has a plain h1 in `text-xl`
+//     at the top of its content, no bar and no border; a phone has the TitleBar instead.
 //   - Width is a token: 380 for the Library (`width="wide"`), 280 for every other screen (the default); SIDE_PANEL_WIDTH.
 //     A screen does not choose another width.
 //   - `actions` are icon buttons only: a "…" menu (a DotsMenu named "<Screen> actions") and at most one primary "+" (a
@@ -54,7 +54,7 @@
 //   - `views` are named pages or presets of the screen, as NavItem rows with a trailing count; the current one has
 //     aria-current. Not a Filter: a view is a place, a filter narrows it.
 //   - The main content beside a panel is a PanelContent: 24px above and below and 32px at the sides (16 on a phone), a
-//     section heading is `heading-16` and a page title (Settings' page) `heading-24`; `reading` keeps a text column to 880px,
+//     section heading is `text-base` and a page title (Settings' page) `text-2xl`; `reading` keeps a text column to 880px,
 //     left aligned. The Log's table is the one content that runs edge to edge.
 //   - The body (children) fills what is left and scrolls itself; the footer is one line of status (keys, counts).
 //   - On a phone the panel is the screen's top header: the name, Health and the `actions` (the Shell supplies Health
@@ -73,10 +73,9 @@
 //    (`hover:`, `max-sm:`, `[&_.x]:`):
 //      rounded-*  border-*  shadow-*  ring-*  bg-*  divide-*   (and the bare `rounded`, `border`, `shadow`, `ring`, `divide`)
 //      !-important utilities (`!w-full`, `max-sm:!bottom-4`)
-//      arbitrary `.hy-*` selectors (`[&_.hy-scroller__content]:w-full`)
 //      `*-subtle` (`bg-amber-subtle`): use the hue plus `contrast="low"`
-//    Layout utilities (flex, gap, p-*, w-*, text-*, label-*) are fine anywhere.
-// 2. Hand-built elements. An intrinsic (lower-case) JSX element that a design component replaces:
+//    Layout utilities (flex, gap, p-*, w-*, text-*, type utilities) are fine anywhere.
+// 2. Hand-built elements. An intrinsic (lower-case) JSX element that a component replaces:
 //      button -> Button, or Entity as="button"      a -> Link or ButtonLink
 //      input -> Input, Checkbox, Radio, Toggle or Switch      select -> Select      textarea -> Textarea
 //      label -> Label      table -> Table      hr -> Separator      dialog -> Modal or Sheet
@@ -84,7 +83,7 @@
 //      pre -> CodeBlock      svg -> Icon
 //    `ul`, `ol`, `li`, `img`, `nav` and `header` are not flagged: docs/DESIGN.md says when a list is an
 //    Entity.List.
-// 3. Hand-built roles. A `role` attribute for a widget, on any JSX tag, intrinsic or a design component
+// 3. Hand-built roles. A `role` attribute for a widget, on any JSX tag, intrinsic or a component
 //    (giving a component a widget role is hand-building that widget):
 //      dialog -> Modal      alertdialog -> DestructiveActionModal      switch -> Toggle
 //      tab, tablist -> Tabs      menu, menuitem -> Menu      listbox, option -> Select or Combobox
@@ -102,8 +101,8 @@
 //   // chrome-ok: <reason>                 in code, or between the attributes of a JSX element
 //   {/* chrome-ok: <reason> */}            in JSX children
 //
-// The reason says why no design component fits, and must not be empty. An exemption whose next line has
-// nothing to exempt fails as stale. Prefer a design component; use the exemption for a domain visual (the
+// The reason says why no component fits, and must not be empty. An exemption whose next line has
+// nothing to exempt fails as stale. Prefer a component; use the exemption for a domain visual (the
 // episode grid) or a pattern with no component (a cursor list that is not a picker).
 //
 // THE MARKER
@@ -113,14 +112,12 @@
 //   // chrome: layout                    only for files in src/layout/; the file is a layout piece
 //   // chrome: domain-visual             an allowlisted domain visual (poster frame, Agenda timeline, health
 //                                        tile, episode grid); added on purpose, in review
-//   // chrome: waiting hyprsh/design#N   a spot that waits for a library change; N is the issue, and the
-//                                        marker without it fails
 //   // chrome: pending                   not adopted yet; the file must still have chrome, or the check fails
 //                                        with "stale marker"
 //
 // An area ticket that adopts a file removes its `pending` marker in the same change. Adopting means the file
 // then has no chrome, so the check passes unmarked; if some chrome remains for a good reason, replace
-// `pending` with `domain-visual` or `waiting`, never leave it. Anything else after `chrome:` fails as unknown.
+// `pending` with `domain-visual`, never leave it. Anything else after `chrome:` fails as unknown.
 //
 // Pieces are not used by screens until their area ticket adopts them, so knip lists `src/layout/*.tsx` as
 // entry files (web/knip.json).

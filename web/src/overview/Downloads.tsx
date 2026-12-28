@@ -89,7 +89,7 @@ export function DownloadingCard({
                 <NowTitle name={name} what={g.episodes.join(', ')} />
                 <span className="flex items-center gap-2.5">
                   {pct !== null && <Progress value={pct} type={importing ? 'warning' : 'success'} height={4} aria-label={`${name} progress`} className="min-w-0 flex-1" />}
-                  <span className={cx('label-12 shrink-0 text-right tabular-nums', importing ? 'text-amber-900' : 'text-gray-900')}>{text}</span>
+                  <span className={cx('text-xs shrink-0 text-right tabular-nums', importing ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>{text}</span>
                 </span>
               </NowRow>
             )

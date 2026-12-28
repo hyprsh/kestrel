@@ -7,7 +7,6 @@
       "dependencies": {
         "@base-ui/react": "^1.10.0",
         "@fontsource-variable/inter": "^6.0.1",
-        "@hyprsh/design": "github:hyprsh/design#v0.21.1",
         "@tanstack/react-query": "^5.104.4",
         "@tanstack/react-virtual": "^3.14.25",
         "class-variance-authority": "^0.7.1",
@@ -41,9 +40,6 @@
       },
     },
   },
-  "trustedDependencies": [
-    "@hyprsh/design",
-  ],
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
 
@@ -148,8 +144,6 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.13", "", {}, "sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg=="],
 
     "@fontsource-variable/inter": ["@fontsource-variable/inter@6.0.1", "", {}, "sha512-VFakf7imBMTVCdtuReS2pq/Bg7oD+aN6iEl50LgA9Xtw8+IiI94JDRfTNhzbtSrOB5a30GddSB0xLOxqvaa8Hw=="],
-
-    "@hyprsh/design": ["@hyprsh/design@github:hyprsh/design#e44eb944976758165fb860c29f136f6f35923ce2", { "peerDependencies": { "react": ">=18", "react-dom": ">=18" } }, "e44eb944976758165fb860c29f136f6f35923ce2", "sha512-vdFqmkaWIzrV57K5eNfhvjZoW/ucfJSVdk7ylLhI68udMQgvsgnlGPzXC9m+JmuoSTJKj4nb/7PIB8hTo92eQg=="],
 
     "@inquirer/ansi": ["@inquirer/ansi@2.0.9", "", {}, "sha512-0Ywt3S8tqM6TWUcsRlBFQ1x+X3/o8kktX0ZiKAnByYb9GFDknnOhse1PVtfiD2BXPI8ar+BWx9PV9R0lQIcygw=="],
 

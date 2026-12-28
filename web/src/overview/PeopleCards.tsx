@@ -18,7 +18,7 @@ export function GroupsCard({ stats }: { stats: Stats }) {
   return (
     <StatCard title="Top release groups" meta="imported">
       {groups.length === 0 ? (
-        <p className="label-13 m-0 text-gray-900">No files were imported in this range.</p>
+        <p className="text-[13px]/4 m-0 text-muted-foreground">No files were imported in this range.</p>
       ) : (
         <BarList mono unit="files imported" aria-label="Top release groups" items={shown.map((g) => ({ label: g.name, value: g.files }))} />
       )}
@@ -30,10 +30,10 @@ export function GroupsCard({ stats }: { stats: Stats }) {
 function Figure({ value, label, warn, to, open }: { value: string; label: string; warn?: boolean; to: string; open: string }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <Drill to={to} label={open} className={`heading-20 ${warn ? 'text-amber-900' : ''}`}>
+      <Drill to={to} label={open} className={`text-xl font-semibold tracking-tight ${warn ? 'text-amber-700 dark:text-amber-400' : ''}`}>
         {value}
       </Drill>
-      <span className="label-12 text-gray-900">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
     </div>
   )
 }
@@ -53,15 +53,15 @@ export function RequestsCard({ stats }: { stats: Stats }) {
         <Figure value={String(r.searching)} label="still searching" warn={r.searching > 0} to={placePath('requests', 'status:open')} open="Open the Open Requests" />
       </div>
       {r.requesters.length === 0 ? (
-        <p className="label-13 m-0 text-gray-900">Nobody asked for anything in this range.</p>
+        <p className="text-[13px]/4 m-0 text-muted-foreground">Nobody asked for anything in this range.</p>
       ) : (
-        <div className="label-13 flex flex-col gap-1.5">
+        <div className="text-[13px]/4 flex flex-col gap-1.5">
           {r.requesters.map((q) => (
             <div key={`${q.source}-${q.name}`} className="flex justify-between gap-2">
               <Drill to={placePath('requests', `requester:${/\s/.test(q.name) ? `"${q.name}"` : q.name}`)} label={`Open ${q.name}'s Requests`} className="block truncate">
                 {`${q.name} (${q.source})`}
               </Drill>
-              <span className="whitespace-nowrap text-gray-900 tabular-nums">{`${plural(q.requests, 'request')} · ${q.done} done`}</span>
+              <span className="whitespace-nowrap text-muted-foreground tabular-nums">{`${plural(q.requests, 'request')} · ${q.done} done`}</span>
             </div>
           ))}
         </div>

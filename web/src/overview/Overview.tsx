@@ -70,7 +70,7 @@ export function Overview({
         {/* Left aligned beside the rail like every screen's content, 24/32 padding, and no wider than the dashboard needs. */}
         <div className="max-w-[1120px] p-4 sm:px-8 sm:py-6">
           <div className="mb-6 flex items-center gap-3 max-sm:mb-4 max-sm:justify-end">
-            {!phone && <h1 className="heading-20 flex-1">Overview</h1>}
+            {!phone && <h1 className="text-xl font-semibold tracking-tight flex-1">Overview</h1>}
             <Select size="small" aria-label="Range" value={range} onChange={(e) => setRange(e.target.value as StatsRange)} options={ranges.map((r) => ({ value: r.value, label: r.label }))} />
           </div>
           {/* The figures, Happening now, the three lists and the dashboard; the cards drop from three columns to two to one as the column narrows. */}
@@ -90,7 +90,7 @@ export function Overview({
             </div>
             {stats.data && (
               <section aria-labelledby="overview-range" className={`flex flex-col gap-4 transition-opacity ${stats.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={stats.isPlaceholderData}>
-                <h2 id="overview-range" className="heading-16 m-0">
+                <h2 id="overview-range" className="text-base font-semibold tracking-tight m-0">
                   {rangeOf(range).label}
                 </h2>
                 {phone ? (

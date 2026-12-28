@@ -61,10 +61,10 @@ function HealthChecks() {
   return (
     <section aria-labelledby={title} className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h3 id={title} className="heading-16 flex-1">
+        <h3 id={title} className="text-base font-semibold tracking-tight flex-1">
           Checks
         </h3>
-        {counts && <span className="label-13 text-gray-900 max-sm:order-last max-sm:basis-full">{counts}</span>}
+        {counts && <span className="text-[13px]/4 text-muted-foreground max-sm:order-last max-sm:basis-full">{counts}</span>}
         <Button variant="tertiary" size="small" loading={checks.pending} onClick={checks.run} className="shrink-0 whitespace-nowrap">
           Run Checks Again
         </Button>
@@ -103,7 +103,7 @@ function HealthViews({ running, current, onSelect }: { running: number; current:
   // Nothing is counted while nothing is wrong: an OK count is noise beside Running now and Background jobs.
   const checks =
     status === undefined || problems === 0 ? undefined : (
-      <span data-tone={failing > 0 ? 'failing' : 'warning'} className={`label-12 tabular-nums ${failing > 0 ? 'text-red-900' : 'text-amber-900'}`}>
+      <span data-tone={failing > 0 ? 'failing' : 'warning'} className={`text-xs tabular-nums ${failing > 0 ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'}`}>
         {problems}
       </span>
     )

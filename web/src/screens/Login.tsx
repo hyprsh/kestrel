@@ -29,7 +29,7 @@ export function Login() {
   return (
     <PageSurface>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <div className="heading-16 flex items-center gap-2">
+        <div className="text-base font-semibold tracking-tight flex items-center gap-2">
           <KestrelLogo className="size-6" /> Kestrel
         </div>
         <Input label="Username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -42,7 +42,7 @@ export function Login() {
         <Button variant="primary" typeName="submit" loading={login.isPending}>
           Log In
         </Button>
-        <p className="copy-13 text-gray-900">
+        <p className="text-[13px]/4.5 text-muted-foreground">
           Forgot your password? Run <Code>kestrel reset-password</Code> in the container.
         </p>
       </form>

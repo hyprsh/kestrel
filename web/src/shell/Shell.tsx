@@ -1,4 +1,4 @@
-// The Geist shell: a thin icon rail, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
+// The shell: a thin icon rail, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from '../activity/running'
 import { Rail } from '../components/Rail'
@@ -60,7 +60,6 @@ const Requests = lazyScreens.requests.Screen
 const SettingsScreen = lazyScreens.settings.Screen
 const Adoption = lazyScreens.adoption.Screen
 const Cleanup = lazyScreens.cleanup.Screen
-// chrome-ok: the lazy Kestrel command-menu screen, not a copy of the CommandMenu component
 const CommandMenu = lazyScreens.menu.Screen
 
 // The rail, tab bar and More sheet items by the name they carry: pointing at, touching or focusing one fetches its screen at once.

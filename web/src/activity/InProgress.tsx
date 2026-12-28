@@ -43,7 +43,7 @@ function activeGist(i: QueueItem, now: number): Gist {
   return { text: parts.filter(Boolean).join(' · '), tone: 'blue', pct }
 }
 
-const tones = { blue: 'text-blue-900', amber: 'text-amber-900', red: 'text-red-900' } as const
+const tones = { blue: 'text-blue-700 dark:text-blue-400', amber: 'text-amber-700 dark:text-amber-400', red: 'text-destructive' } as const
 const bars = { blue: 'success', amber: 'warning', red: 'error' } as const
 
 /** The search pass's bar and its count. */
@@ -51,7 +51,7 @@ function PassBar({ phase }: { phase: { done: number; total: number } }) {
   return (
     <div className="flex items-center gap-2.5 max-sm:w-full sm:w-60">
       <Progress value={phase.done} max={Math.max(phase.total, 1)} type="success" height={6} aria-label="Search progress" className="min-w-16 flex-1" />
-      <span className="label-12 w-16 shrink-0 text-right tabular-nums">{`${phase.done} of ${phase.total}`}</span>
+      <span className="text-xs w-16 shrink-0 text-right tabular-nums">{`${phase.done} of ${phase.total}`}</span>
     </div>
   )
 }
@@ -66,18 +66,18 @@ export function SearchPassRow({ pass: p, indexers = [] }: { pass: Pass; indexers
   const where = c ? [whereOf(c), c.slot].filter(Boolean).join(' · ') : null
   const bar = <PassBar phase={phase} />
   return (
-    <Entity aria-label="Search pass" left={<Search aria-hidden className="size-5 text-gray-900" />} right={phone ? undefined : bar}>
+    <Entity aria-label="Search pass" left={<Search aria-hidden className="size-5 text-muted-foreground" />} right={phone ? undefined : bar}>
       <EntityContent
         fill
         title={
           <>
             {name}
-            {c && <span className="font-normal text-gray-900">{` · now ${c.title}${where ? ` ${where}` : ''}`}</span>}
+            {c && <span className="font-normal text-muted-foreground">{` · now ${c.title}${where ? ` ${where}` : ''}`}</span>}
           </>
         }
-        description={<span className="label-12">{releases}</span>}
+        description={<span className="text-xs">{releases}</span>}
       >
-        {waiting && <span className="label-12 text-amber-900">{waiting}</span>}
+        {waiting && <span className="text-xs text-amber-700 dark:text-amber-400">{waiting}</span>}
         {phone && bar}
       </EntityContent>
     </Entity>
@@ -90,7 +90,7 @@ function State({ grab: g, gist }: { grab: Pick<QueueItem, 'slot' | 'release_name
     <div className="flex min-w-0 flex-col gap-1 sm:w-60">
       <span className="flex min-w-0 items-center gap-2">
         {g.slot && <SlotTag slot={g.slot} state="downloading" text={gist.pct !== null ? `${gist.pct}%` : undefined} />}
-        <span className={cx('label-12 truncate', tones[gist.tone])}>{gist.text}</span>
+        <span className={cx('text-xs truncate', tones[gist.tone])}>{gist.text}</span>
       </span>
       {gist.pct !== null && <Progress value={gist.pct} type={bars[gist.tone]} height={6} aria-label={`${g.release_name} progress`} />}
     </div>
@@ -99,7 +99,7 @@ function State({ grab: g, gist }: { grab: Pick<QueueItem, 'slot' | 'release_name
 
 /**
  * A live row: poster, Title with what it covers, the Release and the state. On a wide screen the actions sit at the end, shown
- * on hover or focus. On a phone the row is the Entity's disclosure row and the actions are its detail, because the design's
+ * on hover or focus. On a phone the row is the Entity's disclosure row and the actions are its detail, because the
  * expandable row holds no controls of its own.
  */
 function LiveRow({
@@ -145,10 +145,10 @@ function LiveRow({
         fill
         title={
           <>
-            {name} <span className="font-normal text-gray-900">{whatOf(g)}</span>
+            {name} <span className="font-normal text-muted-foreground">{whatOf(g)}</span>
           </>
         }
-        description={<span className="label-12-mono">{g.release_name}</span>}
+        description={<span className="font-mono text-xs">{g.release_name}</span>}
       >
         {phone && state}
       </EntityContent>

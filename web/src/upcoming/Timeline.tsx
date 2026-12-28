@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // The Agenda's drawing: per day, a date column (weekday, big number, how far away) beside one bordered card of that day's
 // rows; a muted line for the stretches with nothing; the week header with its four stat cards. Everything else in Upcoming is
-// design components and layout.
+// components and layout.
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { CSSProperties, ReactNode, Ref } from 'react'
 import { PosterSkeleton } from '../poster'
@@ -56,9 +56,9 @@ export function DayBlock({
         <div aria-hidden />
       ) : (
         <div aria-hidden className="flex flex-col items-start pt-2.5">
-          <span className={`label-12 font-semibold uppercase ${isToday ? 'text-gray-1000' : 'text-gray-900'}`}>{weekdayShort(day)}</span>
-          <span className="heading-24 tabular-nums">{num}</span>
-          <span className="label-12 text-gray-900">{away}</span>
+          <span className={`text-xs font-semibold uppercase ${isToday ? 'text-foreground' : 'text-muted-foreground'}`}>{weekdayShort(day)}</span>
+          <span className="text-2xl font-semibold tracking-tight tabular-nums">{num}</span>
+          <span className="text-xs text-muted-foreground">{away}</span>
         </div>
       )}
       <div className="min-w-0">{children}</div>
@@ -71,8 +71,8 @@ export function PhoneDay({ heading, away, continued = false, children, ...rest }
   return (
     <li {...rest}>
       {!continued && (
-        <h2 className="label-13 px-4 pt-3 pb-1.5 font-semibold">
-          {heading} <span className="font-normal text-gray-900">{away}</span>
+        <h2 className="text-[13px]/4 px-4 pt-3 pb-1.5 font-semibold">
+          {heading} <span className="font-normal text-muted-foreground">{away}</span>
         </h2>
       )}
       {children}
@@ -85,7 +85,7 @@ export function QuietLine({ text, compact, padded = false, ...rest }: { text: st
   return (
     <li className={compact ? 'px-4 py-2' : `grid grid-cols-[64px_minmax(0,1fr)] gap-x-4 ${padded ? 'pb-3.5' : ''}`} {...rest}>
       {!compact && <span />}
-      <span className="label-13 px-0.5 py-1 text-gray-900">{text}</span>
+      <span className="text-[13px]/4 px-0.5 py-1 text-muted-foreground">{text}</span>
     </li>
   )
 }
@@ -96,7 +96,7 @@ export function QuietLine({ text, compact, padded = false, ...rest }: { text: st
  */
 export function AgendaEdge({ edgeRef, loading, end, loadingText, endText }: { edgeRef: Ref<HTMLDivElement>; loading: boolean; end: boolean; loadingText: string; endText: string }) {
   return (
-    <div ref={edgeRef} role="status" className="label-13 flex min-h-8 items-center justify-center text-gray-900">
+    <div ref={edgeRef} role="status" className="text-[13px]/4 flex min-h-8 items-center justify-center text-muted-foreground">
       {loading ? loadingText : end ? endText : null}
     </div>
   )
@@ -106,7 +106,7 @@ export function AgendaEdge({ edgeRef, loading, end, loadingText, endText }: { ed
 export function DayCard({ label, part = 'only', children }: { label: string; part?: 'only' | 'first' | 'middle' | 'last'; children: ReactNode }) {
   const round = { only: 'rounded-md', first: 'rounded-t-md', middle: '', last: 'rounded-b-md' }[part]
   return (
-    <ul aria-label={label} className={`overflow-hidden shadow-border ${round}`}>
+    <ul aria-label={label} className={`overflow-hidden ring-1 ring-foreground/10 ${round}`}>
       {children}
     </ul>
   )
@@ -117,8 +117,8 @@ export function WeekHeader({ title, range, stats, onPrev, onToday, onNext }: { t
   return (
     <section aria-label="Week" className="flex flex-col gap-2.5 px-8 pt-6 pb-3">
       <div className="flex items-baseline gap-3">
-        <h2 className="heading-20">{title}</h2>
-        <span className="label-14 text-gray-900">{range}</span>
+        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        <span className="text-sm text-muted-foreground">{range}</span>
         <span className="flex-1" />
         <Button variant="tertiary" size="small" svgOnly aria-label="Previous Week" onClick={onPrev}>
           <ChevronLeft />
@@ -133,8 +133,8 @@ export function WeekHeader({ title, range, stats, onPrev, onToday, onNext }: { t
       <ul aria-label="The week in numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat n={stats.episodes} label={stats.episodes === 1 ? 'episode airing' : 'episodes airing'} />
         <Stat n={stats.movies} label={stats.movies === 1 ? 'Movie released' : 'Movies released'} />
-        <Stat n={stats.searching} label="searched when out" tone="text-amber-900" />
-        <Stat n={stats.imported} label="already in the Library" tone="text-green-900" />
+        <Stat n={stats.searching} label="searched when out" tone="text-amber-700 dark:text-amber-400" />
+        <Stat n={stats.imported} label="already in the Library" tone="text-green-700 dark:text-green-400" />
       </ul>
     </section>
   )
@@ -142,9 +142,9 @@ export function WeekHeader({ title, range, stats, onPrev, onToday, onNext }: { t
 
 function Stat({ n, label, tone = '' }: { n: number; label: string; tone?: string }) {
   return (
-    <li className="flex min-w-0 flex-col gap-0.5 rounded-md px-4 py-3 shadow-border">
-      <span className={`heading-24 tabular-nums ${tone}`}>{n}</span>
-      <span className="label-13 text-gray-900">{label}</span>
+    <li className="flex min-w-0 flex-col gap-0.5 rounded-md px-4 py-3 ring-1 ring-foreground/10">
+      <span className={`text-2xl font-semibold tracking-tight tabular-nums ${tone}`}>{n}</span>
+      <span className="text-[13px]/4 text-muted-foreground">{label}</span>
     </li>
   )
 }
@@ -157,7 +157,7 @@ export function TimelineSkeleton() {
         {[2, 1, 2].map((rows, d) => (
           <li key={d} aria-hidden className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-4">
             <Skeleton width={40} height={48} />
-            <div className="overflow-hidden rounded-md shadow-border">
+            <div className="overflow-hidden rounded-md ring-1 ring-foreground/10">
               {Array.from({ length: rows }, (_, i) => (
                 <div key={i} className="flex items-center gap-3 px-3.5 py-2.5">
                   <PosterSkeleton size="sm" />
