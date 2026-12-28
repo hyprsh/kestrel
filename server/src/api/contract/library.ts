@@ -1,4 +1,5 @@
 import { route } from './route.ts'
+import { report } from './reports.ts'
 import * as s from './schema.ts'
 
 const kind = s.oneOf('movie', 'series')
@@ -79,6 +80,8 @@ const coverage = s.object({
 
 export const versionDetail = s.object({
   id: s.int(),
+  /** The open Reports on its files, oldest first. */
+  reports: s.array(report),
   profile_key: s.string(),
   state,
   long_missing: s.boolean(),
@@ -101,6 +104,8 @@ const releaseDate = s.object({
 
 export const titleDetail = s.object({
   id: s.int(),
+  /** The accepted Requests that brought or touched the Title, oldest first. */
+  requests: s.array(s.object({ id: s.int(), source: s.string(), requester_name: s.string(), created_at: s.instant() })),
   kind,
   tmdb_id: s.nullable(s.int()),
   tvdb_id: s.nullable(s.int()),

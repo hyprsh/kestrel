@@ -50,6 +50,8 @@ export function createBlocked({ db }: Store) {
       .query<Blocked, [number, string, string]>('SELECT release_name, indexer_id, guid, published_at, size FROM blocklist WHERE (indexer_id = ? AND guid = ?) OR release_name = ?')
       .all(r.indexerId, r.guid, r.title)
       .some((b) => {
+        // Known by its name alone, as a reported file that came from no Grab is: any Release of that name is it.
+        if (b.indexer_id === null && !b.published_at && !b.size) return b.release_name === r.title
         if (b.indexer_id === r.indexerId) return b.guid === r.guid || (b.release_name === r.title && b.published_at === r.publishDate)
         return sameRelease({ name: b.release_name, at: b.published_at, size: b.size }, { name: r.title, at: r.publishDate, size: r.size })
       })

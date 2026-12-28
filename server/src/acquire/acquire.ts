@@ -171,15 +171,18 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       )
       .get(titleId, resolution)
 
-  /** Search now: the automatic search for one Version, started by hand and run in the background. */
-  function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean): void {
+  const byHand = { said: 'Searched by hand', why: 'by hand: Search now' }
+
+  /** Search now: the automatic search for one Version, started by hand (or by a Report) and run in the background. */
+  function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean, { said, why } = byHand, finished?: (out: Outcome) => void): void {
     // Not a sweep, so the 80 % budget stop does not apply. The Log names whoever asked.
     const at = now()
-    const say = (result: string) => history.record({ kind: 'search', titleId, versionId, message: `Searched by hand: ${result}`, reason: 'by hand: Search now' })
+    const say = (result: string) => history.record({ kind: 'search', titleId, versionId, message: `${said}: ${result}`, reason: why })
     const run = searches
-      .search(titleId, [versionId], { scope, upgrade, why: 'by hand: Search now', how: { manual: true, signal: stopped.signal } })
+      .search(titleId, [versionId], { scope, upgrade, why, how: { manual: true, signal: stopped.signal } })
       .then((out) => {
         markSearched(versionId, titleId, at, out, scope, upgrade)
+        finished?.(out)
         const grabbed = out.grabbed.length
         const nothing = upgrade ? (out.asked ? 'no better Release found' : 'nothing to upgrade') : 'nothing to grab'
         const failed = out.errors.length ? `; ${out.errors.length} could not be sent: ${out.errors[0]}` : ''
@@ -193,6 +196,34 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       })
       .finally(() => running.delete(run))
     running.add(run)
+  }
+
+  /**
+   * Puts the Release behind a file on the Blocklist and returns its name: the Grab's Release where it is known, else
+   * the file's release name. One already there is left alone.
+   */
+  function blockFile(titleId: number, versionId: number, fileId: number, reason: string): string {
+    const file = db.query<{ release_name: string; grab_id: number | null }, [number]>('SELECT release_name, grab_id FROM files WHERE id = ?').get(fileId)!
+    const g = file.grab_id === null ? null : grab(file.grab_id)
+    const releaseName = g?.release_name ?? file.release_name
+    const guid = g?.release_guid ?? ''
+    const listed = db.query("SELECT 1 FROM blocklist WHERE release_name = ?1 OR (?2 != '' AND guid = ?2 AND indexer_id IS ?3)").get(releaseName, guid, g?.indexer_id ?? null)
+    if (!listed) {
+      blocklist.block({ releaseName, indexerId: g?.indexer_id ?? null, guid, publishedAt: g?.published_at ?? 0, size: g?.size ?? 0, reason, titleId, versionId, grabId: g?.id })
+    }
+    return releaseName
+  }
+
+  /**
+   * Search now for an Upgrade of what is filled within scope, as a Report asks. False when nothing there can be
+   * upgraded (unmonitored, at its Cutoff, not filled or being downloaded): then no search runs. `finished` gets the
+   * names of what was grabbed.
+   */
+  function startUpgradeSearch(versionId: number, titleId: number, scope: Scope, finished: (grabbed: string[]) => void): boolean {
+    if (!searches.upgradable(titleId, versionId, scope)) return false
+    const reported = { said: 'Searched for a replacement', why: 'a Report named the file' }
+    searchNow(versionId, titleId, scope, true, reported, (out) => finished(out.grabbed.map((s) => s.releaseName)))
+    return true
   }
 
   /** Puts a Release a search listed on the Blocklist. */
@@ -228,6 +259,8 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     discard: tracking.discard,
     versionOf,
     searchNow,
+    blockFile,
+    startUpgradeSearch,
     offers,
     blockRelease,
     searchWanted: schedule.searchWanted,

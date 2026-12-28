@@ -155,6 +155,16 @@ hours, so a grab by id answers `release_expired` after that or after a restart. 
 - `refresher.ts` tells the media servers which Title folders changed, and records each in the feed behind
   `/folder-changes`.
 
+## Requests and Reports
+
+`src/requests/` takes asks from outside (`requests.ts`): a Request only ever adds a Title, a Version or season
+monitoring, and where it stands is worked out on every read. `watch-ahead.ts` is the `watch-ahead` loop, which reads
+play history from the Silo instance named at `/settings/silo` (the Config File's `silo`). `attention.ts` flags the
+open Requests Silo stopped asking about.
+
+`src/reports/` blocklists the Release behind a reported file and starts an Upgrade search. While a Report is open any
+acceptable Release replaces its files, whatever the Score: the Import and the search read that from `report_units`.
+
 ## Health, statistics and updates
 
 `src/health/` keeps Needs attention: `health.ts` stores the rows (`raise`, `clear`, a key per condition), `checks.ts`

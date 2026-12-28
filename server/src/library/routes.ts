@@ -45,7 +45,7 @@ const briefedHits = 8
 const briefDeadlineMs = 2000
 
 /** A provider's failure as the API names it. */
-async function provider<T>(call: Promise<T>): Promise<T> {
+export async function provider<T>(call: Promise<T>): Promise<T> {
   try {
     return await call
   } catch (error) {

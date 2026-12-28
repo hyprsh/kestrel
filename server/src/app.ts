@@ -9,6 +9,13 @@ import { createAccounts } from './auth/accounts.ts'
 import { createAcquire } from './acquire/acquire.ts'
 import { grabRows } from './acquire/attention.ts'
 import { createPause, pauseSection } from './acquire/pause.ts'
+import { quietRow, quietRows } from './requests/attention.ts'
+import { createRequests } from './requests/requests.ts'
+import { requestHandlers } from './requests/routes.ts'
+import { createSiloSettings } from './requests/settings.ts'
+import { createWatchAhead } from './requests/watch-ahead.ts'
+import { createReports } from './reports/reports.ts'
+import { reportHandlers } from './reports/routes.ts'
 import { acquireHandlers, offerView } from './acquire/routes.ts'
 import { reverseProxy, trusts } from './auth/proxy.ts'
 import { authHandlers } from './auth/routes.ts'
@@ -174,6 +181,8 @@ export function createApp({
     profiles,
     switched: (titleId, versionId, profile) => rescorer.version(titleId, versionId, `the Version moved to the Profile ${profile}`),
     formats: (titleId) => rescorer.formats(titleId),
+    requestsOf: (titleId) => requests.originsOf(titleId),
+    reportsOf: (titleId) => reports.openOfTitle(titleId),
   })
   const upcoming = createUpcoming({ store, profiles })
   const roots = () => {
@@ -263,12 +272,17 @@ export function createApp({
     jobs.kick('search')
   })
   const acquire = createAcquire({ store, history, downloads, indexers, profiles, library, grabsPaused: pause.paused })
+  const kickSearch = () => jobs.kick('search')
+  const requests = createRequests({ store, history, library, profiles, documents, dataDir, tmdb, tvdb, posters, acquire, kickSearch })
+  const reports = createReports({ store, library, acquire })
+  const silo = createSiloSettings(documents, instances, history)
+  const watchAhead = createWatchAhead({ store, history, requests, instances, instance: () => silo.get().instance, kickSearch })
   const organiser = createOrganiser(imports, (grabId, reason) => {
     if (!acquire.blockGrab(grabId, reason)) throw new Error('the Grab is gone')
   })
   const cleanup = createCleanup(imports)
 
-  const liveRows = () => grabRows(store, acquire, () => enabled('download_client.v1')[0]?.name)
+  const liveRows = () => [...grabRows(store, acquire, () => enabled('download_client.v1')[0]?.name), ...quietRows(requests)]
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
     configFile.apply(
@@ -278,6 +292,7 @@ export function createApp({
         ...profileSections(profiles),
         pluginSection(instances),
         pauseSection(pause, history),
+        silo.section,
         configSection('check_github_updates', s.boolean(), (on) => void releases.setEnabled(on, 'declared in the Config File')),
       ],
       env,
@@ -313,6 +328,7 @@ export function createApp({
   jobs.add(importLoop(acquire, createImporter(imports)))
   jobs.add({ name: 'health', run: () => checks.run(), everyMs: 5 * 60_000, runnable: true })
   jobs.add(releases.loop)
+  jobs.add({ name: 'watch-ahead', run: (pass) => watchAhead(pass.signal), everyMs: 15 * 60_000 })
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
 
   const all = [
@@ -359,6 +375,7 @@ export function createApp({
       rootFolders: roots,
       grabsPaused: pause.paused,
       liveRows,
+      dismissLive: (id) => id.startsWith(quietRow) && requests.dismissQuiet(Number(id.slice(quietRow.length))),
       originals: () =>
         acquire.offers
           .list()
@@ -383,6 +400,8 @@ export function createApp({
       belowCutoff: () => [...rescorer.belowCutoff().values()].reduce((sum, n) => sum + n, 0),
     }),
     ...updatesHandlers({ version, commit, releases, trash: updates, configFile, kick: () => jobs.kick('updates') }),
+    ...requestHandlers({ requests, silo, configFile }),
+    ...reportHandlers(reports),
     ...importsHandlers({ library, organiser, cleanup, feed }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
