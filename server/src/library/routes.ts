@@ -1,3 +1,4 @@
+import type { Acquire } from '../acquire/acquire.ts'
 import * as contract from '../api/contract/library.ts'
 import { cursorOf, readCursor } from '../api/cursor.ts'
 import { invalidFields, notFound, Problem } from '../api/problem.ts'
@@ -10,6 +11,7 @@ import { certificationFor } from '../metadata/release-dates.ts'
 import type { Tmdb } from '../metadata/tmdb.ts'
 import { seriesIn, type TvdbProvider } from '../metadata/tvdb.ts'
 import type { Brief, SearchResult } from '../metadata/types.ts'
+import { PluginError } from '../plugins/plugin.ts'
 import type { Profiles } from '../profiles/service.ts'
 import { pickRootFolder, rootFolders } from '../settings/root-folders.ts'
 import type { Documents } from '../settings/documents.ts'
@@ -28,6 +30,7 @@ export interface LibraryRoutesDeps {
   posters: Posters
   refresher: Refresher
   upcoming: UpcomingViews
+  acquire: Pick<Acquire, 'cancelDownloads'>
 }
 
 /** How many of a search's first results are described further, and how long that may hold the search up. */
@@ -51,7 +54,7 @@ async function provider<T>(call: Promise<T>): Promise<T> {
   }
 }
 
-export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming }: LibraryRoutesDeps): Handler[] {
+export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire }: LibraryRoutesDeps): Handler[] {
   /** The poster is a nicety: one that fails to download is tried again when it is first asked for. */
   async function fetchPoster(id: number): Promise<void> {
     const { kind, tmdbId, posterPath } = library.poster(id)
@@ -59,6 +62,16 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
       await posters.ensure(kind, tmdbId, posterPath)
     } catch (error) {
       console.warn(`poster download for TMDB ${tmdbId} failed:`, error instanceof Error ? error.message : error)
+    }
+  }
+
+  /** What is still downloading for Versions about to go. A client that cannot be reached stops the removal. */
+  async function cancelDownloads(versions: ({ id: number } | null)[]): Promise<void> {
+    try {
+      await acquire.cancelDownloads(versions.flatMap((v) => (v ? [v.id] : [])))
+    } catch (error) {
+      if (!(error instanceof PluginError)) throw error
+      throw new Problem(502, 'upstream_unavailable', `The download client could not cancel the download: ${error.message}`)
     }
   }
 
@@ -180,6 +193,7 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
       contract.removeTitle,
       async ({ params }) => {
         const { kind, tmdbId } = library.poster(params.id)
+        await cancelDownloads(Object.values(library.detail(params.id).versions))
         library.removeTitle(params.id)
         await posters.remove(kind, tmdbId)
       },
@@ -190,7 +204,14 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
       refresher.enqueue(params.id)
     }),
     handle(contract.putVersion, ({ params, body }) => library.putVersion(params.id, params.resolution, body.profile_key), ['title']),
-    handle(contract.removeVersion, ({ params }) => library.removeVersion(params.id, params.resolution), ['title']),
+    handle(
+      contract.removeVersion,
+      async ({ params }) => {
+        await cancelDownloads([library.detail(params.id).versions[params.resolution]])
+        library.removeVersion(params.id, params.resolution)
+      },
+      ['title'],
+    ),
     handle(contract.listUpcoming, ({ query }) => upcoming.agenda(query)),
     handle(contract.listRecentlyAdded, () => upcoming.recent()),
     handle(contract.listEpisodes, ({ params }) => ({ items: library.episodes(params.id) })),

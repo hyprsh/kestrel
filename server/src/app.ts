@@ -6,10 +6,12 @@ import { apiRoutes, type Guard, handle, type Handler } from './api/router.ts'
 import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
 import { createAccounts } from './auth/accounts.ts'
+import { createAcquire } from './acquire/acquire.ts'
 import { authHandlers } from './auth/routes.ts'
 import { completeSetup, setupState } from './auth/setup.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
+import { createDownloads } from './downloads/downloads.ts'
 import { downloadHandlers } from './downloads/routes.ts'
 import { profileHandlers } from './profiles/api.ts'
 import { profileSections } from './profiles/config.ts'
@@ -34,6 +36,7 @@ import { builtins } from './plugins/registry.ts'
 import { pluginHandlers } from './plugins/routes.ts'
 import { type ConfigFile, createConfigFile } from './settings/config-file.ts'
 import { createDocuments, type Documents } from './settings/documents.ts'
+import { rootFolders } from './settings/root-folders.ts'
 import { settingsHandlers } from './settings/routes.ts'
 import { settingsSections } from './settings/sections.ts'
 
@@ -109,6 +112,10 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   const upcoming = createUpcoming({ store, profiles })
   const refresher = createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents })
 
+  // A download client may never delete in or above where the Library lives.
+  const downloads = createDownloads({ instances, keep: () => Object.values(rootFolders(documents, dataDir)).flat() })
+  const acquire = createAcquire({ store, history, downloads })
+
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
     configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances)], env)
@@ -143,7 +150,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming }),
+    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard
