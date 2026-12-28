@@ -57,8 +57,10 @@ describe('CommandMenu on a phone', () => {
     const field = screen.getByRole('combobox')
     expect(field).toHaveFocus()
     // Not prevented while a finger is on the field itself: that moves the caret.
+    fireEvent.touchStart(field)
     expect(fireEvent.touchMove(field)).toBe(true)
     expect(field).toHaveFocus()
+    fireEvent.touchStart(screen.getByText('rows'))
     expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(false)
     // Focus stays in the dialog, so a hardware keyboard's Escape still works.
     expect(screen.getByRole('dialog', { name: 'Commands' })).toHaveFocus()
@@ -88,8 +90,19 @@ describe('CommandMenu on a phone', () => {
     expect(style.getPropertyValue('--covered-bottom')).toBe('0px')
   })
 
+  it('leaves a swipe alone once the field has lost focus, though iOS still reports the shorter height', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    open()
+    act(() => screen.getByRole('combobox').blur())
+    fireEvent.touchStart(screen.getByText('rows'))
+    expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(true)
+  })
+
   it('leaves a swipe alone while nothing is covered', () => {
     open()
+    fireEvent.touchStart(screen.getByText('rows'))
     expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(true)
     expect(screen.getByRole('combobox')).toHaveFocus()
   })

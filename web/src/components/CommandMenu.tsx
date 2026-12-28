@@ -81,7 +81,8 @@ export function CommandMenu({
     }
     const fit = () => set(document.activeElement)
     const focusIn = (e: FocusEvent) => set(e.target)
-    const focusOut = (e: FocusEvent) => set(e.relatedTarget)
+    // Only the bottom: moving the content down or up here, in the middle of a tap, would put another row under the finger.
+    const focusOut = (e: FocusEvent) => !(e.relatedTarget instanceof HTMLInputElement) && popup.style.setProperty('--covered-bottom', '0px')
     fit()
     view.addEventListener('resize', fit)
     view.addEventListener('scroll', fit)
@@ -100,15 +101,18 @@ export function CommandMenu({
   useEffect(() => {
     if (!popup) return
     let from: { x: number; y: number } | undefined
+    let held = false
+    // Decided as the finger lands: the field loses focus in the middle of the gesture that closes the keyboard.
     const start = (e: TouchEvent) => {
       const at = e.touches?.[0]
       from = at && { x: at.clientX, y: at.clientY }
-    }
-    const swipe = (e: TouchEvent) => {
       const view = window.visualViewport
       // More than a browser's own bars take: a keyboard. However far iOS has scrolled the page by then.
       const keyboard = view?.scale === 1 && document.documentElement.clientHeight - view.height > 150
-      if (!keyboard || e.target === inputRef.current) return
+      held = keyboard && document.activeElement === inputRef.current && e.target !== inputRef.current
+    }
+    const swipe = (e: TouchEvent) => {
+      if (!held) return
       // Every move is held, or iOS starts scrolling the page. But a tap moves a little too, and closing the keyboard in the
       // middle of one loses it.
       e.preventDefault()
