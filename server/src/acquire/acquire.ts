@@ -29,7 +29,11 @@ export interface AcquireDeps {
   downloads: Pick<Downloads, 'add' | 'list' | 'remove'>
   indexers: Indexers
   profiles: Profiles
-  library: { addPlaceholders(titleId: number, places: { season: number; number: number }[]): void; markReleaseSeen(titleId: number): void }
+  library: {
+    addPlaceholders(titleId: number, places: { season: number; number: number }[]): void
+    markReleaseSeen(titleId: number): void
+    monitorEpisodes(titleId: number, episodeIds: number[], change: { uhd: boolean }): void
+  }
   grabsPaused?: () => boolean
   now?: () => number
 }
@@ -52,6 +56,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     recordFacts: createFacts({ store, enabledIndexers: indexers.enabledCount, now }),
     cache,
     placeholders: createPlaceholders({ library, history }),
+    takeInUhd: (titleId, episodeIds) => library.monitorEpisodes(titleId, episodeIds, { uhd: true }),
     subjectOf,
     blocked,
     grabsPaused,

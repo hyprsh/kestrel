@@ -150,6 +150,10 @@ describe('requests', () => {
 
     await call('POST', '/requests', { ...series, source_request_id: '7' })
     expect(inUhd()).toEqual([])
+    // A Request that names no resolution does not ask for UHD, even where the default would add one.
+    await call('PATCH', '/settings/version-defaults', { series: { hd: 'hd-primary', uhd: '4k-primary' } })
+    await call('POST', '/requests', { ...series, source_request_id: '10' })
+    expect(inUhd()).toEqual([])
     await call('POST', '/requests', { ...series, source_request_id: '8', resolutions: uhd, seasons: [2] })
     expect([inUhd(), (await title()).uhd_new_episodes]).toEqual([[2], false])
     await call('POST', '/requests', { ...series, source_request_id: '9', resolutions: uhd })

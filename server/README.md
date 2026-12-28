@@ -127,7 +127,7 @@ something counts as released, what state a Version is in and what a monitoring m
 
 A Series is monitored episode by episode, for HD and UHD alike, and its UHD Version can leave episodes out: it wants an
 episode that is monitored and has `uhd` set. The `uhd` of an episode or a season turns that on and off, and the Series'
-`uhd_new_episodes` is what a new episode takes. Adding a UHD Version turns everything on; Adoption decides from the files.
+`uhd_new_episodes` is what a new episode takes. Adding a UHD Version turns everything on; Adoption decides from the files; a UHD Grab by hand turns on what it covers.
 
 `refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
@@ -162,7 +162,8 @@ hours, so a grab by id answers `release_expired` after that or after a restart. 
 ## Requests and Reports
 
 `src/requests/` takes asks from outside (`requests.ts`): a Request only ever adds a Title, a Version or season
-monitoring, and where it stands is worked out on every read. `watch-ahead.ts` is the `watch-ahead` loop, which reads
+monitoring, and turns UHD on for episodes a UHD Version left out only when the Request names UHD. Where it stands is worked out
+on every read. `watch-ahead.ts` is the `watch-ahead` loop, which reads
 play history from the Silo instance named at `/settings/silo` (the Config File's `silo`). `attention.ts` flags the
 open Requests Silo stopped asking about.
 
@@ -180,7 +181,8 @@ replace one the Version holds starts unticked, and only the files held at the sc
 renames the ticked files under the fixed names and writes one Title at a time (`adoption.ts`); a row that fails gets its
 renames undone. A new Version is not searched on add, and its first Upgrade search waits 30 days. What is monitored but
 has no file is Wanted as usual, except in UHD for a Series with an episode on disk only in HD: its new UHD Version wants
-just the episodes it has a UHD file for, and no new ones (`keptInUhd`).
+just the episodes it has a UHD file for, and no new ones. One taken for the whole Series is decided again when Adoption adds
+the HD Version (`keptInUhd`).
 
 ## Health, statistics and updates
 

@@ -95,4 +95,21 @@ describe('by hand', () => {
     expect(added).toEqual([telesync])
     await expect(acquire.grab(movie.id, 'hd', 'nothing')).rejects.toThrow('no longer in the search results')
   })
+
+  test('an episode left out of UHD is turned on by grabbing it, and no unlisted one is added for UHD', async () => {
+    const { fake, acquire, add, store, call } = await startAcquire()
+    const series = await add('series', 1396, { versions: { uhd: '4k-primary' } })
+    store.db.run('UPDATE episodes SET uhd = 0')
+    store.db.run('UPDATE titles SET uhd_new_episodes = 0')
+    const tv = (name: string, season: string, episode: string) => release(name, { tvdbId: series.tvdb_id, season, episode, categories: [5040], size: 8 * 1024 ** 3 })
+    fake.releases = [tv('Breaking.Bad.S01E01.2160p.WEB-DL.DDP5.1.HEVC-GRP', '1', '1'), tv('Breaking.Bad.S02E04.2160p.WEB-DL.DDP5.1.HEVC-GRP', '2', '4')]
+    const { items } = await acquire.releases(series.id, 'uhd', { season: 1 })
+
+    await acquire.grab(series.id, 'uhd', items.find((i) => i.entry.release.title.includes('S01E01'))!.entry.id, true)
+    const on = () => store.db.query('SELECT season, number FROM episodes WHERE uhd = 1').all()
+    expect(on()).toEqual([{ season: 1, number: 1 }])
+
+    await acquire.search(series.id, [(await call('GET', `/titles/${series.id}`)).body.versions.uhd.id])
+    expect(store.db.query('SELECT count(*) AS n FROM episodes WHERE placeholder_at IS NOT NULL').get()).toEqual({ n: 0 })
+  })
 })

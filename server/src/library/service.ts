@@ -782,17 +782,15 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
   }
 
   /**
-   * What Adoption knows of which episodes a household keeps in UHD: `uhd` and `hd` are the episodes it has files for.
-   * A UHD Version it has just `added` to a Series with episodes only in HD wants no others, new ones included.
+   * What Adoption decides of a Series' UHD Version from the files: turns `on` to the episodes. With `partly` it also
+   * sets the rest and what new episodes take: off for a Series partly in UHD, on for one wholly in it.
    */
-  function adoptUhd(titleId: number, { uhd, hd, added }: { uhd: number[]; hd: number[]; added: boolean }): void {
-    const inUhd = JSON.stringify(uhd)
-    const regular = new Set(episodesOf(titleId).flatMap((e) => (e.season > 0 ? [e.id] : [])))
-    if (added && hd.some((id) => regular.has(id) && !uhd.includes(id))) {
-      run('UPDATE titles SET uhd_new_episodes = 0 WHERE id = ?', titleId)
-      run('UPDATE episodes SET uhd = 0 WHERE title_id = ?', titleId)
+  function adoptUhd(titleId: number, on: number[], partly?: boolean): void {
+    if (partly !== undefined) {
+      run('UPDATE titles SET uhd_new_episodes = ? WHERE id = ?', partly ? 0 : 1, titleId)
+      run('UPDATE episodes SET uhd = ? WHERE title_id = ?', partly ? 0 : 1, titleId)
     }
-    run('UPDATE episodes SET uhd = 1 WHERE title_id = ? AND id IN (SELECT value FROM json_each(?))', titleId, inUhd)
+    run('UPDATE episodes SET uhd = 1 WHERE title_id = ? AND id IN (SELECT value FROM json_each(?))', titleId, JSON.stringify(on))
   }
 
   /** What a refresh needs to know of the Titles it may touch: those whose metadata is not frozen. */

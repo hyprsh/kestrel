@@ -331,12 +331,13 @@ export function createRequests({ store: { db }, history, library, profiles, docu
     const from = sourceName(body.source)
     // The Log's entries for what the Request adds and monitors name the Request, not whoever sent it.
     const titleId = withTrigger({ kind: 'request', actor: null, via: from }, () => {
+      // Only UHD asked for by name turns on what a UHD Version left out, not the household's default.
       if (existing)
         return extend(
           existing,
           chosen,
           seasons,
-          asked.some((a) => a.resolution === 'uhd'),
+          given.some((a) => a.resolution === 'uhd'),
         )
       const folder = pickRootFolder(rootFolders(documents, dataDir), kind, body.root_folder ?? undefined)
       if (!folder) throw invalidFields([{ field: 'root_folder', code: 'invalid', message: `That is not one of the ${kind === 'movie' ? 'Movie' : 'Series'} Root folders` }])
@@ -487,7 +488,13 @@ export function createRequests({ store: { db }, history, library, profiles, docu
 
     /** Adds a season to a Watch-ahead Request. Monitoring comes first, so that a pass cut short is redone. */
     addSeason(requestId: number, titleId: number, season: number): void {
-      const uhd = !!db.query("SELECT 1 FROM request_versions WHERE request_id = ? AND resolution = 'uhd'").get(requestId)
+      // UHD carries on into the next season where the Request's earlier ones are all kept in it.
+      const uhd = !!db
+        .query(
+          `SELECT 1 FROM request_versions v WHERE v.request_id = ?1 AND v.resolution = 'uhd'
+             AND NOT EXISTS (SELECT 1 FROM request_seasons s JOIN episodes e ON e.title_id = ?2 AND e.season = s.season WHERE s.request_id = ?1 AND e.uhd = 0)`,
+        )
+        .get(requestId, titleId)
       if (partlyOff(titleId, uhd).includes(season)) {
         library.monitorSeason(titleId, season, { monitored: true, uhd: uhd || undefined })
         for (const v of Object.values(library.detail(titleId).versions)) if (v) library.requestSeasonSearch(v.id, [season])

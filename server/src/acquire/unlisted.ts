@@ -36,7 +36,11 @@ export function planUnlisted(input: Input, subject: Subject, scope: Scope, now: 
     if (scope.episodeIds?.length || !inScope({ season: scope.season }, { id: 0, season: u.season })) continue
     for (const episode of u.numbers) found.set(`${u.season}:${episode}`, { season: u.season, episode })
   }
-  for (const v of input.versions) v.units = [...v.units, ...[...found.values()].map((ref) => ({ ...ref, held: null, unlisted: true }))]
+  for (const v of input.versions) {
+    // A UHD Version that takes no new episodes takes no unlisted one either.
+    if (v.resolution === 'uhd' && subject.title.uhd_new_episodes !== 1) continue
+    v.units = [...v.units, ...[...found.values()].map((ref) => ({ ...ref, held: null, unlisted: true }))]
+  }
 }
 
 export interface PlaceholderDeps {

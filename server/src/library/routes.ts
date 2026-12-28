@@ -40,13 +40,13 @@ export interface LibraryRoutesDeps {
   kickSearch: () => void
 }
 
-/** How many of a search's first results are described further, and how long that may hold the search up. */
 /** A change to episodes: at least one of the two. */
 function episodeChange({ monitored, uhd }: { monitored?: boolean; uhd?: boolean }) {
   if (monitored === undefined && uhd === undefined) throw invalidFields([{ field: 'monitored', code: 'required', message: 'Say monitored, uhd or both' }])
   return { monitored, uhd }
 }
 
+/** How many of a search's first results are described further, and how long that may hold the search up. */
 const briefedHits = 8
 const briefDeadlineMs = 2000
 
