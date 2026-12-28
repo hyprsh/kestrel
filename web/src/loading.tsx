@@ -177,7 +177,7 @@ export function SkeletonForm({ rows = 2 }: { rows?: number }) {
   );
 }
 
-/** A neutral full-page frame for app start, before Kestrel knows who is signed in or whether setup is done: a rail and a few rows. */
+/** A neutral full-page frame for app start, before Kestrel knows who is signed in or whether setup is done: a sidebar and a few rows. */
 export function PageSkeleton() {
   return (
     <LoadingRegion>
@@ -198,7 +198,7 @@ export function PageSkeleton() {
 
 /**
  * What a screen's chunk shows while it is on its way, shaped like the screens: on a desktop a side panel (heading, filter,
- * rows) beside a content pane, on a phone a heading, a filter field and rows. The Shell's rail and Dock stay around it.
+ * rows) beside a content pane, on a phone a heading, a filter field and rows. The Shell's sidebar and Dock stay around it.
  */
 export function ScreenSkeleton() {
   return (

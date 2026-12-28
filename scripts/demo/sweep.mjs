@@ -22,7 +22,7 @@ const widths = [
   { w: 1440, h: 900 },
 ];
 
-// Opens the command menu, from the rail's search button or a phone's Search or Add field.
+// Opens the command menu, from the sidebar's Search or add or a phone's Search or Add field.
 async function menuOpen(h) {
   await h.page
     .locator('[aria-label^="Search or Add"]')

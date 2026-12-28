@@ -1,8 +1,6 @@
-// The shell: a thin icon rail, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
+// The shell: the sidebar, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from "../activity/running";
-import { Rail } from "../components/Rail";
-import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { TitleBar } from "../components/TitleBar";
 import { StatusDot } from "../components/StatusDot";
 import { useToasts } from "../components/Toast";
@@ -18,7 +16,6 @@ import {
   ListPlus,
   Plus,
   ScrollText,
-  Search,
   Settings,
 } from "lucide-react";
 import {
@@ -28,6 +25,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAttention } from "../api/attention";
@@ -36,7 +34,6 @@ import type { MenuAction, MenuMode } from "../command/CommandMenu";
 import { adoptionLabel, useAdoption } from "../api/adoption";
 import { CleanupLauncher } from "../cleanup/launch";
 import { plural } from "../format";
-import { MOD } from "../keys";
 import { useSearchAllWanted } from "../api/wanted";
 import { useSearchResultToasts } from "../activity/searchResultToast";
 import { useSearchPassToast, useWatchSearch } from "../activity/searchToast";
@@ -60,17 +57,18 @@ import {
 } from "../place";
 import { usePhone } from "../responsive";
 import { guardLeave } from "../settings/draft";
-import { THEME_KEY, useTheme, type Theme } from "../theme";
+import { useTheme } from "../theme";
 import { ScreenSkeleton } from "../loading";
 import { lazyScreen } from "./lazyScreen";
-import { KestrelLogo } from "../ui";
 import { SidePanelPhoneContext } from "../layout/SidePanel";
 import { BlockingBanner } from "./BlockingBanner";
 import { Dock } from "../components/Dock";
 import { MenuDrawer, type Tab } from "./PhoneNav";
 import { HealthButton } from "./HealthButton";
 import { Button } from "../components/Button";
-import { Separator } from "../components/ui/separator";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { AppSidebar } from "./AppSidebar";
+import { useSidebarOpen } from "./sidebarOpen";
 
 // Each screen is its own chunk, so a cold load fetches the shell and the screen it opens at; the screens a phone opens most follow when the browser is idle.
 const lazyScreens = {
@@ -116,7 +114,7 @@ const Adoption = lazyScreens.adoption.Screen;
 const Cleanup = lazyScreens.cleanup.Screen;
 const CommandMenu = lazyScreens.menu.Screen;
 
-// The rail and Menu items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
+// The sidebar and Menu items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
 const screenOfLabel: Record<string, keyof typeof lazyScreens> = {
   Overview: "overview",
   Library: "library",
@@ -193,7 +191,7 @@ const screens = [
   { key: "log", label: "Log", icon: <ScrollText /> },
   { key: "settings", label: "Settings", icon: <Settings /> },
 ];
-// Reached from Settings and the command menu, not the rail.
+// Reached from Settings and the command menu, not the sidebar.
 const adoption = {
   key: "adoption",
   label: "Adopt existing library",
@@ -204,9 +202,9 @@ const cleanup = {
   label: "Clean up Unmanaged files",
   icon: <Eraser />,
 };
-// Reached from the Overview's Recent requests, not the rail; a place, so "/requests?q=…" opens it.
+// Reached from the Overview's Recent requests, not the sidebar; a place, so "/requests?q=…" opens it.
 const requests = { key: "requests", label: "Requests", icon: <ListPlus /> };
-// Reached from the Health button (rail and phone top bar), not the screen list; a place, so "/health" opens it.
+// Reached from the Health button (sidebar and phone top bar), not the screen list; a place, so "/health" opens it.
 const health = { key: "health", label: "Health", icon: <HeartPulse /> };
 // Every screen of the phone's Menu, in order. About is a page of Settings.
 const menuKeys = [
@@ -403,13 +401,14 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     if (screen !== "requests") setRequestId(null);
   }, [screen]);
   const { theme, setTheme, cycle } = useTheme();
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
   const auth = useAuth();
   const logout = useLogout();
   const current = [...screens, adoption, cleanup, requests, health].find(
     (s) => s.key === screen,
   )!;
   const running = useRunningNow();
-  // What a phone's header shows before the screen's own actions: what runs and Health. A desktop has them in the rail.
+  // What a phone's header shows before the screen's own actions: what runs and Health. A desktop has them in the sidebar.
   const phoneExtras = (
     <>
       <RunningIndicator
@@ -656,19 +655,49 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
           value={{ view: episodeView, setView: setEpisodeView }}
         >
           <SidePanelPhoneContext.Provider value={phoneExtras}>
-            <div className="flex h-full">
+            {/* The same elements at every width, so turning a phone keeps what a screen holds. */}
+            <SidebarProvider
+              open={sidebarOpen}
+              onOpenChange={setSidebarOpen}
+              className="h-full min-h-0! pointer-coarse:[--sidebar-icon:3.75rem]"
+              // Inline, as the provider's own widths are: a phone on its side keeps the icons clear of the camera cutout.
+              style={
+                {
+                  "--sidebar-width-icon":
+                    "calc(var(--sidebar-icon, 3rem) + env(safe-area-inset-left, 0px))",
+                } as CSSProperties
+              }
+            >
               {!phone && (
-                <AppRail
+                <AppSidebar
+                  screens={screens}
                   screen={screen}
                   onSelect={(key) => guardLeave(() => setScreen(key))}
-                  running={running}
-                  onOpenRunning={() => goPath("/health/jobs")}
+                  overviewBadge={
+                    needs && needs.count > 0
+                      ? {
+                          count: needs.count,
+                          tone:
+                            needs.severity === "blocking" ? "error" : "warning",
+                          label: attentionLabel(needs),
+                        }
+                      : undefined
+                  }
+                  running={
+                    running.length > 0
+                      ? {
+                          label: runningLabel(running, false),
+                          tip: runningTip(running),
+                          onOpen: () => goPath("/health/jobs"),
+                        }
+                      : undefined
+                  }
                   theme={theme}
                   onTheme={setTheme}
                   onSearch={() => setMenu({ mode: "root" })}
                 />
               )}
-              <div className="flex min-w-0 flex-1 flex-col">
+              <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
                 {phone && !panelScreens.includes(screen) && (
                   <TitleBar
                     always
@@ -770,7 +799,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                     {...attention}
                   />
                 )}
-              </div>
+              </SidebarInset>
               {phone && (
                 <MenuDrawer
                   open={more}
@@ -801,7 +830,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                   />
                 </Suspense>
               )}
-            </div>
+            </SidebarProvider>
           </SidePanelPhoneContext.Provider>
         </EpisodeViewContext.Provider>
       </PlaceOpener.Provider>
@@ -809,69 +838,10 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   );
 }
 
-/** The badge's words, shared by the rail and the phone's Menu; the tone is visual only, so Blocking is said here. */
+/** The badge's words, shared by the sidebar and the phone's Menu; the tone is visual only, so Blocking is said here. */
 function attentionLabel(a: { count: number; rows: { severity: string }[] }) {
   const blocking = a.rows.filter((r) => r.severity === "blocking").length;
   return `${a.count} ${a.count === 1 ? "needs" : "need"} attention${blocking > 0 ? `, ${blocking} blocking` : ""}`;
-}
-
-function AppRail({
-  screen,
-  onSelect,
-  theme,
-  onTheme,
-  onSearch,
-  running,
-  onOpenRunning,
-}: {
-  screen: string;
-  onSelect: (key: string) => void;
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
-  onSearch: () => void;
-  running: Running[];
-  onOpenRunning: () => void;
-}) {
-  const attention = useAttention().data;
-  const needs = attention?.count ?? 0;
-  return (
-    <Rail label="Screens" value={screen} onChange={onSelect}>
-      {/* The mark is the Overview link (home), with its attention badge, and current like the other screens. */}
-      <Rail.Item
-        value="overview"
-        label="Overview"
-        icon={<KestrelLogo />}
-        badge={needs > 0 ? needs : undefined}
-        badgeTone={attention?.severity === "blocking" ? "error" : "warning"}
-        badgeLabel={needs > 0 ? attentionLabel(attention!) : undefined}
-      />
-      {/* One entry point: the command menu searches the Library and, with "Add Title…", the Movies and Series to add. */}
-      <Rail.Item
-        label={`Search or Add (${MOD} K)`}
-        icon={<Search />}
-        onClick={onSearch}
-      />
-      <Separator className="my-1 w-6" />
-      {screens
-        .filter((s) => s.key !== "overview" && s.key !== "settings")
-        .map((s) => (
-          <Rail.Item key={s.key} value={s.key} label={s.label} icon={s.icon} />
-        ))}
-      <Rail.Spacer />
-      <RailRunning running={running} onOpen={onOpenRunning} />
-      {/* Applies the choice to <html> and saves it; the command menu's "Switch theme" moves it through the same value. */}
-      <HealthButton tooltipPosition="right" active={screen === "health"} />
-      <ThemeSwitcher
-        variant="cycle"
-        storageKey={THEME_KEY}
-        value={theme}
-        onChange={onTheme}
-        tooltipPosition="right"
-      />
-      {/* Last of the bottom group, below Health and the theme switcher. */}
-      <Rail.Item value="settings" label="Settings" icon={<Settings />} />
-    </Rail>
-  );
 }
 
 /** What runs, in a few words: "Searching 15/40", "Searching 1/4 · 12 releases" (off a phone's narrow header), or how many things run. */
@@ -915,28 +885,6 @@ function RunningIndicator({
       prefix={<StatusDot state="info" label={false} aria-hidden />}
     >
       <span className="truncate">{runningLabel(running, phone)}</span>
-    </Button>
-  );
-}
-
-/** The rail's mark for work in progress: a dot that opens the jobs, named by what runs (the same words a phone's header shows). */
-function RailRunning({
-  running,
-  onOpen,
-}: {
-  running: Running[];
-  onOpen: () => void;
-}) {
-  if (running.length === 0) return null;
-  return (
-    <Button
-      svgOnly
-      variant="tertiary"
-      aria-label={runningLabel(running, false)}
-      title={runningTip(running)}
-      onClick={onOpen}
-    >
-      <StatusDot state="info" label={false} aria-hidden />
     </Button>
   );
 }

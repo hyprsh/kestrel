@@ -37,5 +37,5 @@ It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a S
 
 - The API contract is TypeScript (`server/README.md` says how to add a route).
 - Shipped database migrations are never edited, only added to.
-- Commit headers and PR titles are Conventional Commits, checked by `printf '%s\n' "<title>" | bun run commit-check`.
+- Commit headers and PR titles are Conventional Commits.
 - No real names, keys or household details in the repo, tests included.

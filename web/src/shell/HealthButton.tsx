@@ -1,4 +1,4 @@
-import { Rail } from "../components/Rail";
+import { SidebarItem } from "./SidebarItem";
 import { StatusDot } from "../components/StatusDot";
 import { HeartPulse } from "lucide-react";
 import { useSystem } from "../api/queries";
@@ -10,7 +10,7 @@ import { Tooltip } from "../components/Tooltip";
 /**
  * Kestrel's health as an icon button with a status dot, in step with the Health screen's verdict: green when all checks are
  * OK, amber with Warnings, red with Blocking issues or when the server cannot be reached. Its name and tooltip say it in full ("Health · 1 Blocking, 2
- * Warnings", "Offline") and it opens the Health screen, where it shows as the current page. It sits in the desktop rail and in the phone's top bar.
+ * Warnings", "Offline") and it opens the Health screen, where it shows as the current page. It sits in the desktop sidebar and in the phone's top bar.
  */
 export function HealthButton({
   tooltipPosition,
@@ -44,11 +44,13 @@ export function HealthButton({
       </span>
     </span>
   );
-  // In the rail it is an item of the rail, so the arrow keys and the current mark treat it like the screens.
+  // In the sidebar it is an item like the screens, so the arrow keys and the current mark treat it the same.
   if (tooltipPosition === "right")
     return (
-      <Rail.Item
+      <SidebarItem
         label={label}
+        // "Health · 1 Blocking, 2 Warnings" is cut off in the sidebar.
+        title={label}
         icon={icon}
         current={active}
         onClick={() => openPlace("/health")}

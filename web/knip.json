@@ -5,6 +5,9 @@
     "src/**/*.test.{ts,tsx}",
     "scripts/*.test.ts"
   ],
+  "ignoreIssues": {
+    "src/components/ui/**": ["exports", "types"]
+  },
   "ignoreDependencies": ["jsdom"],
   "ignoreBinaries": ["check"]
 }
