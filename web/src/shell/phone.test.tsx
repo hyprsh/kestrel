@@ -279,6 +279,55 @@ describe("the Library on a phone", () => {
     ).toBeInTheDocument();
   });
 
+  it("leads with posters of what was added, which give way to the list while filtering", async () => {
+    fakeLibrary(rows());
+    const list = await openLibrary();
+    const recent = await screen.findByRole("region", {
+      name: "Recently added",
+    });
+    expect(within(recent).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getAllByRole("option")).toHaveLength(2); // the whole list follows
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Filter the Library" }),
+      "heat",
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Recently added" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("keeps the posters under a sort, and filters the list from a row's link", async () => {
+    history.replaceState(null, "", "/library?q=sort%3Aname");
+    fakeLibrary([
+      row(1, "Paddington", "Paddington", {
+        slots: {
+          hd: {
+            version_id: 1,
+            profile: "hd-primary",
+            state: "wanted",
+            long_missing: false,
+          },
+        },
+      }),
+    ]);
+    renderApp();
+    const wanted = await screen.findByRole("region", { name: /^Wanted/ });
+    await userEvent.click(
+      within(wanted).getByRole("button", { name: "Open All Wanted" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: /^Wanted/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("combobox", { name: "Filter the Library" }),
+    ).toHaveValue("sort:name is:wanted");
+    expect(screen.getByRole("listbox", { name: /library/i })).toHaveFocus();
+  });
+
   it("shows the filter field with icon-only Filter and Sort buttons on one line, and no count line", async () => {
     fakeLibrary(rows());
     const list = await openLibrary();

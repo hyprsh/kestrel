@@ -52,6 +52,7 @@ import {
 } from "./filter";
 import { singleSlot } from "./rowChips";
 import { AddTitle, LibraryMenu, StatusSection } from "./LibraryBar";
+import { LibraryRows } from "./LibraryRows";
 import { scopeCode } from "./scopeCode";
 import { grabsByTitle } from "./rowState";
 import {
@@ -75,7 +76,8 @@ const noHits: EpisodeHit[] = [];
 /**
  * The Library. Two screens: the list, and a Title's page (`titleOpen`, kept by the Shell in the address bar so Back
  * returns to the list). On a desktop the list is a table under the statuses, the filter and the Filter and Sort buttons;
- * on a phone the SidePanel is its header and the rows show tick boxes once Select Titles in the "…" menu asks for them.
+ * on a phone the SidePanel is its header, rows of posters (./LibraryRows.tsx) lead the list until it is filtered or
+ * ticked, and the rows show tick boxes once Select Titles in the "…" menu asks for them.
  *
  * Everything is reachable from the keyboard: j/k and the arrows move, Enter opens the Title, Escape steps back, `/`
  * filters (with qualifiers such as is:wanted, see ./filter.ts, kept in the address bar), x ticks the Title under the
@@ -356,6 +358,17 @@ export function Library({
     episodeView?.setView({ titleId: r.id, season: null, episode: null, slot });
     onOpenTitle(r.id);
   };
+  // Sorting keeps a phone's poster rows; a filter or ticking takes them away, to leave the list.
+  const leads =
+    phone &&
+    all.length > 0 &&
+    !selection.active &&
+    parsed.text === "" &&
+    parsed.terms.every((term) => term.name === "sort");
+  useEffect(() => {
+    // Tick boxes are asked for from the header, so show the top of the list they appear on.
+    if (selection.active && listRef.current) listRef.current.scrollTop = 0;
+  }, [selection.active]);
   const hitRows = (
     <EpisodeHitRows
       hits={hits}
@@ -419,7 +432,31 @@ export function Library({
       profiles?.find((p) => p.key === key)?.name ?? key,
   };
   const items = phone ? (
-    <TitleRows {...listProps} ticks={selection.active} phone />
+    <TitleRows
+      {...listProps}
+      ticks={selection.active}
+      phone
+      scrollMemory={listScroll}
+      header={
+        leads ? (
+          <LibraryRows
+            all={all}
+            profiles={profiles ?? []}
+            qualifiers={qualifiers}
+            grabs={grabs}
+            now={now}
+            onOpenTitle={pick}
+            query={query}
+            onQuery={(q) => {
+              // The rows go away with the filter, the pressed button among them.
+              if (listRef.current) listRef.current.scrollTop = 0;
+              onQuery(q);
+              focusList();
+            }}
+          />
+        ) : undefined
+      }
+    />
   ) : (
     <TitleTable {...listProps} scroll={listScroll} />
   );

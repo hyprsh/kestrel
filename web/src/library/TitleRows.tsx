@@ -5,8 +5,8 @@ import { Entity } from "../components/Entity";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   useEffect,
-  useRef,
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -44,6 +44,8 @@ export function useWindowedRows(
   initialOffset = 0,
   /** A row's height before it is measured. */
   estimate: number = phone ? ROW_ESTIMATE.phone : ROW_ESTIMATE.desktop,
+  /** A list that keeps its own place does not scroll to the cursor it opens with. */
+  keepsPlace = false,
 ) {
   const virtualizer = useVirtualizer({
     count,
@@ -59,10 +61,14 @@ export function useWindowedRows(
       height: typeof window === "undefined" ? 0 : window.innerHeight,
     },
   });
+  // A list that keeps its own place (scrollMemory) does not scroll to the cursor it opens with.
+  const opened = useRef<number | null>(keepsPlace ? index : null);
   const mounted = useRef(false);
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
+    if (opened.current === index) return;
+    opened.current = null;
     if (index < 0 || index >= count) return;
     // The table's first row belongs under its column names: to it is to the very top, where a new table already is.
     if (index === 0 && !phone) {
@@ -88,6 +94,8 @@ export function TitleRows({
   phone,
   listRef,
   onPick,
+  header,
+  scrollMemory,
   lead,
   navOffset = 0,
   activeId,
@@ -109,6 +117,10 @@ export function TitleRows({
   /** The scroller, which holds the listbox (EntityList takes no ref). */
   listRef: RefObject<HTMLDivElement | null>;
   onPick: (row: TitleRow) => void;
+  /** Where the list was scrolled to, kept by the caller while the list is away (a phone's Title page) and put back. */
+  scrollMemory?: RefObject<number>;
+  /** Scrolls above the list and is no part of it (a phone's poster rows). */
+  header?: ReactNode;
   /** Rows above the Titles in the same listbox (the Episode and Season results of the filter). */
   lead?: ReactNode;
   /** How many options come before the Titles, so `data-nav` numbers keep running. */
@@ -123,7 +135,7 @@ export function TitleRows({
   /** Last in the scroller, so a sticky ActionBar for the ticked Titles rests at its foot. */
   foot?: ReactNode;
 }) {
-  // Where the Titles start in the scroller: below the Episode results (the `lead` rows) the filter finds.
+  // Where the Titles start in the scroller: below the `header` and the Episode results (the `lead` rows) the filter finds.
   const [topOffset, setTopOffset] = useState(0);
   const { virtualizer, items, total } = useWindowedRows(
     rows.length,
@@ -131,6 +143,9 @@ export function TitleRows({
     index,
     phone,
     topOffset,
+    undefined,
+    undefined,
+    scrollMemory !== undefined,
   );
   useLayoutEffect(() => {
     const scroller = listRef.current;
@@ -150,19 +165,34 @@ export function TitleRows({
       above;
     setTopOffset((t) => (Math.abs(t - top) > 1 ? top : t));
   });
+  useEffect(() => {
+    const scroller = listRef.current;
+    if (!scroller || !scrollMemory) return;
+    const saved = scrollMemory.current;
+    // A frame later, so that it wins over the scroll to the cursor's row that the screen's keys do on opening.
+    const frame = requestAnimationFrame(() => (scroller.scrollTop = saved));
+    const save = () => (scrollMemory.current = scroller.scrollTop);
+    scroller.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", save);
+    };
+  }, [listRef, scrollMemory]);
   const drawn = items ? items.map((v) => v.index) : rows.map((_, i) => i);
   const firstDrawn = drawn[0] ?? 0;
   const lastDrawn = drawn[drawn.length - 1] ?? -1;
   const startPad = items && items.length > 0 ? items[0].start - topOffset : 0;
   const endPad =
     items && items.length > 0
-      ? Math.max(0, total - items[items.length - 1].end)
+      ? // An item's end counts what is above the list; the total does not.
+        Math.max(0, total + topOffset - items[items.length - 1].end)
       : 0;
   return (
     <div
       ref={listRef}
       className="min-h-0 flex-1 overflow-auto p-1.5 dock-clear"
     >
+      {header}
       <Entity.List
         // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no component is one, Select and Combobox are pickers
         role="listbox"
