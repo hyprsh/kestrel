@@ -19,6 +19,9 @@ bun prototype/release-scoring/bench.ts                     # add: native | own
 say how. `gen/extract.go` rewrites `src/patterns.gen.ts` from the Go source, so
 no regex is retyped; run `bun fmt` on it after.
 
+CI runs `dump.go` and `compare.ts`, so a change to the Go parser or
+scoring that the TypeScript does not follow fails the build.
+
 ## Match rate against Go (Bun 1.5.0)
 
 | Data | Compared | Differ |

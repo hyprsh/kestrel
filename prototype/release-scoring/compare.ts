@@ -98,6 +98,7 @@ for (const c of go.cases) {
 }
 
 writeFileSync("/tmp/diffs.json", JSON.stringify(diffs, null, 1));
+if (diffs.length || config.timeouts) process.exitCode = 1;
 console.log(config.engine, {
   names: go.names.length,
   profiles: profiles.length,

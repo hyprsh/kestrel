@@ -69,7 +69,7 @@ export class Rx {
     try {
       return this.own_(s, from);
     } catch (e) {
-      // a match that times out counts as no match (ADR 0006)
+      // a match that times out counts as no match, as in Go
       if (!(e instanceof RegexTimeout)) throw e;
       config.timeouts++;
       return null;
