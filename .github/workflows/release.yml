@@ -40,7 +40,6 @@ jobs:
     uses: ./.github/workflows/image.yml
     with:
       version: ${{ needs.version.outputs.version }}
-      commit: ${{ github.sha }}
       tags: ${{ needs.version.outputs.tags }}
     secrets:
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}

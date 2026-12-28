@@ -51,6 +51,9 @@ jobs:
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v6
+        env:
+          # The record holds the whole build log, and anyone can download it from a public repository.
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true

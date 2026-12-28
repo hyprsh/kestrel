@@ -16,9 +16,10 @@ RUN bun install --frozen-lockfile --filter kestrel-server --filter kestrel-web
 COPY server server
 COPY web web
 RUN bun run --cwd web build
-# The project's TMDB and TheTVDB keys are secrets, so they stay out of the build's record.
+# The project's TMDB and TheTVDB keys are secrets, so they stay out of the build's record: --silent keeps `bun run`
+# from echoing the command.
 RUN --mount=type=secret,id=TMDB_API_KEY --mount=type=secret,id=TVDB_API_KEY \
-    bun run --cwd server build \
+    bun run --silent --cwd server build \
     --define KESTREL_VERSION="\"$VERSION\"" \
     --define KESTREL_COMMIT="\"$(printf %.7s "$COMMIT")\"" \
     --define KESTREL_EMBEDDED_TMDB_KEY="\"$(cat /run/secrets/TMDB_API_KEY 2>/dev/null)\"" \
