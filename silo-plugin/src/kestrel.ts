@@ -3,7 +3,7 @@
 // The error texts carry the phrases Silo's options probe looks for
 // (internal/requests/integration_probe.go): "HTTP <status>", "base URL is
 // required", "unsupported protocol scheme", "API key is required" and "decode
-// response", so Silo marks the base URL or API key field in its form.
+// response" with "invalid character '<'", so Silo marks the base URL or API key field in its form.
 import {
   apiMajor,
   apiRoot,
@@ -76,22 +76,29 @@ export class Kestrel {
     for (const [name, value] of Object.entries(input.query ?? {}))
       for (const one of Array.isArray(value) ? value : [value])
         if (one !== undefined) query.append(name, String(one));
-    const answer = await fetch(
-      `${this.base}${apiRoot}${path}${query.size ? `?${query}` : ""}`,
-      {
-        method: route.method,
-        headers: {
-          "X-Api-Key": this.#key,
-          Accept: "application/json",
-          ...(input.body !== undefined && {
-            "Content-Type": "application/json",
-          }),
+    let answer: Response;
+    let text: string;
+    try {
+      answer = await fetch(
+        `${this.base}${apiRoot}${path}${query.size ? `?${query}` : ""}`,
+        {
+          method: route.method,
+          headers: {
+            "X-Api-Key": this.#key,
+            Accept: "application/json",
+            ...(input.body !== undefined && {
+              "Content-Type": "application/json",
+            }),
+          },
+          body:
+            input.body === undefined ? undefined : JSON.stringify(input.body),
+          signal: AbortSignal.any([this.#signal, AbortSignal.timeout(30_000)]),
         },
-        body: input.body === undefined ? undefined : JSON.stringify(input.body),
-        signal: AbortSignal.any([this.#signal, AbortSignal.timeout(30_000)]),
-      },
-    );
-    const text = await answer.text();
+      );
+      text = await answer.text();
+    } catch (error) {
+      throw unreachable(error);
+    }
     if (!answer.ok) {
       const problem = parse(text) as
         { code?: string; detail?: string; title?: string } | undefined;
@@ -101,13 +108,33 @@ export class Kestrel {
         problem?.detail || problem?.title || "",
       );
     }
-    const data = text ? parse(text) : null;
+    // Some routes answer with no body; every one the plugin calls has one.
+    const data = parse(text);
     if (data === undefined)
+      // A web page is what a wrong address answers: Silo looks for the words.
       throw new Error(
-        "kestrel sent an unreadable answer (decode response); is the base URL Kestrel's?",
+        `kestrel sent an unreadable answer (decode response${text.startsWith("<") ? ": invalid character '<'" : ""}); is the base URL Kestrel's?`,
       );
     return { status: answer.status, data: data as R };
   }
+}
+
+// Silo tells the admin what failed by Go's words for it.
+const networkPhrases: Record<string, string> = {
+  ECONNREFUSED: "connection refused",
+  ConnectionRefused: "connection refused",
+  EHOSTUNREACH: "no route to host",
+  ENETUNREACH: "network is unreachable",
+  ENOTFOUND: "no such host",
+  TimeoutError: "timeout",
+};
+
+function unreachable(error: unknown): Error {
+  const { code, name } = error as { code?: unknown; name?: string };
+  const phrase = networkPhrases[String(code)] ?? networkPhrases[name ?? ""];
+  return phrase
+    ? new Error(`${phrase}: ${errorText(error)}`, { cause: error })
+    : (error as Error);
 }
 
 function parse(text: string): unknown {
@@ -148,7 +175,7 @@ export async function testConnection(
       : { ok: false, message: majorMismatch(data.version, data.api_major) };
   } catch (error) {
     if (error instanceof KestrelError && error.status === 401)
-      return { ok: false, message: "Kestrel rejected the API key" };
+      return { ok: false, message: "Kestrel rejected the API key (HTTP 401)" };
     return {
       ok: false,
       message: `Could not reach Kestrel: ${errorText(error)}`,

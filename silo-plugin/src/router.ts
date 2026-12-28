@@ -1,6 +1,6 @@
 // request_router.v1: a Silo Request becomes a Kestrel Request, and its status
 // and download progress come back. Silo's 1080p tier is Kestrel's HD Version
-// and its 2160p tier the UHD one. Every call carries its connection, so the
+// and its 2160p tier the UHD one, or the HD one where Kestrel has UHD off. Every call carries its connection, so the
 // plugin keeps no state and no credentials.
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -93,14 +93,19 @@ function requestBody(
   connection: RouterConnection,
   d: RequestDescriptor,
   tiers: Tier[],
+  uhdOff: boolean,
 ): Body<typeof createRequest> {
-  const resolutions = tiers.map((tier) => {
-    const profile = setting(connection, `${tier}_profile`);
-    return {
-      resolution: resolutionOf[tier],
-      ...(profile && { profile_key: profile }),
-    };
-  });
+  // 1080p first: where both tiers fall on HD, its Profile is the one sent.
+  const byResolution = new Map<Resolution, string>();
+  for (const tier of tiers.toSorted()) {
+    const resolution = tier === "2160p" && uhdOff ? "hd" : resolutionOf[tier];
+    if (!byResolution.has(resolution))
+      byResolution.set(resolution, setting(connection, `${tier}_profile`));
+  }
+  const resolutions = [...byResolution].map(([resolution, profile]) => ({
+    resolution,
+    ...(profile && { profile_key: profile }),
+  }));
   const rootFolder = setting(connection, "root_folder");
   const series = d.mediaType === "series";
   const watchAhead = setting(connection, "watch_ahead");
@@ -135,8 +140,10 @@ function rejection(reason: Request["reject_reason"]): string {
       return "Kestrel does not know this Title";
     case "no_enabled_profile":
       return "Kestrel has no enabled Profile for this tier";
-    default:
+    case null:
       return "Kestrel rejected the Request";
+    default:
+      return `Kestrel rejected the Request: ${reason}`;
   }
 }
 
@@ -161,7 +168,11 @@ function statusOf(
     return out;
   }
   const resolution = isTier(quality) ? resolutionOf[quality] : "hd";
-  const version = request.resolutions.find((r) => r.resolution === resolution);
+  const find = (wanted: Resolution) =>
+    request.resolutions.find((r) => r.resolution === wanted);
+  // A 2160p Request made while UHD was off asked for HD only.
+  const version =
+    find(resolution) ?? (resolution === "uhd" ? find("hd") : undefined);
   if (!version) {
     out.status = "failed";
     out.message = `Kestrel has no ${quality} Version for this Request`;
@@ -233,11 +244,18 @@ export const requestRouter: ServiceImpl<typeof RequestRouter> = {
     if (asked.size === 0)
       return { targets: skipped, message: "no tier Kestrel can serve" };
 
+    // With no UHD Profile named or given to new Titles, 2160p asks for HD.
+    let uhdOff = false;
+    if (asked.has("2160p") && !setting(connection, "2160p_profile")) {
+      const { data } = await kestrel.call(getVersionDefaults);
+      uhdOff = data[d.mediaType === "series" ? "series" : "movie"].uhd === null;
+    }
+
     let request: Request;
     try {
       request = (
         await kestrel.call(createRequest, {
-          body: requestBody(connection, d, [...asked]),
+          body: requestBody(connection, d, [...asked], uhdOff),
         })
       ).data;
     } catch (error) {
@@ -296,9 +314,9 @@ export const requestRouter: ServiceImpl<typeof RequestRouter> = {
   },
 
   /**
-   * The Profile and Root folder dropdowns. Silo's Test button lists options
-   * rather than calling TestConnection, so the API version is compared here
-   * too, and errors pass through for Silo's options probe.
+   * The Profile and Root folder dropdowns. Silo lists these without a Test
+   * connection too, so the API version is compared here as well, and errors
+   * pass through for Silo's options probe.
    */
   async listConfigOptions({ connection }, { signal }) {
     const kestrel = new Kestrel(connection, signal);

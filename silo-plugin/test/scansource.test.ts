@@ -137,7 +137,7 @@ describe("pollChanges", () => {
 
   test("an unreachable Kestrel says so", async () => {
     await expect(poll("http://127.0.0.1:1")).rejects.toThrow(
-      "could not reach Kestrel: ",
+      "could not reach Kestrel: connection refused",
     );
   });
 });

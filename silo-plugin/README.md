@@ -11,7 +11,8 @@ one; until then the Go plugin is the one Kestrel releases.
 | `issue_tracker.v1`  | `src/tracker.ts`    | A reported file becomes a Kestrel Report, which replaces it    |
 | `scan_source.v1`    | `src/scansource.ts` | Silo Autoscan hears which Title folders changed                |
 
-Silo's 1080p tier asks for the HD Version and its 2160p tier for the UHD one.
+Silo's 1080p tier asks for the HD Version and its 2160p tier for the UHD one; with
+no UHD Profile picked on the connection or given to new Titles, it asks for HD.
 The connection can pick a Profile per tier, a Root folder and Watch-ahead.
 
 Silo publishes a Go SDK only, so `src/serve.ts` speaks its go-plugin protocol.

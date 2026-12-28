@@ -59,6 +59,11 @@ const tiers = (...ids: string[]) =>
 
 function kestrel(request: Request = stored()) {
   return fakeKestrel({
+    getVersionDefaults: () => ({
+      movie: { hd: "hd-primary", uhd: "4k-primary" },
+      series: { hd: "hd-primary", uhd: "4k-primary" },
+      from_config_file: false,
+    }),
     createRequest: () => request,
     listRequests: () => ({ items: [request], next_cursor: null, total: 1 }),
   });
@@ -110,6 +115,41 @@ describe("fulfill", () => {
       ["1080p", "5", "queued", "kestrel-1"],
       ["2160p", "5", "queued", "kestrel-1"],
     ]);
+  });
+
+  test("asks for HD for the 2160p tier where Kestrel has UHD off", async () => {
+    const fake = fakeKestrel({
+      createRequest: () => stored({ resolutions: [version("hd")] }),
+    });
+    const only = await fulfill(fake.url, movie, ["2160p"]);
+    expect(sent(fake).resolutions).toEqual([{ resolution: "hd" }]);
+    expect(only.targets).toMatchObject([
+      { quality: "2160p", status: "queued" },
+    ]);
+
+    const both = await fulfill(fake.url, movie, ["2160p", "1080p"], {
+      "1080p_profile": "hd-a",
+    });
+    expect(sent(fake).resolutions).toEqual([
+      { resolution: "hd", profile_key: "hd-a" },
+    ]);
+    expect(both.targets.map((t) => t.status)).toEqual(["queued", "queued"]);
+  });
+
+  test("asks for UHD where the connection names its Profile", async () => {
+    const fake = fakeKestrel({ createRequest: () => stored() });
+    await fulfill(fake.url, movie, ["2160p"], { "2160p_profile": "uhd-a" });
+    expect(sent(fake).resolutions).toEqual([
+      { resolution: "uhd", profile_key: "uhd-a" },
+    ]);
+  });
+
+  test("the same asks in another order land on the same Request", async () => {
+    const fake = kestrel();
+    await fulfill(fake.url, series([2, 1]), ["2160p", "1080p"]);
+    const first = sent(fake).source_request_id;
+    await fulfill(fake.url, series([1, 2]), ["1080p", "2160p"]);
+    expect(sent(fake).source_request_id).toBe(first);
   });
 
   test("asks for HD when Silo names no tier", async () => {
@@ -204,6 +244,7 @@ describe("fulfill", () => {
     ["unknown_title", "Kestrel does not know this Title"],
     ["no_enabled_profile", "Kestrel has no enabled Profile for this tier"],
     [null, "Kestrel rejected the Request"],
+    ["over_quota" as never, "Kestrel rejected the Request: over_quota"],
   ] as const)(
     "a rejection for %s is a failed Target",
     async (reason, message) => {
@@ -306,6 +347,9 @@ describe("checkStatus", () => {
         )
       ).message,
     ).toBe("The Version was removed from Kestrel");
+    expect(
+      (await check(stored({ resolutions: [version("hd")] }), "2160p")).status,
+    ).toBe("queued");
     expect((await check(stored({ resolutions: [] }))).message).toBe(
       "Kestrel has no 1080p Version for this Request",
     );
@@ -412,7 +456,7 @@ describe("connection", () => {
     });
     await expect(
       router.listConfigOptions({ connection: connection(fake.url) }),
-    ).rejects.toThrow("decode response");
+    ).rejects.toThrow("decode response: invalid character '<'");
   });
 
   test("another API major is refused", async () => {
@@ -445,11 +489,13 @@ describe("connection", () => {
     expect(await test(`${url}/`)).toEqual([true, "Connected to Kestrel 1.0.0"]);
     expect(await test(url, "wrong")).toEqual([
       false,
-      "Kestrel rejected the API key",
+      "Kestrel rejected the API key (HTTP 401)",
     ]);
     expect(await test("")).toEqual([false, "base URL is required"]);
     const [ok, message] = await test("http://127.0.0.1:1");
     expect(ok).toBe(false);
-    expect(message).toStartWith("Could not reach Kestrel: ");
+    expect(message).toStartWith(
+      "Could not reach Kestrel: connection refused: ",
+    );
   });
 });
