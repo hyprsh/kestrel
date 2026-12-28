@@ -1,0 +1,39 @@
+# kestrel
+
+One app for a household that finds, downloads and files movies and series, in place of Radarr and Sonarr.
+
+It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go server in `cmd` and `internal` is Kestrel, with the React app in `web`.
+
+## The rewrite
+
+- Bun 1.5 is the package manager and the runtime, everywhere. No npm, npx or Node commands.
+- New server code is TypeScript. Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
+- It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
+- The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
+- The docs move to Starlight and stay in this repo.
+- CI is being cut to a minimum.
+- No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
+
+## Commands
+
+- `web`, `scripts/demo` and the `Makefile` still use npm and Node. Move them to Bun rather than add to that; until then, install with `npm --prefix web ci`
+- Run: `make dev-api` and `make dev-web` in two terminals
+- Check: `make check` (commit generated output first: the drift check fails on uncommitted changes). `make help` lists the narrower targets
+- One Go test: `go test ./internal/<module> -run <name>`
+- With realistic data and no keys: `scripts/demo/demo.sh`, described at its top. After a change under `web/src`, also run `node scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots
+
+## Docs
+
+- `docs/guide/`: what a person sees and sets; keep it true when that changes
+- `CONTRIBUTING.md`: the layout, releases and conventions
+- `CODING_STANDARDS.md`: read before writing or reviewing code
+- `api/openapi.yaml`: the API contract
+- `SECURITY.md`: how to report a vulnerability
+
+## Good to know
+
+- Spec first: change `api/openapi.yaml`, run `make generate`, then implement. Never edit generated code.
+- Go packages call only downwards, and only `jobs` strings modules together.
+- Shipped database migrations are never edited, only added to.
+- Commit headers and PR titles are Conventional Commits, checked by `printf '%s\n' "<title>" | make commit-check`.
+- No real names, keys or household details in the repo, tests included.
