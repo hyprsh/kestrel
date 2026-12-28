@@ -25,6 +25,8 @@
 //                         NowRow, NowLine, NowTitle, NowEmpty,
 //                         NowSkeletonRows: the Overview's one card (every section of it) and its hairline rows
 //   PageSurface.tsx       centred card page (Login)              <PageSurface>{form}</PageSurface>
+//   PosterRow.tsx         Titles as posters in one row that       <PosterRow title="Recently added" items={items} onOpenTitle={open} />
+//                         scrolls sideways (a phone's Overview)
 //   RowList.tsx           RowList, stackedRow, stackedRight: a    <RowList>{<Entity className={stackedRow} rightClassName={stackedRight} />}</RowList>
 //                         list whose rows stack their right content when the list is narrow (container query)
 //   SectionBlock.tsx      static section with a title and count  <SectionBlock title="Downloading" count={3}>{rows}</SectionBlock>

@@ -1,9 +1,9 @@
 import { on } from "../test/v2";
 import { listRecentlyAdded, listUpcoming } from "@contract/library.ts";
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
 import type { Reply } from "@contract/route.ts";
 import { dayString } from "../api/upcoming";
@@ -247,5 +247,54 @@ describe("Coming this week", () => {
     expect(
       await screen.findByText("Nothing is due in the next 7 days."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Recently added on a phone", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width: 639"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    history.replaceState(null, "", "/");
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is a row of every latest Import as a poster, each opening its Title", async () => {
+    fakeRecent([1, 2, 3, 4, 5].map((n) => recent(n)));
+    fakeLibrary([row(45, "Imported 5", "Imported 5")]);
+    renderApp();
+    // The loading card gives way to the row, so wait for a poster before taking the region.
+    await screen.findAllByRole("button", { name: /^Imported 5/ });
+    const section = screen.getByRole("region", { name: "Recently added · 5" });
+    expect(within(section).getAllByRole("listitem")).toHaveLength(5);
+    await userEvent.click(
+      within(section).getByRole("button", { name: /Imported 5/ }),
+    );
+    expect(location.pathname).toBe("/library/45");
+  });
+
+  it("leads with the posters, then Coming this week, then Recent requests, and j steps through in that order", async () => {
+    fakeRecent([recent(1)]);
+    fakeUpcoming([upcoming(1)]);
+    renderApp();
+    const added = await screen.findByRole("region", {
+      name: "Recently added · 1",
+    });
+    const coming = await screen.findByRole("region", {
+      name: /^Coming this week ·/,
+    });
+    expect(
+      added.compareDocumentPosition(coming) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const poster = within(added).getByRole("listitem");
+    await waitFor(() => expect(poster).toHaveAttribute("aria-current", "true"));
+    await userEvent.keyboard("j");
+    expect(within(coming).getByRole("listitem")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 });
