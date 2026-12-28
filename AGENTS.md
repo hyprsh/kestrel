@@ -11,7 +11,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 - It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
 - The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
 - The docs move to Starlight and stay in this repo.
-- CI is one job: the Go build and tests, the web tests and the web build. `make check` runs the rest.
+- CI is one job: the Go build and tests, the web tests and build, and the Silo plugin's type check and host test. `make check` runs the rest.
 - No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
 
 ## Commands

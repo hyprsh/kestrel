@@ -10,6 +10,7 @@ does it.
 
 ```sh
 bun install
+bun run check       # types
 bun run hostcheck   # both builds under the Go host; needs Go
 bun run generate    # after changing proto/
 ```

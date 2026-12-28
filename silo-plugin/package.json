@@ -8,7 +8,8 @@
     "build": "bun build --compile --minify src/main.ts --outfile dist/kestrel-silo",
     "build:aot": "bun build --compile --aot --trim --minify src/main.ts --outfile dist/kestrel-silo",
     "hostcheck": "bun run build && bun run hostcheck:run && bun run build:aot && bun run hostcheck:run",
-    "hostcheck:run": "cd hostcheck && PLUGIN_BINARY=../dist/kestrel-silo go test -count=1 -v ./..."
+    "hostcheck:run": "cd hostcheck && PLUGIN_BINARY=../dist/kestrel-silo go test -count=1 -v ./...",
+    "check": "bun check"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
