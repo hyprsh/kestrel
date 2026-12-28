@@ -30,6 +30,8 @@ export interface LibraryRoutesDeps {
   posters: Posters
   refresher: Refresher
   upcoming: UpcomingViews
+  /** A Title removed or frozen: nothing about its metadata is left to decide. */
+  settled?: (titleId: number) => void
   acquire: Pick<Acquire, 'cancelDownloads'>
 }
 
@@ -54,7 +56,7 @@ async function provider<T>(call: Promise<T>): Promise<T> {
   }
 }
 
-export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire }: LibraryRoutesDeps): Handler[] {
+export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, settled }: LibraryRoutesDeps): Handler[] {
   /** The poster is a nicety: one that fails to download is tried again when it is first asked for. */
   async function fetchPoster(id: number): Promise<void> {
     const { kind, tmdbId, posterPath } = library.poster(id)
@@ -185,6 +187,7 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
       contract.patchTitle,
       ({ params, body }) => {
         library.patch(params.id, body)
+        if (body.metadata_frozen) settled?.(params.id)
         return library.detail(params.id)
       },
       ['title'],
@@ -195,6 +198,7 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
         const { kind, tmdbId } = library.poster(params.id)
         await cancelDownloads(Object.values(library.detail(params.id).versions))
         library.removeTitle(params.id)
+        settled?.(params.id)
         await posters.remove(kind, tmdbId)
       },
       ['title'],

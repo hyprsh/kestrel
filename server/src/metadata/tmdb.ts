@@ -30,6 +30,8 @@ export interface TmdbOptions {
   fetch?: Fetch
   /** Hears what TMDB's clock said at every answer, beside the local time that matches: see `clockOf`. */
   onClock?: (reference: Date, local: Date) => void
+  /** Hears how every call went: with nothing for a good one, else with what was thrown. */
+  onCall?: (error?: unknown) => void
   now?: () => number
 }
 
@@ -47,6 +49,7 @@ export class Tmdb implements TmdbProvider {
   #images: string
   #fetch: Fetch
   #onClock: TmdbOptions['onClock']
+  #onCall: TmdbOptions['onCall']
   #now: () => number
   // Briefs for a day, so typing a query again, or one letter more, asks TMDB for none of them again.
   #briefs = new Map<string, { brief: Brief; expires: number }>()
@@ -57,10 +60,22 @@ export class Tmdb implements TmdbProvider {
     this.#images = (options.imageBase ?? tmdbImageBase).replace(/\/+$/, '')
     this.#fetch = options.fetch ?? fetch
     this.#onClock = options.onClock
+    this.#onCall = options.onCall
     this.#now = options.now ?? Date.now
   }
 
   async #get(path: string, query: Record<string, string>, signal?: AbortSignal): Promise<Json> {
+    try {
+      const answer = await this.#send(path, query, signal)
+      this.#onCall?.()
+      return answer
+    } catch (error) {
+      this.#onCall?.(error)
+      throw error
+    }
+  }
+
+  async #send(path: string, query: Record<string, string>, signal?: AbortSignal): Promise<Json> {
     const key = await this.#key()
     if (!key) throw new MetadataError('auth', 'no TMDB API key is configured')
     const sent = this.#now()

@@ -63,6 +63,8 @@ export interface TvdbOptions {
   fetch?: Fetch
   /** The clock for token expiry. */
   now?: () => number
+  /** Hears how every call went: with nothing for a good one, else with what was thrown. */
+  onCall?: (error?: unknown) => void
 }
 
 // TheTVDB issues tokens valid for a month; renewing a few days early avoids racing the expiry, and a 401 triggers a
@@ -79,6 +81,7 @@ export class Tvdb implements TvdbProvider {
   #base: string
   #fetch: Fetch
   #now: () => number
+  #onCall: TvdbOptions['onCall']
   #token: { value: string; expires: number } | null = null
   #login: Promise<string> | null = null
 
@@ -87,6 +90,7 @@ export class Tvdb implements TvdbProvider {
     this.#base = (options.baseUrl ?? 'https://api4.thetvdb.com/v4').replace(/\/+$/, '')
     this.#fetch = options.fetch ?? fetch
     this.#now = options.now ?? Date.now
+    this.#onCall = options.onCall
   }
 
   async #request(path: string, init: RequestInit, signal?: AbortSignal, secret?: string): Promise<Json> {
@@ -115,6 +119,17 @@ export class Tvdb implements TvdbProvider {
 
   // An authenticated GET; a refused token is replaced once.
   async #get(path: string, signal?: AbortSignal): Promise<Json> {
+    try {
+      const answer = await this.#authorized(path, signal)
+      this.#onCall?.()
+      return answer
+    } catch (error) {
+      this.#onCall?.(error)
+      throw error
+    }
+  }
+
+  async #authorized(path: string, signal?: AbortSignal): Promise<Json> {
     const send = (token: string) => this.#request(path, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } }, signal)
     const token = await this.#bearer(undefined, signal)
     try {
