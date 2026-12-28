@@ -804,7 +804,7 @@ export function Upcoming({
         {agenda && (
           <div
             ref={scrollRef}
-            className="min-h-0 flex-1 overflow-auto tab-clear"
+            className="min-h-0 flex-1 overflow-auto dock-clear"
           >
             <div className="flex flex-col gap-5 p-4 sm:px-8 sm:py-3">
               {timeline.failed && (

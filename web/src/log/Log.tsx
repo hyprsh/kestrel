@@ -620,7 +620,10 @@ function Events({
     >
       {panel}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div id="log-events" className="min-h-0 flex-1 overflow-auto tab-clear">
+        <div
+          id="log-events"
+          className="min-h-0 flex-1 overflow-auto dock-clear"
+        >
           <div className="flex flex-col gap-4 p-4 sm:px-8 sm:py-6">
             {!phone &&
               strip.histogram.data &&
@@ -724,7 +727,7 @@ function Blocklist({
         filtered={false}
         blocklist={{ showing: true, onBack }}
       />
-      <div className="min-h-0 min-w-0 flex-1 overflow-auto tab-clear">
+      <div className="min-h-0 min-w-0 flex-1 overflow-auto dock-clear">
         {list.data && items.length === 0 && (
           <div className="p-4">
             <EmptyState description="The Blocklist is empty." />

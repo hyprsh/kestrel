@@ -147,7 +147,7 @@ export function Toast() {
       <Base.Portal>
         <Base.Viewport
           aria-label="Notifications"
-          className="pointer-events-none fixed right-6 bottom-[max(calc(1.5rem+var(--tab-bar-height,0px)),env(safe-area-inset-bottom))] z-(--z-toast) m-0 flex w-105 max-w-[calc(100vw-2rem)] flex-col gap-2 p-0 max-sm:right-4 max-sm:left-4 max-sm:w-auto"
+          className="pointer-events-none fixed right-6 bottom-[max(calc(1.5rem+var(--dock-height,0px)),env(safe-area-inset-bottom))] z-(--z-toast) m-0 flex w-105 max-w-[calc(100vw-2rem)] flex-col gap-2 p-0 max-sm:right-4 max-sm:left-4 max-sm:w-auto"
         >
           <ol className="contents">
             <Items />

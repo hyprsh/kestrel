@@ -7,6 +7,7 @@ import { App } from "../App";
 import { server } from "../test/server";
 import { getSystemStatus } from "@contract/health.ts";
 import { on } from "../test/v2";
+import { goTo } from "../test/goTo";
 
 const renderApp = () =>
   render(
@@ -22,9 +23,7 @@ beforeEach(() => history.replaceState(null, "", "/"));
 describe("leaving Settings with unsaved changes", () => {
   it("asks before another screen opens from the rail, and stays on Settings when told to keep editing", async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await userEvent.selectOptions(
       await screen.findByLabelText("Primary language"),
       "de",
@@ -35,7 +34,7 @@ describe("leaving Settings with unsaved changes", () => {
       }),
     ).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Library" }));
+    await goTo("Library");
     const ask = await screen.findByRole("dialog", {
       name: "Leave without saving?",
     });
@@ -44,7 +43,7 @@ describe("leaving Settings with unsaved changes", () => {
     );
     expect(screen.getByLabelText("Primary language")).toHaveValue("de");
 
-    await userEvent.click(screen.getByRole("button", { name: "Library" }));
+    await goTo("Library");
     await userEvent.click(
       within(
         await screen.findByRole("dialog", { name: "Leave without saving?" }),
@@ -59,11 +58,9 @@ describe("leaving Settings with unsaved changes", () => {
 
   it("does not ask when nothing changed", async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await screen.findByLabelText("Primary language");
-    await userEvent.click(screen.getByRole("button", { name: "Library" }));
+    await goTo("Library");
     expect(
       screen.queryByRole("dialog", { name: "Leave without saving?" }),
     ).not.toBeInTheDocument();
@@ -136,15 +133,8 @@ describe("Settings on a phone: the list", () => {
         }),
       ),
     );
-    const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "More" }));
-    await user.click(
-      within(await screen.findByRole("dialog", { name: "More" })).getByRole(
-        "button",
-        { name: "Settings" },
-      ),
-    );
+    await goTo("Settings");
 
     const list = await screen.findByRole("navigation", {
       name: "Settings sections",
@@ -167,13 +157,7 @@ describe("Settings on a phone: the list", () => {
   it("finds a setting and lists only the sections that hold it", async () => {
     const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "More" }));
-    await user.click(
-      within(await screen.findByRole("dialog", { name: "More" })).getByRole(
-        "button",
-        { name: "Settings" },
-      ),
-    );
+    await goTo("Settings");
     await user.type(
       await screen.findByRole("searchbox", { name: "Find a setting" }),
       "indexers",

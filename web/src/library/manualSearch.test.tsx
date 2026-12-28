@@ -24,6 +24,7 @@ import {
   releaseOf as release,
   versionNumber,
 } from "../test/grabs";
+import { goTo } from "../test/goTo";
 
 const renderApp = () =>
   render(
@@ -151,7 +152,7 @@ function fakeSearch(
 /** Opens manual search on the Title page of Paddington; `phone` opens it from the list. */
 async function openManualSearch() {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await goTo("Library");
   const pane = await screen.findByRole("region", { name: /paddington/i });
   await chooseSearchItem(pane, /manual search/i);
   return screen.findByRole("table", { name: /releases/i });
@@ -921,9 +922,7 @@ describe("manual search", () => {
       }),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await goTo("Library");
     const pane = await screen.findByRole("region", { name: /paddington/i });
     await chooseSearchItem(pane, /manual search/i);
 
@@ -943,9 +942,7 @@ describe("manual search", () => {
   it("keeps every part of the screen in shape while the first search runs: Best fit skeleton, counts as dashes, a status with dots", async () => {
     const release = await openHeldSearch(releases(), async () => {
       renderApp();
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Library" }),
-      );
+      await goTo("Library");
       await chooseSearchItem(
         await screen.findByRole("region", { name: /paddington/i }),
         /manual search/i,
@@ -1122,9 +1119,7 @@ describe("manual search on a phone", () => {
 
   async function openPhoneSearch() {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await goTo("Library");
     await userEvent.click(
       await within(
         await screen.findByRole("listbox", { name: /library/i }),
@@ -1137,9 +1132,7 @@ describe("manual search on a phone", () => {
   it("shows skeleton rows and a skeleton Best fit while the first search runs, then the Releases", async () => {
     const release = await openHeldSearch(seriesReleases(), async () => {
       renderApp();
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Library" }),
-      );
+      await goTo("Library");
       await userEvent.click(
         await within(
           await screen.findByRole("listbox", { name: /library/i }),

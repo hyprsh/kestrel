@@ -132,7 +132,7 @@ export function Requests({
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <TitleBar always back={{ onClick: onCloseRequest }} title="Request" />
-        <div className="min-h-0 flex-1 overflow-auto tab-clear">
+        <div className="min-h-0 flex-1 overflow-auto dock-clear">
           <RequestDetail
             id={requestId}
             onOpenTitle={onOpenTitle}
@@ -197,7 +197,7 @@ export function Requests({
           </FilterStrip>
         </>
       )}
-      <div className="min-h-0 flex-1 overflow-auto tab-clear">
+      <div className="min-h-0 flex-1 overflow-auto dock-clear">
         {detail}
         {list.isError && (
           <Note variant="error">The Requests could not be loaded.</Note>

@@ -52,12 +52,8 @@ describe("the shell on a phone", () => {
     ).toHaveLength(1);
   });
 
-  it("opens the Health screen from the top bar button, which is then the current page, and keeps it out of the tab bar and More", async () => {
+  it("opens the Health screen from the top bar button, which is then the current page", async () => {
     renderApp();
-    const tabs = await screen.findByRole("navigation", { name: "Screens" });
-    expect(
-      within(tabs).queryByRole("button", { name: /^Health/ }),
-    ).not.toBeInTheDocument();
     const health = await within(await screen.findByRole("banner")).findByRole(
       "button",
       { name: /^Health/ },
@@ -76,65 +72,60 @@ describe("the shell on a phone", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("replaces the icon rail with a bottom tab bar of Overview, Library, Upcoming, Activity and More", async () => {
+  it("replaces the icon rail with a Dock of Search or Add and the Menu", async () => {
     renderApp();
-    const tabs = await screen.findByRole("navigation", { name: "Screens" });
+    const dock = await screen.findByRole("navigation", { name: "Screens" });
+    expect(within(dock).getAllByRole("button")).toHaveLength(2);
     expect(
-      within(tabs)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Overview", "Library", "Upcoming", "Activity", "More", ""]);
-    expect(
-      within(tabs).getByRole("button", { name: "Search or Add" }),
-    ).toBeInTheDocument(); // the accessory
-    expect(
-      within(tabs).getByRole("button", { name: "Overview" }),
-    ).toHaveAttribute("aria-current", "page");
+      within(dock).getByRole("button", { name: "Search or Add" }),
+    ).toBeInTheDocument();
+    expect(within(dock).getByRole("button", { name: /^Menu/ })).toHaveAttribute(
+      "aria-haspopup",
+      "dialog",
+    );
     expect(
       screen.queryByRole("button", { name: "Kestrel, go to Overview" }),
     ).not.toBeInTheDocument(); // the rail is gone
-
-    await userEvent.click(
-      within(tabs).getByRole("button", { name: "Upcoming" }),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("banner")).toHaveTextContent("Upcoming"),
-    );
-    expect(
-      within(tabs).getByRole("button", { name: "Upcoming" }),
-    ).toHaveAttribute("aria-current", "page");
   });
 
-  it("opens More with Settings, Log, the theme switch, the version and its status dot", async () => {
+  it("opens the Menu with every screen, the theme switch, the version and its status dot", async () => {
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: "More" }));
-    const sheet = await screen.findByRole("dialog", { name: "More" });
-    for (const name of ["Settings", "Log"])
-      expect(within(sheet).getByRole("button", { name })).toBeInTheDocument();
-    expect(
-      within(sheet).getByRole("radio", { name: /dark/i }),
-    ).toBeInTheDocument();
-    expect(await within(sheet).findByText(/Kestrel \d/)).toBeInTheDocument();
-
-    // Each row is a full-width button named by its screen, in order, ahead of Log Out.
-    ["Settings", "Log", "Requests"].forEach((name, i) =>
-      expect(within(sheet).getAllByRole("button")[i]).toHaveAccessibleName(
-        name,
+    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
+    const menu = await screen.findByRole("dialog", { name: "Menu" });
+    const screens = [
+      "Overview",
+      "Library",
+      "Upcoming",
+      "Activity",
+      "Requests",
+      "Health",
+      "Log",
+      "Settings",
+      "Adoption",
+      "Clean up",
+    ];
+    screens.forEach((name, i) =>
+      expect(within(menu).getAllByRole("button")[i]).toHaveAccessibleName(
+        new RegExp(`^${name}`),
       ),
     );
-    await userEvent.click(within(sheet).getByRole("button", { name: "Log" }));
+    expect(
+      within(menu).getByRole("button", { name: /^Overview/ }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(menu).getByRole("radio", { name: /dark/i }),
+    ).toBeInTheDocument();
+    expect(await within(menu).findByText(/Kestrel \d/)).toBeInTheDocument();
+
+    await userEvent.click(within(menu).getByRole("button", { name: "Log" }));
     await waitFor(() =>
       expect(screen.getByRole("banner")).toHaveTextContent("Log"),
     );
-    expect(
-      screen.queryByRole("dialog", { name: "More" }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(screen.getByRole("navigation", { name: "Screens" })).getByRole(
-        "button",
-        { name: "More" },
-      ),
-    ).toHaveAttribute("aria-current", "page");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Menu" }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it("has a search button that opens the command menu, with no keyboard shortcut needed", async () => {
@@ -150,8 +141,12 @@ describe("the shell on a phone", () => {
   it("has the Library screen header hold the name, Health, the actions and the filter with Filter and Sort", async () => {
     fakeLibrary(rows());
     renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
     await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
+      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
+        "button",
+        { name: "Library" },
+      ),
     );
     const header = await screen.findByRole("banner");
     expect(
@@ -175,8 +170,12 @@ describe("the shell on a phone", () => {
 
   it("opens the command menu in Add mode from the Library header's Add Title button", async () => {
     renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
     await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
+      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
+        "button",
+        { name: "Library" },
+      ),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Add Title" }),
@@ -190,8 +189,12 @@ describe("the shell on a phone", () => {
 describe("the Library on a phone", () => {
   const openLibrary = async () => {
     renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
     await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
+      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
+        "button",
+        { name: "Library" },
+      ),
     );
     return screen.findByRole("listbox", { name: /library/i });
   };
@@ -233,9 +236,9 @@ describe("the Library on a phone", () => {
   ])("shows %s once, as the TitleBar heading", async (more, title) => {
     history.replaceState(null, "", "/");
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
     await userEvent.click(
-      within(await screen.findByRole("dialog", { name: "More" })).getByRole(
+      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
         "button",
         { name: more },
       ),
