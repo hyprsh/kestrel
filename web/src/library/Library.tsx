@@ -1,5 +1,5 @@
+import { FloatingBack } from "../layout/Artwork";
 import { parseQuery } from "../filter/query";
-import { TitleBar } from "../components/TitleBar";
 import { KeyboardInput } from "../components/KeyboardInput";
 import { EmptyState } from "../components/EmptyState";
 import { Note } from "../components/Note";
@@ -516,14 +516,9 @@ export function Library({
   // A phone shows one screen: a Title's page with a back button, or the list.
   if (phone && titleOpen)
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        {!searching && (
-          <TitleBar
-            always
-            back={{ onClick: onCloseTitle }}
-            title={current?.title}
-          />
-        )}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Back floats over the Title page's artwork and stays while the page scrolls; a manual search has its own header. */}
+        {!searching && <FloatingBack onClick={onCloseTitle} />}
         {titlePage}
       </div>
     );

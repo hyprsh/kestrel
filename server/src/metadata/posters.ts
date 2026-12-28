@@ -20,8 +20,8 @@ const maxAgeMs = 30 * day;
 // The longest a poster may be kept: TMDB's terms forbid caching its content for more than six months. Past it a poster
 // is never served and the sweep deletes it.
 const keepLimitMs = 180 * day;
-/** The one width Kestrel caches: sharp at the detail pane's size. */
-const size = "w342";
+/** The one width Kestrel caches: sharp enough across the top of a phone's Title page. */
+const size = "w500";
 
 export interface PosterOptions {
   /** Posters live in <configDir>/cache/posters. */

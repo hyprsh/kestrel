@@ -64,7 +64,7 @@ function series() {
   return state;
 }
 
-function suite() {
+function suite(phone = false) {
   /** A Series' Version card, in the list above the table. */
   const seriesCard = (scope: HTMLElement, name: string) =>
     within(within(scope).getByRole("list", { name: "Versions" })).getByRole(
@@ -72,11 +72,26 @@ function suite() {
       { name },
     );
   const seasonRow = (scope: HTMLElement, n: number) =>
-    within(scope)
-      .getByRole("button", { name: new RegExp(`^Season ${n}:`) })
-      .closest("[role=row]") as HTMLElement;
+    scope.querySelector(`[data-season="${n}"] [role=row]`) as HTMLElement;
+  /** The table once its season rows are there. */
+  async function seasons(pane: HTMLElement) {
+    const table = await within(pane).findByRole("table", { name: "Seasons" });
+    await within(table).findAllByRole(
+      "button",
+      { name: /^Season \d+ Actions$/ },
+      { timeout: 5000 },
+    );
+    return table;
+  }
+  /** A phone shows one season: picks it. A desktop lists them all. */
+  async function show(pane: HTMLElement, n: number) {
+    if (phone)
+      await userEvent.click(
+        within(pane).getByRole("button", { name: `Season ${n}` }),
+      );
+  }
 
-  it("starts a Series with every Season closed", async () => {
+  it.skipIf(phone)("starts a Series with every Season closed", async () => {
     series();
     const pane = await openTitle(/breaking bad/i);
     await within(pane).findByRole("table", { name: "Seasons" });
@@ -91,21 +106,24 @@ function suite() {
       expect(r).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("opens the season a link names, and the season of the episode found", async () => {
-    series();
-    history.replaceState(null, "", "/library?open=2");
-    const pane = await openTitle(/breaking bad/i);
-    expect(
-      await within(pane).findByRole(
-        "button",
-        { name: /^Season 2:/ },
-        { timeout: 5000 },
-      ),
-    ).toHaveAttribute("aria-expanded", "true");
-    expect(
-      within(pane).getByRole("button", { name: /^Season 1:/ }),
-    ).toHaveAttribute("aria-expanded", "false");
-  });
+  it.skipIf(phone)(
+    "opens the season a link names, and the season of the episode found",
+    async () => {
+      series();
+      history.replaceState(null, "", "/library?open=2");
+      const pane = await openTitle(/breaking bad/i);
+      expect(
+        await within(pane).findByRole(
+          "button",
+          { name: /^Season 2:/ },
+          { timeout: 5000 },
+        ),
+      ).toHaveAttribute("aria-expanded", "true");
+      expect(
+        within(pane).getByRole("button", { name: /^Season 1:/ }),
+      ).toHaveAttribute("aria-expanded", "false");
+    },
+  );
 
   it("rings the Movie Version card the link names with ?slot=", async () => {
     fakeLibrary([row(1, "Paddington", "Paddington")]);
@@ -119,12 +137,8 @@ function suite() {
   it("puts a Season’s menu on its row, season-wide: Search All Wanted, Select All, Monitor and the files", async () => {
     series();
     const pane = await openTitle(/breaking bad/i);
-    const table = await within(pane).findByRole("table", { name: "Seasons" });
-    await within(table).findByRole(
-      "button",
-      { name: /^Season 2:/ },
-      { timeout: 5000 },
-    );
+    const table = await seasons(pane);
+    await show(pane, 2);
     const two = seasonRow(table, 2);
 
     await userEvent.click(
@@ -143,6 +157,7 @@ function suite() {
     ).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
 
+    await show(pane, 1);
     await userEvent.click(
       within(seasonRow(table, 1)).getByRole("button", {
         name: "Season 1 Actions",
@@ -159,12 +174,8 @@ function suite() {
   it("ticks the episodes of a closed season from its menu, opening it", async () => {
     series();
     const pane = await openTitle(/breaking bad/i);
-    const table = await within(pane).findByRole("table", { name: "Seasons" });
-    await within(table).findByRole(
-      "button",
-      { name: /^Season 2:/ },
-      { timeout: 5000 },
-    );
+    const table = await seasons(pane);
+    await show(pane, 2);
     await userEvent.click(
       within(seasonRow(table, 2)).getByRole("button", {
         name: "Season 2 Actions",
@@ -174,9 +185,10 @@ function suite() {
       screen.getByRole("menuitem", { name: "Select All Episodes" }),
     );
 
-    expect(
-      within(table).getByRole("button", { name: /^Season 2:/ }),
-    ).toHaveAttribute("aria-expanded", "true");
+    if (!phone)
+      expect(
+        within(table).getByRole("button", { name: /^Season 2:/ }),
+      ).toHaveAttribute("aria-expanded", "true");
     expect(
       await within(table).findByRole("checkbox", {
         name: "Select Season 2 episode 1",
@@ -251,5 +263,101 @@ describe("row actions on the Title page, on a phone", () => {
       removeEventListener: () => {},
     })),
   );
-  suite();
+  suite(true);
+
+  it("shows one season, the newest aired, and the one picked, keeping it in the address", async () => {
+    series();
+    const pane = await openTitle(/breaking bad/i);
+    const picker = await within(pane).findByRole(
+      "group",
+      { name: "Season" },
+      { timeout: 5000 },
+    );
+    const pressed = (n: number) =>
+      within(picker).getByRole("button", {
+        name: `Season ${n}`,
+        pressed: true,
+      });
+    pressed(2);
+    expect(
+      await within(pane).findByRole("rowgroup", { name: "Season 2 episodes" }),
+    ).toBeInTheDocument();
+    expect(
+      within(pane).queryByRole("rowgroup", { name: "Season 1 episodes" }),
+    ).toBeNull();
+
+    await userEvent.click(
+      within(picker).getByRole("button", { name: "Season 1" }),
+    );
+    pressed(1);
+    expect(
+      await within(pane).findByRole("rowgroup", { name: "Season 1 episodes" }),
+    ).toBeInTheDocument();
+    expect(new URLSearchParams(location.search).get("open")).toBe("1");
+  });
+
+  it("leaves the page where it is scrolled when a season is picked", async () => {
+    series();
+    const calls: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    // scrollIntoView would move the whole page, not only the picker's row.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      calls.push(this);
+    };
+    try {
+      const pane = await openTitle(/breaking bad/i);
+      await userEvent.click(
+        await within(pane).findByRole(
+          "button",
+          { name: "Season 1" },
+          { timeout: 5000 },
+        ),
+      );
+      expect(calls.filter((el) => el.closest("[aria-label='Season']"))).toEqual(
+        [],
+      );
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("keeps the picked season over Back from a manual search", async () => {
+    series();
+    const pane = await openTitle(/breaking bad/i);
+    await userEvent.click(
+      await within(pane).findByRole(
+        "button",
+        { name: "Season 1" },
+        { timeout: 5000 },
+      ),
+    );
+    await userEvent.click(
+      within(pane).getByRole("button", { name: "Season 1 Actions" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Manual Search (HD)…" }),
+    );
+    await screen.findByRole("heading", { name: "Manual search" });
+    history.back();
+    expect(
+      await screen.findByRole(
+        "button",
+        { name: "Season 1", pressed: true },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the season a link names", async () => {
+    series();
+    history.replaceState(null, "", "/library?open=1");
+    const pane = await openTitle(/breaking bad/i);
+    expect(
+      await within(pane).findByRole(
+        "button",
+        { name: "Season 1", pressed: true },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+  });
 });

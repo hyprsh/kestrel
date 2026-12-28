@@ -78,7 +78,7 @@ function years(eps: Episode[], now: number): string | null {
  * The seasons as rows of the table, aligned to its Version columns: the season's name with "19 episodes · 2024", then a cell per Version
  * (a quiet check when the Version has the whole season, else a dot and what is Wanted or downloading, a button with that Version's menu for
  * the season) and the row's ⋯ menu, season-wide. The name opens the season's episodes in place (`body` draws them). A season that is not
- * monitored has its name dimmed, never its cells or ⋯. `onShowWanted` filters the table to a season's Wanted episodes.
+ * monitored has its name dimmed, never its cells or ⋯. A phone is given the one season picked (SeasonPicker.tsx), always open. `onShowWanted` filters the table to a season's Wanted episodes.
  */
 export function SeasonRows({
   seasons,
@@ -108,7 +108,8 @@ export function SeasonRows({
   const items = useCellItems(actions);
   const keys = slots.map((s) => s.key);
   const grid = gridOf(slots.length, phone);
-  const latest = Math.max(0, ...seasons);
+  const latest = Math.max(0, ...episodes.keys());
+  const Name = phone ? "span" : "button";
   return (
     <>
       {seasons.map((n) => {
@@ -132,6 +133,7 @@ export function SeasonRows({
           .filter(Boolean)
           .join(" · ");
         const label = `${name}: ${standing(states, monitored)}${monitored ? `, ${tallies.map((t, i) => say(t, slots[i].name, leftOut[i])).join("; ")}` : ""}`;
+        const full = air ? `${label} · ${air.text}` : label;
         return (
           <div
             key={n}
@@ -145,8 +147,10 @@ export function SeasonRows({
             <div
               role="row"
               style={grid.style}
-              className={`${grid.className} ${phone ? "min-h-14 px-1.5 py-2" : "min-h-16"} cursor-pointer hover:bg-foreground/5 ${isOpen ? "bg-foreground/5" : ""}`}
+              className={`${grid.className} ${phone ? "min-h-14 px-1.5 py-2" : "min-h-16 cursor-pointer hover:bg-foreground/5"} ${isOpen ? "bg-foreground/5" : ""}`}
               onClick={(e) => {
+                // A phone's one season is always open.
+                if (phone) return;
                 const target = e.target as HTMLElement;
                 if (
                   e.currentTarget.contains(target) &&
@@ -159,18 +163,30 @@ export function SeasonRows({
                 role="rowheader"
                 className={`flex min-w-0 items-center ${phone ? "" : "pr-2 pl-3"}`}
               >
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-label={air ? `${label} · ${air.text}` : label}
-                  onClick={() => onToggle(n)}
-                  className={`flex min-w-0 cursor-pointer items-center rounded-lg p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ring) ${phone ? "gap-2" : "gap-3"}`}
+                <Name
+                  {...(phone
+                    ? { className: "flex min-w-0 items-center p-1" }
+                    : {
+                        type: "button" as const,
+                        "aria-expanded": isOpen,
+                        "aria-label": full,
+                        onClick: () => onToggle(n),
+                        className:
+                          "flex min-w-0 cursor-pointer items-center gap-3 rounded-lg p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ring)",
+                      })}
                 >
-                  <ChevronRight
-                    aria-hidden
-                    className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-90" : ""}`}
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5 text-left">
+                  {phone ? (
+                    <span className="sr-only">{full}</span>
+                  ) : (
+                    <ChevronRight
+                      aria-hidden
+                      className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-90" : ""}`}
+                    />
+                  )}
+                  <span
+                    aria-hidden={phone || undefined}
+                    className="flex min-w-0 flex-col gap-0.5 text-left"
+                  >
                     <span className="flex min-w-0 items-center gap-2">
                       <span
                         className={`${phone ? "text-sm" : "text-[15px]"} text-sm font-medium ${monitored ? "" : "text-muted-foreground opacity-75"}`}
@@ -189,7 +205,7 @@ export function SeasonRows({
                       {meta}
                     </span>
                   </span>
-                </button>
+                </Name>
               </span>
               {slots.map((s, i) => {
                 const v = actions.versions.find((x) => x.slot === s.key);

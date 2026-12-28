@@ -8,7 +8,7 @@ import {
   type TitleDetail as Detail,
   type TitleRow,
 } from "../api/queries";
-import { TitlePoster } from "../poster";
+import { PosterSkeleton, TitlePoster } from "../poster";
 import { plural } from "../format";
 import { usePhone } from "../responsive";
 import { rated, Ratings } from "./Ratings";
@@ -16,12 +16,13 @@ import { SeriesSection } from "./SeriesSection";
 import { MovieSection } from "./MovieSection";
 import { TitleHistory } from "./TitleHistory";
 import { TitleActions } from "./TitleActions";
+import { ArtworkHeader } from "../layout/Artwork";
 import { TitleBadges } from "./TitleBadges";
 import { Skeleton } from "../components/Skeleton";
 
 /**
  * A Title's page: its header with its search button and menu, its Versions, and a Series' episodes (beside the Versions where the page is wide).
- * It takes the width it is given.
+ * It takes the width it is given. On a phone the header is the poster across the whole width, with the name and facts over it.
  */
 export const TitleDetail = forwardRef<
   HTMLElement,
@@ -32,6 +33,7 @@ export const TitleDetail = forwardRef<
   }
 >(function TitleDetail({ row, onEscape, onManualSearch }, ref) {
   const { data, isError } = useTitle(row.id);
+  const phone = usePhone();
   return (
     <section
       ref={ref}
@@ -45,10 +47,15 @@ export const TitleDetail = forwardRef<
       }}
       className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none sm:px-8 sm:py-6"
     >
+      {/* A phone's heading is over the artwork, so until that is drawn the name is said here. */}
+      {phone && !data && <h1 className="sr-only">{row.title}</h1>}
       {isError ? (
-        <Note variant="error" size="small">
-          Could not load this Title.
-        </Note>
+        // Clear of the Back button a phone lays over the page.
+        <div className="max-sm:pt-[calc(env(safe-area-inset-top)+3.5rem)]">
+          <Note variant="error" size="small">
+            Could not load this Title.
+          </Note>
+        </div>
       ) : data ? (
         <Body title={data} onManualSearch={onManualSearch} />
       ) : (
@@ -68,17 +75,24 @@ export const TitleDetail = forwardRef<
  * Seasons' rows (a Movie's page is shorter, which the real page replaces it with). Silent: the page announces loading itself.
  */
 function TitleSkeleton() {
+  const phone = usePhone();
   return (
     <div className="@container" aria-hidden>
-      <div className="flex gap-5">
-        <Skeleton width={88} height={132} />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Skeleton width="40%" height={32} />
-          <Skeleton width="25%" height={20} />
-          <Skeleton width="50%" height={24} />
-          <Skeleton height={60} />
+      {phone ? (
+        <div className="-mx-4 -mt-4">
+          <PosterSkeleton size="hero" />
         </div>
-      </div>
+      ) : (
+        <div className="flex gap-5">
+          <Skeleton width={88} height={132} />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton width="40%" height={32} />
+            <Skeleton width="25%" height={20} />
+            <Skeleton width="50%" height={24} />
+            <Skeleton height={60} />
+          </div>
+        </div>
+      )}
       <div className="mt-6">
         <Skeleton width={72} height={20} />
         {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
@@ -176,61 +190,90 @@ function Body({
   ].filter((m) => m !== null && m !== "");
 
   const muted = title.kind === "movie" && !title.monitored;
+  const dimmed = muted ? "opacity-70 grayscale" : "";
+  const name = (
+    <h1
+      className={`text-3xl font-semibold tracking-tight min-w-0 ${phone ? "text-balance" : "flex-1 basis-48"} ${muted ? "text-muted-foreground" : ""}`}
+    >
+      {title.title}
+    </h1>
+  );
+  const facts = (
+    <div className="text-sm flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+      {meta.map((m, i) => (
+        <span key={i}>{i < meta.length - 1 ? <>{m}&nbsp;·</> : m}</span>
+      ))}
+    </div>
+  );
+  const actions = (
+    <TitleActions
+      title={title}
+      profiles={profiles.data ?? []}
+      profileName={profileName}
+      onManualSearch={onManualSearch}
+    />
+  );
+  const primary = title.primary_title !== title.title && (
+    <div className="text-sm text-muted-foreground">{title.primary_title}</div>
+  );
+  const about = (
+    <>
+      {title.overview && (
+        <p className="text-sm line-clamp-2 max-w-prose text-muted-foreground">
+          {title.overview}
+        </p>
+      )}
+      <TitleBadges
+        title={title}
+        profileName={profileName}
+        onManualSearch={onManualSearch}
+      />
+    </>
+  );
+  const poster = (
+    <TitlePoster
+      id={title.id}
+      hasPoster={title.has_poster}
+      alt={`${title.title} poster`}
+      size={phone ? "hero" : "title"}
+    />
+  );
   return (
-    <div className="@container">
-      <div className="flex gap-5 max-sm:gap-3">
-        <span
-          data-muted={muted ? "" : undefined}
-          className={`shrink-0 self-start ${muted ? "opacity-70 grayscale" : ""}`}
-        >
-          <TitlePoster
-            id={title.id}
-            hasPoster={title.has_poster}
-            alt={`${title.title} poster`}
-            size="title"
-          />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {/* On a phone the TitleBar above already shows the name as the page's heading. */}
-            {phone ? (
-              <div className="min-w-0 flex-1 basis-48" />
-            ) : (
-              <h1
-                className={`text-3xl font-semibold tracking-tight min-w-0 flex-1 basis-48 ${muted ? "text-muted-foreground" : ""}`}
-              >
-                {title.title}
-              </h1>
-            )}
-            <TitleActions
-              title={title}
-              profiles={profiles.data ?? []}
-              profileName={profileName}
-              onManualSearch={onManualSearch}
-            />
+    // No container on a phone: in some browsers it would hold the floating "…" menu, and nothing there asks its width.
+    <div className={phone ? undefined : "@container"}>
+      {phone ? (
+        <>
+          <div data-muted={muted ? "" : undefined}>
+            <ArtworkHeader art={<div className={dimmed}>{poster}</div>}>
+              {name}
+              {facts}
+            </ArtworkHeader>
           </div>
-          {title.primary_title !== title.title && (
-            <div className="text-sm text-muted-foreground">
-              {title.primary_title}
+          <div className="mt-3 flex flex-col gap-3">
+            {actions}
+            {primary}
+            {about}
+          </div>
+        </>
+      ) : (
+        <div className="flex gap-5">
+          <span
+            data-muted={muted ? "" : undefined}
+            className={`shrink-0 self-start ${dimmed}`}
+          >
+            {poster}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              {name}
+              {actions}
             </div>
-          )}
-          <div className="text-sm flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
-            {meta.map((m, i) => (
-              <span key={i}>{i < meta.length - 1 ? <>{m}&nbsp;·</> : m}</span>
-            ))}
+            {primary}
+            {facts}
+            {about}
           </div>
-          {title.overview && (
-            <p className="text-sm line-clamp-2 max-w-prose text-muted-foreground">
-              {title.overview}
-            </p>
-          )}
-          <TitleBadges
-            title={title}
-            profileName={profileName}
-            onManualSearch={onManualSearch}
-          />
         </div>
-      </div>
+      )}
 
       {title.kind === "series" ? (
         <SeriesSection

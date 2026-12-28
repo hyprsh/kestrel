@@ -63,7 +63,7 @@ test("a poster is cached under the config dir and fetched once", async () => {
   expect(readFileSync(path!, "utf8")).toBe("poster-bytes");
   expect(await posters.cached("movie", 116149)).toBe(path);
   await posters.ensure("movie", 116149, "/pyF.jpg");
-  expect(fake.requests).toEqual(["/t/p/w342/pyF.jpg"]);
+  expect(fake.requests).toEqual(["/t/p/w500/pyF.jpg"]);
 });
 
 test("a Title without a poster has none and asks for nothing", async () => {

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { termText } from "../filter/query";
 import { usePhone } from "../responsive";
+import { FloatingCorner } from "../layout/Artwork";
 import { placePath, useOpenPlace } from "../place";
 import { useReport } from "../toasts";
 import { externalIdItems } from "./ExternalIds";
@@ -104,13 +105,114 @@ export function TitleActions({
   const free = slotVersions(title).length < resolutionKeys.length;
   const links = externalIdItems(title);
   const size = phone ? "large" : "medium";
+  const dots = (
+    <DotsMenu size="medium" aria-label="Title actions">
+      <MenuItem
+        prefix={<Plus aria-hidden className="size-4" />}
+        disabled={!free}
+        description={free ? undefined : "It has HD and 4K"}
+        onSelect={() => setPanel("add")}
+      >
+        Add Version…
+      </MenuItem>
+      <MenuDivider />
+      <Menu.Sub>
+        <Menu.SubTrigger prefix={<Database aria-hidden className="size-4" />}>
+          Metadata
+        </Menu.SubTrigger>
+        <Menu>
+          <MenuItem
+            prefix={<RefreshCw aria-hidden className="size-4" />}
+            disabled={frozen || refresh.isPending}
+            description={
+              frozen ? "Metadata is frozen: unfreeze it to refresh" : undefined
+            }
+            onSelect={() =>
+              void report(refresh.mutateAsync(), {
+                done: "Refreshing metadata… The Title updates when it is done.",
+                failed: "Could not refresh the metadata",
+              })
+            }
+          >
+            Refresh Metadata
+          </MenuItem>
+          <MenuItem
+            prefix={<Snowflake aria-hidden className="size-4" />}
+            disabled={freeze.isPending}
+            onSelect={() =>
+              void report(freeze.mutateAsync(!frozen), {
+                failed: "Could not change freezing",
+              })
+            }
+          >
+            {frozen ? "Unfreeze Metadata" : "Freeze Metadata"}
+          </MenuItem>
+        </Menu>
+      </Menu.Sub>
+      {links.length > 0 && (
+        <Menu.Sub>
+          <Menu.SubTrigger
+            prefix={<ExternalLink aria-hidden className="size-4" />}
+          >
+            Open in
+          </Menu.SubTrigger>
+          <Menu>{links}</Menu>
+        </Menu.Sub>
+      )}
+      <MenuItem
+        prefix={<ScrollText aria-hidden className="size-4" />}
+        onSelect={() =>
+          openPlace(
+            placePath(
+              "log",
+              termText({
+                name: "title",
+                values: [title.title],
+                excluded: false,
+              }),
+            ),
+          )
+        }
+      >
+        Show in Log
+      </MenuItem>
+      <MenuDivider />
+      <Menu.Sub>
+        <Menu.SubTrigger prefix={<Folder aria-hidden className="size-4" />}>
+          Files
+        </Menu.SubTrigger>
+        <Menu>
+          <MenuItem
+            prefix={<FolderInput aria-hidden className="size-4" />}
+            onSelect={() => setPanel("move")}
+          >
+            Move…
+          </MenuItem>
+          <MenuItem
+            prefix={<BrushCleaning aria-hidden className="size-4" />}
+            onSelect={() => openCleanup([title.id])}
+          >
+            Clean Up…
+          </MenuItem>
+        </Menu>
+      </Menu.Sub>
+      <MenuDivider />
+      <MenuItem
+        type="error"
+        prefix={<Trash2 aria-hidden className="size-4" />}
+        onSelect={() => setPanel("remove")}
+      >
+        Remove Title…
+      </MenuItem>
+    </DotsMenu>
+  );
   return (
     <>
       <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap">
-        <div className="max-sm:min-w-36 max-sm:flex-1 max-sm:[&>*]:w-full">
+        <div className="max-sm:flex-auto max-sm:[&>*]:w-full">
           <MonitorButton title={title} size={size} short={phone} />
         </div>
-        <div className="max-sm:min-w-36 max-sm:flex-1 max-sm:[&>*]:w-full">
+        <div className="max-sm:flex-auto max-sm:[&>*]:w-full">
           <SplitButton
             buttonProps={{
               size,
@@ -126,109 +228,8 @@ export function TitleActions({
             {label}
           </SplitButton>
         </div>
-        <DotsMenu size="medium" aria-label="Title actions">
-          <MenuItem
-            prefix={<Plus aria-hidden className="size-4" />}
-            disabled={!free}
-            description={free ? undefined : "It has HD and 4K"}
-            onSelect={() => setPanel("add")}
-          >
-            Add Version…
-          </MenuItem>
-          <MenuDivider />
-          <Menu.Sub>
-            <Menu.SubTrigger
-              prefix={<Database aria-hidden className="size-4" />}
-            >
-              Metadata
-            </Menu.SubTrigger>
-            <Menu>
-              <MenuItem
-                prefix={<RefreshCw aria-hidden className="size-4" />}
-                disabled={frozen || refresh.isPending}
-                description={
-                  frozen
-                    ? "Metadata is frozen: unfreeze it to refresh"
-                    : undefined
-                }
-                onSelect={() =>
-                  void report(refresh.mutateAsync(), {
-                    done: "Refreshing metadata… The Title updates when it is done.",
-                    failed: "Could not refresh the metadata",
-                  })
-                }
-              >
-                Refresh Metadata
-              </MenuItem>
-              <MenuItem
-                prefix={<Snowflake aria-hidden className="size-4" />}
-                disabled={freeze.isPending}
-                onSelect={() =>
-                  void report(freeze.mutateAsync(!frozen), {
-                    failed: "Could not change freezing",
-                  })
-                }
-              >
-                {frozen ? "Unfreeze Metadata" : "Freeze Metadata"}
-              </MenuItem>
-            </Menu>
-          </Menu.Sub>
-          {links.length > 0 && (
-            <Menu.Sub>
-              <Menu.SubTrigger
-                prefix={<ExternalLink aria-hidden className="size-4" />}
-              >
-                Open in
-              </Menu.SubTrigger>
-              <Menu>{links}</Menu>
-            </Menu.Sub>
-          )}
-          <MenuItem
-            prefix={<ScrollText aria-hidden className="size-4" />}
-            onSelect={() =>
-              openPlace(
-                placePath(
-                  "log",
-                  termText({
-                    name: "title",
-                    values: [title.title],
-                    excluded: false,
-                  }),
-                ),
-              )
-            }
-          >
-            Show in Log
-          </MenuItem>
-          <MenuDivider />
-          <Menu.Sub>
-            <Menu.SubTrigger prefix={<Folder aria-hidden className="size-4" />}>
-              Files
-            </Menu.SubTrigger>
-            <Menu>
-              <MenuItem
-                prefix={<FolderInput aria-hidden className="size-4" />}
-                onSelect={() => setPanel("move")}
-              >
-                Move…
-              </MenuItem>
-              <MenuItem
-                prefix={<BrushCleaning aria-hidden className="size-4" />}
-                onSelect={() => openCleanup([title.id])}
-              >
-                Clean Up…
-              </MenuItem>
-            </Menu>
-          </Menu.Sub>
-          <MenuDivider />
-          <MenuItem
-            type="error"
-            prefix={<Trash2 aria-hidden className="size-4" />}
-            onSelect={() => setPanel("remove")}
-          >
-            Remove Title…
-          </MenuItem>
-        </DotsMenu>
+        {/* On a phone the menu sits in the artwork's corner, across from Back. */}
+        {phone ? <FloatingCorner>{dots}</FloatingCorner> : dots}
       </div>
       {panel === "add" && (
         <AddVersion
