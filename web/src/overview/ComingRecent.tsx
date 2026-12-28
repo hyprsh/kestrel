@@ -14,6 +14,7 @@ import {
   NowSkeletonRows,
   NowTitle,
 } from "../layout/NowCard";
+import { PosterRow } from "../layout/PosterRow";
 import { SlotPills, SlotTag } from "../library/SlotPills";
 import { useSlotNames } from "../library/slots";
 import { useOpenPlace } from "../place";
@@ -145,15 +146,18 @@ export function Coming({
 export function RecentlyAdded({
   onOpenTitle,
   nav,
+  phone,
 }: {
   onOpenTitle: (id: number) => void;
   nav: OverviewNav;
+  /** A phone shows the latest Imports as a row of posters. */
+  phone?: boolean;
 }) {
   const recent = useRecent();
   const now = useNow();
   const openPlace = useOpenPlace();
   const all = recent.data?.items ?? [];
-  const items = firstThree(all).map((item) => ({
+  const items = (phone ? all : firstThree(all)).map((item) => ({
     key: `${item.title_id}-${item.resolution}-${item.imported_at}`,
     titleId: item.title_id,
     hasPoster: item.has_poster,
@@ -161,6 +165,15 @@ export function RecentlyAdded({
     line: ago(item.imported_at, now),
     right: <SlotTag slot={item.resolution} state="filled" />,
   }));
+  if (phone && items.length > 0)
+    return (
+      <PosterRow
+        title="Recently added"
+        link={{ label: "Library", onOpen: () => openPlace("/library") }}
+        items={items}
+        onOpenTitle={onOpenTitle}
+      />
+    );
   return (
     <NowCard
       title="Recently added"
