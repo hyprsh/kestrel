@@ -13,8 +13,10 @@ import type { Brief, SearchResult } from '../metadata/types.ts'
 import type { Profiles } from '../profiles/service.ts'
 import { pickRootFolder, rootFolders } from '../settings/root-folders.ts'
 import type { Documents } from '../settings/documents.ts'
+import type { Refresher } from './refresh.ts'
 import { summariseSeasons } from './rules.ts'
 import { type Library, ratingsOf } from './service.ts'
+import type { UpcomingViews } from './upcoming.ts'
 
 export interface LibraryRoutesDeps {
   library: Library
@@ -24,6 +26,8 @@ export interface LibraryRoutesDeps {
   tmdb: Tmdb
   tvdb: TvdbProvider
   posters: Posters
+  refresher: Refresher
+  upcoming: UpcomingViews
 }
 
 /** How many of a search's first results are described further, and how long that may hold the search up. */
@@ -47,7 +51,7 @@ async function provider<T>(call: Promise<T>): Promise<T> {
   }
 }
 
-export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters }: LibraryRoutesDeps): Handler[] {
+export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming }: LibraryRoutesDeps): Handler[] {
   /** The poster is a nicety: one that fails to download is tried again when it is first asked for. */
   async function fetchPoster(id: number): Promise<void> {
     const { kind, tmdbId, posterPath } = library.poster(id)
@@ -181,8 +185,14 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
       },
       ['title'],
     ),
+    handle(contract.refreshTitle, ({ params }) => {
+      library.poster(params.id)
+      refresher.enqueue(params.id)
+    }),
     handle(contract.putVersion, ({ params, body }) => library.putVersion(params.id, params.resolution, body.profile_key), ['title']),
     handle(contract.removeVersion, ({ params }) => library.removeVersion(params.id, params.resolution), ['title']),
+    handle(contract.listUpcoming, ({ query }) => upcoming.agenda(query)),
+    handle(contract.listRecentlyAdded, () => upcoming.recent()),
     handle(contract.listEpisodes, ({ params }) => ({ items: library.episodes(params.id) })),
     handle(contract.monitorEpisodes, ({ params, body }) => library.monitorEpisodes(params.id, body.episode_ids, body.monitored), ['title']),
     handle(contract.patchSeason, ({ params, body }) => library.monitorSeason(params.id, params.season, body.monitored), ['title']),

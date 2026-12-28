@@ -251,6 +251,15 @@ export const patchTitle = route({
 
 export const removeTitle = route({ method: 'DELETE', path: '/titles/:id', operationId: 'removeTitle', summary: 'Remove a Title from the Library; its files stay on disk', params: id })
 
+export const refreshTitle = route({
+  method: 'POST',
+  path: '/titles/:id/refresh',
+  operationId: 'refreshTitle',
+  summary: "Start a refresh of a Title's metadata; a frozen Title is left as it is",
+  params: id,
+  status: 202,
+})
+
 const versionParams = s.object({ id: s.int(), resolution })
 
 export const putVersion = route({
@@ -299,3 +308,93 @@ export const patchSeason = route({
 })
 
 export const getPoster = route({ method: 'GET', path: '/titles/:id/poster', operationId: 'getPoster', summary: "A Title's poster", params: id, contentType: 'image/jpeg' })
+
+const upcomingVersion = s.object({ id: s.int(), state, long_missing: s.boolean(), wanted_since: s.nullable(s.instant()) })
+const releaseKind = s.oneOf('theatrical', 'digital', 'physical')
+const agendaTitle = {
+  kind,
+  title_id: s.int(),
+  title: s.string(),
+  year: s.nullable(s.int()),
+  has_poster: s.boolean(),
+  network: s.nullable(s.string()),
+  versions: perResolution(upcomingVersion),
+}
+
+export const upcoming = s.object({
+  from: day,
+  to: day,
+  items: s.array(
+    s.object({
+      ...agendaTitle,
+      date: day,
+      /** The episode's, else the Title's. */
+      overview: s.string(),
+      monitored: s.boolean(),
+      released: s.boolean(),
+      /** A Movie's release on this day; null for an episode. */
+      release: s.nullable(
+        s.object({
+          type: releaseKind,
+          /** The day it becomes searchable in the release-date country. */
+          searchable_from: s.nullable(day),
+          /** Whether this is the date that makes it searchable. */
+          searchable: s.boolean(),
+          dates: s.array(s.object({ type: releaseKind, date: day })),
+        }),
+      ),
+      episode: s.nullable(
+        s.object({
+          id: s.int(),
+          season: s.int(),
+          number: s.int(),
+          name: s.string(),
+          air_at: s.nullable(s.instant()),
+          markers: s.array(s.oneOf('series_premiere', 'season_premiere', 'season_finale', 'special')),
+        }),
+      ),
+    }),
+  ),
+  /** Monitored Titles with something expected but no date yet, by name. */
+  undated: s.array(
+    s.object({
+      ...agendaTitle,
+      reason: s.oneOf('no_air_date', 'no_release_date', 'announced'),
+      /** How many monitored episodes have no air date. */
+      episodes: s.nullable(s.int()),
+    }),
+  ),
+})
+
+export const listUpcoming = route({
+  method: 'GET',
+  path: '/upcoming',
+  operationId: 'listUpcoming',
+  summary: 'Episodes airing and Movie release dates in a window of days, by default today and 30 days on, in UTC',
+  query: s.object({ from: s.optional(day), to: s.optional(day), unmonitored: s.optional(s.boolean()) }),
+  response: upcoming,
+})
+
+export const recent = s.object({
+  items: s.array(
+    s.object({
+      title_id: s.int(),
+      title: s.string(),
+      year: s.nullable(s.int()),
+      kind,
+      has_poster: s.boolean(),
+      resolution,
+      release_name: s.string(),
+      score: s.nullable(s.int()),
+      /** What an upgrade gained over the file it replaced; null for a first Import. */
+      score_delta: s.nullable(s.int()),
+      files: s.int(),
+      is_upgrade: s.boolean(),
+      imported_at: s.instant(),
+    }),
+  ),
+  /** The Imports of the last 7 days. */
+  total: s.int(),
+})
+
+export const listRecentlyAdded = route({ method: 'GET', path: '/recent', operationId: 'listRecentlyAdded', summary: 'The ten latest Imports', response: recent })
