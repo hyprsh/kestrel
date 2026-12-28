@@ -18,6 +18,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 - `web`, `scripts/demo` and the `Makefile` still use npm and Node. Move them to Bun rather than add to that; until then, install with `npm --prefix web ci`
 - Run: `make dev-api` and `make dev-web` in two terminals
+- The TypeScript server is in `server/`; its commands are in `server/README.md`. `make` and CI do not run them yet
 - Check: `make check` (commit generated output first: the drift check fails on uncommitted changes). `make help` lists the narrower targets
 - One Go test: `go test ./internal/<module> -run <name>`
 - With realistic data and no keys: `scripts/demo/demo.sh`, described at its top. After a change under `web/src`, also run `node scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots
