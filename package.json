@@ -17,7 +17,7 @@
     "test": "bun run --cwd server test:aot && bun run --cwd web test && bun run --cwd silo-plugin test && bun run --cwd silo-plugin hostcheck",
     "lint": "bun run --cwd server check && bun run --cwd silo-plugin check && bun run --cwd web fmt:check && bun run --cwd web knip && bun run --cwd web chrome",
     "typecheck": "bun run --cwd web typecheck",
-    "fmt": "bun run --cwd web fmt && bun run --cwd server fmt",
+    "format": "bun run --cwd web fmt && bun run --cwd server fmt",
     "check": "bun run lint && bun run typecheck && bun run test && bun run compose-check && bun run docs",
     "compose-check": "bun scripts/compose-check.ts",
     "commit-check": "scripts/check-commit-header.sh",
