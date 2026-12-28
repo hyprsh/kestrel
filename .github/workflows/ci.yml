@@ -1,7 +1,9 @@
 name: CI
 
-# The minimum that guards what ships: it compiles, the tests pass and the SPA
-# type-checks and builds, and the TypeScript server type-checks and passes its tests. `make check` runs the rest (lint, race detector, drift).
+# The minimum that guards what ships: it compiles, the tests pass, the SPA
+# type-checks and builds, the TypeScript server type-checks and passes its tests,
+# and the TypeScript Silo plugin runs under Silo's host. `make check` runs the
+# rest (lint, race detector, drift).
 on:
   push:
     branches: [main, rewrite]
@@ -35,3 +37,6 @@ jobs:
       # the TypeScript parser and scoring engine answer as the Go code does
       - run: go run server/test/parity/dump.go > "$RUNNER_TEMP/go.json"
       - run: bun server/test/parity/compare.ts "$RUNNER_TEMP/go.json"
+      - run: bun install --cwd silo-plugin --frozen-lockfile
+      - run: bun run --cwd silo-plugin check
+      - run: bun run --cwd silo-plugin hostcheck

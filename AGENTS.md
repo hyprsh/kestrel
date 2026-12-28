@@ -11,7 +11,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 - It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. Existing installs start fresh and Adopt the files on disk; there is no database import.
 - The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change. Moved parts are in `web/src/components`; the rest still uses `@hyprsh/design`.
 - The docs move to Starlight and stay in this repo.
-- CI is one job: the Go build and tests, the web tests and build, and the type check and tests in `server/`. `make check` runs the rest.
+- CI is one job: the Go build and tests, the web tests and build, the type check and tests in `server/`, and the Silo plugin's type check and host test. `make check` runs the rest.
 - Rewrite work goes to the `rewrite` branch: branch from it and open pull requests into it. `main` stays releasable for fixes to the Go version until the switch.
 - No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
 

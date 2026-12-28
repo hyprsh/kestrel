@@ -1,0 +1,37 @@
+// The services go-plugin expects of a plugin beside the plugin's own, from the
+// wire definitions in hashicorp/go-plugin's internal/plugin.
+syntax = "proto3";
+
+package plugin;
+
+import "google/protobuf/empty.proto";
+
+message Empty {}
+
+message ConnInfo {
+  uint32 service_id = 1;
+  string network = 2;
+  string address = 3;
+}
+
+message StdioData {
+  enum Channel {
+    INVALID = 0;
+    STDOUT = 1;
+    STDERR = 2;
+  }
+  Channel channel = 1;
+  bytes data = 2;
+}
+
+service GRPCBroker {
+  rpc StartStream(stream ConnInfo) returns (stream ConnInfo);
+}
+
+service GRPCController {
+  rpc Shutdown(Empty) returns (Empty);
+}
+
+service GRPCStdio {
+  rpc StreamStdio(google.protobuf.Empty) returns (stream StdioData);
+}
