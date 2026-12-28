@@ -1,45 +1,38 @@
 import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import type { Body, Reply } from '@contract/route.ts'
+import type { Infer } from '@contract/schema.ts'
+import { changePassword, createAccount, createApiKey, getApiKey, getMe, login, logout, logoutEverywhere, type me } from '@contract/auth.ts'
+import {
+  createPluginInstance,
+  deletePluginInstance,
+  listPluginInstances,
+  listPluginOptions,
+  listPlugins,
+  testPluginConfig,
+  testPluginInstance,
+  updatePluginInstance,
+  type pluginField,
+  type pluginInstance,
+  type pluginManifest,
+  type pluginOption,
+} from '@contract/plugins.ts'
+import { reverseProxy } from '@contract/settings.ts'
+import { getSystem } from '@contract/system.ts'
 import { api } from './client'
+import { ApiError, failure } from './errors'
 import type { components } from './schema.gen'
+import { call } from './v2'
 
-type Me = components['schemas']['Me']
+type Me = Infer<typeof me>
 
 /** What the server says about this browser: no account yet, not logged in, or logged in. */
 export type Auth = { state: 'setup_required' } | { state: 'unauthenticated' } | { state: 'ok'; me: Me }
 
-/** A failed call, carrying the server's stable problem code and, for 429, the wait in seconds. */
-export class ApiError extends Error {
-  constructor(
-    public code: string,
-    public status: number,
-    message: string,
-    public retryAfter?: number,
-    /** Per-field validation errors of a 422. */
-    public fields: { field: string; code: string; message: string }[] = [],
-  ) {
-    super(message)
-  }
-}
-
-type Problem = { code?: string; detail?: string; title?: string; errors?: { field: string; code: string; message: string }[] } | undefined
-
-/** The ApiError for a failed response: its Problem code, message, Retry-After and field errors. */
-export function failure(error: unknown, response: Response): ApiError {
-  const p = error as Problem
-  const retry = Number(response.headers.get('Retry-After'))
-  return new ApiError(p?.code ?? 'internal', response.status, p?.detail ?? p?.title ?? 'Request failed', retry > 0 ? retry : undefined, p?.errors ?? [])
-}
+export { ApiError, failure }
 
 export function useSystem() {
-  return useQuery({
-    queryKey: ['system'],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/system')
-      if (error) throw error
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['system'], queryFn: () => call(getSystem) })
 }
 
 /** The SPA's first call: decides between the wizard, the login card and the app. */
@@ -48,99 +41,73 @@ export function useAuth() {
     queryKey: ['auth'],
     retry: false,
     queryFn: async (): Promise<Auth> => {
-      const { data, error, response } = await api.GET('/auth/me')
-      if (data) return { state: 'ok', me: data }
-      const p = error as Problem
-      if (response.status === 401 && p?.code === 'setup_required') return { state: 'setup_required' }
-      if (response.status === 401) return { state: 'unauthenticated' }
-      throw failure(error, response)
+      try {
+        return { state: 'ok', me: await call(getMe) }
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) return { state: error.code === 'setup_required' ? 'setup_required' : 'unauthenticated' }
+        throw error
+      }
     },
   })
 }
 
-function useAuthMutation<V>(call: (v: V) => Promise<{ error?: unknown; response: Response }>) {
+/** A change of who is logged in: everything shown is read again. */
+function useAuthMutation<V>(send: (v: V) => Promise<unknown>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (v: V) => {
-      const { error, response } = await call(v)
-      if (!response.ok) throw failure(error, response)
+      await send(v)
     },
     onSuccess: () => qc.resetQueries(),
   })
 }
 
-export const useCreateAccount = () => useAuthMutation((body: { username: string; password: string }) => api.POST('/setup/account', { body }))
+export const useCreateAccount = () => useAuthMutation((body: { username: string; password: string }) => call(createAccount, { body }))
 
-export const useLogin = () => useAuthMutation((body: { username: string; password: string }) => api.POST('/auth/login', { body }))
+export const useLogin = () => useAuthMutation((body: { username: string; password: string }) => call(login, { body }))
 
-export const useLogout = () => useAuthMutation(() => api.POST('/auth/logout'))
+export const useLogout = () => useAuthMutation(() => call(logout))
 
-export const useLogoutEverywhere = () => useAuthMutation(() => api.POST('/auth/logout-everywhere'))
+export const useLogoutEverywhere = () => useAuthMutation(() => call(logoutEverywhere))
 
 export function useChangePassword() {
-  return useMutation({
-    mutationFn: async (body: { current_password: string; new_password: string }) => {
-      const { error, response } = await api.POST('/account/password', { body })
-      if (!response.ok) throw failure(error, response)
-    },
-  })
+  return useMutation({ mutationFn: (body: { current_password: string; new_password: string }) => call(changePassword, { body }) })
 }
 
-export type ReverseProxy = components['schemas']['ReverseProxy']
-export type ReverseProxySettings = components['schemas']['ReverseProxySettings']
+export type ReverseProxy = Reply<typeof reverseProxy.get>
+export type ReverseProxySettings = Body<typeof reverseProxy.patch>
 
 export function useApiKey() {
-  return useQuery({
-    queryKey: ['api-key'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api-key')
-      if (!data) throw failure(error, response)
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['api-key'], queryFn: () => call(getApiKey) })
 }
 
 /** Generates the key, or rotates it when one exists. The returned key is shown once and never again. */
 export function useCreateApiKey() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST('/api-key')
-      if (!data) throw failure(error, response)
-      return data.key
-    },
+    mutationFn: async () => (await call(createApiKey)).key,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['api-key'] }),
   })
 }
 
 export function useReverseProxy() {
-  return useQuery({
-    queryKey: ['reverse-proxy'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/settings/reverse-proxy')
-      if (!data) throw failure(error, response)
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['reverse-proxy'], queryFn: () => call(reverseProxy.get) })
 }
 
 export function useSaveReverseProxy() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (body: ReverseProxySettings) => {
-      const { error, response } = await api.PUT('/settings/reverse-proxy', { body })
-      if (!response.ok) throw failure(error, response)
-    },
+    mutationFn: (body: ReverseProxySettings) => call(reverseProxy.patch, { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['reverse-proxy'] }),
   })
 }
 
 // ---- plugins ----
 
-export type PluginManifest = components['schemas']['PluginManifest']
-export type PluginField = components['schemas']['PluginField']
-export type PluginInstance = components['schemas']['PluginInstance']
-export type PluginOption = components['schemas']['PluginOption']
+export type PluginManifest = Infer<typeof pluginManifest>
+export type PluginField = Infer<typeof pluginField>
+export type PluginInstance = Infer<typeof pluginInstance>
+export type PluginOption = Infer<typeof pluginOption>
 /** Settings by manifest field key; `null` clears a field and a secret left out is kept. */
 export type PluginConfig = { [key: string]: unknown }
 
@@ -148,22 +115,14 @@ export type PluginConfig = { [key: string]: unknown }
 export function usePlugins() {
   return useQuery({
     queryKey: ['plugins'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/plugins')
-      if (!data) throw failure(error, response)
-      return data.items
-    },
+    queryFn: async () => (await call(listPlugins)).items,
   })
 }
 
 export function usePluginInstances() {
   return useQuery({
     queryKey: ['plugin-instances'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/plugin-instances')
-      if (!data) throw failure(error, response)
-      return data.items
-    },
+    queryFn: async () => (await call(listPluginInstances)).items,
   })
 }
 
@@ -175,13 +134,10 @@ export function usePluginInstances() {
 export function useSavePluginInstance() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { pluginId: string; name: string; config: PluginConfig; instance?: PluginInstance; managed?: { name: string; enabled: boolean; priority: number } }) => {
-      const res = v.instance
-        ? await api.PATCH('/plugin-instances/{id}', { params: { path: { id: v.instance.id } }, body: { ...v.managed, config: v.config } })
-        : await api.POST('/plugin-instances', { body: { plugin_id: v.pluginId, name: v.name, ...v.managed, config: v.config } })
-      if (!res.data) throw failure(res.error, res.response)
-      return res.data
-    },
+    mutationFn: (v: { pluginId: string; name: string; config: PluginConfig; instance?: PluginInstance; managed?: { name: string; enabled: boolean; priority: number } }) =>
+      v.instance
+        ? call(updatePluginInstance, { params: { id: v.instance.id }, body: { ...v.managed, config: v.config } })
+        : call(createPluginInstance, { body: { plugin_id: v.pluginId, name: v.name, ...v.managed, config: v.config } }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['plugin-instances'] }), qc.invalidateQueries({ queryKey: ['setup'] })]),
   })
 }
@@ -190,11 +146,7 @@ export function useSavePluginInstance() {
 export function useSetInstanceEnabled() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { id: number; enabled: boolean }) => {
-      const res = await api.PATCH('/plugin-instances/{id}', { params: { path: { id: v.id } }, body: { enabled: v.enabled } })
-      if (!res.data) throw failure(res.error, res.response)
-      return res.data
-    },
+    mutationFn: (v: { id: number; enabled: boolean }) => call(updatePluginInstance, { params: { id: v.id }, body: { enabled: v.enabled } }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['plugin-instances'] }), qc.invalidateQueries({ queryKey: ['setup'] })]),
   })
 }
@@ -202,10 +154,7 @@ export function useSetInstanceEnabled() {
 export function useDeletePluginInstance() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (id: number) => {
-      const { error, response } = await api.DELETE('/plugin-instances/{id}', { params: { path: { id } } })
-      if (!response.ok) throw failure(error, response)
-    },
+    mutationFn: (id: number) => call(deletePluginInstance, { params: { id } }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['plugin-instances'] }), qc.invalidateQueries({ queryKey: ['setup'] })]),
   })
 }
@@ -217,21 +166,18 @@ export function useDeletePluginInstance() {
 export function useTestPlugin() {
   return useMutation({
     mutationFn: async (v: { manifest: PluginManifest; config: PluginConfig; instance?: PluginInstance }) => {
-      const test = v.instance
-        ? await api.POST('/plugin-instances/{id}/test', { params: { path: { id: v.instance.id } }, body: { config: v.config } })
-        : await api.POST('/plugin-instances/test', { body: { plugin_id: v.manifest.id, config: v.config } })
-      if (!test.data) throw failure(test.error, test.response)
+      const result = v.instance
+        ? await call(testPluginInstance, { params: { id: v.instance.id }, body: { config: v.config } })
+        : await call(testPluginConfig, { body: { plugin_id: v.manifest.id, config: v.config } })
       const options: Record<string, PluginOption[]> = {}
-      if (test.data.ok) {
+      if (result.ok) {
         for (const f of v.manifest.fields.filter((f) => f.live)) {
-          const res = await api.POST('/plugins/{plugin_id}/options/{field}', {
-            params: { path: { plugin_id: v.manifest.id, field: f.key } },
-            body: { config: v.config, instance_id: v.instance?.id ?? null },
-          })
-          if (res.data) options[f.key] = res.data.items
+          // A field whose choices can't be had stays free text.
+          const choices = await call(listPluginOptions, { params: { plugin_id: v.manifest.id, field: f.key }, body: { config: v.config, instance_id: v.instance?.id ?? null } }).catch(() => undefined)
+          if (choices) options[f.key] = choices.items
         }
       }
-      return { result: test.data, options }
+      return { result, options }
     },
   })
 }

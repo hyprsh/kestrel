@@ -3,13 +3,15 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http, sabnzbd } from '../test/handlers'
+import { sabnzbd } from '../test/handlers'
 import { server } from '../test/server'
+import { listPluginInstances, listPlugins } from '@contract/plugins.ts'
+import { on } from '../test/v2'
+import type { PluginInstance, PluginManifest } from '../api/queries'
 
-type Instance = components['schemas']['PluginInstance']
+type Instance = PluginInstance
 
-const jellyfin: components['schemas']['PluginManifest'] = {
+const jellyfin: PluginManifest = {
   id: 'jellyfin',
   name: 'Jellyfin',
   contract: 'media_server.v1',
@@ -37,8 +39,8 @@ const server1: Instance = {
 describe('the last check in a Settings row', () => {
   const open = async (items: Instance[]) => {
     server.use(
-      http.get('/plugins', ({ response }) => response(200).json({ items: [sabnzbd, jellyfin], next_cursor: null })),
-      http.get('/plugin-instances', ({ response }) => response(200).json({ items, next_cursor: null })),
+      on(listPlugins, ({ response }) => response(200).json({ items: [sabnzbd, jellyfin], next_cursor: null })),
+      on(listPluginInstances, ({ response }) => response(200).json({ items, next_cursor: null })),
     )
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))
@@ -47,13 +49,13 @@ describe('the last check in a Settings row', () => {
   }
 
   it('says when the instance was last checked and that it answered', async () => {
-    const section = await open([{ ...server1, last_check: { at: minutesAgo(5), ok: true, code: null, message: null } }])
+    const section = await open([{ ...server1, last_check: { at: minutesAgo(5), ok: true, code: null, message: null, latency_ms: null } }])
     expect(await section.findByText('Checked 5 min ago: OK')).toBeInTheDocument()
   })
 
   it('says what failed, with the whole message', async () => {
     const message = 'Get "http://jellyfin:8096/System/Info": dial tcp 192.168.1.20:8096: connect: connection refused'
-    const section = await open([{ ...server1, last_check: { at: minutesAgo(20), ok: false, code: 'unavailable', message } }])
+    const section = await open([{ ...server1, last_check: { at: minutesAgo(20), ok: false, code: 'unavailable', message, latency_ms: null } }])
     expect(await section.findByText(`Check failed 20 min ago: ${message}`)).toBeInTheDocument()
   })
 

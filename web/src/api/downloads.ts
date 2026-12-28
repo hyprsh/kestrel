@@ -1,25 +1,18 @@
 // Settings' Downloads and Slots & Profiles pages: the download client's live status, the Grabs per indexer, a saved instance's Test
 // and the Profiles' details.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getDownloads, testPluginInstance, updatePluginInstance } from '@contract/plugins.ts'
 import { api } from './client'
 import { failure } from './queries'
 import type { components } from './schema.gen'
+import { call } from './v2'
 
 export type ProfileDetail = components['schemas']['ProfileDetail']
 export type ProfileScoring = components['schemas']['ProfileScoring']
-export type PluginTestResult = components['schemas']['PluginTestResult']
 
 /** The enabled download client, asked now (version, queue, free space), and the Grabs of each indexer in the last 30 days. */
 export function useDownloadsStatus() {
-  return useQuery({
-    queryKey: ['downloads-status'],
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/settings/downloads')
-      if (!data) throw failure(error, response)
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['downloads-status'], staleTime: 30_000, queryFn: () => call(getDownloads) })
 }
 
 /** What each Profile accepts and what uses it. */
@@ -38,11 +31,7 @@ export function useProfileDetails() {
 export function useTestInstance() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (id: number): Promise<PluginTestResult> => {
-      const { data, error, response } = await api.POST('/plugin-instances/{id}/test', { params: { path: { id } }, body: {} })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: (id: number) => call(testPluginInstance, { params: { id }, body: {} }),
     onSettled: () => Promise.all(['plugin-instances', 'downloads-status', 'status', 'attention'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   })
 }
@@ -52,10 +41,7 @@ export function useReorderInstances() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (v: { id: number; priority: number }[]) => {
-      for (const { id, priority } of v) {
-        const { data, error, response } = await api.PATCH('/plugin-instances/{id}', { params: { path: { id } }, body: { priority } })
-        if (!data) throw failure(error, response)
-      }
+      for (const { id, priority } of v) await call(updatePluginInstance, { params: { id }, body: { priority } })
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['plugin-instances'] }),
   })

@@ -3,19 +3,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
-import type { components } from '../api/schema.gen'
 import type { SiloSettings } from '../api/silo'
 import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { DraftProvider } from '../settings/draft'
 import { SiloSettingsForm } from './SiloSettings'
 import { actionBar, queryActionBar } from '../test/actionBar'
+import { listPluginInstances } from '@contract/plugins.ts'
+import { on } from '../test/v2'
+import type { PluginInstance } from '../api/queries'
 
 type Saved = SiloSettings & { from_config_file: boolean }
 
 const problem = (status: number, code: string) => ({ type: 'about:blank', title: code, status, code, detail: code })
 
-const mediaInstance = (plugin_id: string, name: string, id: number): components['schemas']['PluginInstance'] => ({
+const mediaInstance = (plugin_id: string, name: string, id: number): PluginInstance => ({
   id,
   contract: 'media_server.v1',
   plugin_id,
@@ -51,7 +53,7 @@ function fakeSiloSettings(
   let saved: Saved = { watch_ahead: false, instance: null, from_config_file: false, ...initial }
   const sent: SiloSettings[] = []
   server.use(
-    http.get('/plugin-instances', ({ response }) => response(200).json({ items: instances, next_cursor: null })),
+    on(listPluginInstances, ({ response }) => response(200).json({ items: instances, next_cursor: null })),
     http.get('/settings/silo', ({ response }) => response(200).json(saved)),
     http.put('/settings/silo', async ({ request, response }) => {
       if (rejects) return response(422).json({ ...problem(422, 'validation'), errors: rejects.map((r) => ({ ...r, code: 'invalid' })) })

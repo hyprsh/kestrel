@@ -3,9 +3,10 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from './App'
-import { http } from './test/handlers'
 import { server } from './test/server'
 import { fakeSetup } from './test/fakeSetup'
+import { changePassword, createAccount, getMe, login, logout, logoutEverywhere } from '@contract/auth.ts'
+import { on } from './test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -19,37 +20,37 @@ function fakeServer(initial: 'fresh' | 'logged-out' | 'logged-in') {
   if (initial === 'fresh') fakeSetup({ language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', slots: 'done' })
   const calls: { path: string; body?: unknown }[] = []
   server.use(
-    http.get('/auth/me', ({ response }) =>
+    on(getMe, ({ response }) =>
       state === 'fresh'
         ? response('default').json(body(401, 'setup_required'), { status: 401 })
         : state === 'logged-out'
           ? response('default').json(body(401, 'unauthenticated'), { status: 401 })
           : response(200).json(me),
     ),
-    http.post('/setup/account', async ({ request, response }) => {
+    on(createAccount, async ({ request, response }) => {
       calls.push({ path: 'setup/account', body: await request.json() })
       state = 'logged-in'
       return response(201).json(me)
     }),
-    http.post('/auth/login', async ({ request, response }) => {
+    on(login, async ({ request, response }) => {
       const sent = (await request.json()) as { password: string }
       calls.push({ path: 'login', body: sent })
-      if (sent.password === 'throttled!') return response(429).json(body(429, 'rate_limited'), { headers: { 'Retry-After': '42' } })
+      if (sent.password === 'throttled!') return response('default').json(body(429, 'rate_limited'), { status: 429, headers: { 'Retry-After': '42' } })
       if (sent.password !== 'correct horse') return response('default').json(body(401, 'unauthenticated'), { status: 401 })
       state = 'logged-in'
       return response(204).empty()
     }),
-    http.post('/auth/logout', ({ response }) => {
+    on(logout, ({ response }) => {
       calls.push({ path: 'logout' })
       state = 'logged-out'
       return response(204).empty()
     }),
-    http.post('/auth/logout-everywhere', ({ response }) => {
+    on(logoutEverywhere, ({ response }) => {
       calls.push({ path: 'logout-everywhere' })
       state = 'logged-out'
       return response(204).empty()
     }),
-    http.post('/account/password', async ({ request, response }) => {
+    on(changePassword, async ({ request, response }) => {
       const sent = (await request.json()) as { current_password: string }
       calls.push({ path: 'password', body: sent })
       return sent.current_password === 'correct horse' ? response(204).empty() : response('default').json(body(422, 'validation'), { status: 422 })

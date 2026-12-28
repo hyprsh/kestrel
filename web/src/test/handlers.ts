@@ -3,12 +3,18 @@ import { emptyStats } from './statsData'
 import { createOpenApiHttp } from 'openapi-msw'
 import type { components, paths } from '../api/schema.gen'
 import { apiBaseUrl } from '../api/client'
+import { getApiKey, getMe } from '@contract/auth.ts'
+import { getDownloads, listPluginInstances, listPlugins } from '@contract/plugins.ts'
+import { reverseProxy } from '@contract/settings.ts'
+import { getSystem } from '@contract/system.ts'
+import { on } from './v2'
+import type { PluginManifest } from '../api/queries'
 
 /** MSW's `http`, typed from openapi.yaml: unknown paths and mismatched bodies fail to compile. */
 export const http = createOpenApiHttp<paths>({ baseUrl: apiBaseUrl })
 
 /** The SABnzbd manifest as the server describes it. */
-export const sabnzbd: components['schemas']['PluginManifest'] = {
+export const sabnzbd: PluginManifest = {
   id: 'sabnzbd',
   name: 'SABnzbd',
   contract: 'download_client.v1',
@@ -23,7 +29,7 @@ export const sabnzbd: components['schemas']['PluginManifest'] = {
 }
 
 /** The Newznab manifest as the server describes it. */
-export const newznab: components['schemas']['PluginManifest'] = {
+export const newznab: PluginManifest = {
   id: 'newznab',
   name: 'Newznab',
   contract: 'indexer.v1',
@@ -48,12 +54,12 @@ const seededSlots: components['schemas']['Slot'][] = [
 export const handlers = [
   http.get('/slots', ({ response }) => response(200).json({ items: seededSlots })),
   http.get('/slots/presets', ({ response }) => response(200).json({ available: false, items: [] })),
-  http.get('/system', ({ response }) => response(200).json({ version: '0.0.0-test', commit: '', api_major: 1, base_url: '' })),
-  http.get('/plugins', ({ response }) => response(200).json({ items: [sabnzbd], next_cursor: null })),
-  http.get('/plugin-instances', ({ response }) => response(200).json({ items: [], next_cursor: null })),
-  http.get('/auth/me', ({ response }) => response(200).json({ username: 'admin', role: 'admin', method: 'session', proxy_user: null, from_config_file: false })),
+  on(getSystem, ({ response }) => response(200).json({ version: '0.0.0-test', commit: '', api_major: 2, base_url: '' })),
+  on(listPlugins, ({ response }) => response(200).json({ items: [sabnzbd], next_cursor: null })),
+  on(listPluginInstances, ({ response }) => response(200).json({ items: [], next_cursor: null })),
+  on(getMe, ({ response }) => response(200).json({ username: 'admin', role: 'admin', method: 'session', proxy_user: null, from_config_file: false })),
   http.get('/settings/silo', ({ response }) => response(200).json({ watch_ahead: false, instance: null, from_config_file: false })),
-  http.get('/api-key', ({ response }) => response(200).json({ prefix: null, created_at: null, from_environment: false })),
+  on(getApiKey, ({ response }) => response(200).json({ prefix: null, created_at: null, from_environment: false })),
   http.get('/setup', ({ response }) =>
     response(200).json({
       account_exists: true,
@@ -76,7 +82,7 @@ export const handlers = [
   http.get('/profiles', ({ response }) => response(200).json({ items: [] })),
   http.get('/profiles/suggestions', ({ response }) => response(200).json({ groups: [] })),
   http.get('/profiles/details', ({ response }) => response(200).json({ items: [] })),
-  http.get('/settings/downloads', ({ response }) => response(200).json({ download_client: null, indexers: [] })),
+  on(getDownloads, ({ response }) => response(200).json({ download_client: null, indexers: [] })),
   http.get('/titles', ({ response }) => response(200).json({ items: [], next_cursor: null })),
   http.get('/queue', ({ response }) => response(200).json({ items: [] })),
   http.get('/grabs', ({ response }) => response(200).json({ items: [], next_cursor: null })),
@@ -112,7 +118,7 @@ export const handlers = [
       grabs_paused: false,
     }),
   ),
-  http.get('/settings/reverse-proxy', ({ response }) => response(200).json({ enabled: false, trusted_proxies: [], header: 'Remote-User', untrusted: [], from_config_file: false })),
+  on(reverseProxy.get, ({ response }) => response(200).json({ enabled: false, trusted_proxies: [], header: 'Remote-User', untrusted: [], from_config_file: false })),
   http.get('/adoption', ({ response }) =>
     response(200).json({
       state: 'idle',
