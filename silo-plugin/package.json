@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "generate": "buf generate",
+    "generate": "bun node_modules/.bin/buf generate",
     "build": "bun run generate && bun build --compile --aot --trim --minify src/main.ts --outfile dist/kestrel-silo",
     "hostcheck": "bun run build && bun run hostcheck:run",
     "hostcheck:run": "cd hostcheck && PLUGIN_BINARY=../dist/kestrel-silo go test -count=1 -v ./...",
@@ -18,7 +18,6 @@
   "devDependencies": {
     "@bufbuild/buf": "^1.76.0",
     "@bufbuild/protoc-gen-es": "^2.17.0",
-    "@types/bun": "^1.5.0",
-    "typescript": "^7.1.2"
+    "@types/bun": "^1.5.0"
   }
 }

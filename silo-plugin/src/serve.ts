@@ -60,8 +60,10 @@ export function serve(services: (router: ConnectRouter) => void): void {
       });
       router.service(GRPCController, {
         shutdown: () => {
-          // Leave after the answer is on the wire: Silo waits two seconds
-          // before it kills the process.
+          // Silo may kill the process as soon as it has the answer, so the
+          // socket goes first. On an idle stop it waits two seconds, enough
+          // to send the answer and leave.
+          removeSocket();
           setTimeout(exit, 20);
           return create(EmptySchema);
         },
@@ -79,8 +81,9 @@ export function serve(services: (router: ConnectRouter) => void): void {
     },
   });
 
+  const removeSocket = () => rmSync(socket, { force: true });
   const exit = () => {
-    rmSync(socket, { force: true });
+    removeSocket();
     process.exit(0);
   };
 

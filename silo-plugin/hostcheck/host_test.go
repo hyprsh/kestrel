@@ -195,3 +195,38 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 		}
 	}
 }
+
+// Silo's other way of stopping a plugin, for a restart, an update or its own
+// shutdown: close the connection, then kill at once. The plugin gets no time
+// after its answer, so the socket has to be gone before it answers.
+func TestSiloStopLeavesNoSocket(t *testing.T) {
+	binary, err := filepath.Abs(os.Getenv("PLUGIN_BINARY"))
+	if err != nil || os.Getenv("PLUGIN_BINARY") == "" {
+		t.Fatal("PLUGIN_BINARY must name the compiled plugin")
+	}
+	sockets := t.TempDir()
+	command := exec.Command(binary)
+	command.Env = []string{"TMPDIR=" + sockets}
+	process := plugin.NewClient(&plugin.ClientConfig{
+		HandshakeConfig:  sdkruntime.HandshakeConfig(),
+		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
+		Cmd:              command,
+		SkipHostEnv:      true,
+		Plugins:          sdkruntime.DefaultPluginSet(sdkruntime.CapabilityServers{}),
+		Logger:           hclog.NewNullLogger(),
+	})
+	defer process.Kill()
+
+	protocol, err := process.Client()
+	if err != nil {
+		t.Fatalf("handshake: %v", err)
+	}
+	if err := protocol.Ping(); err != nil {
+		t.Fatalf("health: %v", err)
+	}
+	_ = protocol.Close()
+	process.Kill()
+	if left, _ := os.ReadDir(sockets); len(left) != 0 {
+		t.Fatalf("socket left behind: %v", left)
+	}
+}
