@@ -19,7 +19,8 @@ The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path an
 - **No Slots.** A Title has `versions.hd` and `versions.uhd`, each a Version or `null`. `PUT /titles/{id}/versions/{resolution}` adds one or switches its Profile and `DELETE` removes it. Releases, search, file deletion and the Original Offer move under that path. `/versions/{id}` and `/slots` go.
 - **Version defaults.** `/settings/version-defaults` holds the Profile a new Movie or Series gets for HD and for UHD, or off.
 - **Requests and Reports** name `resolutions` instead of Slots.
-- **Settings** are one document per section: `GET` and `PATCH /settings/{section}`. The download client's live status moves to `GET /downloads`.
+- **Settings** are one document per section: `GET` and `PATCH /settings/{section}`. A Primary Language change applies before
+  the answer, so there is no pending Language, and there are no settings warnings (two Profiles with one recipe). The download client's live status moves to `GET /downloads`.
 - **Profiles** say `resolution` (`hd` or `uhd`) and `any`, and have no Slot fields, height range or TRaSH file names. A new one that has an Original-Language choice starts at `offer`.
 - **TRaSH** has its own section, `/settings/trash`, with the daily switch and the commit in use.
 - **File names** carry no label, so renaming a Slot's files goes.

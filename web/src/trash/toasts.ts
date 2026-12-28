@@ -31,7 +31,7 @@ export function useTrashOutcomeToasts() {
     seen.current = at
     if (first || !outcome || at === was) return
     // The snapshot's age, the Warning and the Profiles' Scores may all have changed.
-    for (const k of ['status', 'attention', 'settings', 'library']) void qc.invalidateQueries({ queryKey: [k] })
+    for (const k of ['status', 'attention', 'settings', 'profile-details', 'library']) void qc.invalidateQueries({ queryKey: [k] })
     if (failed.includes(outcome.kind)) toasts.error(outcome.text)
     else toasts.success(outcome.text)
   }, [loaded, outcome, qc, toasts])

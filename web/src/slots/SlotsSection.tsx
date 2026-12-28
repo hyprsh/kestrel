@@ -8,7 +8,6 @@ import { SettingsSection } from '../layout/SettingsPage'
 import { SkeletonRows } from '../loading'
 import { DeleteSlot } from './DeleteSlot'
 import { SlotForm } from './SlotForm'
-import { SlotWarnings } from './SlotWarnings'
 import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
 import { DotsMenu, MenuItem } from '../components/Menu'
@@ -89,7 +88,6 @@ export function SlotsSection({ embedded = false }: { embedded?: boolean }) {
         </Button>
       }
     >
-      <SlotWarnings />
       <Entity.List aria-label="Slots" onReorder={declared ? undefined : move}>
         {rows.map((s) => {
           const n = held(s.id)

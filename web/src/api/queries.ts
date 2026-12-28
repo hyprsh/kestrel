@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { Body, Reply } from '@contract/route.ts'
 import type { Infer } from '@contract/schema.ts'
@@ -184,64 +183,8 @@ export function useTestPlugin() {
 
 // ---- Primary Language and Profiles ----
 
-export type Settings = components['schemas']['Settings']
-export type SettingsPatch = components['schemas']['SettingsPatch']
 export type Profile = components['schemas']['Profile']
 export type ProfilePatch = components['schemas']['ProfilePatch']
-
-/**
- * The settings, refetched every 2 s while a Primary Language change is pending, since its re-score runs
- * in the background. When the change clears, the setup sections (the wizard's language step) refetch too.
- */
-export function useSettings() {
-  const qc = useQueryClient()
-  const query = useQuery({
-    queryKey: ['settings'],
-    refetchInterval: (q) => (q.state.data?.language_region.pending_primary_language ? 2000 : false),
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/settings')
-      if (!data) throw failure(error, response)
-      return data
-    },
-  })
-  const pending = !!query.data?.language_region.pending_primary_language
-  const wasPending = useRef(false)
-  useEffect(() => {
-    if (pending) wasPending.current = true
-    else if (wasPending.current) {
-      wasPending.current = false
-      void qc.invalidateQueries({ queryKey: ['setup'] })
-    }
-  }, [pending, qc])
-  return query
-}
-
-/** A merge patch over the settings sections. Changing the Primary Language re-points the Profiles, so they refetch too. */
-export function usePatchSettings() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (body: SettingsPatch) => {
-      const { data, error, response } = await api.PATCH('/settings', { body })
-      if (!data) throw failure(error, response)
-      return data
-    },
-    onSuccess: () => Promise.all(['settings', 'profiles', 'setup', 'about', 'status', 'attention'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
-  })
-}
-
-/**
- * "Update from TRaSH": asks for a pass of the `trash` loop and returns at once (202). How it goes is
- * the job's outcome, which `useTrashOutcomeToasts` reports; the snapshot's age and any Warning are
- * refreshed when it ends.
- */
-export function useUpdateTrash() {
-  return useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.POST('/trash/update')
-      if (!response.ok) throw failure(error, response)
-    },
-  })
-}
 
 export type ProfileSuggestion = components['schemas']['ProfileSuggestion']
 
@@ -302,7 +245,6 @@ const invalidateProfiles = (qc: QueryClient) =>
     qc.invalidateQueries({ queryKey: ['profiles'] }),
     qc.invalidateQueries({ queryKey: ['profile-details'] }),
     qc.invalidateQueries({ queryKey: ['profile-suggestions'] }),
-    qc.invalidateQueries({ queryKey: ['settings'] }),
     qc.invalidateQueries({ queryKey: ['stats'] }),
   ])
 

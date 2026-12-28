@@ -3,12 +3,12 @@ import { QueryClient } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../App'
-import { displayDefaults, noDisplayDeclared } from '../test/display'
 import { http } from '../test/handlers'
 import { detail, fakeLibrary, row, type LookupResult, type Sent, type Suggestion } from '../test/library'
 import { seriesRow } from '../test/series'
 import { server } from '../test/server'
 import type { components } from '../api/schema.gen'
+import { settingsDefaults, settingsHandlers } from '../test/settings'
 
 export const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -121,18 +121,5 @@ export const openMenu = async () => {
 
 /** GET /settings with these root folders for Movies (Series keep /data/tv). */
 export function settingsWithRoots(movies: string[]) {
-  server.use(
-    http.get('/settings', ({ response }) =>
-      response(200).json({
-        language_region: { primary_language: 'en', release_date_country: 'US' },
-        check_github_updates: true,
-        pause_grabs: false,
-        display: displayDefaults,
-        from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-        trash: { auto_update: true },
-        metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-        root_folders: { movies, series: ['/data/tv'] },
-      }),
-    ),
-  )
+  server.use(...settingsHandlers({ ...settingsDefaults(), 'root-folders': { movies, series: ['/data/tv'], from_config_file: false } }))
 }

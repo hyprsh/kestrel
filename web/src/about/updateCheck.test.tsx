@@ -3,10 +3,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { displayDefaults, noDisplayDeclared } from '../test/display'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { findToast, toastRegion } from '../test/toasts'
+import { patchUpdatesSettings } from '@contract/updates.ts'
+import { on } from '../test/v2'
 
 async function openSwitch() {
   render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
@@ -17,7 +17,7 @@ async function openSwitch() {
 
 describe('the update-check switch', () => {
   it('says in a Toast why it could not save, and is not silent', async () => {
-    server.use(http.patch('/settings', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'disk full' }, { status: 500 })))
+    server.use(on(patchUpdatesSettings, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'disk full' }, { status: 500 })))
     await userEvent.click(await openSwitch())
 
     expect(await findToast('Could not save the update check: disk full')).toBeInTheDocument()
@@ -26,18 +26,9 @@ describe('the update-check switch', () => {
   it('shows its effect in place, so a save is not a Toast', async () => {
     let saved = 0
     server.use(
-      http.patch('/settings', ({ response }) => {
+      on(patchUpdatesSettings, ({ response }) => {
         saved++
-        return response(200).json({
-          language_region: { primary_language: 'en', release_date_country: 'US' },
-          root_folders: { movies: ['/m'], series: ['/s'] },
-          check_github_updates: false,
-          pause_grabs: false,
-          display: displayDefaults,
-          from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-          trash: { auto_update: true },
-          metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-        })
+        return response(200).json({ check_github_updates: false, from_config_file: false })
       }),
     )
     await userEvent.click(await openSwitch())

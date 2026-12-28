@@ -1,4 +1,3 @@
-import { displayDefaults, noDisplayDeclared } from '../test/display'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,6 +8,7 @@ import { detail, fakeLibrary, row, type Sent } from '../test/library'
 import { server } from '../test/server'
 import { chooseTitleItem } from '../test/titleHeader'
 import { findToast } from '../test/toasts'
+import { settingsDefaults, settingsHandlers } from '../test/settings'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -23,18 +23,7 @@ function fakeMovie(refuse?: Refusal) {
   fakeLibrary([r])
   const state = { root: roots.movies[0], sent: [] as Sent[] }
   server.use(
-    http.get('/settings', ({ response }) =>
-      response(200).json({
-        language_region: { primary_language: 'en', release_date_country: 'US' },
-        check_github_updates: true,
-        pause_grabs: false,
-        display: displayDefaults,
-        from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-        trash: { auto_update: true },
-        metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-        root_folders: roots,
-      }),
-    ),
+    ...settingsHandlers({ ...settingsDefaults(), 'root-folders': { ...roots, from_config_file: false } }),
     http.get('/titles/{id}', ({ response }) => response(200).json(detail(r, { root_folder: state.root }))),
     http.patch('/titles/{id}', async ({ request, response }) => {
       const body = await request.json()

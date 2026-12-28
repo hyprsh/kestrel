@@ -1,6 +1,5 @@
-import { usePatchSettings, useSettings, useUpdateTrash } from '../api/queries'
+import { useSaveTrashSettings, useTrashSettings, useUpdateTrash } from '../api/settings'
 import { SkeletonForm } from '../loading'
-import { useStatus } from '../api/attention'
 import { snapshotAge } from '../health/tiles'
 import { Code } from '../components/Code'
 import { Link } from '../components/Link'
@@ -13,34 +12,31 @@ import { Checkbox } from '../components/Checkbox'
 
 /** The daily TRaSH check's switch, the active snapshot and "Update from TRaSH". */
 export function TrashForm() {
-  const settings = useSettings()
-  const status = useStatus()
-  const patch = usePatchSettings()
+  const settings = useTrashSettings()
+  const patch = useSaveTrashSettings()
   const update = useUpdateTrash()
   const report = useReport()
   const latest = useLatestTrashUpdate().data
   const open = useOpenPlace()
   if (!settings.data) return <SkeletonForm rows={2} />
-  const snapshot = status.data?.trash
+  const snapshot = settings.data
 
   return (
     <div className="flex max-w-md flex-col gap-3">
-      <Checkbox checked={settings.data.trash.auto_update} disabled={patch.isPending} onChange={(auto_update) => patch.mutate({ trash: { auto_update } })}>
+      <Checkbox checked={snapshot.auto_update} disabled={patch.isPending} onChange={(auto_update) => patch.mutate({ auto_update })}>
         Check TRaSH daily and update automatically
       </Checkbox>
-      {snapshot && (
-        <p className="text-xs text-muted-foreground">
-          Using TRaSH commit <Code>{snapshot.commit.slice(0, 7)}</Code>, {snapshotAge(snapshot.committed_at)}.
-          {latest && (
-            <>
-              {' '}
-              <Link as="button" onClick={() => open(`/log/${latest.id}?q=kind:trash`)}>
-                What changed
-              </Link>
-            </>
-          )}
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">
+        Using TRaSH commit <Code>{snapshot.commit.slice(0, 7)}</Code>, {snapshotAge(snapshot.committed_at)}.
+        {latest && (
+          <>
+            {' '}
+            <Link as="button" onClick={() => open(`/log/${latest.id}?q=kind:trash`)}>
+              What changed
+            </Link>
+          </>
+        )}
+      </p>
       <Button
         variant="secondary"
         size="small"

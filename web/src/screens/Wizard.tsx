@@ -3,7 +3,8 @@ import { Link } from '../components/Link'
 import { Note } from '../components/Note'
 import { Check } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
-import { ApiError, useCompleteSetup, useCreateAccount, usePluginInstances, usePlugins, useProfiles, useSetup, useSettings } from '../api/queries'
+import { ApiError, useCompleteSetup, useCreateAccount, usePluginInstances, usePlugins, useProfiles, useSetup } from '../api/queries'
+import { useLanguageRegion, useRootFolders } from '../api/settings'
 import { useSlots } from '../api/slots'
 import { Adoption } from '../adoption/Adoption'
 import { WidePage } from '../layout/WidePage'
@@ -280,9 +281,8 @@ function Need({ need }: { need: 'required' | 'optional' }) {
 }
 
 function LanguageSummary() {
-  const { data } = useSettings()
-  if (!data) return null
-  const l = data.language_region
+  const { data: l } = useLanguageRegion()
+  if (!l) return null
   const name = { en: 'English', de: 'German', fr: 'French' }[l.primary_language]
   return (
     <>
@@ -299,9 +299,9 @@ function InstanceSummary({ contract }: { contract: string }) {
 }
 
 function RootFoldersSummary() {
-  const { data } = useSettings()
+  const { data } = useRootFolders()
   if (!data) return null
-  const { movies, series } = data.root_folders
+  const { movies, series } = data
   return (
     <>
       Movies in {movies.join(', ')}; Series in {series.join(', ')}

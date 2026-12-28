@@ -2,13 +2,14 @@ import { Note } from '../components/Note'
 import { Select } from '../components/Select'
 import { useContext, useEffect, useState, type FormEvent } from 'react'
 import { PrimaryDraft } from './recipe'
-import { ApiError, usePatchSettings, useSettings, type Settings } from '../api/queries'
-import { startedInBackground, useReport } from '../toasts'
+import { ApiError } from '../api/queries'
+import { useLanguageRegion, useSaveLanguageRegion, type LanguageRegion } from '../api/settings'
+import { useReport } from '../toasts'
 import { SkeletonForm } from '../loading'
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 
-type Language = Settings['language_region']['primary_language']
+type Language = LanguageRegion['primary_language']
 
 const languages: { value: Language; label: string; country: string }[] = [
   { value: 'en', label: 'English', country: 'US' },
@@ -16,15 +17,13 @@ const languages: { value: Language; label: string; country: string }[] = [
   { value: 'fr', label: 'French', country: 'FR' },
 ]
 
-const languageName = (l: Language) => languages.find((x) => x.value === l)?.label ?? l
-
 /**
  * The household's Primary Language and release-date country, shared by the
  * wizard and Settings. Picking a language prefills the country (US, DE, FR);
  * the country stays editable.
  */
 export function LanguageForm() {
-  const { data, isError } = useSettings()
+  const { data, isError } = useLanguageRegion()
   if (isError)
     return (
       <Note variant="error" size="small">
@@ -32,16 +31,15 @@ export function LanguageForm() {
       </Note>
     )
   if (!data) return <SkeletonForm rows={2} />
-  // A re-mount when the Language settles (or the change fails) puts the form back on what is saved.
-  const pending = data.language_region.pending_primary_language
-  return <Form key={`${data.language_region.primary_language}/${pending ?? ''}`} saved={data.language_region} declared={data.from_config_file.language_region} />
+  // A re-mount when the saved Language changes puts the form back on it.
+  return <Form key={data.primary_language} saved={data} />
 }
 
-function Form({ saved, declared }: { saved: Settings['language_region']; declared: boolean }) {
-  const pending = saved.pending_primary_language
-  const [language, setLanguage] = useState<Language>(pending ?? saved.primary_language)
+function Form({ saved }: { saved: LanguageRegion }) {
+  const declared = saved.from_config_file
+  const [language, setLanguage] = useState<Language>(saved.primary_language)
   const [country, setCountry] = useState(saved.release_date_country)
-  const save = usePatchSettings()
+  const save = useSaveLanguageRegion()
   const report = useReport()
   // The wizard's Profiles step names the language picked here before it is saved.
   const setDraft = useContext(PrimaryDraft)?.setDraft
@@ -56,10 +54,7 @@ function Form({ saved, declared }: { saved: Settings['language_region']; declare
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void report(save.mutateAsync({ language_region: { primary_language: language, release_date_country: country.trim().toUpperCase() } }), {
-      started: (s) => (s.language_region.pending_primary_language ? startedInBackground(`Re-scoring under ${languageName(s.language_region.pending_primary_language)}`) : ''),
-      done: 'Language saved',
-    })
+    void report(save.mutateAsync({ primary_language: language, release_date_country: country.trim().toUpperCase() }), { done: 'Language saved' })
   }
 
   return (
@@ -72,21 +67,20 @@ function Form({ saved, declared }: { saved: Settings['language_region']; declare
         size="small"
         label="Primary Language"
         value={language}
-        disabled={declared || !!pending}
+        disabled={declared}
         onChange={(e) => pick(e.target.value as Language)}
         options={languages.map((l) => ({ value: l.value, label: l.label }))}
       />
-      <Input size="small" label="Release-date country" maxLength={2} value={country} disabled={declared || !!pending} onChange={(e) => setCountry(e.target.value.toUpperCase())} className="w-24" />
+      <Input size="small" label="Release-date country" maxLength={2} value={country} disabled={declared} onChange={(e) => setCountry(e.target.value.toUpperCase())} className="w-24" />
       <p className="text-[13px]/4.5 text-muted-foreground">The country decides when a Title counts as released. It follows the language until you edit it.</p>
       {save.isError && (
         <Note variant="error" size="small">
           {save.error instanceof ApiError && save.error.status === 422 ? save.error.message : 'Could not save. Try again.'}
         </Note>
       )}
-      <Button size="small" variant="primary" typeName="submit" disabled={save.isPending || declared || !!pending} className="self-start">
+      <Button size="small" variant="primary" typeName="submit" disabled={save.isPending || declared} className="self-start">
         Save Language
       </Button>
-      {pending && <Note size="small">Switching to {languageName(pending)}… Every file is re-scored first. The new Language applies when that ends, and Activity shows how far it is.</Note>}
       {declared && <Note size="small">The Config File sets the language and country, so they cannot be changed here. Change the file and restart Kestrel instead.</Note>}
     </form>
   )

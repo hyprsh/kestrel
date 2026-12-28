@@ -3,7 +3,6 @@ import { Select } from '../components/Select'
 import { SkeletonRows } from '../loading'
 import { ApiError, useProfiles, type Profile } from '../api/queries'
 import { declaresSlots, useSlots, usePatchSlot } from '../api/slots'
-import { SlotWarnings } from '../slots/SlotWarnings'
 import { useReport } from '../toasts'
 
 const problemText = (e: unknown) => (e instanceof ApiError && e.status === 422 ? e.message : 'Could not save. Try again.')
@@ -74,7 +73,6 @@ export function DefaultsPerSlot() {
           {problemText(patch.error)}
         </Note>
       )}
-      <SlotWarnings />
       {declared && declaredSlotsNote}
     </div>
   )

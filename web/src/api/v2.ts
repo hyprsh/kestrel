@@ -11,7 +11,7 @@ export const apiUrl = new URL(apiRoot.slice(1), document.baseURI).href
 
 type Part<K extends string, V> = [V] extends [undefined] ? unknown : undefined extends V ? { [P in K]?: V } : object extends V ? { [P in K]?: V } : { [P in K]: V }
 /** What a call of the route `T` takes: its path parameters, query and body, each only where it has one. */
-type Input<T> = Part<'params', Params<T>> & Part<'query', Query<T>> & Part<'body', Body<T>>
+export type Input<T> = Part<'params', Params<T>> & Part<'query', Query<T>> & Part<'body', Body<T>>
 type Args<T> = object extends Input<T> ? [input?: Input<T>] : [input: Input<T>]
 
 type Loose = { params?: Record<string, string | number>; query?: Record<string, unknown>; body?: unknown }
