@@ -1,6 +1,6 @@
 # Concepts in plain words
 
-Kestrel uses a handful of words with a fixed meaning, and the app, the guides and the API all use them the same way. This page explains each with an example. [`GLOSSARY.md`](../../GLOSSARY.md) is the canonical vocabulary, with the exact definitions and the words Kestrel avoids.
+Kestrel uses a handful of words with a fixed meaning, and the app, the guides and the API all use them the same way. This page explains each with an example.
 
 Here is the whole flow in one picture. You add a **Title**. Kestrel makes a **Version** of it in each **Slot** you chose, under a **Profile**. A Version with no file is **Wanted**. Kestrel searches your indexers, scores the **Releases** it finds, picks one in a **Grab** and hands it to your download client. When the download finishes, Kestrel runs an **Import**: the file moves into your library.
 

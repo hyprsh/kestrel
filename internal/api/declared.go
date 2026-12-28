@@ -14,7 +14,7 @@ import (
 )
 
 // Declared brings the state the API owns to a Config File's: the account, the
-// reverse proxy and setup completion (ADR 0014). Its Check methods validate
+// reverse proxy and setup completion. Its Check methods validate
 // with the API's own rules and write nothing; its Declare methods write only
 // what differs from the file, so a second start with the same file writes
 // nothing.

@@ -9,7 +9,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/scoring"
 )
 
-// testMatchTimeout replaces the production 100 ms regex timeout (ADR 0006) for
+// testMatchTimeout replaces the production 100 ms regex timeout for
 // the whole test binary, both for Custom Format regexes and for the release
 // parsers it calls, so parity and fixture tests do not fail under machine
 // load. The pathological-regex test sets a short timeout itself.

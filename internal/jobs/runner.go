@@ -1,6 +1,5 @@
-// Package jobs runs Kestrel's background work as state-driven reconcilers (ADR
-// 0007): a small in-memory set of periodic loops, each an idempotent "find
-// what is due and do it" pass over domain rows, that can be kicked awake. There
+// Package jobs runs Kestrel's background work as state-driven reconcilers: a small
+// in-memory set of periodic loops, each an idempotent "find what is due and do it" pass over domain rows, that can be kicked awake. There
 // is no job table to resume from: a restart resumes from the rows. The one thing
 // kept is how each loop's last ten passes went (RunLog), for the Health screen.
 //
@@ -76,7 +75,7 @@ type loop struct {
 }
 
 // loopState is what the runner remembers of a loop between passes, in memory
-// only (ADR 0007): the UI reads it to say what runs when.
+// only: the UI reads it to say what runs when.
 type loopState struct {
 	// started is when the pass running now started; zero between passes.
 	started time.Time

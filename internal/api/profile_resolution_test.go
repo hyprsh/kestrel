@@ -7,7 +7,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/metadata/metadatatest"
 )
 
-// ADR 0027: `uhd` is not a resolution; a request that sends it is refused with a problem naming the field.
+// `uhd` is not a resolution; a request that sends it is refused with a problem naming the field.
 func TestResolutionUhdIsRefusedWith422NamingTheField(t *testing.T) {
 	t.Parallel()
 	b := newLibraryInstance(t, metadatatest.Key)

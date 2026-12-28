@@ -28,7 +28,7 @@ type TrashChange struct {
 	Subject string `json:"subject"`
 	// Profiles are the household's Profiles it touches.
 	Profiles []string `json:"profiles"`
-	// NoEffect marks a quality change the Profiles' own qualities override (ADR 0023).
+	// NoEffect marks a quality change the Profiles' own qualities override.
 	NoEffect bool `json:"no_effect,omitempty"`
 	// Commits are the TRaSH commits behind it, when they are known.
 	Commits []string `json:"commits,omitempty"`

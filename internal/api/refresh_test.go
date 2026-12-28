@@ -83,7 +83,7 @@ func TestAManualRefreshReturns202AndAppliesTheChange(t *testing.T) {
 	}
 }
 
-// ADR 0010: work a background loop did reaches the stream through the events
+// Work a background loop did reaches the stream through the events
 // log, so a finished refresh records a routine event the stream maps to hints.
 func TestABackgroundRefreshIsRecordedAsARoutineEventForTheStream(t *testing.T) {
 	t.Parallel()

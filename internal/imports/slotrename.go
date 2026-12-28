@@ -42,7 +42,7 @@ type SlotRenameProgress struct {
 	Done, Total int
 }
 
-// SlotRenamer runs the file renames a Slot's new label calls for (ADR 0024) in
+// SlotRenamer runs the file renames a Slot's new label calls for in
 // the background. A job is a row in slot_renames from the moment the label is
 // saved until every Title has followed it, so a restart picks it up again
 // (Rename is idempotent). Never two jobs for one Slot run at once: relabeling

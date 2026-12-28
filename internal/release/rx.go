@@ -11,7 +11,7 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-// MatchTimeout bounds every regex match in this package (ADR 0006). A match
+// MatchTimeout bounds every regex match in this package. A match
 // that times out counts as no match and logs a warning. Tests may raise it
 // before the first match; it is read when each pattern is first compiled.
 var MatchTimeout = 100 * time.Millisecond

@@ -7,7 +7,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/store"
 )
 
-// ADR 0026: every existing Profile becomes Bluray + WEB with the language rule it has, and the rows it backs stay.
+// Every existing Profile becomes Bluray + WEB with the language rule it has, and the rows it backs stay.
 func TestReleaseFamilyMigrationMakesEveryProfileBlurayWebAndKeepsItsRule(t *testing.T) {
 	dir := t.TempDir()
 	ctx := context.Background()

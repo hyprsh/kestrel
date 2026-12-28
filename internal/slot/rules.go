@@ -10,7 +10,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/release"
 )
 
-// MaxSlots is the most Slots a library has (ADR 0024).
+// MaxSlots is the most Slots a library has.
 const MaxSlots = 4
 
 // maxLabel is the longest label, in characters.
@@ -148,7 +148,7 @@ func Label(set []Record, id Slot) string {
 }
 
 // SharedDefault is a Profile that two or more Slots name as their default for
-// one kind of Title (ADR 0024). A Title's Versions use different Profiles, so
+// one kind of Title. A Title's Versions use different Profiles, so
 // Versions in those Slots could not both take it. It is a warning, not an error.
 type SharedDefault struct {
 	Kind    release.Kind

@@ -146,7 +146,7 @@ func (c proxyConfig) trusts(ip string) bool {
 
 // clientIP is the socket address, except behind a trusted proxy, where it is the
 // right-most X-Forwarded-For address that is not itself a trusted proxy. It
-// does not depend on Enabled, which only switches header login (ADR 0016).
+// does not depend on Enabled, which only switches header login.
 func (c proxyConfig) clientIP(socket string, forwardedFor []string) string {
 	if !c.trusts(socket) {
 		return socket

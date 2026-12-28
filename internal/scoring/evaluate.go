@@ -1,6 +1,6 @@
 // Package scoring decides whether a Release suits a Profile and what it is
 // worth, exactly as Radarr and Sonarr would score it with TRaSH's Custom
-// Formats (ADR 0005, ADR 0006). Evaluate is pure: the Release, the Title, the
+// Formats. Evaluate is pure: the Release, the Title, the
 // Profile and the Blocklist answer go in, a Verdict comes out.
 //
 // TRaSH's JSON is loaded as published (see Snapshot). Custom Format regexes

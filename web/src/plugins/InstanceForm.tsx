@@ -88,7 +88,7 @@ export function InstanceForm({
 
   // The Config File declares the instance: it can be tested but not changed here.
   const declared = !!instance?.from_config_file
-  // Unless the file leaves `enabled` out (ADR 0015): the form then saves that alone, as the row's switch does.
+  // Unless the file leaves `enabled` out: the form then saves that alone, as the row's switch does.
   const enabledOnly = !!managed && declared && !instance?.enabled_declared
   const saving = enabledOnly ? toggle : save
   const config = () => toConfig(manifest, values, secrets)

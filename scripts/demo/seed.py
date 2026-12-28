@@ -125,7 +125,7 @@ def default(slot, kind):
 
 std_m, std_s, k4_s = default("standard", "movies"), default("standard", "series"), default("4k", "series")
 
-# What the Profiles' sheets and cards show beyond TRaSH's data (ADR 0023): where Upgrades stop (the cutoff quality and an
+# What the Profiles' sheets and cards show beyond TRaSH's data: where Upgrades stop (the cutoff quality and an
 # Upgrade-until Score), the size limits and, on one custom Profile, its own quality order. Set now, before any file is
 # scored or searched for. The sizes fit the fake indexer's Releases: it offers season packs of a few GB over 16 episodes.
 GB = 1 << 30
