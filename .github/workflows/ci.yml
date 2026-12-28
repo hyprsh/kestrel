@@ -2,7 +2,7 @@ name: CI
 
 # The minimum that guards what ships: the web app's tests pass and it type-checks
 # and builds, the server type-checks, passes its tests and compiles, and the Silo
-# plugin does the same and runs under Silo's host. `make check` runs the rest.
+# plugin does the same and runs under Silo's host. `bun run check` runs the rest.
 on:
   push:
     branches: [main, rewrite]
@@ -29,11 +29,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: bun install --cwd web --frozen-lockfile
-      - run: make test-web web-build
-      - run: bun install --frozen-lockfile && bun check && bun test --aot && bun run build
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd web test
+      - run: bun run --cwd web build
+      - run: bun check && bun test --aot && bun run build
         working-directory: server
-      - run: bun install --cwd silo-plugin --frozen-lockfile
       - run: bun run --cwd silo-plugin check
       - run: bun run --cwd silo-plugin test
       - run: bun run --cwd silo-plugin hostcheck

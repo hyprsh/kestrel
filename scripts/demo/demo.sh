@@ -17,7 +17,7 @@
 # without the seed, on a fresh instance that shows the setup wizard. DEMO_TITLES=4000 grows the seeded
 # Library to that many Titles (seed_big.ts: a realistic mix, written straight into SQLite, for
 # measuring). Logs are in $DEMO_DIR/logs. Needs Bun 1.5, python3 (the fakes) and curl, and
-# `bun install --cwd scripts/demo` once for the posters.
+# `bun install` once for the posters.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -92,7 +92,7 @@ start() {
   local bin=${1:?usage: demo.sh start <binary>}
   [ -x "$bin" ] || die "$bin is not an executable; build one with demo.sh build"
   bin=$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")
-  [ -d "$here/node_modules/playwright-core" ] || die "run bun install --cwd scripts/demo first"
+  [ -d "$here/node_modules/playwright-core" ] || die "run bun install first"
   if [ -e "$dir" ] && [ ! -f "$dir/.kestrel-demo" ] && [ -n "$(ls -A "$dir")" ]; then
     die "$dir exists and is not a demo dir; set DEMO_DIR to another path"
   fi

@@ -42,7 +42,7 @@ export default defineConfig({
     },
   },
   server: {
-    // `make dev-api` runs the server on 7676.
+    // `bun run dev:api` runs the server on 7676.
     // Host is left as the browser sent it, so that it matches Origin, which the server checks on writes.
     proxy: {
       '/api': { target: 'http://localhost:7676', changeOrigin: false },

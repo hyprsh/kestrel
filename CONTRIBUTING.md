@@ -6,31 +6,33 @@ Before you change code, read [`AGENTS.md`](AGENTS.md) (the working rules) and [`
 
 ## Develop
 
-Needs Bun 1.5 and `make`, `ffprobe` for Import, Go for the Silo plugin's host test and Docker for the compose check.
+Needs Bun 1.5, `ffprobe` for Import, Go for the Silo plugin's host test and Docker for the compose check.
+
+The repository is one Bun workspace, so one `bun install` and one `bun.lock` cover every package.
 
 ```sh
-make help          # list every command
-make install       # dependencies of the server, web app and Silo plugin
-make dev-api       # server on :7676, config in .dev/server
-make dev-web       # Vite dev server with hot reload; proxies /api to :7676
-make test          # server, web app and Silo plugin tests
-make check         # every local check; CI runs the tests and the builds
-make build         # server/dist/kestrel, one executable with the web app in it
-make hooks         # check commit headers on commit (.githooks/commit-msg)
-make docs          # check and build the docs site; fails on a dead link or anchor
-make docs-dev      # serve the docs site with hot reload
-make docs-shots    # regenerate the screenshots in docs/guide/images from the demo
+bun install             # every package
+bun run                 # list every command
+bun run dev:api         # server on :7676, config in .dev/server
+bun run dev:web         # Vite dev server with hot reload; proxies /api to :7676
+bun run test            # server, web app and Silo plugin tests
+bun run check           # every local check; CI runs the tests and the builds
+bun run build           # server/dist/kestrel, one executable with the web app in it
+bun run hooks           # check commit headers on commit (.githooks/commit-msg)
+bun run docs            # check and build the docs site; fails on a dead link or anchor
+bun run docs:dev        # serve the docs site with hot reload
+bun run docs:shots      # regenerate the screenshots in docs/guide/images from the demo
 ```
 
-Run `make dev-api` and `make dev-web` in two terminals, then open the Vite URL.
+Run `bun run dev:api` and `bun run dev:web` in two terminals, then open the Vite URL.
 
-Without a TMDB key, search and add answer `502 upstream_unavailable`. For development set `KESTREL_TMDB_API_KEY`. A release build embeds the project's keys: `make build TMDB_API_KEY=... TVDB_API_KEY=...`. The default build embeds none.
+Without a TMDB key, search and add answer `502 upstream_unavailable`. For development set `KESTREL_TMDB_API_KEY`. A release build embeds the project's keys: `bun run build --define KESTREL_EMBEDDED_TMDB_KEY='"..."' --define KESTREL_EMBEDDED_TVDB_KEY='"..."'`. The default build embeds none.
 
 To see a change with realistic data, no keys and no network, run Kestrel against the fakes in `scripts/demo` (TMDB, TheTVDB, a Newznab indexer and SABnzbd, seeded with a Library); the comment at the top of `scripts/demo/demo.sh` says how.
 
-The screenshots in the [user guides](docs/guide/getting-started.md) come from the same fakes. `make docs-shots` rebuilds them in light and dark into `docs/guide/images/` (needs Chrome, Bun and Python 3). Run it when `web/src` changed since they were last refreshed, and commit the result.
+The screenshots in the [user guides](docs/guide/getting-started.md) come from the same fakes. `bun run docs:shots` rebuilds them in light and dark into `docs/guide/images/` (needs Chrome, Bun and Python 3). Run it when `web/src` changed since they were last refreshed, and commit the result.
 
-The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. The pages are written where GitHub renders them (`docs/guide/`, `CHANGELOG.md` and this file), and `docs-site/sync.ts` copies them into the site, giving each its title and turning relative links into site or GitHub links. Only the home page, `docs-site/src/content/docs/index.mdx`, is written there. `make docs` fails on a dead link or anchor, and `make docs-dev` serves the site at <http://localhost:4321/kestrel/> with hot reload. A new guide appears once the sidebar in `docs-site/astro.config.mjs` lists it.
+The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. The pages are written where GitHub renders them (`docs/guide/`, `CHANGELOG.md` and this file), and `docs-site/sync.ts` copies them into the site, giving each its title and turning relative links into site or GitHub links. Only the home page, `docs-site/src/content/docs/index.mdx`, is written there. `bun run docs` fails on a dead link or anchor, and `bun run docs:dev` serves the site at <http://localhost:4321/kestrel/> with hot reload. A new guide appears once the sidebar in `docs-site/astro.config.mjs` lists it.
 
 ## Layout
 
@@ -41,7 +43,7 @@ The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. Th
 | `silo-plugin/`  | The Silo plugin, see its [README](silo-plugin/README.md).                                                                                         |
 | `docs/guide/`   | The user guides: Markdown that GitHub renders, with their screenshots in `images/`. The docs site shows them, with `CHANGELOG.md` and this file.  |
 | `docs-site/`    | The Starlight docs site: its config, home page and the script that brings in the Markdown.                                                        |
-| `scripts/`      | Dev-only tools: the commit header check, the TRaSH snapshot refresh and the demo: fake providers, seed data and a headless-browser driver.        |
+| `scripts/`      | Dev-only tools: the commit header and compose checks, the TRaSH snapshot refresh and the demo: fake providers, seed data and a headless-browser driver.        |
 
 ## Releases
 
@@ -54,5 +56,5 @@ Once a day, unless Settings > General > Updates > "Check GitHub daily" is off, K
 - **Contract first.** Declare a route in `server/src/api/contract/`, then answer it ([how](server/README.md)).
 - **Tests at the seams.** Server: `bun test` over HTTP against a real temp-dir SQLite, with fakes for outside services. Web app: `bun test` and Testing Library with MSW handlers typed from the contract (`web/src/test/v2.ts`), so a handler that drifts from it does not compile.
 - **Migrations.** Add `server/src/db/migrations/NNNN_name.sql` and import it in `server/src/db/migrations.ts`, which lists what runs. Migrations only go forward.
-- **Commits** are [Conventional Commits](https://www.conventionalcommits.org/) with all types allowed (`feat fix docs style refactor perf test build ci chore revert`), checked by `scripts/check-commit-header.sh` on each commit after `make hooks`. Squash merges take the PR title as the header, so check it with `make commit-check`. Only `feat`, `fix` and `perf` reach the changelog.
+- **Commits** are [Conventional Commits](https://www.conventionalcommits.org/) with all types allowed (`feat fix docs style refactor perf test build ci chore revert`), checked by `scripts/check-commit-header.sh` on each commit after `bun run hooks`. Squash merges take the PR title as the header, so check it with `bun run commit-check`. Only `feat`, `fix` and `perf` reach the changelog.
 - **Base URL.** `web/index.html` carries `<base href="/" />` and the server rewrites it to `KESTREL_BASE_URL`, so the web app uses relative URLs and the API client resolves against `document.baseURI`.

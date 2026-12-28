@@ -11,15 +11,15 @@ It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a S
 - It is a clean break, not a drop-in replacement. Existing installs start fresh and Adopt the files on disk; there is no database import.
 - The web app is shadcn on Base UI, preset `b1VlIttI`: components in `web/src/components`, theme tokens in `web/src/theme.css`.
 - The docs site is Starlight, in `docs-site/`.
-- CI is one job: the web tests and build, the server's type check, tests and build, and the Silo plugin's type check, tests and host test. `make check` runs the rest.
+- CI is one job: the web tests and build, the server's type check, tests and build, and the Silo plugin's type check, tests and host test. `bun run check` runs the rest.
 - Rewrite work goes to the `rewrite` branch: branch from it and open pull requests into it. `main` stays releasable for fixes to the Go version until the switch.
 - No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
 
 ## Commands
 
-- Install with `make install`, and `bun install --cwd scripts/demo` for the demo
-- Run: `make dev-api` and `make dev-web` in two terminals
-- Check: `make check`. `make help` lists the narrower targets; the server's commands are in `server/README.md`
+- Install with `bun install`: one workspace and lockfile for every package
+- Run: `bun run dev:api` and `bun run dev:web` in two terminals
+- Check: `bun run check`. `bun run` lists the narrower scripts; the server's commands are in `server/README.md`
 - One server test: `bun test <file> -t <name>` in `server/`
 - With realistic data and no keys: `scripts/demo/demo.sh`, described at its top, and `bun test ./scripts/demo` for the seed. After a change under `web/src`, also run `bun scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots
 
@@ -37,5 +37,5 @@ It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a S
 
 - The API contract is TypeScript (`server/README.md` says how to add a route).
 - Shipped database migrations are never edited, only added to.
-- Commit headers and PR titles are Conventional Commits, checked by `printf '%s\n' "<title>" | make commit-check`.
+- Commit headers and PR titles are Conventional Commits, checked by `printf '%s\n' "<title>" | bun run commit-check`.
 - No real names, keys or household details in the repo, tests included.

@@ -1,7 +1,7 @@
 // Writes THIRD_PARTY_NOTICES.md, which About shows: the ported Radarr/Sonarr code, the bundled TRaSH data and logos, the
 // Bun runtime inside the executable, and the licence texts of what the web app ships. Run after web/'s dependencies or
 // the TRaSH snapshot change: bun scripts/gen-notices.ts
-import { readdirSync } from 'node:fs'
+import { readdirSync, realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { trashDir } from './gen-trash.ts'
 
@@ -18,13 +18,13 @@ type Manifest = { dependencies?: Record<string, string>; peerDependencies?: Reco
 
 const manifest = (dir: string): Promise<Manifest> => Bun.file(join(dir, 'package.json')).json()
 
-/** Where `name` is installed, as seen from the package in `from`. */
+/** Where `name` is installed, as seen from the package in `from`: its real path, beside which its own dependencies are. */
 async function locate(name: string, from: string): Promise<string> {
   for (let at = from; at.startsWith(root); at = dirname(at)) {
     const dir = join(at, 'node_modules', name)
-    if (await Bun.file(join(dir, 'package.json')).exists()) return dir
+    if (await Bun.file(join(dir, 'package.json')).exists()) return realpathSync(dir)
   }
-  throw new Error(`${name} is not installed: run bun install --cwd web`)
+  throw new Error(`${name} is not installed: run bun install`)
 }
 
 /** Every package an install without the dev dependencies brings, by name. */
@@ -61,7 +61,8 @@ export async function generate(): Promise<string> {
   const css = await Promise.all(['shadcn', 'tailwindcss'].map(async (name): Promise<[string, string]> => [name, await locate(name, web)]))
   const packages = [...(await shipped(web)), ...css].sort(([a], [b]) => (a < b ? -1 : 1))
   // Bun's own page of what it links, without its front matter.
-  const bunPage = (await Bun.file(join(import.meta.dir, '../node_modules/bun-types/docs/project/license.mdx')).text()).replace(/^---\n[\s\S]*?\n---\n/, '')
+  const bunTypes = await locate('bun-types', await locate('@types/bun', join(import.meta.dir, '..')))
+  const bunPage = (await Bun.file(join(bunTypes, 'docs/project/license.mdx')).text()).replace(/^---\n[\s\S]*?\n---\n/, '')
   for (const logo of logos) if (!(await Bun.file(join(root, logo.file)).exists())) throw new Error(`${logo.file} is gone: take its entry out`)
   return [
     '# Third-party notices',
