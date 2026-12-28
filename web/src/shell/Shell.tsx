@@ -1,7 +1,9 @@
 // The Geist shell: a thin icon rail, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from '../activity/running'
-import { Rail, StatusDot, ThemeSwitcher, TitleBar, useToasts } from '@hyprsh/design'
+import { Rail, ThemeSwitcher, TitleBar } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
+import { useToasts } from '../components/Toast'
 import { Activity as ActivityIcon, CalendarClock, Eraser, FolderInput, HeartPulse, Inbox, Info, LibraryBig, ListPlus, Plus, ScrollText, Search, Settings } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'

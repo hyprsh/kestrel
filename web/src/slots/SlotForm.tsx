@@ -1,4 +1,5 @@
-import { Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useEffect, useState } from 'react'
 import { useBulkTitles } from '../api/bulk'
 import { ApiError, type Profile, type TitleRow } from '../api/queries'

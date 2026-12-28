@@ -1,5 +1,6 @@
 // chrome: layout
-import { NavList, Pill } from '@hyprsh/design'
+import { NavList } from '@hyprsh/design'
+import { Pill } from '../components/Pill'
 import { X } from 'lucide-react'
 import { createContext, useContext, type ReactNode } from 'react'
 import { usePhone } from '../responsive'

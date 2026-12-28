@@ -1,4 +1,4 @@
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { SkeletonForm } from '../loading'
 import { useState, type FormEvent } from 'react'
 import { ApiError, usePatchSettings, useSettings } from '../api/queries'

@@ -1,6 +1,7 @@
 // The parts of Manual search that show one Release: the Best fit card, a row's opened detail, what a grab turns a row into
 // (a download, or a failure), and the confirm for a grab that overrides a rejection or replaces files.
-import { Entity, Link, Progress } from '@hyprsh/design'
+import { Entity, Link } from '@hyprsh/design'
+import { Progress } from '../components/Progress'
 import { CircleX, Download, TriangleAlert } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { useGrabStatus, type Release } from '../api/grabs'

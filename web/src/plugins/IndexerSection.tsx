@@ -1,4 +1,6 @@
-import { Entity, Note, Select } from '@hyprsh/design'
+import { Entity } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useState } from 'react'
 import { useStatus } from '../api/attention'
 import { useDownloadsStatus, useReorderInstances, useTestInstance } from '../api/downloads'

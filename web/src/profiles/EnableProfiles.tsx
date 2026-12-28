@@ -1,4 +1,4 @@
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { ApiError, useImportProfile, usePatchProfile, useProfileSuggestions, useProfiles, type Profile, type ProfileSuggestion } from '../api/queries'
 import { useSlots, type Slot } from '../api/slots'
 import { SettingsCard } from '../layout/SettingsPage'

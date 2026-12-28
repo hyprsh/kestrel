@@ -2,7 +2,7 @@
 // The verdict at the top of Health: in words, what is wrong and where it gets fixed, or a calm "All good". Red with a red
 // left edge for problems, amber for warnings only; all good has no tint. No design component is a tinted callout with a
 // coloured edge and an action per line (the Note is one line).
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useAttentionAction } from '../overview/useAttentionAction'
 import { useOpenPlace } from '../place'

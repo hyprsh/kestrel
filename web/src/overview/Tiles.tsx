@@ -1,6 +1,6 @@
 // The Overview's headline figures, as one card split into cells: Library, Wanted, Grabs in the range, Time to fill and Free
 // space. A phone shows the last four (the Library's size is on its own screen).
-import { Progress } from '@hyprsh/design'
+import { Progress } from '../components/Progress'
 import type { Stats } from '../api/stats'
 import { bytesText, plural } from '../format'
 import { StatStrip, StatTile } from '../layout/StatCard'
@@ -72,7 +72,7 @@ export function Tiles({ stats, phone }: { stats: Stats; phone: boolean }) {
       </StatTile>
       <StatTile label="Free space">
         <span className={value}>{storage.total_bytes > 0 ? bytesText(storage.free_bytes) : '—'}</span>
-        {storage.total_bytes > 0 && <Progress value={used} height={4} colors={{ 0: 'var(--gray-1000)', 80: 'var(--amber-700)', 95: 'var(--red-700)' }} aria-label={`${used}% of the disks used`} />}
+        {storage.total_bytes > 0 && <Progress value={used} height={4} type={used >= 95 ? 'error' : used >= 80 ? 'warning' : 'default'} aria-label={`${used}% of the disks used`} />}
         <span className={note}>{storage.total_bytes > 0 ? [`${used}% of ${bytesText(storage.total_bytes)} used`, full].filter(Boolean).join(' · ') : 'No Root folder to read'}</span>
       </StatTile>
     </StatStrip>

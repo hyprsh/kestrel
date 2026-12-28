@@ -1,5 +1,6 @@
 // The "Automatic Grabs" switch (Settings, Downloads): the inverse of the Pause Grabs setting.
-import { Note, SettingRow } from '@hyprsh/design'
+import { SettingRow } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { ApiError, usePatchSettings, useSettings } from '../api/queries'
 import { SettingsCard } from '../layout/SettingsPage'
 import { SkeletonForm } from '../loading'

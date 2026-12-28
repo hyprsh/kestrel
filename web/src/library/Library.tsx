@@ -1,4 +1,6 @@
-import { EmptyState, KeyboardInput, Note, parseQuery, TitleBar } from '@hyprsh/design'
+import { KeyboardInput, parseQuery, TitleBar } from '@hyprsh/design'
+import { EmptyState } from '../components/EmptyState'
+import { Note } from '../components/Note'
 import { Plus } from 'lucide-react'
 import { lazy, Suspense, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useProfiles, useTitles, type TitleRow } from '../api/queries'

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useMoveTitle } from '../api/titleActions'
 import { useSettings, type TitleDetail } from '../api/queries'
 import { useReport } from '../toasts'
-import { Note, RadioGroup, RadioGroupItem } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { RadioGroup, RadioGroupItem } from '../components/RadioGroup'
 import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } from '../components/Modal'
 
 /**

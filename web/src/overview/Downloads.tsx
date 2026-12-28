@@ -1,7 +1,7 @@
 // The Downloading card on the Overview: one row per live Grab, with its poster, the Title (and episode or Slot), a slim
 // Progress bar and "12% · 22 min". The release name and byte counts are on Activity's Grabs tab; Cancel is in the row's menu.
 // Its rows are part of the Overview's one j/k selection.
-import { Progress } from '@hyprsh/design'
+import { Progress } from '../components/Progress'
 import type { QueueItem } from '../api/queue'
 import { percent } from '../format'
 import { phases } from '../grabs/phase'

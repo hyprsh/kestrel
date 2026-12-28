@@ -1,4 +1,5 @@
-import { Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useContext, useEffect, useState, type FormEvent } from 'react'
 import { PrimaryDraft } from './recipe'
 import { ApiError, usePatchSettings, useSettings, type Settings } from '../api/queries'

@@ -2,7 +2,8 @@
 // card: the rows the server raised, with the actions it built, then the groups (an Adoption plan, Originals available), one
 // slim line each. Nothing here knows a kind of row; it draws message, severity and buttons. Long Missing is not here: the
 // Searching card's Wanted line counts it and opens the Library on it.
-import { Icon, Note } from '@hyprsh/design'
+import { Icon } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { ClipboardList, Languages, OctagonAlert, TriangleAlert } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAttention, type ActionResult, type AttentionRow } from '../api/attention'

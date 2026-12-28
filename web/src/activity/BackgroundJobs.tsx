@@ -5,7 +5,7 @@
 // start empty. A loop a setting turns off says which one instead. It stays live through the stream's `jobs` frames. On a
 // phone one line says whether all ran fine in the last day and opens onto the list. No design component is a row with
 // columns and bars (Table is for plain cells), so the rows are laid out here.
-import { StatusDot } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
 import { useState } from 'react'
 import { useActivity } from '../api/activity'
 import { useJobs, useRunJob, type Job } from '../api/jobs'

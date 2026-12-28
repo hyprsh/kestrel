@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, useState } from 'react'
 import { useAuth, useSetup } from './api/queries'
 import { PageSkeleton } from './loading'
-import { Toast } from '@hyprsh/design'
+import { Toast } from './components/Toast'
 import { Shell } from './shell/Shell'
 
 // The login card and the wizard are separate chunks: a signed-in admin loads only the Shell.

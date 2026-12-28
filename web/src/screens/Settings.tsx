@@ -1,4 +1,6 @@
-import { Entity, NavItem, NavList, Note, StatusDot, Snippet, SettingRow, TitleBar, Code } from '@hyprsh/design'
+import { Entity, NavItem, NavList, Snippet, SettingRow, TitleBar, Code } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { StatusDot } from '../components/StatusDot'
 import { ArrowDownToLine, BadgeCheck, ChevronRight, Folder, Info, Search, Shield, SlidersHorizontal, Tv, User } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { usePhone } from '../responsive'

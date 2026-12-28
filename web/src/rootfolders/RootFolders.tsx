@@ -1,4 +1,5 @@
-import { Entity, Note } from '@hyprsh/design'
+import { Entity } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { MiddlePath } from '../layout/MiddlePath'
 import { SkeletonForm } from '../loading'
 import { useState, type FormEvent } from 'react'

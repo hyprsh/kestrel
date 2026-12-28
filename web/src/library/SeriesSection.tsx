@@ -1,5 +1,5 @@
 // chrome: domain-visual
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueue } from '../api/queue'
 import { ApiError, useEpisodes, type Episode, type Profile, type TitleDetail } from '../api/queries'

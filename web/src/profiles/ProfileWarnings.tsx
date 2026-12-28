@@ -1,4 +1,4 @@
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { useSettings } from '../api/queries'
 
 /** What Settings warns about in the Profiles (ADR 0026): two Profiles that are the same recipe now that the Primary Language is the named one. */

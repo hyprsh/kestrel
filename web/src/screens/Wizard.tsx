@@ -1,4 +1,5 @@
-import { Fieldset, Link, Note } from '@hyprsh/design'
+import { Fieldset, Link } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { Check } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { ApiError, useCompleteSetup, useCreateAccount, usePluginInstances, usePlugins, useProfiles, useSetup, useSettings } from '../api/queries'

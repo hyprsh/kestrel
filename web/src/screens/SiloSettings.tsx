@@ -1,4 +1,6 @@
-import { Note, Select, SettingRow } from '@hyprsh/design'
+import { SettingRow } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { ApiError, usePluginInstances } from '../api/queries'
 import { SettingsCard } from '../layout/SettingsPage'
 import { useDraftForm } from '../settings/draft'

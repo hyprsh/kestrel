@@ -2,7 +2,8 @@
 // A row is the Entity's disclosure row: it opens in place (click or ↵) onto its steps, files and next actions, one at a time.
 // On a phone a row is two lines.
 // chrome: domain-visual
-import { Entity, EntityContent, StatusDot } from '@hyprsh/design'
+import { Entity, EntityContent } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
 import type { GrabEntry } from '../api/activity'
 import type { components } from '../api/schema.gen'
 import type { TitleRow } from '../api/queries'

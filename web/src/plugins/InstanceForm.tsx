@@ -12,7 +12,8 @@ import {
   type PluginOption,
 } from '../api/queries'
 import { useReport } from '../toasts'
-import { Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { Button } from '../components/Button'
 import { Checkbox } from '../components/Checkbox'
 import { Input } from '../components/Input'

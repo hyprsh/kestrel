@@ -1,7 +1,8 @@
 // The Searching card on the Overview: the running search pass (or the one that has just finished) and, under it, what is
 // still Wanted: one quiet line with how many are Wanted and how many of those are Long Missing, which opens the Library on
 // them, then the Long Missing Versions first and the ones Wanted longest, each with a Search now button.
-import { Icon, Progress } from '@hyprsh/design'
+import { Icon } from '@hyprsh/design'
+import { Progress } from '../components/Progress'
 import { X } from 'lucide-react'
 import { passResult, phaseOf, whereOf } from '../activity/SearchProgress'
 import { useSearchNow } from '../api/grabs'

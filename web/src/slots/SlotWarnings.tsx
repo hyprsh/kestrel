@@ -1,4 +1,4 @@
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { useSettings } from '../api/queries'
 
 /** What Settings warns about in the Slots (ADR 0024): two Slots naming the same default Profile for one kind. Nothing while there is none. */

@@ -1,4 +1,6 @@
-import { Note, Select, SettingRow } from '@hyprsh/design'
+import { SettingRow } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { ApiError, usePatchSettings, useSettings, type Settings, type SettingsPatch } from '../api/queries'
 import { manualSearchSortLabels } from '../library/bits'
 import { SettingsBlock, SettingsCard } from '../layout/SettingsPage'

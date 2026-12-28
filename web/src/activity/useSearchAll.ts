@@ -1,6 +1,6 @@
 // "Search all Wanted" as one action for a button or a menu item: it queues every Wanted Version for a search now and
 // follows the pass in a Toast. Not gated on what is due: the Wanted Versions waiting out their back-off are searched too.
-import { useToasts } from '@hyprsh/design'
+import { useToasts } from '../components/Toast'
 import { useSearchStatus } from '../api/search'
 import { useSearchAllWanted } from '../api/wanted'
 import { useWatchSearch } from './searchToast'

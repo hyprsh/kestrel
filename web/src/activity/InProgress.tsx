@@ -2,7 +2,8 @@
 // with its state and a slim Progress bar. The × cancels at once; blocklisting stays in the ⋯ menu, because it changes
 // what future searches grab. Both show on hover or focus, and on a phone a tap on the row opens them.
 // chrome: domain-visual
-import { Entity, EntityContent, Progress } from '@hyprsh/design'
+import { Entity, EntityContent } from '@hyprsh/design'
+import { Progress } from '../components/Progress'
 import { Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { useDownloadClient, useStalledImport, type GrabEntry } from '../api/activity'

@@ -1,4 +1,5 @@
-import { Entity, Note } from '@hyprsh/design'
+import { Entity } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { useState } from 'react'
 import { ApiError, useProfiles, useTitles, type Profile } from '../api/queries'
 import { declaresSlots, useDeleteSlot, usePatchSlot, useSlots, type Slot } from '../api/slots'

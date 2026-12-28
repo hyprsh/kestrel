@@ -1,6 +1,7 @@
 // A Blocking Needs attention row stops Kestrel working everywhere, so every screen says so.
 // One banner at a time: the first Blocking row, its first action as the call to action.
-import { ProjectBanner, useToasts } from '@hyprsh/design'
+import { ProjectBanner } from '@hyprsh/design'
+import { useToasts } from '../components/Toast'
 import { useAttention } from '../api/attention'
 import { useAttentionAction } from '../overview/useAttentionAction'
 import { Button } from '../components/Button'

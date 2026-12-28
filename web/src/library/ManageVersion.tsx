@@ -1,4 +1,5 @@
-import { Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useState, type ReactNode } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
 import { useAddVersion, useRemoveTitle } from '../api/versions'

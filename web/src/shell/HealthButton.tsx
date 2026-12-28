@@ -1,4 +1,5 @@
-import { Rail, StatusDot } from '@hyprsh/design'
+import { Rail } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
 import { HeartPulse } from 'lucide-react'
 import { useSystem } from '../api/queries'
 import { useVerdict } from '../health/problems'

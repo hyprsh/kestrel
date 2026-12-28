@@ -1,5 +1,5 @@
 import * as matchers from '@testing-library/jest-dom/matchers'
-import { Toast } from '@hyprsh/design'
+import { Toast } from '../components/Toast'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, expect } from 'bun:test'
 import { server } from './server'
@@ -13,10 +13,7 @@ configure({ asyncUtilTimeout: 5000 })
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
-  Toast.toasts.clear() // a Toast from one test must not show in the next
-  if (document.querySelector('[data-hy-toaster]')) {
-    throw new Error('A test triggered useToasts() without mounting <Toast />; wrap the render with <Toast /> or <App />.')
-  }
+  Toast.clear() // a Toast from one test must not show in the next
   server.resetHandlers()
   sessionStorage.clear()
   localStorage.clear() // remembered UI state (open seasons, theme) must not leak into the next test

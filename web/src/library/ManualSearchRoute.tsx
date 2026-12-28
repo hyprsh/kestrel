@@ -1,7 +1,7 @@
 // Manual search at its own address ("/library/12/search?version=4&scope=S05"): the page that replaces a Title's page, resolved from
 // the address alone so a reload, a link or the Back button lands on it. The address names the Title, its Version and the scope code;
 // the Slot, the Profile and the episodes' ids come from the Title.
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { ArrowLeft } from 'lucide-react'
 import { useMemo } from 'react'
 import { useEpisodes, useProfiles, useTitle, type Episode, type EpisodeScope } from '../api/queries'

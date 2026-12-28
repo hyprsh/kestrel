@@ -1,4 +1,5 @@
-import { CommandMenuGroup, CommandMenuInput, CommandMenuList, Note, TitleBar } from '@hyprsh/design'
+import { CommandMenuGroup, CommandMenuInput, CommandMenuList, TitleBar } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { Ban, Bookmark, ChevronRight, Folder, Layers, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject, type TouchEvent } from 'react'
 import { ApiError, useCreateTitle, useLookupDetail, useProfiles, useSeriesOverview, useSettings, type LookupResult, type TitleCreate } from '../api/queries'

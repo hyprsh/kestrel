@@ -1,5 +1,5 @@
 // chrome: layout
-import { StatusDot } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
 import type { ComponentProps, ReactNode } from 'react'
 
 /**

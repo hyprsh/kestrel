@@ -2,7 +2,7 @@
 // an episode's, a season's or the ticked episodes' files in the episode table.
 // Every deletion asks first, naming the files, their total size and every
 // episode that loses its file, those sharing a file with the chosen ones too.
-import { Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { useState } from 'react'
 import type { Episode, EpisodeScope } from '../api/queries'
 import type { components } from '../api/schema.gen'

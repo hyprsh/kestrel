@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { components } from '../api/schema.gen'
-import { StatusDot } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
 import { cx } from '../ui'
 import { dotOf, size, type Dot } from './bits'
 import { baseName } from './cellDetail'

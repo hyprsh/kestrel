@@ -1,4 +1,6 @@
-import { Entity, Note, Select } from '@hyprsh/design'
+import { Entity } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { SkeletonRows } from '../loading'
 import { useState } from 'react'
 import { ApiError, usePluginInstances, usePlugins, useSetInstanceEnabled, type PluginInstance, type PluginManifest } from '../api/queries'
