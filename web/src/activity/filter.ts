@@ -1,5 +1,5 @@
 // Activity's qualifiers (stage:, kind:, slot:, grab:, day:, from:, to:, indexer:) and how a parsed filter narrows the pipeline.
-// The grammar is the design's (parseQuery); the Stage menu edits the `stage:` qualifier, so a
+// The grammar is filter/query.ts's (parseQuery); the Stage menu edits the `stage:` qualifier, so a
 // path such as "/activity?q=stage:done" opens the screen on one stage.
 import { valuesOf, type Query } from '../filter/query'
 import { matchText } from '../fuzzy'

@@ -1,5 +1,5 @@
 // The Log's qualifiers (kind:, slot:, title:, by:, routine:) and how a parsed filter becomes the
-// structured GET /events parameters. The grammar is the design's (parseQuery).
+// structured GET /events parameters. The grammar is filter/query.ts's (parseQuery).
 import type { LogFilter } from '../api/log'
 import type { TitleRow } from '../api/queries'
 import { parseQuery, termText, valuesOf, type Query } from '../filter/query'

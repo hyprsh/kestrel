@@ -1,4 +1,4 @@
-// Upcoming's qualifiers (kind:, is:, slot:) and how a query narrows the entries. The grammar is the design's (parseQuery).
+// Upcoming's qualifiers (kind:, is:, slot:) and how a query narrows the entries. The grammar is filter/query.ts's (parseQuery).
 // Values of one qualifier are alternatives; an excluded value (`-is:imported`) drops what it names.
 import { parseQuery } from '../filter/query'
 import type { UpcomingItem, UpcomingSlot } from '../api/upcoming'

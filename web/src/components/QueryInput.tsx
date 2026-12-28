@@ -45,7 +45,8 @@ export function QueryInput({ id, value, onChange, qualifiers, shortcut, onKeyDow
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const list = useRef<HTMLUListElement>(null)
+  // State, not a ref: the list mounts with the popup, after the render that opened it.
+  const [list, setList] = useState<HTMLUListElement | null>(null)
   // Where the caret goes once a picked suggestion is in the field.
   const placeCaret = useRef<number | null>(null)
   // Set while the clear button hands focus back, so that focus does not reopen the list it just closed.
@@ -61,8 +62,8 @@ export function QueryInput({ id, value, onChange, qualifiers, shortcut, onKeyDow
     placeCaret.current = null
   })
   useEffect(() => {
-    if (open) list.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [current, open])
+    if (open) list?.querySelector(`[data-index="${current}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [current, open, list])
   // The shortcut key focuses the field from anywhere, unless focus is already in something editable.
   useEffect(() => {
     if (!shortcut) return
@@ -142,14 +143,14 @@ export function QueryInput({ id, value, onChange, qualifiers, shortcut, onKeyDow
             onBlur={() => setCaret(null)}
             onKeyDown={keys}
           />
-          <div className="absolute inset-y-0 right-1.5 flex items-center">
+          <div className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center">
             {value !== '' ? (
-              <Button svgOnly size="tiny" variant="tertiary" aria-label="Clear Filter" onMouseDown={(e) => e.preventDefault()} onClick={clear}>
+              <Button svgOnly size="tiny" variant="tertiary" className="pointer-events-auto" aria-label="Clear Filter" onMouseDown={(e) => e.preventDefault()} onClick={clear}>
                 <X />
               </Button>
             ) : (
               shortcut && (
-                <span aria-hidden className="pointer-events-none pr-1">
+                <span aria-hidden className="pr-1">
                   <KeyboardInput small>{shortcut}</KeyboardInput>
                 </span>
               )
@@ -165,14 +166,18 @@ export function QueryInput({ id, value, onChange, qualifiers, shortcut, onKeyDow
       )}
       <Base.Root open={open}>
         <Base.Portal>
-          <Base.Positioner anchor={input} side="bottom" align="start" sideOffset={4} className="isolate z-(--z-menu)">
+          {/* Above or below the field, never beside it, and no taller than the room there. */}
+          <Base.Positioner anchor={input} side="bottom" align="start" sideOffset={4} collisionAvoidance={{ side: 'flip', align: 'shift', fallbackAxisSide: 'none' }} className="isolate z-(--z-menu)">
             <Base.Popup
               role="presentation"
               initialFocus={false}
               finalFocus={false}
+              onMouseDown={(e) => e.preventDefault()}
+              // Base UI keeps the popup a frame after the last row has gone.
+              hidden={!open}
               className="w-(--anchor-width) min-w-[min(200px,calc(100vw-16px))] rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
             >
-              <ul ref={list} id={listId} role="listbox" aria-label="Suggestions" className="max-h-70 overflow-y-auto" onMouseDown={(e) => e.preventDefault()}>
+              <ul ref={setList} id={listId} role="listbox" aria-label="Suggestions" className="max-h-[min(280px,calc(var(--available-height)-12px))] overflow-y-auto">
                 {suggestions.map((s, i) => (
                   <li
                     key={`${i}:${s.text}`}

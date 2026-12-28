@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'bun:test'
@@ -39,5 +39,35 @@ describe('FilterBar suggestions', () => {
     await userEvent.type(field, 'ki{Enter}mo{Tab}')
     expect(field).toHaveValue('kind:movie')
     expect(field).toHaveFocus()
+  })
+})
+
+describe('FilterBar list', () => {
+  const field = () => screen.getByRole('combobox', { name: 'Filter things' })
+
+  it('keeps focus in the field on a press anywhere in the list, its padding included', async () => {
+    render(<Bar />)
+    await userEvent.type(field(), 'ki')
+    const padding = (await screen.findByRole('listbox', { name: 'Suggestions' })).parentElement!
+    expect(fireEvent.mouseDown(padding)).toBe(false)
+  })
+
+  it('scrolls the highlighted suggestion into view when the list opens again', async () => {
+    const seen: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent ?? '')
+    }
+    try {
+      render(<Bar start="kind:" />)
+      await userEvent.click(field())
+      await userEvent.keyboard('{ArrowDown}{Escape}')
+      field().blur()
+      seen.length = 0
+      await userEvent.click(field())
+      await waitFor(() => expect(seen).toContain('series'))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 })
