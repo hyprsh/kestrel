@@ -71,19 +71,27 @@ export function CommandMenu({
   useLayoutEffect(() => {
     const view = window.visualViewport
     if (!popup || !view) return
-    const fit = () => {
+    const set = (focused: Element | EventTarget | null) => {
+      // Only a focused field has a keyboard up. Without one iOS can still report the shorter height, after a rotation.
       // A pinch zoom shrinks the view too, and there the rest is reached by panning.
-      const zoomed = view.scale !== 1
-      const top = zoomed ? 0 : view.offsetTop
+      const whole = !(focused instanceof HTMLInputElement) || view.scale !== 1
+      const top = whole ? 0 : view.offsetTop
       popup.style.setProperty('--covered-top', `${top}px`)
-      popup.style.setProperty('--covered-bottom', `${zoomed ? 0 : Math.max(0, popup.offsetHeight - top - view.height)}px`)
+      popup.style.setProperty('--covered-bottom', `${whole ? 0 : Math.max(0, popup.offsetHeight - top - view.height)}px`)
     }
+    const fit = () => set(document.activeElement)
+    const focusIn = (e: FocusEvent) => set(e.target)
+    const focusOut = (e: FocusEvent) => set(e.relatedTarget)
     fit()
     view.addEventListener('resize', fit)
     view.addEventListener('scroll', fit)
+    popup.addEventListener('focusin', focusIn)
+    popup.addEventListener('focusout', focusOut)
     return () => {
       view.removeEventListener('resize', fit)
       view.removeEventListener('scroll', fit)
+      popup.removeEventListener('focusin', focusIn)
+      popup.removeEventListener('focusout', focusOut)
     }
   }, [popup])
 
@@ -91,16 +99,29 @@ export function CommandMenu({
   // the keyboard, and the list then scrolls as usual.
   useEffect(() => {
     if (!popup) return
+    let from: { x: number; y: number } | undefined
+    const start = (e: TouchEvent) => {
+      const at = e.touches?.[0]
+      from = at && { x: at.clientX, y: at.clientY }
+    }
     const swipe = (e: TouchEvent) => {
       const view = window.visualViewport
       // More than a browser's own bars take: a keyboard. However far iOS has scrolled the page by then.
       const keyboard = view?.scale === 1 && document.documentElement.clientHeight - view.height > 150
       if (!keyboard || e.target === inputRef.current) return
+      // Every move is held, or iOS starts scrolling the page. But a tap moves a little too, and closing the keyboard in the
+      // middle of one loses it.
       e.preventDefault()
+      const at = e.touches?.[0]
+      if (from && at && Math.hypot(at.clientX - from.x, at.clientY - from.y) < 10) return
       popup.focus({ preventScroll: true })
     }
+    popup.addEventListener('touchstart', start, { passive: true })
     popup.addEventListener('touchmove', swipe, { passive: false })
-    return () => popup.removeEventListener('touchmove', swipe)
+    return () => {
+      popup.removeEventListener('touchstart', start)
+      popup.removeEventListener('touchmove', swipe)
+    }
   }, [popup, inputRef])
 
   const options = () => Array.from(list?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? [])
