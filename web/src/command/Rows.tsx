@@ -1,4 +1,4 @@
-import { CommandMenuItem } from '@hyprsh/design'
+import { CommandMenuItem } from '../components/CommandMenu'
 import { KeyboardInput } from '../components/KeyboardInput'
 import { Check, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -61,7 +61,7 @@ export function Row({ id, poster, icon, title, year, sub, trail, trailTone, chec
       suffix={suffix}
       disabled={disabled}
       keepOpen={!closes}
-      callback={run}
+      onSelect={run}
     >
       <span data-row={id ?? ''} className="flex min-w-0 flex-col gap-0.5">
         <span className="label-14 truncate">

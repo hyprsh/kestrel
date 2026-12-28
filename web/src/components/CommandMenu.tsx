@@ -1,0 +1,269 @@
+// The ⌘K menu's dialog, search field, groups and rows: a listbox driven from the field, in a Base UI Dialog. The rows
+// are whatever the caller renders; it ranks and filters them itself.
+import { Dialog } from '@base-ui/react/dialog'
+import { X } from 'lucide-react'
+import { createContext, forwardRef, useContext, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { cn } from '@/lib/utils'
+import { backdrop } from './Modal'
+import { Spinner } from './ui/spinner'
+
+type Menu = {
+  label: string
+  listId: string
+  /** The callback ref that tells the menu where its rows are. */
+  list: (el: HTMLDivElement | null) => void
+  active: string | null
+  setActive: (id: string) => void
+  /** How many rows can be chosen; -1 before the first look. */
+  count: number
+  query: string
+  setQuery: (q: string) => void
+  close: () => void
+  input: RefObject<HTMLInputElement | null>
+}
+
+const Context = createContext<Menu | null>(null)
+const useMenu = () => useContext(Context)!
+
+export function CommandMenu({
+  label,
+  query,
+  onQueryChange,
+  onClose,
+  onKeyDown,
+  inputRef,
+  children,
+}: {
+  label: string
+  query: string
+  onQueryChange: (q: string) => void
+  onClose: () => void
+  /** Sees every key first; preventDefault keeps the menu from acting on it. */
+  onKeyDown?: (e: KeyboardEvent) => void
+  inputRef: RefObject<HTMLInputElement | null>
+  children: ReactNode
+}) {
+  const [active, setActive] = useState<string | null>(null)
+  const [count, setCount] = useState(-1)
+  const [list, setList] = useState<HTMLDivElement | null>(null)
+  const seen = useRef('')
+  const listId = useId()
+  // Where focus goes back to; read before the field takes it.
+  const [before] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+
+  const options = () => Array.from(list?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? [])
+
+  // After every render: keep the count current, and start again from the first row when the rows changed.
+  useLayoutEffect(() => {
+    if (!list) return
+    const ids = options().map((o) => o.id)
+    if (count !== ids.length) setCount(ids.length)
+    const changed = seen.current !== ids.join(' ')
+    seen.current = ids.join(' ')
+    if (!active || !ids.includes(active) || (changed && active !== ids[0])) setActive(ids[0] ?? null)
+  })
+  useLayoutEffect(() => setActive(options()[0]?.id ?? null), [query])
+  useLayoutEffect(() => {
+    if (active) document.getElementById(active)?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
+
+  const move = (to: (at: number, length: number) => number) => {
+    const ids = options().map((o) => o.id)
+    if (ids.length) setActive(ids[to(ids.indexOf(active ?? ''), ids.length)]!)
+  }
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(e)
+    // Keys of an open menu never reach the page's own handlers.
+    if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'].includes(e.key)) e.stopPropagation()
+    if (e.defaultPrevented) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      onClose()
+      return
+    }
+    // The other keys drive the rows from the field or the list; a button keeps its own.
+    const target = e.target as HTMLElement
+    if (target !== e.currentTarget && target !== inputRef.current && !list?.contains(target)) return
+    const ctrl = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+    if (e.key === 'ArrowDown' || (ctrl && e.key.toLowerCase() === 'n')) move((at, n) => (at + 1) % n)
+    else if (e.key === 'ArrowUp' || (ctrl && e.key.toLowerCase() === 'p')) move((at, n) => (at - 1 + n) % n)
+    else if (e.key === 'Home' && e.ctrlKey) move(() => 0)
+    else if (e.key === 'End' && e.ctrlKey) move((_, n) => n - 1)
+    else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      if (active) document.getElementById(active)?.click()
+    } else return
+    e.preventDefault()
+  }
+
+  const menu: Menu = { label, listId, list: setList, active, setActive, count, query, setQuery: onQueryChange, close: onClose, input: inputRef }
+  return (
+    <Context.Provider value={menu}>
+      {/* Escape is handled by the keys above, so that a page inside the menu can go back instead. */}
+      <Dialog.Root open onOpenChange={(open, details) => !open && details.reason !== 'escape-key' && onClose()}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className={backdrop} />
+          {/* A full-screen sheet on a phone; a page or list keeps one height on a desktop, where there is room for more rows. */}
+          <Dialog.Popup
+            aria-label={label}
+            aria-modal="true"
+            initialFocus={inputRef}
+            finalFocus={() => (before?.isConnected ? before : true)}
+            onKeyDown={keys}
+            className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 max-sm:inset-0 max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none sm:max-h-[min(680px,calc(100dvh-8rem))] sm:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
+          >
+            {children}
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+              {query.trim() && count >= 0 ? (count === 1 ? '1 result' : `${count} results`) : ''}
+            </div>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </Context.Provider>
+  )
+}
+
+export const CommandMenuInput = forwardRef(function CommandMenuInput(
+  {
+    prefix,
+    placeholder,
+    hideClose,
+    'aria-label': ariaLabel,
+    action,
+  }: {
+    prefix?: ReactNode
+    placeholder?: string
+    hideClose?: boolean
+    'aria-label'?: string
+    /** A button after the field, such as a phone's Cancel. */
+    action?: ReactNode
+  },
+  ref: Ref<HTMLInputElement>,
+) {
+  const menu = useMenu()
+  return (
+    <div className={cn('flex shrink-0 items-center gap-3 border-b px-4 py-3', action && 'pt-[max(12px,env(safe-area-inset-top))] pr-2')}>
+      {prefix && <span className="inline-flex shrink-0 items-center text-muted-foreground">{prefix}</span>}
+      <input
+        ref={(el) => {
+          menu.input.current = el
+          if (typeof ref === 'function') ref(el)
+          else if (ref) ref.current = el
+        }}
+        type="text"
+        role="combobox"
+        // At once, not a frame later as the dialog does: what is typed right after ⌘K must not be lost.
+        autoFocus
+        aria-expanded
+        aria-controls={menu.listId}
+        aria-activedescendant={menu.active ?? undefined}
+        aria-autocomplete="list"
+        aria-label={ariaLabel ?? menu.label}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder={placeholder}
+        value={menu.query}
+        onChange={(e) => menu.setQuery(e.target.value)}
+        className="h-7 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
+      />
+      {!hideClose && (
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={menu.close}
+          className="relative inline-flex h-6 shrink-0 cursor-pointer items-center justify-center rounded-lg border px-1.5 text-xs text-muted-foreground after:absolute after:-inset-2.5 hover:text-foreground"
+        >
+          {/* "Esc" is a key hint: a touch screen shows an × in its place. */}
+          <span aria-hidden className="[@media(hover:none)_and_(pointer:coarse)]:hidden">
+            Esc
+          </span>
+          <X aria-hidden className="hidden size-3.5 [@media(hover:none)_and_(pointer:coarse)]:block" />
+        </button>
+      )}
+      {action}
+    </div>
+  )
+})
+
+export function CommandMenuList({ empty, loading, loadingLabel = 'Searching…', children }: { empty?: ReactNode; loading?: boolean; loadingLabel?: string; children: ReactNode }) {
+  const menu = useMenu()
+  const q = menu.query.trim()
+  return (
+    <div ref={menu.list} id={menu.listId} role="listbox" aria-label="Results" aria-busy={loading || undefined} className="min-h-0 flex-1 scroll-p-2 overflow-y-auto overscroll-contain p-2">
+      {children}
+      {loading ? (
+        <div aria-live="polite" className="flex min-h-9 items-center gap-3 px-2.5 text-sm text-muted-foreground">
+          <Spinner aria-hidden />
+          <span>{loadingLabel}</span>
+        </div>
+      ) : (
+        menu.count === 0 && q && <div className="px-4 py-8 text-center text-sm text-balance text-muted-foreground">{empty ?? `No results for “${q}”.`}</div>
+      )}
+    </div>
+  )
+}
+
+export function CommandMenuGroup({ heading, children }: { heading?: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div role="group" aria-labelledby={heading ? id : undefined}>
+      {heading && (
+        <div id={id} aria-hidden className="flex h-9 items-center px-2.5 text-xs font-medium text-muted-foreground">
+          {heading}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+export function CommandMenuItem({
+  prefix,
+  suffix,
+  disabled,
+  keepOpen,
+  onSelect,
+  className,
+  children,
+}: {
+  prefix?: ReactNode
+  suffix?: ReactNode
+  disabled?: boolean
+  /** The row opens something inside the menu rather than closing it. */
+  keepOpen?: boolean
+  onSelect: () => void
+  className?: string
+  children: ReactNode
+}) {
+  const menu = useMenu()
+  const id = useId()
+  const active = menu.active === id
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={active}
+      aria-disabled={disabled || undefined}
+      className={cn(
+        'flex min-h-9 cursor-pointer items-center gap-3 rounded-2xl px-2.5 text-sm select-none touch:min-h-11',
+        active && 'bg-accent',
+        disabled && 'cursor-not-allowed opacity-50',
+        className,
+      )}
+      onMouseMove={() => !active && !disabled && menu.setActive(id)}
+      onClick={() => {
+        if (disabled) return
+        if (!keepOpen) menu.close()
+        onSelect()
+      }}
+    >
+      {prefix && (
+        <span aria-hidden className="inline-flex shrink-0 text-muted-foreground">
+          {prefix}
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {suffix && <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-muted-foreground">{suffix}</span>}
+    </div>
+  )
+}
