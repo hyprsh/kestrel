@@ -1,7 +1,8 @@
 // What the season table can do beyond showing states: Search now for an episode, a season or the ticked episodes (a cell's menu, the
 // row's ⋯ menu or the bar), monitoring from the ⋯ menus and the bar's Monitor and Stop Monitoring, Manual search in a cell's menu or the
 // bar, and Delete files (DeleteFiles.tsx) in the ⋯ menus of an episode, a season and the bar.
-import { ActionBar, termText } from '@hyprsh/design'
+import { ActionBar } from '@hyprsh/design'
+import { termText } from '../filter/query'
 import { ArrowUpCircle, Bookmark, BookmarkCheck, ListChecks, ListFilter, ScrollText, Search, type LucideIcon } from 'lucide-react'
 import { useMemo, type FocusEvent, type KeyboardEvent } from 'react'
 import { useSearchNow } from '../api/grabs'

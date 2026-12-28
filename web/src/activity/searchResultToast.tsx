@@ -1,7 +1,7 @@
 // The Toast of a search the user started here (Search now, Upgrade): the server sends `search_finished` with the id the
 // POST answered with, and this says what came of it. Only the tab that started the search watches the id, so only it
 // toasts; the Toast is mounted in the Shell, so leaving the screen still gets it. The Log keeps its own entry.
-import { termText } from '@hyprsh/design'
+import { termText } from '../filter/query'
 import { useToasts } from '../components/Toast'
 import { useEffect } from 'react'
 import { onSearchFinished, takeFinished, type SearchFinished } from '../live/searchFinished'

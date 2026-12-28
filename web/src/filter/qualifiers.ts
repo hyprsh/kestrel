@@ -1,13 +1,13 @@
-// What a screen's qualifier table adds to the design's `Qualifier` (name, help, values or
-// suggestions, excludable): a label, and for each value a label and a description, which the
-// filter menus (FilterBar) show. The grammar itself is the design's: parseQuery, suggestQuery.
-import type { Qualifier } from '@hyprsh/design'
+// What a screen's qualifier table adds to a `Qualifier` (name, help, values or suggestions,
+// excludable): a label, and for each value a label and a description, which the Filter and Sort
+// buttons (layout/FilterButton) show. The grammar itself is in query.ts.
+import type { Qualifier } from './query'
 import type { SlotNames } from '../library/slots'
 
 /** How a menu shows one value of a qualifier; without a label the value itself is shown. */
 type ValueText = { label?: string; description?: string }
 
-/** A qualifier a screen understands. With a `label` it also gets a filter menu beside the field. */
+/** A qualifier a screen understands. With a `label` it is also in the Filter or Sort button's menu. */
 export type Facet = Qualifier & {
   /** The menu's name, plural for a list ("States"); no label, no menu. */
   label?: string

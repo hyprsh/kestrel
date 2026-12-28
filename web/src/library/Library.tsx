@@ -1,4 +1,4 @@
-import { parseQuery } from '@hyprsh/design'
+import { parseQuery } from '../filter/query'
 import { TitleBar } from '../components/TitleBar'
 import { KeyboardInput } from '../components/KeyboardInput'
 import { EmptyState } from '../components/EmptyState'
@@ -208,7 +208,6 @@ export function Library({
       value={query}
       onChange={onQuery}
       qualifiers={qualifiers}
-      menus={false}
       onKeyDown={(e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault()

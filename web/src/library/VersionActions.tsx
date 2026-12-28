@@ -2,7 +2,7 @@
 // Activity, Search for Upgrade) and the ⋯ menu "<Slot> Actions" (Manual Search…, Switch Profile…, Show in Log, Cancel Download while it
 // downloads, Remove Version…; a Movie's card adds File Details… and Delete Files…), with the Profile picker and the removal's
 // confirmation the menu opens.
-import { termText } from '@hyprsh/design'
+import { termText } from '../filter/query'
 import { ScrollText } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'

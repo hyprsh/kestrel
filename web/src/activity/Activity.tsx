@@ -2,7 +2,7 @@
 // "/activity?q=stage:done" opens it on the Imported view. The Shell owns the filter text, so a change is handed to it.
 // The side panel holds the filter and the Views, which are presets of the `stage:` term; the Pipeline fills the rest.
 // The background jobs and what runs now moved to the Health screen.
-import { parseQuery, termText, valuesOf, withoutValue } from '@hyprsh/design'
+import { parseQuery, termText, valuesOf, withoutValue } from '../filter/query'
 import { NavItem } from '../components/NavList'
 import { useMemo } from 'react'
 import { CircleCheck, CircleX, List, Loader } from 'lucide-react'
@@ -115,7 +115,7 @@ export function Activity({ query, onQuery, onOpenTitle }: { query: string; onQue
   const panel = {
     title: 'Activity',
     actions: <ActivityMenu />,
-    filter: <FilterBar id="activity-filter" label="Filter Activity" placeholder="Filter grabs, e.g. stage:failed  /" value={query} onChange={onQuery} qualifiers={activityFacets} menus={false} />,
+    filter: <FilterBar id="activity-filter" label="Filter Activity" placeholder="Filter grabs, e.g. stage:failed  /" value={query} onChange={onQuery} qualifiers={activityFacets} />,
     controls: (
       <FacetFilterButton
         query={query}
