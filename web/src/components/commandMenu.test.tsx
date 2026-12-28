@@ -57,15 +57,52 @@ describe('CommandMenu on a phone', () => {
     const field = screen.getByRole('combobox')
     expect(field).toHaveFocus()
     // Not prevented while a finger is on the field itself: that moves the caret.
+    fireEvent.touchStart(field)
     expect(fireEvent.touchMove(field)).toBe(true)
     expect(field).toHaveFocus()
+    fireEvent.touchStart(screen.getByText('rows'))
     expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(false)
     // Focus stays in the dialog, so a hardware keyboard's Escape still works.
     expect(screen.getByRole('dialog', { name: 'Commands' })).toHaveFocus()
   })
 
+  it('keeps the keyboard up for a tap that moves a little', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    open()
+    const rows = screen.getByText('rows')
+    fireEvent.touchStart(rows, { touches: [{ clientX: 100, clientY: 200 }] })
+    fireEvent.touchMove(rows, { touches: [{ clientX: 103, clientY: 205 }] })
+    expect(screen.getByRole('combobox')).toHaveFocus()
+    fireEvent.touchMove(rows, { touches: [{ clientX: 103, clientY: 220 }] })
+    expect(screen.getByRole('combobox')).not.toHaveFocus()
+  })
+
+  it('takes the whole screen back once the field loses focus, whatever height iOS still reports', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800)
+    open()
+    const { style } = screen.getByRole('dialog', { name: 'Commands' })
+    expect(style.getPropertyValue('--covered-bottom')).toBe('400px')
+    act(() => screen.getByRole('combobox').blur())
+    expect(style.getPropertyValue('--covered-bottom')).toBe('0px')
+  })
+
+  it('leaves a swipe alone once the field has lost focus, though iOS still reports the shorter height', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    open()
+    act(() => screen.getByRole('combobox').blur())
+    fireEvent.touchStart(screen.getByText('rows'))
+    expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(true)
+  })
+
   it('leaves a swipe alone while nothing is covered', () => {
     open()
+    fireEvent.touchStart(screen.getByText('rows'))
     expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(true)
     expect(screen.getByRole('combobox')).toHaveFocus()
   })
