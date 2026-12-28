@@ -19,6 +19,8 @@ import type { TrashSource } from './scoring/github.ts'
 import { createUpdates } from './scoring/updates.ts'
 import { createHistory, type History, type NewEvent } from './history/history.ts'
 import { libraryHandlers } from './library/routes.ts'
+import { createRefresher } from './library/refresh.ts'
+import { createUpcoming } from './library/upcoming.ts'
 import { createLibrary } from './library/service.ts'
 import { withTrigger } from './history/trigger.ts'
 import { createRunner, type Runner } from './jobs/runner.ts'
@@ -104,6 +106,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   const tvdb = new Tvdb({ key: () => keys.key('tvdb'), baseUrl: config.tvdbApiUrl || undefined })
   const posters = new Posters({ configDir: config.configDir ?? dataDir, imageBase: config.tmdbImageUrl || undefined })
   const library = createLibrary({ store, history, profiles })
+  const upcoming = createUpcoming({ store, profiles })
+  const refresher = createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
@@ -124,6 +128,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     everyMs: 3_600_000,
   })
   jobs.add(updates.loop)
+  jobs.add(refresher.loop)
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
 
   const all = [
@@ -138,7 +143,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters }),
+    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard
@@ -178,7 +183,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     jobs,
     stream,
     async stop(): Promise<void> {
-      await jobs.stop()
+      await Promise.all([jobs.stop(), refresher.stop()])
       stream.close()
       await server.stop()
     },

@@ -157,6 +157,7 @@ describe('the contract', () => {
       '/profiles/details',
       '/profiles/suggestions',
       '/profiles/{key}',
+      '/recent',
       '/settings/display',
       '/settings/language-region',
       '/settings/metadata',
@@ -174,9 +175,11 @@ describe('the contract', () => {
       '/titles/{id}/episodes',
       '/titles/{id}/episodes/monitor',
       '/titles/{id}/poster',
+      '/titles/{id}/refresh',
       '/titles/{id}/seasons/{season}',
       '/titles/{id}/versions/{resolution}',
       '/trash/update',
+      '/upcoming',
     ])
     expect(body.paths['/echo/{id}'].post.parameters).toContainEqual({ name: 'id', in: 'path', required: true, schema: { type: 'integer' } })
   })

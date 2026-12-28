@@ -31,7 +31,6 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | # | Piece | Folders | From Go | Needs |
 |---|---|---|---|---|
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
-| 6 | Library, what is left: metadata refresh with the poster sweep, upcoming, Placeholder Episodes | `library/` | `library` | 1, 3 |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
 | 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
 | 9 | Adoption | `adoption/` | `imports/adopt*` | 6, 8 |
@@ -39,20 +38,21 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Pieces 1 to 4 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, and the plugins with indexers and downloads. `server/README.md` says how to add a route and a Config File section.
+- Pieces 1 to 4 and 6 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, and the Library. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - The health warning for a login header from an untrusted address is part of 11.
 - Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
 - Left by 6 for the pieces that own them:
-  - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, and a Movie Version showing `downloading`, and cancelling the active downloads of a removed Title or Version.
-  - Import (8): moving a Title to another Root folder, deleting files with a Title or Version, re-scoring files when a Profile is switched, and a file's quality, languages and Custom Formats.
+  - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, and a Movie Version showing `downloading`, cancelling the active downloads of a removed Title or Version, and giving a Release's unlisted episodes Placeholder Episodes (`unlistedOf`, `addPlaceholders`).
+  - Import (8): moving a Title to another Root folder, deleting files with a Title or Version, re-scoring files when a Profile is switched, a file's quality, languages and Custom Formats (Upcoming lists no quality yet), and renaming a Title's folder and files when a refresh changes its English title or year.
   - Requests and Reports (10): who asked for a Title and which files are reported.
+  - Health (11): "Title gone upstream". A refresh only logs it to the console and keeps what is stored.
 - Left by 3 for the pieces that own them:
   - Import (8): re-score stored files when the TRaSH data, a Profile or the Primary Language changes, and say so in the TRaSH update's Log entry. Count the files below their cutoff in `/profiles/details`.
   - Adoption (9): file an SD file under the Any Profile.
   - Health (11): the "TRaSH update rejected" Warning. The Log already has the entry.
   - Update check (11): "Check GitHub for updates" also stops the daily TRaSH check.
-- After 3, 4: 6. After 6: 7 and 8 in parallel, and 11 at any time after 4.
+- 7 and 8 in parallel, and 11 at any time after 4.
 - After 7 and 8: 9 and 10 in parallel.
 - The web app moves to the new API area by area. Docker releases wait.
 

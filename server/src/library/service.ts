@@ -4,11 +4,12 @@ import { conflict, invalidFields, notFound } from '../api/problem.ts'
 import type { Store } from '../db/store.ts'
 import type { History } from '../history/history.ts'
 import { type Trigger, triggerNow } from '../history/trigger.ts'
-import { certificationFor, releasedOn } from '../metadata/release-dates.ts'
+import { certificationFor } from '../metadata/release-dates.ts'
 import type { LocalisedEpisode, TvdbSeries } from '../metadata/tvdb.ts'
 import { type AudienceRating, type Kind, type MovieDetails, type ReleaseDate, releaseType, type SeriesDetails, titleIn } from '../metadata/types.ts'
 import type { Profiles, Resolution } from '../profiles/service.ts'
-import { type AiredEpisode, coverageOf, dayOf, dayStart, episodeTotals, isLongMissing, monitors, releasedOf, seriesState, type SeriesMonitor, stateAt, type Unit, type VersionState } from './rules.ts'
+import { coverageOf, dayOf, episodeTotals, isLongMissing, monitors, oncePerPlace, releasedOf, seriesState, type SeriesMonitor, stateAt, type VersionState } from './rules.ts'
+import { clockOf, type EpisodeRecord, episodeColumns, episodeUnit, group, holdings, movieReleased, movieUnit, type TitleRecord, type VersionRecord } from './records.ts'
 
 export type TitleRow = Infer<typeof contract.titleRow>
 export type TitleDetail = Infer<typeof contract.titleDetail>
@@ -52,54 +53,6 @@ export interface TitlePatch {
   monitor_specials?: boolean
   metadata_frozen?: boolean
 }
-
-interface TitleRecord {
-  id: number
-  kind: Kind
-  tmdb_id: number | null
-  tvdb_id: number | null
-  imdb_id: string | null
-  title: string
-  original_title: string
-  primary_title: string
-  year: number | null
-  original_language: string | null
-  overview: string
-  runtime_minutes: number | null
-  poster_path: string | null
-  tmdb_vote_average: number | null
-  tmdb_vote_count: number | null
-  tvdb_status: string | null
-  air_time: string | null
-  air_timezone: string | null
-  monitored: number
-  series_monitor: SeriesMonitor | null
-  monitor_new_seasons: number
-  monitor_specials: number
-  metadata_frozen: number
-  root_folder: string
-  folder: string | null
-  release_seen_at: number | null
-  added_at: number
-  refreshed_at: number
-}
-
-interface VersionRecord {
-  id: number
-  title_id: number
-  resolution: Resolution
-  profile_key: string
-  added_at: number
-}
-
-interface EpisodeRecord extends AiredEpisode {
-  titleId: number
-  name: string
-  primaryName: string
-  monitored: number
-}
-
-const episodeColumns = 'id, title_id AS titleId, season, number, name, primary_name AS primaryName, air_date AS airDate, monitored, placeholder_at AS placeholderAt'
 
 const typeNames = Object.fromEntries(Object.entries(releaseType).map(([name, type]) => [type, name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)])) as Record<
   number,
@@ -154,46 +107,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
   const episodesOf = (id: number) => all<EpisodeRecord>(`SELECT ${episodeColumns} FROM episodes WHERE title_id = ? ORDER BY season, number`, id)
   const datesOf = (id: number) => all<ReleaseDate>('SELECT country, type, date, certification FROM title_release_dates WHERE title_id = ? ORDER BY date, country, type', id)
 
-  /** A Movie's release: its date in the household's country, else when a Release for it was first seen. */
-  function movieReleased(dates: ReleaseDate[], seen: number | null): number | null {
-    const day = releasedOn(dates, profiles.region().release_date_country)
-    return day ? dayStart(day) : seen
-  }
-
-  const movieUnit = (t: TitleRecord, v: VersionRecord, hasFile: boolean, released: number | null): Unit => ({ monitored: t.monitored === 1, hasFile, released, addedAt: v.added_at })
-
-  const episodeUnit = (e: EpisodeRecord, v: VersionRecord, released: Map<number, number>, held: Set<string>): Unit => ({
-    monitored: e.monitored === 1,
-    hasFile: held.has(`${v.id}:${e.id}`),
-    released: released.get(e.id) ?? null,
-    addedAt: v.added_at,
-    special: e.season === 0,
-  })
-
-  /** The episodes each Version holds a fitting file for, and each episode's earliest import: a misfit proves it is out too. */
-  function holdings(titleId?: number) {
-    const rows = all<{ version_id: number; episode_id: number; imported_at: number; misfit: number }>(
-      `SELECT fe.version_id, fe.episode_id, f.imported_at, f.misfit FROM file_episodes fe JOIN files f ON f.id = fe.file_id
-       ${titleId === undefined ? '' : 'JOIN versions v ON v.id = fe.version_id WHERE v.title_id = ?'}`,
-      ...(titleId === undefined ? [] : [titleId]),
-    )
-    const held = new Set<string>()
-    const filed = new Map<number, number>()
-    for (const r of rows) {
-      if (!r.misfit) held.add(`${r.version_id}:${r.episode_id}`)
-      filed.set(r.episode_id, Math.min(filed.get(r.episode_id) ?? r.imported_at, r.imported_at))
-    }
-    return { held, filed }
-  }
-
-  const clockOf = (t: TitleRecord) => ({ time: t.air_time, timezone: t.air_timezone })
   const titleMonitored = (t: TitleRecord, anyMonitored: boolean) => (t.kind === 'series' ? t.series_monitor !== 'none' || anyMonitored : t.monitored === 1)
-
-  function group<T>(rows: T[], key: (row: T) => number): Map<number, T[]> {
-    const out = new Map<number, T[]>()
-    for (const row of rows) (out.get(key(row)) ?? out.set(key(row), []).get(key(row))!).push(row)
-    return out
-  }
 
   /** The rows of GET /titles, read in one go rather than per Title. */
   function rows(filter: Filter): TitleRow[] {
@@ -221,7 +135,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         (r) => [r.version_id, r.at],
       ),
     )
-    const { held, filed } = holdings()
+    const { held, filed } = holdings(db)
 
     const out: (TitleRow & { since: number | null })[] = []
     for (const t of titles) {
@@ -248,7 +162,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
             if (stateAt(u, at).state === 'wanted') wantedEpisodes.set(eps[i]!.id, wantedEpisodes.get(eps[i]!.id) || isLongMissing(u, at))
           })
         } else {
-          const unit = movieUnit(t, v, fitting.has(v.id), movieReleased(dates.get(t.id) ?? [], t.release_seen_at))
+          const unit = movieUnit(t, v, fitting.has(v.id), movieReleased(dates.get(t.id) ?? [], profiles.region().release_date_country, t.release_seen_at))
           state = stateAt(unit, at)
           long = isLongMissing(unit, at)
         }
@@ -303,7 +217,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     const dates = datesOf(id)
     const versions = versionsOf(id)
     const eps = t.kind === 'series' ? episodesOf(id) : []
-    const { held, filed } = holdings(id)
+    const { held, filed } = holdings(db, { titleId: id })
     const released = releasedOf(eps, filed, clockOf(t))
     const grabbing = new Set(
       all<{ version_id: number; episode_id: number }>(
@@ -316,7 +230,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       'SELECT f.version_id, f.path, f.size, f.release_name, f.score, f.imported_at, f.misfit FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id',
       id,
     )
-    const movieRelease = t.kind === 'movie' ? movieReleased(dates, t.release_seen_at) : null
+    const movieRelease = t.kind === 'movie' ? movieReleased(dates, profiles.region().release_date_country, t.release_seen_at) : null
     const out: TitleDetail['versions'] = { hd: null, uhd: null }
     for (const v of versions) {
       const own = files.filter((f) => f.version_id === v.id)
@@ -396,7 +310,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     const at = now()
     const versions = versionsOf(id)
     const eps = episodesOf(id)
-    const { held, filed } = holdings(id)
+    const { held, filed } = holdings(db, { titleId: id })
     const released = releasedOf(eps, filed, clockOf(t))
     const grabbing = new Set(
       all<{ version_id: number; episode_id: number }>(
@@ -502,11 +416,17 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
         votes!,
       ).lastInsertRowid,
     )
+    insertAliases(id, d)
+    return id
+  }
+
+  /** TMDB's alternative and translated titles, and TheTVDB's aliases. */
+  function insertAliases(titleId: number, d: MovieDetails | SeriesDetails, extra: string[] = []): void {
     const alias = (title: string, country: string | null, language: string | null) =>
-      run('INSERT INTO title_aliases (title_id, alias, country, language) VALUES (?, ?, ?, ?)', id, title, country, language)
+      run('INSERT INTO title_aliases (title_id, alias, country, language) VALUES (?, ?, ?, ?)', titleId, title, country, language)
     for (const a of d.aliases) alias(a.title, a.country, null)
     for (const t of d.translations) if (t.title) alias(t.title, t.country, t.language)
-    return id
+    for (const title of extra) alias(title, null, null)
   }
 
   function insertDates(titleId: number, dates: ReleaseDate[]): void {
@@ -546,10 +466,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
 
   function addSeries({ tmdb, tvdb, monitor, seasons: wanted, versions, rootFolder }: SeriesToAdd): number {
     const chosen = checkVersions('series', versions)
-    // Where TheTVDB lists two episodes at one place, the one with the lower id is kept, so every refresh keeps the same.
-    const places = new Map<string, LocalisedEpisode>()
-    for (const e of tvdb.episodes.toSorted((a, b) => a.id - b.id)) if (!places.has(`${e.season}:${e.number}`)) places.set(`${e.season}:${e.number}`, e)
-    const eps = [...places.values()].sort((a, b) => a.season - b.season || a.number - b.number)
+    const eps = oncePerPlace(tvdb.episodes)
     const unknown = wanted?.find((n) => !eps.some((e) => e.season === n))
     if (unknown !== undefined) throw invalidFields([{ field: 'seasons', code: 'invalid', message: `The Series has no season ${unknown}` }])
 
@@ -567,25 +484,27 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
       for (const number of new Set(eps.map((e) => e.season))) {
         run('INSERT INTO seasons (title_id, number, monitored) VALUES (?, ?, ?)', id, number, eps.some((e) => e.season === number && on(e)) ? 1 : 0)
       }
-      for (const e of eps) {
-        run(
-          'INSERT INTO episodes (title_id, season, number, tvdb_id, name, primary_name, overview, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          id,
-          e.season,
-          e.number,
-          e.id || null,
-          e.name,
-          e.primaryName ?? '',
-          e.overview,
-          e.aired,
-          on(e) ? 1 : 0,
-        )
-      }
+      for (const e of eps) insertEpisode(id, e, on(e))
       for (const [resolution, profile] of chosen) insertVersion(id, 'series', resolution, profile)
       return id
     })()
     recordAdded(id, 'series', tmdb.title, chosen.length)
     return id
+  }
+
+  function insertEpisode(titleId: number, e: LocalisedEpisode, monitored: boolean): void {
+    run(
+      'INSERT INTO episodes (title_id, season, number, tvdb_id, name, primary_name, overview, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      titleId,
+      e.season,
+      e.number,
+      e.id || null,
+      e.name,
+      e.primaryName ?? '',
+      e.overview,
+      e.aired,
+      monitored ? 1 : 0,
+    )
   }
 
   /** Adds the Version, or moves it to another Profile and makes it due a missing and an upgrade search now. */
@@ -741,11 +660,170 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     recordMonitoring(id, 'episodes', `${label('series', t.title)}: ${plural(episodeIds.length, 'episode')} ${onOff(monitored)}`, { episode_ids: episodeIds, monitored })
   }
 
+  /** What a refresh needs to know of the Titles it may touch: those whose metadata is not frozen. */
+  const refreshable = () =>
+    all<{ id: number; kind: Kind; tmdbId: number; tvdbId: number | null; refreshedAt: number }>(
+      'SELECT id, kind, tmdb_id AS tmdbId, tvdb_id AS tvdbId, refreshed_at AS refreshedAt FROM titles WHERE metadata_frozen = 0 AND tmdb_id IS NOT NULL ORDER BY id',
+    )
+
+  /** The Title, if a refresh may still write to it: it can be removed or frozen while the providers answer. */
+  const unfrozen = (id: number, kind: Kind) => one<TitleRecord>('SELECT * FROM titles WHERE id = ? AND kind = ? AND metadata_frozen = 0', id, kind)
+
+  function updateTitle(id: number, d: MovieDetails | SeriesDetails, dates: ReleaseDate[], aliases: string[] = []): void {
+    const [average, votes] = rated(d.rating)
+    run(
+      `UPDATE titles SET title = ?, original_title = ?, primary_title = ?, year = ?, original_language = ?, overview = ?, runtime_minutes = ?, poster_path = ?,
+         tmdb_vote_average = ?, tmdb_vote_count = ?, refreshed_at = ? WHERE id = ?`,
+      d.title,
+      d.originalTitle,
+      titleIn(d, profiles.primaryLanguage()) ?? d.title,
+      d.year,
+      d.originalLanguage,
+      d.overview,
+      d.runtime,
+      d.posterPath,
+      average!,
+      votes!,
+      now(),
+      id,
+    )
+    run('DELETE FROM title_aliases WHERE title_id = ?', id)
+    insertAliases(id, d, aliases)
+    run('DELETE FROM title_release_dates WHERE title_id = ?', id)
+    insertDates(id, dates)
+  }
+
+  /** Replaces a Movie's stored metadata. false when it was removed or frozen meanwhile. */
+  function refreshMovie(id: number, details: MovieDetails): boolean {
+    return db.transaction(() => {
+      if (!unfrozen(id, 'movie')) return false
+      updateTitle(id, details, details.releaseDates)
+      return true
+    })()
+  }
+
+  /**
+   * Replaces a Series' stored metadata and brings its episodes up to date. An episode is matched by its TheTVDB id, else
+   * by season and number, and takes the new name, air date and place; a new one is monitored by its season or the mode.
+   * Episodes TheTVDB no longer lists stay, so a file they hold is never orphaned, unless a listed episode takes their
+   * place. A Placeholder Episode without a file is removed unless a Grab is fetching it. false as for a Movie.
+   */
+  function refreshSeries(id: number, tmdb: SeriesDetails, tvdb: SeriesToAdd['tvdb']): boolean {
+    return db.transaction(() => {
+      const t = unfrozen(id, 'series')
+      if (!t) return false
+      updateTitle(id, tmdb, tmdb.ratings, tvdb.aliases)
+      // What the providers do not say leaves the stored value alone.
+      run(
+        'UPDATE titles SET network = coalesce(?, network), tvdb_status = coalesce(?, tvdb_status), air_time = coalesce(?, air_time), air_timezone = coalesce(?, air_timezone) WHERE id = ?',
+        tmdb.network || tvdb.network || null,
+        tvdb.status || null,
+        tvdb.airTime || null,
+        tvdb.airTimezone || null,
+        id,
+      )
+      refreshEpisodes(t, oncePerPlace(tvdb.episodes))
+      return true
+    })()
+  }
+
+  function refreshEpisodes(t: TitleRecord, fresh: LocalisedEpisode[]): void {
+    const at = now()
+    const have = episodesOf(t.id)
+    const byTvdb = new Map(have.flatMap((e) => (e.tvdbId ? [[e.tvdbId, e] as const] : [])))
+    const byPlace = new Map(have.map((e) => [`${e.season}:${e.number}`, e]))
+    // TheTVDB ids first, so an episode that moves is not taken by another that arrives at its old place.
+    const matched = new Map<LocalisedEpisode, EpisodeRecord>()
+    const seen = new Set<number>()
+    const match = (f: LocalisedEpisode, e: EpisodeRecord | undefined) => {
+      if (!e || seen.has(e.id) || matched.has(f)) return
+      matched.set(f, e)
+      seen.add(e.id)
+    }
+    for (const f of fresh) if (f.id) match(f, byTvdb.get(f.id))
+    for (const f of fresh) match(f, byPlace.get(`${f.season}:${f.number}`))
+
+    const known = new Map(all<{ number: number; monitored: number }>('SELECT number, monitored FROM seasons WHERE title_id = ?', t.id).map((s) => [s.number, s.monitored === 1]))
+    const options = { newSeasons: t.monitor_new_seasons === 1, specials: t.monitor_specials === 1 }
+    // A monitored season takes its new episodes monitored whatever the mode, since it may have been chosen by hand.
+    // With new seasons off, only those do: a season that arrived unmonitored stays so while TheTVDB fills it.
+    const added = fresh.filter((f) => !matched.has(f)).map((f) => ({ ...f, on: known.get(f.season) || monitors(t.series_monitor!, options, f.season, f.aired, at, !known.get(f.season)) }))
+    // A season has to be there before an episode moves or is added to it.
+    const versions = versionsOf(t.id)
+    for (const season of new Set(fresh.map((f) => f.season))) {
+      if (known.has(season)) continue
+      run('INSERT INTO seasons (title_id, number) VALUES (?, ?)', t.id, season)
+      if (season > 0) for (const v of versions) addSearchState(v.id, season, at, false)
+    }
+
+    yieldUnlisted(have, matched, seen)
+    // Episodes that move are parked on a free number first, so that two which swap places do not collide.
+    for (const [f, e] of matched) if (e.season !== f.season || e.number !== f.number) run('UPDATE episodes SET number = -id WHERE id = ?', e.id)
+    for (const [f, e] of matched) {
+      run(
+        'UPDATE episodes SET season = ?, number = ?, tvdb_id = ?, name = ?, air_date = ?, primary_name = ?, overview = ?, placeholder_at = NULL WHERE id = ?',
+        f.season,
+        f.number,
+        f.id || e.tvdbId,
+        f.name,
+        f.aired,
+        // Translations that could not be fetched keep the stored ones.
+        f.primaryName || e.primaryName,
+        f.overview || e.overview,
+        e.id,
+      )
+    }
+    for (const f of added) insertEpisode(t.id, f, f.on)
+    run(
+      `DELETE FROM episodes WHERE title_id = ? AND placeholder_at IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM file_episodes fe WHERE fe.episode_id = episodes.id)
+         AND NOT EXISTS (SELECT 1 FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id WHERE ge.episode_id = episodes.id AND g.state NOT IN ('imported', 'failed'))`,
+      t.id,
+    )
+    refreshSeasons(t.id)
+  }
+
+  /**
+   * Clears the way for listed episodes moving onto the place of one TheTVDB does not list, such as a Placeholder Episode.
+   * The listed one wins: a Version holding no file for it takes the other's, and otherwise the other's file leaves the
+   * Library and stays on disk.
+   */
+  function yieldUnlisted(have: EpisodeRecord[], matched: Map<LocalisedEpisode, EpisodeRecord>, seen: Set<number>): void {
+    const moves = new Map([...matched].map(([f, e]) => [`${f.season}:${f.number}`, e.id]))
+    for (const unlisted of have) {
+      const winner = moves.get(`${unlisted.season}:${unlisted.number}`)
+      if (seen.has(unlisted.id) || winner === undefined) continue
+      for (const held of all<{ file_id: number; version_id: number }>('SELECT file_id, version_id FROM file_episodes WHERE episode_id = ?', unlisted.id)) {
+        if (!one('SELECT 1 FROM file_episodes WHERE version_id = ? AND episode_id = ?', held.version_id, winner)) {
+          run('UPDATE file_episodes SET episode_id = ? WHERE version_id = ? AND episode_id = ?', winner, held.version_id, unlisted.id)
+          continue
+        }
+        run('DELETE FROM file_episodes WHERE version_id = ? AND episode_id = ?', held.version_id, unlisted.id)
+        run('DELETE FROM files WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM file_episodes WHERE file_id = ?1)', held.file_id)
+      }
+      run('DELETE FROM episodes WHERE id = ?', unlisted.id)
+    }
+  }
+
+  /** A monitored Placeholder Episode at each place the Series has none. Whether they qualify is the caller's business. */
+  function addPlaceholders(titleId: number, places: { season: number; number: number }[]): void {
+    series(titleId)
+    db.transaction(() => {
+      for (const { season, number } of places) {
+        if (!one('SELECT 1 FROM seasons WHERE title_id = ? AND number = ?', titleId, season)) throw notFound(`the Series has no season ${season}`)
+        run('INSERT INTO episodes (title_id, season, number, monitored, placeholder_at) VALUES (?, ?, ?, 1, ?) ON CONFLICT (title_id, season, number) DO NOTHING', titleId, season, number, now())
+      }
+      refreshSeasons(titleId)
+    })()
+  }
+
   /** The Title ids of those TMDB ids that are in the Library. */
   function inLibrary(kind: Kind, tmdbIds: number[]): Map<number, number> {
     const found = all<{ tmdb_id: number; id: number }>(`SELECT tmdb_id, id FROM titles WHERE kind = ? AND tmdb_id IN (SELECT value FROM json_each(?))`, kind, JSON.stringify(tmdbIds))
     return new Map(found.map((r) => [r.tmdb_id, r.id]))
   }
+
+  const has = (id: number) => one('SELECT 1 FROM titles WHERE id = ?', id) !== null
 
   /** What the poster cache needs. */
   function poster(id: number): { kind: Kind; tmdbId: number; posterPath: string | null } {
@@ -753,7 +831,27 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     return { kind: t.kind, tmdbId: t.tmdb_id ?? 0, posterPath: t.poster_path }
   }
 
-  return { checkVersions, rows, detail, episodes, addMovie, addSeries, putVersion, removeVersion, removeTitle, patch, monitorSeason, monitorEpisodes, inLibrary, poster }
+  return {
+    checkVersions,
+    rows,
+    detail,
+    episodes,
+    addMovie,
+    addSeries,
+    putVersion,
+    removeVersion,
+    removeTitle,
+    patch,
+    monitorSeason,
+    monitorEpisodes,
+    inLibrary,
+    has,
+    poster,
+    refreshable,
+    refreshMovie,
+    refreshSeries,
+    addPlaceholders,
+  }
 }
 
 export type Library = ReturnType<typeof createLibrary>

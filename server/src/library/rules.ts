@@ -169,3 +169,43 @@ export function summariseSeasons(episodes: { season: number; aired: string | nul
   }
   return { first_aired: first, last_aired: last, latest_season: latest, seasons: [...seasons.values()].sort((a, b) => a.number - b.number) }
 }
+
+/** Where a provider lists two episodes at one place, the one with the lower id is kept, so every refresh keeps the same. */
+export function oncePerPlace<E extends { id: number; season: number; number: number }>(episodes: E[]): E[] {
+  const places = new Map<string, E>()
+  for (const e of episodes.toSorted((a, b) => a.id - b.id)) if (!places.has(`${e.season}:${e.number}`)) places.set(`${e.season}:${e.number}`, e)
+  return [...places.values()].sort((a, b) => a.season - b.season || a.number - b.number)
+}
+
+/** How far past the last episode TheTVDB lists in a season a Placeholder Episode may be added. */
+export const placeholderLimit = 2
+
+/**
+ * Whether the episodes a Release names that the Series lacks may get Placeholder Episodes. `not_listed`: one is in a
+ * season TheTVDB lists but does not qualify, which a Grab by hand may override. `season_not_listed`: nothing overrides.
+ */
+export type Unlisted = 'qualifies' | 'not_listed' | 'season_not_listed'
+
+/**
+ * The episodes of `season`, among `numbers`, that the Series has neither listed nor as Placeholder Episodes, and whether
+ * they all qualify for one: the season is listed and monitored, the mode monitors a new episode of it, and the number is
+ * past the season's last listed one by at most the limit. TheTVDB is only behind after its last episode, so a gap below
+ * it does not qualify.
+ */
+export function unlistedOf(
+  series: { mode: SeriesMonitor; specials: boolean; seasons: { number: number; monitored: boolean }[] },
+  episodes: { season: number; number: number; placeholder: boolean }[],
+  season: number,
+  numbers: number[],
+  now: number,
+): { numbers: number[]; why: Unlisted } {
+  const inSeason = episodes.filter((e) => e.season === season)
+  const listed = inSeason.filter((e) => !e.placeholder).map((e) => e.number)
+  const last = Math.max(0, ...listed)
+  const monitored = series.seasons.some((s) => s.number === season && s.monitored) && monitors(series.mode, { newSeasons: true, specials: series.specials }, season, null, now)
+  const missing = [...new Set(numbers)].filter((n) => !inSeason.some((e) => e.number === n))
+  let why: Unlisted = 'qualifies'
+  if (missing.length && !listed.length) why = 'season_not_listed'
+  else if (missing.some((n) => !monitored || n <= last || n > last + placeholderLimit)) why = 'not_listed'
+  return { numbers: missing, why }
+}

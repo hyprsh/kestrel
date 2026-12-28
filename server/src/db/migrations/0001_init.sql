@@ -139,7 +139,7 @@ CREATE TABLE titles (
     imdb_id             TEXT,
     title               TEXT    NOT NULL, -- English
     original_title      TEXT    NOT NULL,
-    primary_title       TEXT    NOT NULL, -- in the Primary Language when added
+    primary_title       TEXT    NOT NULL, -- in the Primary Language, as of the last refresh
     year                INTEGER,
     original_language   TEXT, -- ISO 639-1
     overview            TEXT    NOT NULL DEFAULT '',
