@@ -1,8 +1,9 @@
 // The "Automatic Grabs" switch (Settings, Downloads): the inverse of the Pause Grabs setting.
-import { Note, SettingRow, Toggle } from '@hyprsh/design'
+import { Note, SettingRow } from '@hyprsh/design'
 import { ApiError, usePatchSettings, useSettings } from '../api/queries'
 import { SettingsCard } from '../layout/SettingsPage'
 import { SkeletonForm } from '../loading'
+import { Toggle } from '../components/Toggle'
 
 /** On means Kestrel grabs what fits on its own; off pauses Grabs (`pause_grabs`). It applies at once, as it always did. */
 export function AutomaticGrabsRow() {

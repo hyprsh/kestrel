@@ -1,12 +1,13 @@
 // "Grabs per day" (stacked columns of imported and failed Grabs, with the sentence on what stands out) and "Indexers" (a bar of
 // imported Grabs per indexer with its Hit rate, Answer time and failures, and the Best badge).
-import { Badge, BarList, ColumnChart } from '@hyprsh/design'
+import { BarList, ColumnChart } from '@hyprsh/design'
 import type { Stats } from '../api/stats'
 import { StatCard } from '../layout/StatCard'
 import { placePath, useOpenPlace } from '../place'
 import { Legend, mark } from './charts'
 import { activityQuery } from './drillDown'
 import { answerText, grabsAlternative, grabsTotal, hitText, periodText, periodWord, standOut } from './statsText'
+import { Badge } from '../components/Badge'
 
 export function GrabsCard({ stats }: { stats: Stats }) {
   const openPlace = useOpenPlace()

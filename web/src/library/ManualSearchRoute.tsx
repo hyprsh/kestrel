@@ -1,7 +1,7 @@
 // Manual search at its own address ("/library/12/search?version=4&scope=S05"): the page that replaces a Title's page, resolved from
 // the address alone so a reload, a link or the Back button lands on it. The address names the Title, its Version and the scope code;
 // the Slot, the Profile and the episodes' ids come from the Title.
-import { Button, Note, Skeleton } from '@hyprsh/design'
+import { Note } from '@hyprsh/design'
 import { ArrowLeft } from 'lucide-react'
 import { useMemo } from 'react'
 import { useEpisodes, useProfiles, useTitle, type Episode, type EpisodeScope } from '../api/queries'
@@ -9,6 +9,8 @@ import type { ManualSearchAt } from '../place'
 import { useSlotNames } from './slots'
 import { episodeCode, seasonName } from './episodes'
 import { ManualSearch } from './ManualSearch'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
 
 /** The season and episode numbers a scope code names. */
 function parseScope(code: string): { season: number; numbers: number[] } {

@@ -1,4 +1,4 @@
-import { Entity, Note, Skeleton } from '@hyprsh/design'
+import { Entity, Note } from '@hyprsh/design'
 import { forwardRef, type ReactNode } from 'react'
 import { useProfiles, useTitle, type EpisodeScope, type TitleDetail as Detail, type TitleRow } from '../api/queries'
 import { TitlePoster } from '../poster'
@@ -10,6 +10,7 @@ import { MovieSection } from './MovieSection'
 import { TitleHistory } from './TitleHistory'
 import { TitleActions } from './TitleActions'
 import { TitleBadges } from './TitleBadges'
+import { Skeleton } from '../components/Skeleton'
 
 /**
  * The right pane of the Library: the selected Title's header with its search button and menu, its Versions, and a Series' episodes under them.

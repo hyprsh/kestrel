@@ -1,7 +1,6 @@
 // chrome: domain-visual
 // One entry of the Agenda: the poster; the Title in bold with the episode's code and name; a line with when it airs, the
 // network and its Slots; and, at the right, where it stands. A phone's row is narrower: the status under the name, the time at the right.
-import { Button } from '@hyprsh/design'
 import type { QueueItem } from '../api/queue'
 import type { UpcomingItem, UpcomingSlot } from '../api/upcoming'
 import { SlotPills } from '../library/SlotPills'
@@ -10,6 +9,7 @@ import { cx } from '../ui'
 import { Markers } from './bits'
 import { useSlotNames } from '../library/slots'
 import { airTime, entryChips, episodeCode, movieWhen, releaseName, type EntryStatus } from './state'
+import { Button } from '../components/Button'
 
 type RowProps = {
   item: UpcomingItem

@@ -1,8 +1,10 @@
 // The Adoption summary after a commit: what was not adopted, grouped, each entry with its folder and reason.
 import { useAdoptionRows, type AdoptionOutcome, type AdoptionOutcomes } from '../api/adoption'
 import { useOpenCleanup } from '../cleanup/launch'
-import { Button, Entity, LoadMoreButton, Skeleton } from '@hyprsh/design'
+import { Entity, LoadMoreButton } from '@hyprsh/design'
 import { skipText } from './text'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
 
 const groups: { outcome: AdoptionOutcome; title: string; why: string }[] = [
   { outcome: 'failed', title: 'Failed', why: '' },

@@ -1,6 +1,7 @@
-import { Entity, Skeleton, Table, type TableColumn } from '@hyprsh/design'
+import { Entity, Table, type TableColumn } from '@hyprsh/design'
 import { useEffect, useState, type ReactNode } from 'react'
 import { PosterSkeleton, type PosterSize } from './poster'
+import { Skeleton } from './components/Skeleton'
 
 /** True once `on` has held for `ms`, so something shown only for a slow wait stays hidden for a quick one. */
 export function useAfter(ms: number, on = true): boolean {

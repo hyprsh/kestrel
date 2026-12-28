@@ -1,4 +1,4 @@
-import { Badge, Button, DotsMenu, Entity, EmptyState, Link, Menu, MenuDivider, MenuItem, Note, Pager, Pane, LoadingDots, Skeleton, Table, Tabs, useToasts } from '@hyprsh/design'
+import { DotsMenu, Entity, EmptyState, Link, Menu, MenuDivider, MenuItem, Note, Pager, Pane, LoadingDots, Table, Tabs, useToasts } from '@hyprsh/design'
 import { ArrowLeft, ChevronRight, ChevronUp, Download, RefreshCw } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { ApiError } from '../api/queries'
@@ -38,6 +38,9 @@ import {
   type Sort,
   type SortKey,
 } from './releaseView'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
 
 /** Releases per page. */
 const PAGE_SIZE = 50

@@ -2,12 +2,13 @@
 // "Running now": the background work that has been running for over a second, the same list the top bar's indicator
 // counts, as compact rows: what it is, what it is on and, when it counts, a Progress with "1 of 4". Health shows it
 // first. No design component is a bordered row with a name, a Progress and a count (Entity is a list row).
-import { Link, Progress, Spinner } from '@hyprsh/design'
+import { Link, Progress } from '@hyprsh/design'
 import type { ReactNode } from 'react'
 import { useQueue } from '../api/queue'
 import { plural } from '../format'
 import { SectionBlock } from '../layout/SectionBlock'
 import type { Running } from './running'
+import { Spinner } from '../components/ui/spinner'
 
 export function RunningNow({ running, onOpenAdoption, onOpenTitle }: { running: Running[]; onOpenAdoption: () => void; onOpenTitle: (id: number) => void }) {
   const queue = useQueue().data ?? []
@@ -55,7 +56,7 @@ export function RunningNow({ running, onOpenAdoption, onOpenTitle }: { running: 
           <ul className="flex flex-col gap-2">
             {running.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-gray-alpha-400 px-4 py-3">
-                <Spinner size="sm" className="shrink-0 text-gray-900" />
+                <Spinner className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">{details(r)}</span>
                 {r.progress && r.progress.total > 0 && (
                   <>

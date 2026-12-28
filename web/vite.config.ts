@@ -2,6 +2,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { themeScript } from '@hyprsh/design'
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 
 // The pre-paint theme script comes from the design system, so it applies the stored choice exactly as
@@ -17,6 +18,7 @@ const prePaintTheme = (): Plugin => ({
 // server rewrites to KESTREL_BASE_URL, so the same build works under any prefix.
 export default defineConfig({
   base: './',
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [react(), tailwindcss(), prePaintTheme()],
   build: {
     rolldownOptions: {

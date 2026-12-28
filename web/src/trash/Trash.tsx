@@ -2,11 +2,13 @@ import { usePatchSettings, useSettings, useUpdateTrash } from '../api/queries'
 import { SkeletonForm } from '../loading'
 import { useStatus } from '../api/attention'
 import { snapshotAge } from '../health/tiles'
-import { Button, Checkbox, Code, Link } from '@hyprsh/design'
+import { Code, Link } from '@hyprsh/design'
 import { useLatestTrashUpdate } from '../api/log'
 import { useOpenPlace } from '../place'
 import { useReport } from '../toasts'
 import { trashStarted } from './toasts'
+import { Button } from '../components/Button'
+import { Checkbox } from '../components/Checkbox'
 
 /** The daily TRaSH check's switch, the active snapshot and "Update from TRaSH". */
 export function TrashForm() {
@@ -22,7 +24,7 @@ export function TrashForm() {
 
   return (
     <div className="flex max-w-md flex-col gap-3">
-      <Checkbox checked={settings.data.trash.auto_update} disabled={patch.isPending} onChange={(e) => patch.mutate({ trash: { auto_update: e.target.checked } })}>
+      <Checkbox checked={settings.data.trash.auto_update} disabled={patch.isPending} onChange={(auto_update) => patch.mutate({ trash: { auto_update } })}>
         Check TRaSH daily and update automatically
       </Checkbox>
       {snapshot && (

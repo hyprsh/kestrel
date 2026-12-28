@@ -30,7 +30,12 @@ import { useSelection } from '../selection'
 import { useReport } from '../toasts'
 import { Finished, type FinishedActions } from './Finished'
 import { currentText, skipText } from './text'
-import { ActionBar, Badge, Button, Checkbox, EmptyState, Entity, Input, LoadMoreButton, Note, Select, Skeleton, Spinner, useToasts } from '@hyprsh/design'
+import { ActionBar, EmptyState, Entity, Input, LoadMoreButton, Note, Select, useToasts } from '@hyprsh/design'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
+import { Checkbox } from '../components/Checkbox'
+import { Skeleton } from '../components/Skeleton'
+import { Spinner } from '../components/ui/spinner'
 
 type Filter = 'all' | 'matched' | 'needs_choice' | 'skipped' | 'duplicate' | 'replacement'
 
@@ -210,7 +215,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
       )}
 
       {(state === 'scanning' || state === 'committing') && (
-        <Note role="status" icon={<Spinner size="sm" />}>
+        <Note role="status" icon={<Spinner />}>
           <div>
             {state === 'scanning' ? 'Scanning' : 'Adopting'}… {p.progress.done} of {p.progress.total}
           </div>
@@ -415,7 +420,7 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-2 max-sm:gap-y-1">
-        <Checkbox checked={row.ticked} onChange={(e) => patch.mutate({ id: row.id, patch: { ticked: e.target.checked } })} aria-label={`Adopt ${title}`}>
+        <Checkbox checked={row.ticked} onChange={(ticked) => patch.mutate({ id: row.id, patch: { ticked } })} aria-label={`Adopt ${title}`}>
           <span className="label-14">{title}</span>
         </Checkbox>
         {m.title_id !== null && (
@@ -444,7 +449,7 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
             <Checkbox
               checked={f.ticked && !f.left}
               disabled={!!f.left}
-              onChange={(e) => patch.mutate({ id: row.id, patch: { files: [{ path: f.path, ticked: e.target.checked }] } })}
+              onChange={(ticked) => patch.mutate({ id: row.id, patch: { files: [{ path: f.path, ticked }] } })}
               aria-label={`Adopt ${baseName(f.path)}`}
             />
             <Badge variant="teal" contrast="low" size="sm">

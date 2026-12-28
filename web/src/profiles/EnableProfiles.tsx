@@ -1,9 +1,10 @@
-import { Checkbox, Note } from '@hyprsh/design'
+import { Note } from '@hyprsh/design'
 import { ApiError, useImportProfile, usePatchProfile, useProfileSuggestions, useProfiles, type Profile, type ProfileSuggestion } from '../api/queries'
 import { useSlots, type Slot } from '../api/slots'
 import { SettingsCard } from '../layout/SettingsPage'
 import { kindsText, languageText, usePrimaryName } from './recipe'
 import { Suggested } from './Suggested'
+import { Checkbox } from '../components/Checkbox'
 
 /** The Slots whose default for some kind is this Profile. */
 const defaultOf = (key: string, slots: readonly Slot[]) => slots.filter((s) => s.default_movies === key || s.default_series === key).map((s) => s.label)
@@ -60,7 +61,7 @@ export function EnableProfiles() {
               <Checkbox
                 checked={p.enabled}
                 disabled={locked || pending || p.from_config_file}
-                onChange={(e) => patch.mutate({ key: p.key, patch: { enabled: e.target.checked } })}
+                onChange={(enabled) => patch.mutate({ key: p.key, patch: { enabled } })}
                 description={locked ? `The default for ${labels.join(' and ')}, so it stays enabled` : `${kindsText(p.kinds)} · ${languageText(p.language_rule, primary)}`}
               >
                 {p.name}

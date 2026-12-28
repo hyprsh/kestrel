@@ -1,4 +1,4 @@
-import { Button, DestructiveActionModal, DotsMenu, Entity, MenuItem, Note, Select, Sheet, Toggle } from '@hyprsh/design'
+import { DestructiveActionModal, DotsMenu, Entity, MenuItem, Note, Select, Sheet } from '@hyprsh/design'
 import { useState } from 'react'
 import { useStatus } from '../api/attention'
 import { useDownloadsStatus, useReorderInstances, useTestInstance } from '../api/downloads'
@@ -8,6 +8,8 @@ import { SkeletonRows } from '../loading'
 import { plural } from '../format'
 import { useReport } from '../toasts'
 import { InstanceForm } from './InstanceForm'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
 
 const contract = 'indexer.v1'
 

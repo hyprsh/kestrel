@@ -5,6 +5,8 @@ import ts from 'typescript'
 export type Violation = { file: string; line: number; class?: string; message: string }
 
 const LAYOUT_DIR = 'src/layout/'
+/** The design system itself, shadcn on Base UI: the one place components are built. */
+const COMPONENTS_DIR = 'src/components/'
 const MARKER = /^\s*\/\/\s*chrome:\s*(.*?)\s*$/
 const WAITING = /^waiting\s+hyprsh\/design#\d+$/
 const EXEMPT = /^\s*(?:\/\/|\{\/\*)\s*chrome-ok:(.*?)\s*(?:\*\/\})?\s*$/
@@ -246,6 +248,7 @@ const toViolations = (file: string, hits: Hit[]): Violation[] => hits.sort((a, b
 
 /** Checks one SPA source file. `file` is its path from the web directory, such as `src/log/Log.tsx`; `designNames` are the design package's exports. */
 export function checkSource(file: string, source: string, designNames: ReadonlySet<string> = new Set()): Violation[] {
+  if (file.startsWith(COMPONENTS_DIR)) return []
   const marker = markerOf(source.split('\n'))
   const duplicates = duplicatesIn(file, source, designNames)
   const hits = hitsIn(file, source)

@@ -1,4 +1,4 @@
-import { Button, Checkbox, DestructiveActionModal, Entity, Input, Note, Select, Sheet, Toggle } from '@hyprsh/design'
+import { DestructiveActionModal, Entity, Input, Note, Select, Sheet } from '@hyprsh/design'
 import { useState, type ReactNode } from 'react'
 import type { ProfileDetail } from '../api/downloads'
 import { ApiError, useDeleteProfile, usePatchProfile, type Profile, type ProfilePatch } from '../api/queries'
@@ -6,6 +6,9 @@ import { plural } from '../format'
 import { usePhone } from '../responsive'
 import { useReport } from '../toasts'
 import { fromGb, moved, qualityLabel, sameLadder, toGb, type Kind, type ProfileOverlay, type ProfileQuality } from './ladder'
+import { Button } from '../components/Button'
+import { Checkbox } from '../components/Checkbox'
+import { Toggle } from '../components/Toggle'
 
 /** What a Primary-Language Profile does with a Release that has the Original Language but no Primary-Language audio. */
 const originalChoices: { value: Profile['original_language']; label: string }[] = [

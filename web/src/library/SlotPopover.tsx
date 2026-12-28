@@ -1,8 +1,9 @@
 // The popover of one Slot's state that is not a file: what Wanted, downloading, not aired and not monitored say, with the
 // actions that fit it (Search and Manual Search, View in Activity, Monitor). A file's is FileDetailsPopover.
-import { Button, Popover } from '@hyprsh/design'
+import { Popover } from '@hyprsh/design'
 import type { ReactElement } from 'react'
 import { StateDot } from './SlotPills'
+import { Button } from '../components/Button'
 
 export type SlotAction = { label: string; run: () => void; primary?: boolean }
 

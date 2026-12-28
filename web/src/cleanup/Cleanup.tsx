@@ -5,7 +5,9 @@ import { usePreviewCleanup, useRunCleanup, type CleanupCategory, type CleanupPre
 import { ApiError } from '../api/queries'
 import { bytesText } from '../format'
 import { PanelContent, SidePanel } from '../layout/SidePanel'
-import { Button, Checkbox, Code, Collapse, DestructiveActionModal, Entity, EmptyState, Note } from '@hyprsh/design'
+import { Code, Collapse, DestructiveActionModal, Entity, EmptyState, Note } from '@hyprsh/design'
+import { Button } from '../components/Button'
+import { Checkbox } from '../components/Checkbox'
 
 const labels: Record<CleanupCategory['key'], string> = {
   junk: 'Junk (.nfo, .sfv, .txt, .url, .exe, Thumbs.db, .DS_Store)',

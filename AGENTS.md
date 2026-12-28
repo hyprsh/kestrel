@@ -9,7 +9,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 - Bun 1.5 is the package manager and the runtime, everywhere. No npm, npx or Node commands.
 - New server code is TypeScript. Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
 - It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
-- The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
+- The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change. Moved parts are in `web/src/components`; the rest still uses `@hyprsh/design`.
 - The docs move to Starlight and stay in this repo.
 - CI is being cut to a minimum.
 - No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.

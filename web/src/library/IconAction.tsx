@@ -1,6 +1,7 @@
-import { Button, Tooltip } from '@hyprsh/design'
+import { Tooltip } from '@hyprsh/design'
 import type { LucideIcon } from 'lucide-react'
 import type { FocusEventHandler } from 'react'
+import { Button } from '../components/Button'
 
 /** An icon-only action: the tooltip and the accessible name are `label`, which names what it acts on ("Search S05E05"). */
 export function IconAction({

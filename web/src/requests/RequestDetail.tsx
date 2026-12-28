@@ -1,6 +1,6 @@
 // One Request opened by its address ("/requests/12"): the Title, who asked through what and when, the seasons asked
 // for and where each Slot stands. A Request that is gone says so.
-import { Button, Note } from '@hyprsh/design'
+import { Note } from '@hyprsh/design'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ApiError } from '../api/queries'
@@ -11,6 +11,7 @@ import { ago, useNow } from '../time'
 import { reasons, seasonsText } from './status'
 import { RequestSlots, requestStatus } from './RequestSlots'
 import { sourceName } from './source'
+import { Button } from '../components/Button'
 
 const full = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
 

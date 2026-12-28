@@ -3,7 +3,7 @@
 // this week, then under the range's name the dashboard (Grabs per day, Indexers, the download client, Library quality, Storage,
 // release groups and Requests, all for the chosen range), in a column of at most 1120px. Every section is the same card
 // (NowCard). A phone shows the figures, Happening now, the three lists, the Grabs chart, Indexers and the client on one line.
-import { Select, Skeleton } from '@hyprsh/design'
+import { Select } from '@hyprsh/design'
 import { useState } from 'react'
 import { useStats, type StatsRange } from '../api/stats'
 import { useRecentRequests } from '../api/requests'
@@ -24,6 +24,7 @@ import { firstThree } from './Section'
 import { rangeOf, ranges } from './statsText'
 import { Tiles } from './Tiles'
 import type { OverviewNav } from './nav'
+import { Skeleton } from '../components/Skeleton'
 
 export function Overview({
   onOpen = () => {},

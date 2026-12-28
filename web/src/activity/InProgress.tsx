@@ -2,7 +2,7 @@
 // with its state and a slim Progress bar. The × cancels at once; blocklisting stays in the ⋯ menu, because it changes
 // what future searches grab. Both show on hover or focus, and on a phone a tap on the row opens them.
 // chrome: domain-visual
-import { Button, DestructiveActionModal, DotsMenu, Entity, EntityContent, MenuItem, Progress } from '@hyprsh/design'
+import { DestructiveActionModal, DotsMenu, Entity, EntityContent, MenuItem, Progress } from '@hyprsh/design'
 import { Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { useDownloadClient, useStalledImport, type GrabEntry } from '../api/activity'
@@ -20,6 +20,7 @@ import { cx } from '../ui'
 import { passLines, gapWaitLine, whereOf } from './SearchProgress'
 import { SlotTag } from '../library/SlotPills'
 import { speed, stuckText, whatOf } from './words'
+import { Button } from '../components/Button'
 
 type Pass = NonNullable<SearchStatus['pass']>
 

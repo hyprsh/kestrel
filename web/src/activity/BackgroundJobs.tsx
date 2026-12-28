@@ -5,7 +5,7 @@
 // start empty. A loop a setting turns off says which one instead. It stays live through the stream's `jobs` frames. On a
 // phone one line says whether all ran fine in the last day and opens onto the list. No design component is a row with
 // columns and bars (Table is for plain cells), so the rows are laid out here.
-import { Button, StatusDot } from '@hyprsh/design'
+import { StatusDot } from '@hyprsh/design'
 import { useState } from 'react'
 import { useActivity } from '../api/activity'
 import { useJobs, useRunJob, type Job } from '../api/jobs'
@@ -21,6 +21,7 @@ import { jobWords } from './jobNames'
 import { SearchProgress } from './SearchProgress'
 import { useWatchSearch } from './searchToast'
 import { useSearchAll } from './useSearchAll'
+import { Button } from '../components/Button'
 
 /** Why a disabled loop does nothing: the switch that turns it off, and where that switch lives. */
 const offBecause: Record<NonNullable<Job['disabled_by']>, string> = {

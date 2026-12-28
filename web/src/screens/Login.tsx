@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, useLogin } from '../api/queries'
-import { Button, Code, Input, Note } from '@hyprsh/design'
+import { Code, Input, Note } from '@hyprsh/design'
 import { PageSurface } from '../layout/PageSurface'
 import { KestrelLogo } from '../ui'
+import { Button } from '../components/Button'
 
 function loginErrorText(error: unknown): string {
   if (error instanceof ApiError) {

@@ -1,7 +1,7 @@
 // The Geist shell: a thin icon rail, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from '../activity/running'
-import { Button, Rail, Separator, StatusDot, ThemeSwitcher, TitleBar, useToasts } from '@hyprsh/design'
+import { Rail, StatusDot, ThemeSwitcher, TitleBar, useToasts } from '@hyprsh/design'
 import { Activity as ActivityIcon, CalendarClock, Eraser, FolderInput, HeartPulse, Inbox, Info, LibraryBig, ListPlus, Plus, ScrollText, Search, Settings } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -29,6 +29,8 @@ import { SidePanelPhoneContext } from '../layout/SidePanel'
 import { BlockingBanner } from './BlockingBanner'
 import { MoreSheet, PhoneTabBar, type Tab } from './PhoneNav'
 import { HealthButton } from './HealthButton'
+import { Button } from '../components/Button'
+import { Separator } from '../components/ui/separator'
 
 // Each screen is its own chunk, so a cold load fetches the shell and the screen it opens at; the tab bar's screens follow when the browser is idle.
 const lazyScreens = {

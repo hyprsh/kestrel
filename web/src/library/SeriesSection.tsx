@@ -1,5 +1,5 @@
 // chrome: domain-visual
-import { Note, Skeleton, Tabs } from '@hyprsh/design'
+import { Note, Tabs } from '@hyprsh/design'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueue } from '../api/queue'
 import { ApiError, useEpisodes, type Episode, type Profile, type TitleDetail } from '../api/queries'
@@ -16,6 +16,7 @@ import { useNow } from '../time'
 import { VersionTable } from './VersionTable'
 import { cellOf, slotsOf, useSlotNames } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
+import { Skeleton } from '../components/Skeleton'
 
 const noEpisodes: Episode[] = []
 

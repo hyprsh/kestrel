@@ -12,7 +12,9 @@ import {
   type PluginOption,
 } from '../api/queries'
 import { useReport } from '../toasts'
-import { Button, Checkbox, Input, Note, Select } from '@hyprsh/design'
+import { Input, Note, Select } from '@hyprsh/design'
+import { Button } from '../components/Button'
+import { Checkbox } from '../components/Checkbox'
 
 type Values = Record<string, string | boolean>
 
@@ -136,14 +138,14 @@ export function InstanceForm({
           {priorityHint ? (
             <>
               <Input size="small" label="Priority" type="number" hint={priorityHint} disabled={declared} value={meta.priority} onChange={(e) => setMetaField({ priority: e.target.value })} />
-              <Checkbox checked={meta.enabled} disabled={declared && !enabledOnly} onChange={(e) => setMetaField({ enabled: e.target.checked })}>
+              <Checkbox checked={meta.enabled} disabled={declared && !enabledOnly} onChange={(enabled) => setMetaField({ enabled })}>
                 Enabled
               </Checkbox>
             </>
           ) : (
             <div className="flex items-end gap-4">
               <Input size="small" label="Priority" type="number" className="w-24" disabled={declared} value={meta.priority} onChange={(e) => setMetaField({ priority: e.target.value })} />
-              <Checkbox checked={meta.enabled} disabled={declared && !enabledOnly} onChange={(e) => setMetaField({ enabled: e.target.checked })}>
+              <Checkbox checked={meta.enabled} disabled={declared && !enabledOnly} onChange={(enabled) => setMetaField({ enabled })}>
                 Enabled
               </Checkbox>
             </div>
@@ -253,7 +255,7 @@ function Control({
     }
     case 'bool':
       return (
-        <Checkbox checked={value === true} onChange={(e) => onValue(e.target.checked)}>
+        <Checkbox checked={value === true} onChange={onValue}>
           {field.label}
         </Checkbox>
       )

@@ -1,4 +1,4 @@
-import { Button, CommandMenuGroup, CommandMenuInput, CommandMenuList, Note, Separator, Skeleton, TitleBar } from '@hyprsh/design'
+import { CommandMenuGroup, CommandMenuInput, CommandMenuList, Note, TitleBar } from '@hyprsh/design'
 import { Ban, Bookmark, ChevronRight, Folder, Layers, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject, type TouchEvent } from 'react'
 import { ApiError, useCreateTitle, useLookupDetail, useProfiles, useSeriesOverview, useSettings, type LookupResult, type TitleCreate } from '../api/queries'
@@ -29,6 +29,9 @@ import {
   type SeasonChoice,
 } from './addModel'
 import { Hints, Row } from './Rows'
+import { Button } from '../components/Button'
+import { Separator } from '../components/ui/separator'
+import { Skeleton } from '../components/Skeleton'
 
 /** A list a Title page drills into. */
 export type Choice = { id: 'slot'; slot: string } | { id: 'monitor' } | { id: 'seasons' } | { id: 'root' }

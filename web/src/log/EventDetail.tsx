@@ -1,12 +1,13 @@
 // An opened event: its stored fields as a key/value grid, for an error whether it happened before, for a Grab where it stands
 // now, and the actions under them. One event is open at a time.
-import { Button, Link } from '@hyprsh/design'
+import { Link } from '@hyprsh/design'
 import { useGrabOfEvent, useSameKind, type LogEvent } from '../api/log'
 import { plural } from '../format'
 import { useOpenPlace } from '../place'
 import { useReport } from '../toasts'
 import { errorSignature, fields, shortTime, type Field } from './details'
 import { actionOf, kindNames, recoveriesByKey, recoveryAfter, sentence, severityOf, sentenceText, whyText } from './sentence'
+import { Button } from '../components/Button'
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString()}`
 

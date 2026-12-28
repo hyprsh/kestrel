@@ -2,7 +2,7 @@
 // It stays live through the stream: the queue from `queue` frames, the stalled and finished Grabs from the `grab` hints,
 // the search pass from `search` frames.
 // chrome: domain-visual
-import { Button, EmptyState, EntityList, Note, parseQuery, valuesOf } from '@hyprsh/design'
+import { EmptyState, EntityList, Note, parseQuery, valuesOf } from '@hyprsh/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFinishedGrabs, useGrabsSummary, useStalledGrabs, type GrabEntry, type GrabsFilter } from '../api/activity'
 import { useBlocklist } from '../api/log'
@@ -17,6 +17,7 @@ import { useSlotNames } from '../library/slots'
 import { byDay, DayHeader, HistoryHead, HistoryRow, type Ended } from './History'
 import { ActiveRow, SearchPassRow, StalledRow } from './InProgress'
 import { entriesOf, stages, type Entry, type Stage } from './stages'
+import { Button } from '../components/Button'
 
 /** The part of a filter the server applies to the Done and Failed history: its words, kinds, Slots, Grab ids, days and indexers. */
 function historyFilter(q: ReturnType<typeof parseQuery>): GrabsFilter {

@@ -1,9 +1,10 @@
 // chrome: layout
-import { Button, Menu, MenuDivider, MenuItem, MenuSection, parseQuery, termText, withoutTerm, withoutValue, withValue, type Term } from '@hyprsh/design'
+import { Menu, MenuDivider, MenuItem, MenuSection, parseQuery, termText, withoutTerm, withoutValue, withValue, type Term } from '@hyprsh/design'
 import { ArrowUpDown, Minus, MinusCircle, SlidersHorizontal } from 'lucide-react'
 import { Fragment, useRef, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
 import type { Facet } from '../filter/qualifiers'
+import { Button } from '../components/Button'
 
 /** The most rows a facet with only suggestions (Titles, Profiles) lists; the rest are typed into the field. */
 const SUGGESTED = 12

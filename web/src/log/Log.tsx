@@ -1,6 +1,6 @@
 // The Log: what Kestrel did, as a strip of the last days over one card of events as sentences, filtered by one field of
 // qualifiers (kind:, slot:, title:, routine:) and free text; and the Blocklist view, where an entry can be removed.
-import { Button, DotsMenu, EmptyState, Entity, MenuDivider, MenuItem, MenuSection, NavItem, Note, Pager, Skeleton, Table, Toggle, parseQuery, withValue } from '@hyprsh/design'
+import { DotsMenu, EmptyState, Entity, MenuDivider, MenuItem, MenuSection, NavItem, Note, Pager, Table, parseQuery, withValue } from '@hyprsh/design'
 import { ArrowDownToLine, CircleAlert, FileCheck, FolderInput, List, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useBlocklist, useEventsHistogram, useEventsSummary, useSameKind, useUnblock, type EventsSummary, type LogEvent } from '../api/log'
@@ -27,6 +27,9 @@ import { currentView, kindLabels, logFilter, logQualifiers, logViews, oldestFirs
 import { foldRows, type Row } from './rows'
 import { recoveriesByKey, recoveryAfter } from './sentence'
 import { Strip, stripTotals } from './Strip'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
+import { Skeleton } from '../components/Skeleton'
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -239,7 +242,7 @@ function LogPanel({
         follow || foot ? (
           <div className="flex w-full flex-col gap-2">
             {follow && (
-              <Toggle size="small" checked={follow[0]} onChange={follow[1]} labelCasing="normal" direction="switch-first">
+              <Toggle size="small" checked={follow[0]} onChange={follow[1]} switchFirst>
                 Follow Live
               </Toggle>
             )}

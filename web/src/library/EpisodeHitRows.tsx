@@ -1,7 +1,7 @@
 // The Episode and Season result rows of the Library list (see useEpisodeResults.ts), above the Titles: the poster, which
 // Series and episode or season, its state, and Search and Manual… on the row. They are options of the list's cursor
 // listbox, so j/k reach them, `s` and `m` act on the one under the cursor and Enter opens the Title on that season.
-import { Button, Entity } from '@hyprsh/design'
+import { Entity } from '@hyprsh/design'
 import type { ReactNode } from 'react'
 import type { Episode } from '../api/queries'
 import { TitlePoster } from '../poster'
@@ -10,6 +10,7 @@ import type { EpisodeHit } from './useEpisodeResults'
 import { episodeCode, seasonName, seasonStanding } from './episodes'
 import { toneText, type Tone } from './rowState'
 import type { EpisodeVersion } from './episodes'
+import { Button } from '../components/Button'
 
 type State = 'wanted' | 'downloading' | 'unreleased' | 'unmonitored' | 'filled'
 

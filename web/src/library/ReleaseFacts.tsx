@@ -1,11 +1,12 @@
 // The facts of a Release, a file in the library or a Grab, drawn the same way on every screen: label beside value, and why
 // it scores what it does. Wide puts the facts and the points table side by side; narrow is one column, the Score a number
 // followed by its Custom Formats as badges.
-import { Badge, Link } from '@hyprsh/design'
+import { Link } from '@hyprsh/design'
 import { Fragment, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
 import { audioLine, qualityName, videoLine, type MediaFacts } from './media'
 import { ageLong, breakdown, deltaText, heldScores, published, score, signed, type Cover, type CustomFormatMatch } from './releaseView'
+import { Badge } from '../components/Badge'
 
 /** What is known of a Release, file or Grab; every row the data lacks is left out, never guessed. */
 export type Facts = MediaFacts & {

@@ -1,4 +1,4 @@
-import { Button, Description, Note, Sheet } from '@hyprsh/design'
+import { Description, Note, Sheet } from '@hyprsh/design'
 import { useState } from 'react'
 import { useDownloadsStatus, useTestInstance } from '../api/downloads'
 import { usePluginInstances, usePlugins, type PluginInstance } from '../api/queries'
@@ -8,6 +8,7 @@ import { SkeletonRows } from '../loading'
 import { ago, useNow } from '../time'
 import { useReport } from '../toasts'
 import { InstanceForm } from './InstanceForm'
+import { Button } from '../components/Button'
 
 const contract = 'download_client.v1'
 

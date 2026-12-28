@@ -1,9 +1,10 @@
-import { Button, Input, Note, Select } from '@hyprsh/design'
+import { Input, Note, Select } from '@hyprsh/design'
 import { useContext, useEffect, useState, type FormEvent } from 'react'
 import { PrimaryDraft } from './recipe'
 import { ApiError, usePatchSettings, useSettings, type Settings } from '../api/queries'
 import { startedInBackground, useReport } from '../toasts'
 import { SkeletonForm } from '../loading'
+import { Button } from '../components/Button'
 
 type Language = Settings['language_region']['primary_language']
 

@@ -1,8 +1,9 @@
 // chrome: layout
-import { Icon, Skeleton } from '@hyprsh/design'
+import { Icon } from '@hyprsh/design'
 import type { ReactNode } from 'react'
 import { PosterSkeleton } from '../poster'
 import { cx } from '../ui'
+import { Skeleton } from '../components/Skeleton'
 
 /**
  * The Overview's one card: a background-100 fill in a 1px border, and a header row of the title, a grey `meta` (a count or a

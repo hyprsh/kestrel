@@ -1,4 +1,4 @@
-import { Button, Entity, Input, NavItem, NavList, Note, StatusDot, Snippet, SettingRow, Textarea, TitleBar, Toggle, Code } from '@hyprsh/design'
+import { Entity, Input, NavItem, NavList, Note, StatusDot, Snippet, SettingRow, Textarea, TitleBar, Code } from '@hyprsh/design'
 import { ArrowDownToLine, BadgeCheck, ChevronRight, Folder, Info, Search, Shield, SlidersHorizontal, Tv, User } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
@@ -23,6 +23,8 @@ import { DisplayRows, LanguageRows, SetupRow, UpdatesRow } from '../settings/Gen
 import { DraftProvider, guardLeave, useDraftForm } from '../settings/draft'
 import { useSectionLines, usePageSummaries, type Line } from '../settings/status'
 import { SkeletonForm } from '../loading'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
 
 /** A sub-section: what was once a section of its own. Its id stays the anchor ("#settings-<id>", "/settings/<id>"); `rows` are the titles of the Rows in it, for "Find a setting". */
 type Part = { id: string; title: string; rows: string[] }

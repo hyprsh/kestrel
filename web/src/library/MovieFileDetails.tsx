@@ -1,8 +1,9 @@
-import { Button, Modal } from '@hyprsh/design'
+import { Modal } from '@hyprsh/design'
 import type { TitleDetail } from '../api/queries'
 import { size } from './bits'
 import { importedOn, EndOfPath } from './EpisodeFilePopover'
 import { ReleaseFacts, type Row } from './ReleaseFacts'
+import { Button } from '../components/Button'
 
 type File = NonNullable<TitleDetail['versions'][number]['file']>
 

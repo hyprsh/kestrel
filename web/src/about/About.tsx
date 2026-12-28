@@ -2,10 +2,12 @@
 // the TRaSH commit scoring Releases now, third-party notices and keyboard shortcuts.
 import { useState, type ReactNode } from 'react'
 import { useAbout, useNotices } from '../api/about'
-import { Button, Code, Description, Fieldset, KeyboardInput, Link, Skeleton } from '@hyprsh/design'
+import { Code, Description, Fieldset, KeyboardInput, Link } from '@hyprsh/design'
 import { LoadingRegion } from '../loading'
 import { versionLabel } from './versionLabel'
 import tmdbLogo from '../assets/tmdb-blue-short.svg'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
 
 // The docs site (docs.yml publishes it on every release).
 const DOCS_URL = 'https://hyprsh.github.io/kestrel/'

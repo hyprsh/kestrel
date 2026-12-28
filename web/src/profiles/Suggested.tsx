@@ -1,8 +1,10 @@
-import { Badge, Button, Collapse, Entity } from '@hyprsh/design'
+import { Collapse, Entity } from '@hyprsh/design'
 import { useState } from 'react'
 import { useImportProfile, useProfileSuggestions, type ProfileSuggestion } from '../api/queries'
 import { useReport } from '../toasts'
 import { kindsText, recipeLanguage, usePrimaryName } from './recipe'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
 
 type Group = { release_family: string; name: string; items: ProfileSuggestion[] }
 

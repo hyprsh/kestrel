@@ -1,9 +1,10 @@
-import { Note, Select, SettingRow, Toggle } from '@hyprsh/design'
+import { Note, Select, SettingRow } from '@hyprsh/design'
 import { ApiError, usePluginInstances } from '../api/queries'
 import { SettingsCard } from '../layout/SettingsPage'
 import { useDraftForm } from '../settings/draft'
 import { useSaveSiloSettings, useSiloSettings, type Silo } from '../api/silo'
 import { SkeletonForm } from '../loading'
+import { Toggle } from '../components/Toggle'
 
 /** The messages of a 422's field errors at `field`. The server may prefix them with the section's name. */
 function problems(error: unknown, field: string): string[] {

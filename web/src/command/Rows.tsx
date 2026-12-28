@@ -1,6 +1,7 @@
-import { CommandMenuItem, KeyboardInput, Separator } from '@hyprsh/design'
+import { CommandMenuItem, KeyboardInput } from '@hyprsh/design'
 import { Check, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Separator } from '../components/ui/separator'
 
 /**
  * Every row of the command menu is this one row: 52px tall (56px on a phone), a 36px leading slot (a poster crop for a Title, an icon

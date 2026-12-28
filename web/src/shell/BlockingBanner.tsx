@@ -1,8 +1,9 @@
 // A Blocking Needs attention row stops Kestrel working everywhere, so every screen says so.
 // One banner at a time: the first Blocking row, its first action as the call to action.
-import { Button, ProjectBanner, useToasts } from '@hyprsh/design'
+import { ProjectBanner, useToasts } from '@hyprsh/design'
 import { useAttention } from '../api/attention'
 import { useAttentionAction } from '../overview/useAttentionAction'
+import { Button } from '../components/Button'
 
 export function BlockingBanner({ onOpen }: { onOpen: (path: string) => void }) {
   const toasts = useToasts()

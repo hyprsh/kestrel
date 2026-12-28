@@ -3,12 +3,12 @@
 // days with releases marked by a blue dot under the number, and the week the Agenda shows shaded. Every day is a button named by its
 // date; choosing one scrolls the agenda to it.
 // No component of the design library draws a calendar (ADR 0017).
-import { Button } from '@hyprsh/design'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { dayString } from '../api/upcoming'
 import { plural } from '../format'
 import { cx } from '../ui'
 import { addDays } from './state'
+import { Button } from '../components/Button'
 
 /** A month as its first day, YYYY-MM-01. */
 export const monthOf = (day: string) => `${day.slice(0, 7)}-01`
