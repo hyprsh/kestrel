@@ -69,7 +69,7 @@ async function setup() {
       } else {
         // The account exists since the light pass: log in with it, and the wizard is still open.
         await page.evaluate(async (password) => {
-          await fetch('api/v1/auth/login', {
+          await fetch('api/v2/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username: 'admin', password }),

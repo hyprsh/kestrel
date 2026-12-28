@@ -45,7 +45,7 @@ export async function open({ base = demoURL(), width = 1440, height = 900, theme
   await page.goto(base + '/ping')
   const status = await page.evaluate(async (theme) => {
     localStorage.setItem('kestrel.theme', theme)
-    const r = await fetch('api/v1/auth/login', {
+    const r = await fetch('api/v2/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: 'demo', password: 'demo-password-123' }),

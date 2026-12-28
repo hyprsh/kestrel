@@ -28,7 +28,7 @@ async function menuTitle(h) {
     .getByRole('option', { name: /Drug Lords/ })
     .first()
     .click()
-  await h.page.getByRole('option', { name: /^Standard/ }).waitFor()
+  await h.page.getByRole('option', { name: /^HD/ }).waitFor()
 }
 
 // A screen is an address, or an object with the address (a function of the Title ids), a step that
@@ -111,7 +111,7 @@ mkdirSync(out, { recursive: true })
 const h = await open({ theme: dark ? 'dark' : 'light' })
 let overflowed = 0
 try {
-  const titles = await h.page.evaluate(async () => (await fetch('api/v1/titles')).json())
+  const titles = await h.page.evaluate(async () => (await fetch('api/v2/titles')).json())
   const list = Array.isArray(titles) ? titles : (titles.titles ?? titles.items ?? [])
   const ids = {
     movie: list.find((t) => t.kind === 'movie')?.id,

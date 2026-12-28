@@ -37,7 +37,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
-| 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
+| 12 | Switch over: the image, then removing Go | | | all |
 
 - Pieces 1 to 4 and 6 to 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, Import, Adoption, Requests with Reports and Watch-ahead, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
@@ -52,7 +52,8 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
   platform) with `silo-repository.json`, give it `cmd/kestrel-silo`'s place, and rewrite the guide's "Silo requests and
   Slots" for HD and UHD.
-- The web app uses the new API, all but About's notices. Docker releases wait.
+- The web app uses the new API, all but About's notices, and the demo runs on the new server, which serves the app's
+  build. Docker releases wait.
 - Not ported with the web app's Library: "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page
   (the API does not say whether a file is below the Cutoff), the time of the next search (`next_search_at` above), and what
   the last search found, on the Overview's Searching card.

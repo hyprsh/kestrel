@@ -6,7 +6,7 @@
 #   docs-shots.sh [out dir]      default: docs/guide/images
 #
 # Uses the demo's environment (DEMO_PORT, DEMO_FAKE_PORT; see demo.sh) and its tooling:
-# go, bun, python3, curl and Google Chrome ($DEMO_CHROME) or Playwright's Chromium.
+# bun, python3, curl and Google Chrome ($DEMO_CHROME) or Playwright's Chromium.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

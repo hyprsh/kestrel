@@ -3,7 +3,7 @@
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
 TRaSH updates, the Library, Import, Adoption, search and downloads, Requests with Reports and Watch-ahead, health,
-statistics and the update check. The web app in `web/` uses it, all but About's notices, and `make` does not run it
+statistics and the update check. The web app in `web/` uses it, all but About's notices, and `make check` does not check it
 yet; the Go app on `main` is still Kestrel.
 
 ```sh
