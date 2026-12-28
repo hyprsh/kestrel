@@ -1,6 +1,6 @@
 # GoReleaser builds what a Kestrel release carries: the Silo plugin binaries,
-# checksums, silo-repository.json and the third-party notices. The release
-# skill creates the GitHub release and its notes; GoReleaser only attaches to
+# checksums, silo-repository.json and the third-party notices. The GitHub
+# release and its notes are made first; GoReleaser only attaches to
 # it (mode: keep-existing). The multi-arch image on
 # ghcr.io/hyprsh/kestrel is built from the Dockerfile by the release workflow
 # (docker buildx), because the Dockerfile builds the SPA and the binary itself,
@@ -41,13 +41,13 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# The release skill made the release and wrote its notes; add the assets only.
+# The release and its notes exist already; add the assets only.
 release:
   mode: keep-existing
   extra_files:
     - glob: release-assets/silo-repository.json
     - glob: internal/notices/THIRD_PARTY_NOTICES.md
 
-# The release skill writes CHANGELOG.md and the release notes.
+# CHANGELOG.md and the release notes are written by hand.
 changelog:
   disable: true

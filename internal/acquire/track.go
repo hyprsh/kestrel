@@ -465,7 +465,7 @@ func (s *Service) runSearch(ctx context.Context, titleID int64, versionIDs []int
 	obs.Searching(targetOf(sub.detail, in, s.storedSlots(ctx)))
 	out.asked = true
 	// The indexers are asked by Indexer Priority: each group only while the earlier ones left a Version with
-	// nothing grabbed, and its Releases count only for what was left (ADR 0025). Each round grabs what it plans,
+	// nothing grabbed, and its Releases count only for what was left. Each round grabs what it plans,
 	// so a Grab that cannot be sent leaves its Version to the next group.
 	var entries []*entry
 	var sent []GrabPlan

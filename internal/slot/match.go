@@ -3,7 +3,7 @@ package slot
 import "strings"
 
 // MatchLabel picks the Slot whose label, or else whose alias, equals text
-// ignoring case (ADR 0024). A label wins over another Slot's alias. The
+// ignoring case. A label wins over another Slot's alias. The
 // second result is false when no Slot matches, which Adoption treats as no label.
 func MatchLabel(set []Record, aliases map[Slot][]string, text string) (Slot, bool) {
 	if text == "" {

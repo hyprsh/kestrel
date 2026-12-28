@@ -162,7 +162,7 @@ const moviesProfileKeys = `-- name: MoviesProfileKeys :many
 SELECT key FROM profiles WHERE trash_profile_movies <> ''
 `
 
-// The Profiles that apply to a kind: those a TRaSH profile backs for it under the Primary Language (ADR 0026).
+// The Profiles that apply to a kind: those a TRaSH profile backs for it under the Primary Language.
 func (q *Queries) MoviesProfileKeys(ctx context.Context) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, moviesProfileKeys)
 	if err != nil {

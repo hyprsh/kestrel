@@ -1,5 +1,5 @@
 // chrome: domain-visual
-// Health's Background jobs section: Kestrel's fixed set of loops (ADR 0007) as rows of a table, each with a name and
+// Health's Background jobs section: Kestrel's fixed set of loops as rows of a table, each with a name and
 // what it does, how often it runs, how its last pass went, its last ten runs as bars and a Run Now where a loop may be
 // run by hand. The runner keeps this in memory only, so after a restart a loop reads "not run since start" and its bars
 // start empty. A loop a setting turns off says which one instead. It stays live through the stream's `jobs` frames. On a

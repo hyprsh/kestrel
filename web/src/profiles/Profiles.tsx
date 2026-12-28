@@ -15,7 +15,7 @@ export const declaredNote = <Note size="small">The Config File sets the Profiles
 export const declaredSlotsNote = <Note size="small">The Config File sets the Slots, so their defaults cannot be changed here. Change the file and restart Kestrel instead.</Note>
 
 /**
- * The default Profile each Slot gives a new Movie and a new Series (ADR 0024). Any enabled Profile can fill any Slot, and a
+ * The default Profile each Slot gives a new Movie and a new Series. Any enabled Profile can fill any Slot, and a
  * Slot can have none. A change saves at once. Slots are added, renamed and removed above them, in Settings, Slots & Profiles.
  */
 export function DefaultsPerSlot() {

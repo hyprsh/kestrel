@@ -9,7 +9,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/scoring"
 )
 
-// testMatchTimeout replaces the production 100 ms regex timeout (ADR 0006) for
+// testMatchTimeout replaces the production 100 ms regex timeout for
 // the whole test binary. The tests run in parallel under the race detector, and
 // a parse or Custom Format match that timed out would count as no match.
 const testMatchTimeout = 5 * time.Second

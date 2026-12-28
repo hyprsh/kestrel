@@ -1,5 +1,5 @@
 // Package metadata talks to the metadata providers. For now that is TMDB, the
-// source of Movies and of add-search for both kinds (ADR 0002); TheTVDB joins
+// source of Movies and of add-search for both kinds; TheTVDB joins
 // with the Series ticket.
 //
 // It is a leaf over `settings`: it fetches, parses and normalises, and

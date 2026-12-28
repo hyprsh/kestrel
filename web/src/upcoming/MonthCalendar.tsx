@@ -2,7 +2,7 @@
 // The month calendar of Upcoming's side panel: a weekday header, the weeks of one month (Monday first), today highlighted,
 // days with releases marked by a blue dot under the number, and the week the Agenda shows shaded. Every day is a button named by its
 // date; choosing one scrolls the agenda to it.
-// No component of the design library draws a calendar (ADR 0017).
+// No component of the design library draws a calendar.
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { dayString } from '../api/upcoming'
 import { plural } from '../format'

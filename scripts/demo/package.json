@@ -2,7 +2,7 @@
   "name": "kestrel-demo",
   "private": true,
   "type": "module",
-  "description": "The demo's headless browser driver (lib.mjs, shot.mjs, posters.mjs). See .claude/skills/demo.",
+  "description": "The demo's headless browser driver (lib.mjs, shot.mjs, posters.mjs). See demo.sh.",
   "dependencies": {
     "playwright-core": "1.63.0"
   }

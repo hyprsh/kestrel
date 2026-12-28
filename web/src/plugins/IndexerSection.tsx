@@ -84,7 +84,7 @@ export function IndexerSection() {
   const rows = order ? [...sorted].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : sorted
   // The Config File owns a declared instance's priority, so no order can be set while there is one.
   const fixed = rows.some((r) => r.from_config_file)
-  // Enabled indexers that share one priority form one group, asked at once (ADR 0025).
+  // Enabled indexers that share one priority form one group, asked at once.
   const together = new Set(rows.filter((r) => r.enabled).map((r) => r.priority)).size <= 1
   const orderNote = together
     ? `Kestrel asks every indexer at once. ${fixed ? 'The Config File sets the priorities.' : 'Drag to ask them in order instead.'}`

@@ -1,4 +1,4 @@
-// Package indexers is the host of the indexer.v1 plugins (ADR 0008). It owns
+// Package indexers is the host of the indexer.v1 plugins. It owns
 // what a plugin leaves to its host: which indexers are asked, one lane per
 // enabled indexer and all in parallel (or only those of one Indexer Priority,
 // for a caller that asks the groups in turn); paging through a result; falling

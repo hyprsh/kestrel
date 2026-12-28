@@ -356,7 +356,7 @@ NZB = b"""<?xml version="1.0" encoding="iso-8859-1" ?>
 <nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="demo" date="1700000000" subject="demo"><groups><group>alt.binaries.demo</group></groups><segments><segment bytes="100" number="1">demo@demo</segment></segments></file></nzb>"""
 
 
-# ---- Watchlist stand-in (ADR 0019): plex.tv's discover and community APIs -------------------------
+# ---- Watchlist stand-in: plex.tv's discover and community APIs -------------------------
 # A separate block: discover (/plextv/discover) serves the owner's Watchlist and the metadata of every
 # entry, and the community GraphQL API (/plextv/community/api) lists friends and their Watchlists.
 # The owner has Breaking Bad on theirs and Ellie, the friend, has Paddington. GET /_ctl?watchlist=1

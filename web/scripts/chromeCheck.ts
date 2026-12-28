@@ -1,4 +1,4 @@
-// The chrome lint check (ADR 0017). The conventions it enforces are written up at the top of
+// The chrome lint check. The conventions it enforces are written up at the top of
 // src/layout/conventions.ts; this file only implements them. `chrome-check.ts` runs it over the SPA.
 import ts from 'typescript'
 
@@ -11,7 +11,7 @@ const MARKER = /^\s*\/\/\s*chrome:\s*(.*?)\s*$/
 const WAITING = /^waiting\s+hyprsh\/design#\d+$/
 const EXEMPT = /^\s*(?:\/\/|\{\/\*)\s*chrome-ok:(.*?)\s*(?:\*\/\})?\s*$/
 
-/** Intrinsic JSX tags a design component replaces, with what to use instead. `ul`, `ol`, `li`, `img`, `nav` and `header` are a judgement call (CODING_STANDARDS.md). */
+/** Intrinsic JSX tags a design component replaces, with what to use instead. `ul`, `ol`, `li`, `img`, `nav` and `header` are a judgement call (docs/DESIGN.md). */
 const TAGS: Record<string, string> = {
   button: 'Button, or Entity as="button"',
   a: 'Link or ButtonLink',
@@ -178,7 +178,7 @@ function hitsIn(file: string, source: string): Hit[] {
       if (!isChrome(m[0])) continue
       const line = lineOf(node.getStart(sf) + 1 + m.index)
       if (isSubtle(m[0])) {
-        found.push({ line, class: m[0], message: `"${m[0]}" is a subtle hue. Use the hue plus contrast="low" (ADR 0017)` })
+        found.push({ line, class: m[0], message: `"${m[0]}" is a subtle hue. Use the hue plus contrast="low"` })
       } else {
         found.push({ line, class: m[0], message: `"${m[0]}" is chrome. Use a design component or a piece from ${LAYOUT_DIR} (${conventions})` })
       }

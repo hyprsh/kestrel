@@ -1,4 +1,4 @@
-// Package downloads is the host of the download_client.v1 plugins (ADR 0008).
+// Package downloads is the host of the download_client.v1 plugins.
 // v1 runs exactly one enabled download client; the host picks its category per
 // kind of Title and hands it NZBs. It also reads the client's queue and history
 // for the download poll, and removes jobs.

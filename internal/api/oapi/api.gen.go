@@ -2300,8 +2300,8 @@ type AdoptionFile struct {
 	Score   int    `json:"score"`
 	Size    int64  `json:"size"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -2309,7 +2309,7 @@ type AdoptionFile struct {
 	Slot SlotId `json:"slot"`
 
 	// SlotGuessed `true` when the file's name carries no label (or alias) of a Slot at the place Adoption reads it, so `slot` is
-	// a guess from the file's resolution (ADR 0024): the first Slot whose default Profile covers it, else the first
+	// a guess from the file's resolution: the first Slot whose default Profile covers it, else the first
 	// Slot. The review lists these.
 	SlotGuessed bool               `json:"slot_guessed"`
 	Subtitles   []AdoptionSubtitle `json:"subtitles"`
@@ -3425,8 +3425,8 @@ type LongMissing struct {
 		// Profile The key of the Version's Profile.
 		Profile string `json:"profile"`
 
-		// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-		// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+		// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+		// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 		// where a request sends it, and clients show an id they do not know.
 		//
 		//
@@ -3658,8 +3658,8 @@ type OriginalOffer struct {
 	// Score Its Score under the Version's Profile.
 	Score int `json:"score"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -4257,8 +4257,8 @@ type RecentItem struct {
 	// ScoreDelta What an Upgrade gained over the file it replaced; null for a first Import.
 	ScoreDelta *int `json:"score_delta"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -4478,8 +4478,8 @@ type Report struct {
 	// Season TheTVDB's season number; null for a movie.
 	Season *int `json:"season"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -4594,7 +4594,7 @@ type RequestCreate struct {
 	// Seasons Series only; `null` or left out asks for the whole Series.
 	Seasons *[]int `json:"seasons,omitempty"`
 
-	// Slots The Slots to add a Version in, each with an optional Profile. Left out (or empty), the Request gets a Version in every Slot that is on for new Titles, each with that Slot's default Profile for the Title's kind (ADR 0024).
+	// Slots The Slots to add a Version in, each with an optional Profile. Left out (or empty), the Request gets a Version in every Slot that is on for new Titles, each with that Slot's default Profile for the Title's kind.
 	Slots *[]RequestSlotCreate `json:"slots,omitempty"`
 
 	// Source Example: silo
@@ -4606,8 +4606,8 @@ type RequestCreate struct {
 	// Title The Title asked for. Kestrel needs `tmdb_id`, or a `tvdb_id` of a Series already in the Library.
 	Title RequestTitle `json:"title"`
 
-	// WatchAhead Series naming no `seasons` only. `true` asks for the Series one season at a time (Watch-ahead,
-	// ADR 0019), `false` for the whole Series; `null` or left out takes the source's default: for
+	// WatchAhead Series naming no `seasons` only. `true` asks for the Series one season at a time (Watch-ahead),
+	// `false` for the whole Series; `null` or left out takes the source's default: for
 	// `silo` the `watch_ahead` of `PUT /settings/silo`, for any other source `false`.
 	WatchAhead *bool `json:"watch_ahead,omitempty"`
 }
@@ -4650,8 +4650,8 @@ type RequestSlot struct {
 	// Profile The Version's Profile; `null` for a rejected Request that never resolved one.
 	Profile *string `json:"profile"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -4684,8 +4684,8 @@ type RequestSlotCreate struct {
 	// Profile A Profile key, enabled and not used by another Version of the Title; left out, the Slot's default Profile for the Title's kind is used.
 	Profile *string `json:"profile,omitempty"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -5113,8 +5113,8 @@ type SettingsPatch struct {
 
 // SettingsWarning defines model for SettingsWarning.
 type SettingsWarning struct {
-	// Code `shared_slot_default`: two or more Slots name the same default Profile for one kind (ADR 0024), so a Title's Versions in those Slots could not both use it.
-	// `duplicate_profile`: a Profile with a named language and a Primary-Language Profile are the same recipe now that the Primary Language is that language (ADR 0026). Both stay; nothing is merged.
+	// Code `shared_slot_default`: two or more Slots name the same default Profile for one kind, so a Title's Versions in those Slots could not both use it.
+	// `duplicate_profile`: a Profile with a named language and a Primary-Language Profile are the same recipe now that the Primary Language is that language. Both stay; nothing is merged.
 	Code SettingsWarningCode `json:"code"`
 
 	// Kind `movies` or `series`: the kind whose default is shared.
@@ -5131,8 +5131,8 @@ type SettingsWarning struct {
 	Slots *[]SlotId `json:"slots,omitempty"`
 }
 
-// SettingsWarningCode `shared_slot_default`: two or more Slots name the same default Profile for one kind (ADR 0024), so a Title's Versions in those Slots could not both use it.
-// `duplicate_profile`: a Profile with a named language and a Primary-Language Profile are the same recipe now that the Primary Language is that language (ADR 0026). Both stay; nothing is merged.
+// SettingsWarningCode `shared_slot_default`: two or more Slots name the same default Profile for one kind, so a Title's Versions in those Slots could not both use it.
+// `duplicate_profile`: a Profile with a named language and a Primary-Language Profile are the same recipe now that the Primary Language is that language. Both stay; nothing is merged.
 type SettingsWarningCode string
 
 // Setup defines model for Setup.
@@ -5160,7 +5160,7 @@ type Silo struct {
 	// Instance The name of the `silo` plugin instance whose playback history Watch-ahead reads; needed once `watch_ahead` is on.
 	Instance *string `json:"instance"`
 
-	// WatchAhead Makes a Silo Series Request that names no seasons start with season 1 and add the next as people watch, unless the Request says otherwise (ADR 0020).
+	// WatchAhead Makes a Silo Series Request that names no seasons start with season 1 and add the next as people watch, unless the Request says otherwise.
 	WatchAhead bool `json:"watch_ahead"`
 }
 
@@ -5169,7 +5169,7 @@ type SiloSettings struct {
 	// Instance The name of the `silo` plugin instance whose playback history Watch-ahead reads; needed once `watch_ahead` is on.
 	Instance *string `json:"instance"`
 
-	// WatchAhead Makes a Silo Series Request that names no seasons start with season 1 and add the next as people watch, unless the Request says otherwise (ADR 0020).
+	// WatchAhead Makes a Silo Series Request that names no seasons start with season 1 and add the next as people watch, unless the Request says otherwise.
 	WatchAhead bool `json:"watch_ahead"`
 }
 
@@ -5184,8 +5184,8 @@ type Slot struct {
 	// FromConfigFile `true` while the Config File declares `slots`, which declares every Slot at once.
 	FromConfigFile bool `json:"from_config_file"`
 
-	// Id The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Id The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -5227,8 +5227,8 @@ type SlotCreate struct {
 	OnForNewTitles *bool `json:"on_for_new_titles,omitempty"`
 }
 
-// SlotId The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+// SlotId The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 // where a request sends it, and clients show an id they do not know.
 //
 // Example: standard
@@ -5333,8 +5333,8 @@ type SlotStateEntry struct {
 	NextSearchAt *time.Time `json:"next_search_at,omitempty"`
 	Profile      string     `json:"profile"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -5488,8 +5488,8 @@ type StatsQuality struct {
 	Files       int `json:"files"`
 	RemuxBluray int `json:"remux_bluray"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -5594,8 +5594,8 @@ type SuggestedSlot struct {
 	// Reason `default` (the Slot's default Profile). Clients tolerate new values.
 	Reason SuggestedSlotReason `json:"reason"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -5867,8 +5867,8 @@ type TitlesBulkAddVersion struct {
 	// Profile The Profile key. It must be an enabled Profile; any Profile can fill any Slot, but not one another Version of the Title already uses.
 	Profile string `json:"profile"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -5933,8 +5933,8 @@ type TitlesBulkRemoveVersion struct {
 	// DeleteFiles Delete the files from disk too.
 	DeleteFiles *bool `json:"delete_files,omitempty"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -5967,8 +5967,8 @@ type TitlesBulkSwitchProfile struct {
 	// Profile The Profile key. It must be an enabled Profile; any Profile can fill any Slot, but not one another Version of the Title already uses.
 	Profile string `json:"profile"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -6105,8 +6105,8 @@ type UpcomingSlot struct {
 	// Quality The quality of an `imported` Version's file ("WEBDL-1080p"), when known.
 	Quality *string `json:"quality"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -6203,8 +6203,8 @@ type VersionDetail struct {
 	// Reports The Version's open Reports, oldest first; absent when it has none.
 	Reports *[]Report `json:"reports,omitempty"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -6228,8 +6228,8 @@ type VersionRef struct {
 	// Profile The Profile key. It must be an enabled Profile; any Profile can fill any Slot, but not one another Version of the Title already uses.
 	Profile string `json:"profile"`
 
-	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-	// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+	// Slot The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+	// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 	// where a request sends it, and clients show an id they do not know.
 	//
 	//
@@ -6272,8 +6272,8 @@ type PluginId = string
 // ProfileKey defines model for ProfileKey.
 type ProfileKey = string
 
-// SlotIdParam The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-// (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+// SlotIdParam The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+// so this is a string rather than an enum: a value that names no Slot answers `422 validation`
 // where a request sends it, and clients show an id they do not know.
 //
 // Example: standard

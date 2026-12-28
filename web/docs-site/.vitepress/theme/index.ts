@@ -3,7 +3,6 @@ import { h } from 'vue'
 import type { Theme } from 'vitepress'
 import logoDark from '../../../../docs/guide/images/logo-dark.svg'
 import logoLight from '../../../../docs/guide/images/logo-light.svg'
-import AdrList from './AdrList.vue'
 import './style.css'
 
 export default {
@@ -16,7 +15,5 @@ export default {
         h('img', { class: 'kestrel-logo kestrel-logo-dark', src: logoDark, alt: '', width: 24, height: 24 }),
       ],
     }),
-  enhanceApp({ app }) {
-    app.component('AdrList', AdrList)
-  },
+  enhanceApp({ app }) {},
 } satisfies Theme

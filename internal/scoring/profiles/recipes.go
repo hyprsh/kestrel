@@ -37,7 +37,7 @@ func ResolutionOf(word string) (Resolution, bool) {
 	return "", false
 }
 
-// Recipe is what a Profile is made of (ADR 0026): a resolution range, a Release Family and a language rule. Named is the
+// Recipe is what a Profile is made of: a resolution range, a Release Family and a language rule. Named is the
 // language of a named-language rule and empty otherwise.
 type Recipe struct {
 	Family     scoring.ReleaseFamily

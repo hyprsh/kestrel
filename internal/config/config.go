@@ -1,6 +1,6 @@
 // Package config reads Kestrel's bootstrap environment variables. Everything
 // else lives in SQLite and is set in the UI, except the sections a Config File
-// declares (KESTREL_CONFIG_FILE, internal/configfile; ADR 0014).
+// declares (KESTREL_CONFIG_FILE, internal/configfile).
 package config
 
 import (
