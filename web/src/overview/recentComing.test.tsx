@@ -1,17 +1,18 @@
+import { on } from '../test/v2'
+import { listRecentlyAdded, listUpcoming } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
+import type { Reply } from '@contract/route.ts'
 import { dayString } from '../api/upcoming'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { dayLabel } from '../upcoming/state'
 import { fakeLibrary, row } from '../test/library'
 
-type Recent = components['schemas']['RecentItem']
-type Upcoming = components['schemas']['UpcomingItem']
+type Recent = Reply<typeof listRecentlyAdded>['items'][number]
+type Upcoming = Reply<typeof listUpcoming>['items'][number]
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -21,7 +22,7 @@ const recent = (n: number, over: Partial<Recent> = {}): Recent => ({
   year: 2026,
   kind: 'movie',
   has_poster: n % 2 === 0,
-  slot: 'standard',
+  resolution: 'hd',
   release_name: `Imported.${n}-GRP`,
   score: 100,
   score_delta: null,
@@ -30,7 +31,7 @@ const recent = (n: number, over: Partial<Recent> = {}): Recent => ({
   imported_at: new Date(Date.now() - 3 * 3_600_000).toISOString(),
   ...over,
 })
-const fakeRecent = (items: Recent[], total = items.length) => server.use(http.get('/recent', ({ response }) => response(200).json({ items, total })))
+const fakeRecent = (items: Recent[], total = items.length) => server.use(on(listRecentlyAdded, ({ response }) => response(200).json({ items, total })))
 
 const upcoming = (n: number, over: Partial<Upcoming> = {}): Upcoming => ({
   date: dayString(1),
@@ -38,16 +39,17 @@ const upcoming = (n: number, over: Partial<Upcoming> = {}): Upcoming => ({
   title_id: 20 + n,
   title: `Movie ${n}`,
   year: 2026,
-  release_type: 'digital',
-  season: null,
-  episode: null,
-  episode_name: null,
-  searchable_from: null,
+  network: null,
+  overview: '',
+  monitored: true,
   released: true,
   has_poster: true,
+  versions: { hd: null, uhd: null },
+  release: { type: 'digital', searchable_from: null, searchable: true, dates: [] },
+  episode: null,
   ...over,
 })
-const fakeUpcoming = (items: Upcoming[]) => server.use(http.get('/upcoming', ({ response }) => response(200).json({ from: dayString(), to: dayString(6), items })))
+const fakeUpcoming = (items: Upcoming[]) => server.use(on(listUpcoming, ({ response }) => response(200).json({ from: dayString(), to: dayString(6), items, undated: [] })))
 
 const many = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i + 1))
 const url = () => location.pathname + location.search
@@ -55,7 +57,7 @@ const url = () => location.pathname + location.search
 beforeEach(() => history.replaceState(null, '', '/'))
 
 describe('Recently added', () => {
-  it('is up to three rows with the poster, the name and the Slot and age, the week count in the heading', async () => {
+  it('is up to three rows with the poster, the name and the Version and age, the week count in the heading', async () => {
     fakeRecent(
       many(10, (n) => recent(n)),
       14,
@@ -67,7 +69,7 @@ describe('Recently added', () => {
     expect(posters).toHaveLength(3)
     expect(posters[0]).toHaveTextContent('Imported 1')
     expect(posters[0]).toHaveTextContent('3 h ago')
-    expect(within(posters[0]).getByRole('img', { name: 'Standard: Have' })).toBeInTheDocument()
+    expect(within(posters[0]).getByRole('img', { name: 'HD: Have' })).toBeInTheDocument()
     expect(posters[1].querySelector('img')).toHaveAttribute('src', expect.stringContaining('/titles/42/poster'))
     expect(posters[0].querySelector('[data-poster]')).toBeInTheDocument()
     expect(posters[0].querySelector('img')).not.toBeInTheDocument()
@@ -115,19 +117,19 @@ describe('Coming this week', () => {
     expect(posters[0].querySelector('img')).toHaveAttribute('src', expect.stringContaining('/titles/21/poster'))
   })
 
-  it('draws Slot chips only for an entry that is already out', async () => {
-    const slot = (state: 'not_out' | 'wanted' | 'imported') => ({ slot: 'standard' as const, version_id: 1, state, wanted_since: null, long_missing: false, quality: null })
-    fakeUpcoming([upcoming(1, { title: 'Soon', slots: [slot('not_out')] }), upcoming(2, { title: 'Out', slots: [slot('wanted')] })])
+  it('draws Version chips only for an entry that is already out', async () => {
+    const versions = (state: 'unreleased' | 'wanted') => ({ hd: { id: 1, state, wanted_since: null, long_missing: false, quality: null }, uhd: null })
+    fakeUpcoming([upcoming(1, { title: 'Soon', versions: versions('unreleased') }), upcoming(2, { title: 'Out', versions: versions('wanted') })])
     renderApp()
 
     const [soon, out] = await within(await screen.findByRole('region', { name: /^Coming this week/ })).findAllByRole('listitem')
     expect(soon).toHaveTextContent('Soon')
-    expect(within(soon).queryByRole('img', { name: /^Standard:/ })).not.toBeInTheDocument()
-    expect(within(out).getByRole('img', { name: 'Standard: Wanted' })).toBeInTheDocument()
+    expect(within(soon).queryByRole('img', { name: /^HD:/ })).not.toBeInTheDocument()
+    expect(within(out).getByRole('img', { name: 'HD: Wanted' })).toBeInTheDocument()
   })
 
   it('names the episode of a Series', async () => {
-    fakeUpcoming([upcoming(1, { kind: 'series', title: 'Severance', season: 2, episode: 4, episode_name: 'Woe' })])
+    fakeUpcoming([upcoming(1, { kind: 'series', title: 'Severance', release: null, episode: { id: 9, season: 2, number: 4, name: 'Woe', air_at: null, markers: [] } })])
     renderApp()
 
     const [poster] = await within(await screen.findByRole('region', { name: /^Coming this week/ })).findAllByRole('listitem')

@@ -8,7 +8,7 @@ import { fakeLibrary, row, type FixtureRow } from '../test/library'
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
 type Slots = FixtureRow['slots']
-const hd = (state: 'wanted' | 'filled' | 'unmonitored'): Slots => ({ standard: { version_id: 1, profile: 'hd-primary', state, long_missing: false }, '4k': null })
+const hd = (state: 'wanted' | 'filled' | 'unmonitored'): Slots => ({ hd: { version_id: 1, profile: 'hd-primary', state, long_missing: false }, uhd: null })
 
 async function openLibrary() {
   fakeLibrary([

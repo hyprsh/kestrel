@@ -24,7 +24,7 @@ import { EpisodeViewContext } from './episodeView'
 import { episodeCode, seasonName } from './episodes'
 import { useEpisodeSearch, useEpisodeUpgrade, type EpisodeActions } from './EpisodeActions'
 import { EpisodeHitRows, hitDomId } from './EpisodeHitRows'
-import { useSlotNames } from './slots'
+import { useSlotNames, cellOf } from './slots'
 import { filterLibrary, libraryQualifiers, tabCounts, tabOf, withTab } from './filter'
 import { singleSlot } from './rowChips'
 import { AddTitle, LibraryMenu, StatusSection } from './LibraryBar'
@@ -95,14 +95,7 @@ export function Library({
 
   const all = useMemo(() => titles.data ?? [], [titles.data])
   const slots = useSlotNames()
-  const qualifiers = useMemo(
-    () =>
-      libraryQualifiers(
-        (profiles ?? []).map((p) => ({ name: p.name, description: p.resolution.toUpperCase() })),
-        slots,
-      ),
-    [profiles, slots],
-  )
+  const qualifiers = useMemo(() => libraryQualifiers((profiles ?? []).map((p) => ({ name: p.name, description: slots.name(p.resolution) }))), [profiles, slots])
   const grabs = useMemo(() => grabsByTitle(queue), [queue])
   const grabbing = useMemo(() => new Set(grabs.keys()), [grabs])
   // The field shows what is typed at once; the list follows from a deferred copy, so a keystroke is not held up by
@@ -189,7 +182,7 @@ export function Library({
     'm',
     () => {
       if (!hit) return
-      const v = hit.versions.find((x) => hit.episodes.some((e) => e.cells[x.slot]?.state === 'wanted')) ?? hit.versions[0]
+      const v = hit.versions.find((x) => hit.episodes.some((e) => cellOf(e, x.slot)?.state === 'wanted')) ?? hit.versions[0]
       if (v) actionsOf(hit).manual(v, hit.episode ? { season: hit.season, episode_ids: [hit.episode.id] } : { season: hit.season }, hit.episode ? episodeCode(hit.episode!) : seasonName(hit.season))
     },
     keys && hit !== null,
@@ -204,7 +197,7 @@ export function Library({
       id="library-filter"
       shortcut="/"
       label="Filter the Library"
-      placeholder={phone ? 'Filter titles' : 'Filter titles, e.g. slot:4k'}
+      placeholder={phone ? 'Filter titles' : 'Filter titles, e.g. resolution:uhd'}
       value={query}
       onChange={onQuery}
       qualifiers={qualifiers}
@@ -276,7 +269,7 @@ export function Library({
       activeId={hit ? hitDomId(hit) : undefined}
       onOpenSlot={openSlot}
       foot={bulk}
-      single={singleSlot(all, slots)}
+      single={singleSlot(all)}
       profileName={(key) => profiles?.find((p) => p.key === key)?.name ?? key}
     />
   )

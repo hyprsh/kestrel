@@ -12,8 +12,8 @@ const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { 
 
 type Slots = FixtureRow['slots']
 const hd = (state: 'wanted' | 'filled', long = false): Slots => ({
-  standard: { version_id: 1, profile: 'hd-primary', state, long_missing: long },
-  '4k': null,
+  hd: { version_id: 1, profile: 'hd-primary', state, long_missing: long },
+  uhd: null,
 })
 
 const rows = () => [
@@ -36,7 +36,7 @@ const names = (list: HTMLElement) =>
 const filter = () => screen.getByRole('combobox', { name: 'Filter the Library' })
 
 /** A Grab in the queue for a Title's Version, `pct` per cent downloaded. */
-const grab = (titleId: number, slot: 'standard' | '4k', pct: number): components['schemas']['QueueItem'] => ({
+const grab = (titleId: number, slot: 'hd' | 'uhd', pct: number): components['schemas']['QueueItem'] => ({
   grab_id: titleId * 100,
   title_id: titleId,
   has_poster: false,
@@ -117,7 +117,7 @@ describe('the Library filter, typed', () => {
 
   it('counts a Title with a Grab on its way as Downloading', async () => {
     fakeLibrary(rows())
-    server.use(http.get('/queue', ({ response }) => response(200).json({ items: [grab(2, 'standard', 40)] })))
+    server.use(http.get('/queue', ({ response }) => response(200).json({ items: [grab(2, 'hd', 40)] })))
     const list = await openLibrary()
     await within(list).findAllByRole('option')
     expect(await status('Downloading')).toHaveTextContent(/^Downloading1$/)
@@ -125,7 +125,7 @@ describe('the Library filter, typed', () => {
     expect(names(list)).toEqual(['Recent Film'])
     const recent = within(list).getByRole('option', { name: /recent film/i })
     expect(recent).toHaveTextContent('Downloading · 40%')
-    expect(within(recent).getByRole('button', { name: 'Standard: Downloading 40%' })).toBeInTheDocument()
+    expect(within(recent).getByRole('button', { name: 'HD: Downloading 40%' })).toBeInTheDocument()
   })
 
   it('sorts by Wanted since, the longest Wanted first and Titles that are not Wanted last', async () => {
@@ -140,7 +140,7 @@ describe('the Library filter, typed', () => {
   })
 
   it('completes Profile names', async () => {
-    fakeLibrary([...rows(), row(4, 'Big Film', 'Big Film', { slots: { standard: null, '4k': { version_id: 4, profile: '4k-primary', state: 'wanted', long_missing: false } } })])
+    fakeLibrary([...rows(), row(4, 'Big Film', 'Big Film', { slots: { hd: null, uhd: { version_id: 4, profile: '4k-primary', state: 'wanted', long_missing: false } } })])
     const list = await openLibrary()
     await within(list).findAllByRole('option')
     const user = userEvent.setup()

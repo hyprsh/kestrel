@@ -1,6 +1,6 @@
 // What a cell of the season table offers, built from the table's actions (EpisodeActions.tsx): the items of the menu (a bottom sheet on a
 // phone) of one Version in one season or one episode, and how the cell reads (its kind and its count).
-import { Activity, BookmarkCheck, ListFilter, Search } from 'lucide-react'
+import { Activity, BookmarkCheck, ListFilter, MonitorUp, Search } from 'lucide-react'
 import type { Episode } from '../api/queries'
 import type { QueueItem } from '../api/queue'
 import { percent } from '../format'
@@ -19,11 +19,12 @@ export type CellView = {
 }
 
 /** One Version's cell in a season: a check when it has the whole season, else the state that needs a look. */
-export function seasonCellView(t: SlotTally, monitored: boolean): CellView {
+export function seasonCellView(t: SlotTally, monitored: boolean, leftOut = false): CellView {
   const empty = t.counted === 0 && t.filled === 0
   if (!monitored) return { kind: 'off', count: '—', say: 'Not monitored' }
   if (t.wanted > 0) return { kind: 'wanted', count: String(t.wanted), say: `${t.wanted} Wanted` }
   if (t.downloading > 0) return { kind: 'downloading', count: String(t.downloading), say: `${t.downloading} downloading` }
+  if (empty && leftOut) return { kind: 'off', count: '—', say: 'Not wanted in 4K' }
   if (empty) {
     const out = t.unaired > 0 && t.unmonitored === 0
     return out ? { kind: 'out', count: '—', say: 'Not out yet' } : { kind: 'off', count: '—', say: 'Not monitored' }
@@ -49,7 +50,7 @@ export function episodeCellView(e: Episode, slot: string, grab: QueueItem | unde
     case 'unreleased':
       return { kind: 'out', count: '—', say: 'Not out yet' }
     default:
-      return { kind: 'off', count: '—', say: 'Not monitored' }
+      return { kind: 'off', count: '—', say: slot === 'uhd' && e.monitored && !e.uhd ? 'Not wanted in 4K' : 'Not monitored' }
   }
 }
 
@@ -81,7 +82,10 @@ export function useCellItems(actions: EpisodeActions) {
         })
       }
       if (t.downloading > 0) items.push(activity)
-      if (!monitored) items.push({ label: `Monitor ${name}`, sub: 'Search for its episodes again', icon: BookmarkCheck, onSelect: () => actions.monitorSeason(season, true) })
+      const without4K = v.slot === 'uhd' && eps.some((e) => !e.uhd)
+      if (without4K && actions.fourK)
+        items.push({ label: `Get ${name} in 4K`, sub: 'Search for its episodes in 4K too', icon: MonitorUp, onSelect: () => actions.fourK!.season(season, true, monitored) })
+      else if (!monitored) items.push({ label: `Monitor ${name}`, sub: 'Search for its episodes again', icon: BookmarkCheck, onSelect: () => actions.monitorSeason(season, true) })
       return items
     },
     episode(v: EpisodeVersion, e: Episode, view: CellView): CellItem[] {
@@ -102,6 +106,8 @@ export function useCellItems(actions: EpisodeActions) {
         case 'downloading':
           return [manual, activity]
         case 'off':
+          if (v.slot === 'uhd' && !e.uhd && actions.fourK)
+            return [manual, { label: `Get ${code} in 4K`, sub: 'Search for it in 4K too', icon: MonitorUp, onSelect: () => actions.fourK!.episodes([e], true) }]
           return [manual, { label: `Monitor ${code}`, sub: 'Search for it again', icon: BookmarkCheck, onSelect: () => actions.monitor([e], true) }]
         default:
           return [manual]

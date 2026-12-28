@@ -1,14 +1,15 @@
+import { on } from '../test/v2'
+import { listEpisodes } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay } from 'msw'
 import { describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { cell, episode, episodeFile, fakeSeries, pickSeason } from '../test/series'
 
-const pilotPath = '/media/tv/Breaking Bad (2008) {tvdb-81189}/Season 01/Breaking Bad (2008) - S01E01-E02 - [Standard][WEBDL-1080p].mkv'
+const pilotPath = '/media/tv/Breaking Bad (2008) {tvdb-81189}/Season 01/Breaking Bad (2008) - S01E01-E02 - [HD][WEBDL-1080p].mkv'
 const pilotFile = episodeFile({
   id: 70,
   path: pilotPath,
@@ -23,8 +24,8 @@ const pilotFile = episodeFile({
   release_group: 'NTb',
   imported_at: '2020-10-20T12:00:00Z',
   custom_formats: [
-    { name: 'WEB Tier 02', points: 1650 },
-    { name: 'x265', points: -10 },
+    { name: 'WEB Tier 02', score: 1650 },
+    { name: 'x265', score: -10 },
   ],
 })
 
@@ -32,14 +33,14 @@ async function openSeries() {
   const state = fakeSeries()
   state.get().episodes = [
     episode(1, 0, 1, 'Good Cop Bad Cop'),
-    episode(2, 1, 1, 'Pilot', { primary_name: 'Der Einstieg', cells: { standard: cell('filled', 120, pilotFile), '4k': cell('wanted') } }),
-    episode(3, 1, 2, "Cat's in the Bag...", { cells: { standard: cell('filled', 120, pilotFile), '4k': cell('wanted') } }),
+    episode(2, 1, 1, 'Pilot', { primary_name: 'Der Einstieg', versions: { hd: cell('filled', 120, pilotFile), uhd: cell('wanted') } }),
+    episode(3, 1, 2, "Cat's in the Bag...", { versions: { hd: cell('filled', 120, pilotFile), uhd: cell('wanted') } }),
     episode(4, 1, 3, '', {
       air_date: null,
       placeholder: true,
-      cells: {
-        standard: cell('wanted'),
-        '4k': cell('wanted', null, null, { at: new Date(Date.now() - 2 * 3_600_000).toISOString(), releases: 14, outcome: 'nothing_fit', reasons: [], upgrade: false }),
+      versions: {
+        hd: cell('wanted'),
+        uhd: cell('wanted', null, null, { at: new Date(Date.now() - 2 * 3_600_000).toISOString(), releases: 14, outcome: 'nothing_fit', reasons: [], upgrade: false }),
       },
     }),
     episode(5, 2, 1, '', { air_date: null }),
@@ -89,7 +90,7 @@ describe('the episodes loading Skeleton', () => {
     const state = fakeSeries()
     state.get().episodes = [episode(2, 1, 1, 'Pilot')]
     server.use(
-      http.get('/titles/{id}/episodes', async ({ response }) => {
+      on(listEpisodes, async ({ response }) => {
         await delay(900)
         return response(200).json({ items: state.get().episodes })
       }),
@@ -111,10 +112,10 @@ describe('the file of an episode Version, in the opened season', () => {
   it('names the Version and its state in its cell: a check button for a file, the state for a Wanted one', async () => {
     const { grid } = await openSeries()
     const row = rowOf(grid, 'Season 1 episode 1')
-    expect(within(row).getByRole('button', { name: 'S01E01 Standard: Have' })).toHaveAttribute('title', 'Standard: Have')
+    expect(within(row).getByRole('button', { name: 'S01E01 HD: Have' })).toHaveAttribute('title', 'HD: Have')
     expect(within(row).getByRole('button', { name: 'S01E01 4K: Wanted' })).toBeInTheDocument()
     const placeholder = rowOf(grid, 'Season 1 episode 3')
-    expect(within(placeholder).getByRole('button', { name: 'S01E03 Standard: Wanted' })).toBeInTheDocument()
+    expect(within(placeholder).getByRole('button', { name: 'S01E03 HD: Wanted' })).toBeInTheDocument()
   })
 
   it('opens the menu of a Wanted cell with Search and Manual Search for just that Version', async () => {
@@ -126,10 +127,10 @@ describe('the file of an episode Version, in the opened season', () => {
 
   it('opens a popover on click laid out like the mockup, whose Copy Path button copies the path', async () => {
     const { user, grid } = await openSeries()
-    await user.click(cellOf(grid, 'S01E01', 'Standard'))
+    await user.click(cellOf(grid, 'S01E01', 'HD'))
 
-    const pop = await screen.findByRole('dialog', { name: 'S01E01 Standard file' })
-    expect(within(pop).getByText('S01E01 · Standard')).toBeInTheDocument()
+    const pop = await screen.findByRole('dialog', { name: 'S01E01 HD file' })
+    expect(within(pop).getByText('S01E01 · HD')).toBeInTheDocument()
     expect(within(pop).getByText('Breaking.Bad.S01E01-E02.1080p.WEB-DL.DD5.1.H.264-NTb')).toBeInTheDocument()
     // Each fact once: Quality is the quality alone, the codec is Video's, and the state is the dot's.
     expect(within(pop).getByText('Quality').nextSibling).toHaveTextContent(/^WEB-DL 1080p$/)
@@ -161,9 +162,9 @@ describe('the file of an episode Version, in the opened season', () => {
 
   it('shows the Score with each matched Custom Format and its signed points', async () => {
     const { user, grid } = await openSeries()
-    await user.click(cellOf(grid, 'S01E01', 'Standard'))
+    await user.click(cellOf(grid, 'S01E01', 'HD'))
 
-    const pop = await screen.findByRole('dialog', { name: 'S01E01 Standard file' })
+    const pop = await screen.findByRole('dialog', { name: 'S01E01 HD file' })
     expect(within(pop).getByText('120')).toBeInTheDocument()
     const formats = within(within(pop).getByRole('list', { name: 'Custom Formats' })).getAllByRole('listitem')
     expect(formats.map((f) => f.textContent)).toEqual(['WEB Tier 02 +1,650', 'x265 \u221210', 'Profile and quality \u22121,520'])
@@ -171,18 +172,18 @@ describe('the file of an episode Version, in the opened season', () => {
 
   it('leaves out the rows the file has no facts for, and the formats of a file that matched none', async () => {
     const state = fakeSeries()
-    const bare = episodeFile({ id: 71, path: '/tv/S01E01.mkv', size: 1024 ** 3, quality: null, episode_ids: [2], release_name: '', imported_at: 'not a date' })
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', null, bare), '4k': cell('wanted') } })]
+    const bare = episodeFile({ id: 71, path: '/tv/S01E01.mkv', size: 1024 ** 3, quality: null, episode_ids: [2], release_name: '', imported_at: '2020-10-20T12:00:00Z' })
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', null, bare), uhd: cell('wanted') } })]
     const user = userEvent.setup()
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
     await user.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })
     await pickSeason('Season 1')
-    await user.click(cellOf(grid, 'S01E01', 'Standard'))
+    await user.click(cellOf(grid, 'S01E01', 'HD'))
 
-    const pop = await screen.findByRole('dialog', { name: 'S01E01 Standard file' })
+    const pop = await screen.findByRole('dialog', { name: 'S01E01 HD file' })
     expect(within(pop).getByText('Size')).toBeInTheDocument()
-    for (const row of ['Quality', 'Audio', 'Imported', 'Score']) expect(within(pop).queryByText(row)).not.toBeInTheDocument()
+    for (const row of ['Quality', 'Audio', 'Score']) expect(within(pop).queryByText(row)).not.toBeInTheDocument()
     expect(within(pop).queryByRole('list', { name: 'Custom Formats' })).not.toBeInTheDocument()
     expect(within(pop).getByRole('button', { name: 'Copy Path' })).toBeInTheDocument()
   })
@@ -190,29 +191,29 @@ describe('the file of an episode Version, in the opened season', () => {
   it('shows the file name once: a release name that is the file name is left out', async () => {
     const state = fakeSeries()
     const same = episodeFile({ id: 73, path: '/tv/Show - S01E01.mkv', size: 1024 ** 3, quality: 'WEBDL-720p', episode_ids: [2], release_name: 'Show - S01E01' })
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 0, same), '4k': cell('wanted') } })]
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 0, same), uhd: cell('wanted') } })]
     const user = userEvent.setup()
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
     await user.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })
     await pickSeason('Season 1')
-    await user.click(cellOf(grid, 'S01E01', 'Standard'))
-    const pop = await screen.findByRole('dialog', { name: 'S01E01 Standard file' })
+    await user.click(cellOf(grid, 'S01E01', 'HD'))
+    const pop = await screen.findByRole('dialog', { name: 'S01E01 HD file' })
     expect(within(pop).getAllByText(/Show - S01E01/)).toHaveLength(1)
   })
 
   it('shows a Score of a file that matched no Custom Format without a list of them', async () => {
     const state = fakeSeries()
     const plain = episodeFile({ id: 72, path: '/tv/S01E01.mkv', size: 1024 ** 3, quality: 'WEBDL-720p', episode_ids: [2] })
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 0, plain), '4k': cell('wanted') } })]
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 0, plain), uhd: cell('wanted') } })]
     const user = userEvent.setup()
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
     await user.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })
     await pickSeason('Season 1')
-    await user.click(cellOf(grid, 'S01E01', 'Standard'))
+    await user.click(cellOf(grid, 'S01E01', 'HD'))
 
-    const pop = await screen.findByRole('dialog', { name: 'S01E01 Standard file' })
+    const pop = await screen.findByRole('dialog', { name: 'S01E01 HD file' })
     expect(within(pop).getByText('Score')).toBeInTheDocument()
     expect(within(pop).queryByRole('list', { name: 'Custom Formats' })).not.toBeInTheDocument()
     // A file the parse knows no codec or audio format of says only its quality; nothing is invented.
@@ -225,10 +226,10 @@ describe('the file of an episode Version, in the opened season', () => {
     const { user, grid } = await openSeries()
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
     document.execCommand = vi.fn(() => false)
-    cellOf(grid, 'S01E01', 'Standard').focus()
+    cellOf(grid, 'S01E01', 'HD').focus()
     await user.keyboard('{Enter}')
 
-    const pop = await screen.findByRole('dialog', { name: 'S01E01 Standard file' })
+    const pop = await screen.findByRole('dialog', { name: 'S01E01 HD file' })
     await user.click(within(pop).getByRole('button', { name: 'Copy Path' }))
     expect((await within(pop).findAllByText(/copy it manually/)).length).toBeGreaterThan(0)
   })
@@ -237,8 +238,8 @@ describe('the file of an episode Version, in the opened season', () => {
     const { user, grid } = await openSeries()
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
     document.execCommand = vi.fn(() => true)
-    await user.click(cellOf(grid, 'S01E01', 'Standard'))
-    const pop = await screen.findByRole('dialog', { name: 'S01E01 Standard file' })
+    await user.click(cellOf(grid, 'S01E01', 'HD'))
+    const pop = await screen.findByRole('dialog', { name: 'S01E01 HD file' })
     await user.click(within(pop).getByRole('button', { name: 'Copy Path' }))
     expect(await within(pop).findByRole('button', { name: 'Copied' })).toBeInTheDocument()
     expect(document.execCommand).toHaveBeenCalledWith('copy')
@@ -246,8 +247,8 @@ describe('the file of an episode Version, in the opened season', () => {
 
   it('closes the popover on a click elsewhere, and a Version popover is only that Version', async () => {
     const { user, grid } = await openSeries()
-    await user.click(cellOf(grid, 'S01E02', 'Standard'))
-    expect(await screen.findByRole('dialog', { name: 'S01E02 Standard file' })).toBeInTheDocument()
+    await user.click(cellOf(grid, 'S01E02', 'HD'))
+    expect(await screen.findByRole('dialog', { name: 'S01E02 HD file' })).toBeInTheDocument()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
 
     await user.click(within(grid).getByText('Der Einstieg'))

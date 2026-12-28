@@ -2,7 +2,7 @@
 // The Kestrel block of a Title's header: one row of chips after the overview. Slot chips come from TitleBadges; this file holds the others,
 // each a small button whose popover says its full sentence: monitoring and the Cutoff, the release, and who requested the Title (a link to their Request).
 import type { MouseEvent } from 'react'
-import type { TitleDetail, TitleRow } from '../api/queries'
+import type { TitleDetail } from '../api/queries'
 import { placePath, useOpenPlace } from '../place'
 import { sourceName } from '../requests/source'
 import { isMonitored, useMonitoringText } from './MonitorButton'
@@ -29,21 +29,11 @@ export function SentenceChip({ text, sentence, name }: { text: string; sentence:
   )
 }
 
-/**
- * "Upgrading to Cutoff", "At Cutoff" or "Not monitored". "At Cutoff" only when every Version is filled and none wants an Upgrade; a
- * monitored Title with something still Wanted or downloading (or no file yet) is plain "Monitored", and its sentence says what Kestrel does.
- */
-export function monitoringChip(title: TitleDetail, row: TitleRow | undefined): string {
-  if (!isMonitored(title)) return 'Not monitored'
-  const states = row?.slot_states ?? []
-  if (states.some((s) => s.state === 'filled' && s.upgrade_wanted)) return 'Upgrading to Cutoff'
-  const filled = states.length > 0 ? states.every((s) => s.state === 'filled') : title.versions.length > 0 && title.versions.every((v) => v.state === 'filled')
-  return filled ? 'At Cutoff' : 'Monitored'
-}
+export const monitoringChip = (title: TitleDetail): string => (isMonitored(title) ? 'Monitored' : 'Not monitored')
 
-export function MonitoringChip({ title, row }: { title: TitleDetail; row?: TitleRow }) {
+export function MonitoringChip({ title }: { title: TitleDetail }) {
   const sentence = useMonitoringText(title)
-  return <SentenceChip name="Kestrel monitoring" text={monitoringChip(title, row)} sentence={sentence} />
+  return <SentenceChip name="Kestrel monitoring" text={monitoringChip(title)} sentence={sentence} />
 }
 
 const medium = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })

@@ -1,3 +1,5 @@
+import { on } from '../test/v2'
+import { listEpisodes } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,7 +14,7 @@ const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { 
 
 type Posted = { version: number; body: unknown }
 
-/** Breaking Bad (Standard 51, 4K 52): S01E01 Filled in Standard and Wanted in 4K, S01E02 not out yet. */
+/** Breaking Bad (HD 51, 4K 52): S01E01 Filled in HD and Wanted in 4K, S01E02 not out yet. */
 async function openLibrary() {
   const state = fakeSeries()
   const searched: Posted[] = []
@@ -144,7 +146,7 @@ describe('the Library filter with an episode code', () => {
     const state = fakeSeries()
     state.lib.rows = [seriesRow(5, 'Breaking Bad'), seriesRow(6, 'Better Call Saul'), seriesRow(7, 'Fargo')]
     server.use(
-      http.get('/titles/{id}/episodes', ({ params, response }) => {
+      on(listEpisodes, ({ params, response }) => {
         fetched.push(Number(params.id))
         return response(200).json({ items: state.get().episodes })
       }),

@@ -129,7 +129,7 @@ function WantedRow({ item, now, nav, index, onOpenTitle }: { item: WantedItem; n
   const report = useReport()
   const slots = useSlotNames()
   // The first Slot is the Library's main copy and goes unnamed; any other says which Version is searched.
-  const label = item.slot === slots.list[0]?.id || !slots.several ? item.title : `${item.title} ${slots.name(item.slot)}`
+  const label = item.slot === 'hd' ? item.title : `${item.title} ${slots.name(item.slot)}`
   return (
     <NowRow
       navIndex={index}

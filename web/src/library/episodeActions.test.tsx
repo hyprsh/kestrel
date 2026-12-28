@@ -17,7 +17,7 @@ type Posted = { version: number; body: unknown }
 
 const file = episodeFile({ id: 70, path: '/media/tv/Breaking Bad/Season 01/S01E01.mkv', size: 2 ** 30, quality: 'WEBDL-1080p', episode_ids: [2] })
 
-/** Breaking Bad (Standard 51, 4K 52) with Search Now and Manual search answered and recorded. */
+/** Breaking Bad (HD 51, 4K 52) with Search Now and Manual search answered and recorded. */
 async function openSeries() {
   const state = fakeSeries()
   const searched: Posted[] = []
@@ -85,14 +85,14 @@ describe('the monitoring of an episode', () => {
     const row = within(grid).getByRole('row', { name: /Pilot/ })
     row.focus()
     await userEvent.keyboard('{ArrowRight}')
-    expect(within(row).getByRole('button', { name: 'S01E01 Standard: Have' })).toHaveFocus()
+    expect(within(row).getByRole('button', { name: 'S01E01 HD: Have' })).toHaveFocus()
     await userEvent.keyboard('{ArrowRight}')
     expect(within(row).getByRole('button', { name: 'S01E01 4K: Wanted' })).toHaveFocus()
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
     expect(row).toHaveFocus()
 
     await userEvent.keyboard('{Enter}')
-    expect(await screen.findByRole('menuitem', { name: 'Manual Search S01E01 (Standard)…' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Manual Search S01E01 (HD)…' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(within(grid).queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
   })
@@ -105,7 +105,7 @@ describe('searching from the episode list', () => {
     const { grid } = await openSeries()
     await userEvent.click(within(grid).getByRole('button', { name: 'S01E01 Actions' }))
     const menu = screen.getByRole('menu', { name: 'S01E01 Actions' })
-    const items = ['Search All Versions', 'Manual Search (Standard)…', 'Manual Search (4K)…', 'Stop Monitoring Episode', 'Show in Log', 'Delete Standard Files…', 'Delete 4K Files…']
+    const items = ['Search All Versions', 'Manual Search (HD)…', 'Manual Search (4K)…', 'Stop Monitoring Episode', 'Stop Getting in 4K', 'Show in Log', 'Delete HD Files…', 'Delete 4K Files…']
     expect(
       within(menu)
         .getAllByRole('menuitem')
@@ -168,8 +168,8 @@ describe('searching from the episode list', () => {
     const { grid, manual } = await openSeries()
 
     // S01E02 has not aired: its cells are buttons all the same.
-    await userEvent.click(cellOf(grid, 'S01E02', 'Standard', 'Not out yet'))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Manual Search S01E02 (Standard)…' }))
+    await userEvent.click(cellOf(grid, 'S01E02', 'HD', 'Not out yet'))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Manual Search S01E02 (HD)…' }))
     await screen.findByRole('region', { name: 'Manual search' })
     await waitFor(() => expect(manual).toEqual([{ version: 51, body: { season: 1, episode_ids: [3] } }]))
   })
@@ -185,7 +185,7 @@ describe('searching from the episode list', () => {
 
   it('opens Manual search from the popover of a cell with a file', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 120, file), '4k': cell('unreleased') } })]
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 120, file), uhd: cell('unreleased') } })]
     const manual: Posted[] = []
     server.use(
       http.post('/versions/{id}/releases', async ({ params, request, response }) => {
@@ -197,8 +197,8 @@ describe('searching from the episode list', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })
 
-    await userEvent.click(cellOf(grid, 'S01E01', 'Standard', 'Have'))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 Standard file' })).getByRole('button', { name: 'Manual Search…' }))
+    await userEvent.click(cellOf(grid, 'S01E01', 'HD', 'Have'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 HD file' })).getByRole('button', { name: 'Manual Search…' }))
 
     await screen.findByRole('region', { name: 'Manual search' })
     await waitFor(() => expect(manual).toEqual([{ version: 51, body: { season: 1, episode_ids: [2] } }]))
@@ -206,7 +206,7 @@ describe('searching from the episode list', () => {
 
   it('runs an automatic Upgrade search from the popover of a cell with a file, in that Slot only', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 120, file), '4k': cell('unreleased') } })]
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 120, file), uhd: cell('unreleased') } })]
     const manual: Posted[] = []
     const searched: Posted[] = []
     server.use(
@@ -223,17 +223,17 @@ describe('searching from the episode list', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })
 
-    await userEvent.click(cellOf(grid, 'S01E01', 'Standard', 'Have'))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 Standard file' })).getByRole('button', { name: 'Upgrade Search' }))
+    await userEvent.click(cellOf(grid, 'S01E01', 'HD', 'Have'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 HD file' })).getByRole('button', { name: 'Upgrade Search' }))
 
     await waitFor(() => expect(searched).toEqual([{ version: 51, body: { season: 1, episode_ids: [2], upgrade: true } }]))
-    expect(await findToast('Upgrade search started for S01E01 in Standard')).toBeInTheDocument()
+    expect(await findToast('Upgrade search started for S01E01 in HD')).toBeInTheDocument()
     expect(manual).toEqual([])
   })
 
   it('upgrades from the popover of a cell with a file, and says in a Toast when there is nothing to upgrade', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 120, file), '4k': cell('unreleased') } })]
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 120, file), uhd: cell('unreleased') } })]
     const searched: Posted[] = []
     let answer = 202
     server.use(
@@ -246,16 +246,16 @@ describe('searching from the episode list', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })
     const upgrade = async () => {
-      await userEvent.click(cellOf(grid, 'S01E01', 'Standard', 'Have'))
-      await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 Standard file' })).getByRole('button', { name: 'Upgrade Search' }))
+      await userEvent.click(cellOf(grid, 'S01E01', 'HD', 'Have'))
+      await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 HD file' })).getByRole('button', { name: 'Upgrade Search' }))
     }
 
     await upgrade()
-    expect(await findToast('Upgrade search started for S01E01 in Standard')).toBeInTheDocument()
+    expect(await findToast('Upgrade search started for S01E01 in HD')).toBeInTheDocument()
 
     answer = 200
     await upgrade()
-    expect(await findToast('Nothing to upgrade for S01E01 in Standard: it is at its Cutoff or already downloading')).toBeInTheDocument()
+    expect(await findToast('Nothing to upgrade for S01E01 in HD: it is at its Cutoff or already downloading')).toBeInTheDocument()
     expect(searched).toHaveLength(2)
   })
 
@@ -278,7 +278,7 @@ describe('searching from the episode list', () => {
   it('opens Manual search for a whole season from the ⋯ menu of its row, though nothing in it is Wanted', async () => {
     const { manual } = await openSeries()
 
-    await choose(null, 'Season 1 Actions', 'Manual Search (Standard)…')
+    await choose(null, 'Season 1 Actions', 'Manual Search (HD)…')
 
     await screen.findByRole('region', { name: 'Manual search' })
     await waitFor(() => expect(manual).toEqual([{ version: 51, body: { season: 1 } }]))
@@ -312,7 +312,7 @@ describe('searching from the episode list', () => {
     await runQuiet(bar, 'Stop Monitoring')
     await waitFor(() => expect(state.get().sent).toEqual([{ path: 'episodes/monitor', body: { episode_ids: [2, 3], monitored: false } }]))
 
-    await choose(null, 'More actions for the selected episodes', 'Manual Search Standard…')
+    await choose(null, 'More actions for the selected episodes', 'Manual Search HD…')
     await waitFor(() => expect(manual).toEqual([{ version: 51, body: { season: 1, episode_ids: [2, 3] } }]))
   })
 
@@ -423,14 +423,14 @@ describe('the Toast at the end of a search started here', () => {
 
   async function openUpgrade() {
     const state = fakeSeries()
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 120, file), '4k': cell('unreleased') } })]
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 120, file), uhd: cell('unreleased') } })]
     server.use(http.post('/versions/{id}/search', ({ response }) => response(202).json({ search_id: 'search-1' })))
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const grid = await screen.findByRole('rowgroup', { name: 'Season 1 episodes' })
-    await userEvent.click(cellOf(grid, 'S01E01', 'Standard', 'Have'))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 Standard file' })).getByRole('button', { name: 'Upgrade Search' }))
-    await findToast('Upgrade search started for S01E01 in Standard')
+    await userEvent.click(cellOf(grid, 'S01E01', 'HD', 'Have'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'S01E01 HD file' })).getByRole('button', { name: 'Upgrade Search' }))
+    await findToast('Upgrade search started for S01E01 in HD')
   }
 
   it('says No better Release found when an Upgrade search ended without a grab, with a link to Manual search', async () => {
@@ -438,7 +438,7 @@ describe('the Toast at the end of a search started here', () => {
 
     act(() => publishSearchFinished(finished({})))
 
-    expect(await findToast('No better Release found for S01E01 in Standard')).toBeInTheDocument()
+    expect(await findToast('No better Release found for S01E01 in HD')).toBeInTheDocument()
     await userEvent.click(within(await toastRegion()).getByRole('button', { name: 'Manual Search' }))
     expect(await screen.findByRole('region', { name: 'Manual search' })).toBeInTheDocument()
   })
@@ -448,7 +448,7 @@ describe('the Toast at the end of a search started here', () => {
 
     act(() => publishSearchFinished(finished({ outcome: 'grabbed', grabbed: ['Breaking.Bad.S01E01.2160p.BluRay-GRP'] })))
 
-    expect(await findToast('Grabbed Breaking.Bad.S01E01.2160p.BluRay-GRP for S01E01 in Standard')).toBeInTheDocument()
+    expect(await findToast('Grabbed Breaking.Bad.S01E01.2160p.BluRay-GRP for S01E01 in HD')).toBeInTheDocument()
     await userEvent.click(within(await toastRegion()).getByRole('button', { name: 'Open Log' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Log' })).toBeInTheDocument()
   })
@@ -459,7 +459,7 @@ describe('the Toast at the end of a search started here', () => {
     act(() => publishSearchFinished(finished({ search_id: 'elsewhere', outcome: 'grabbed', grabbed: ['Other.Release'] })))
     act(() => publishSearchFinished(finished({ outcome: 'failed', error: 'No indexer is enabled' })))
 
-    expect(await findToast('Search for S01E01 in Standard failed: No indexer is enabled')).toBeInTheDocument()
+    expect(await findToast('Search for S01E01 in HD failed: No indexer is enabled')).toBeInTheDocument()
     expect(within(await toastRegion()).queryByText(/Other.Release/)).not.toBeInTheDocument()
   })
 

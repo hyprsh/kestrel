@@ -2,7 +2,6 @@
 // excludable): a label, and for each value a label and a description, which the Filter and Sort
 // buttons (layout/FilterButton) show. The grammar itself is in query.ts.
 import type { Qualifier } from './query'
-import type { SlotNames } from '../library/slots'
 
 /** How a menu shows one value of a qualifier; without a label the value itself is shown. */
 type ValueText = { label?: string; description?: string }
@@ -22,15 +21,12 @@ export type Facet = Qualifier & {
 /** `kind:` as the screens that list Titles take it: Movies or Series. */
 export const kindQualifier = (excludable = false): Facet => ({ name: 'kind', help: 'Movies or Series', values: ['movie', 'series'], excludable })
 
-/**
- * `slot:` over the library's Slots, in Slot order, all of them whether or not the screen's rows hold a Version there.
- * The menu (given a `label`) lists every Slot, and a library with one Slot has no menu: it would only repeat that label.
- */
-export const slotQualifier = (names: SlotNames, text: { help: string; label?: string; excludable?: boolean }): Facet => ({
-  name: 'slot',
+/** `resolution:` keeps what has an HD or a 4K Version. */
+export const resolutionQualifier = (text: { help: string; label?: string; excludable?: boolean }): Facet => ({
+  name: 'resolution',
   help: text.help,
+  label: text.label,
   excludable: text.excludable,
-  // Before the list arrives any Slot id is accepted as typed.
-  ...(names.list.length > 0 && { values: names.list.map((r) => r.id), options: Object.fromEntries(names.list.map((r) => [r.id, { label: r.label }])) }),
-  ...(names.several && text.label && { label: text.label }),
+  values: ['hd', 'uhd'],
+  options: { hd: { label: 'HD' }, uhd: { label: '4K' } },
 })

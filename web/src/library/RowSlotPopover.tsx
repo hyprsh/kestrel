@@ -8,6 +8,7 @@ import { size } from './bits'
 import { Button } from '../components/Button'
 import { Skeleton } from '../components/Skeleton'
 import { Popover } from '../components/Popover'
+import { slotVersions } from './slots'
 
 export type RowSlotInfo = {
   /** "4K · UHD-2160p". */
@@ -28,7 +29,7 @@ export type RowSlotFileOf = { titleId: number; versionId: number }
 function RowSlotFile({ titleId, versionId }: RowSlotFileOf) {
   const title = useTitle(titleId)
   if (title.isPending) return <Skeleton width="70%" height={14} />
-  const f = title.data?.versions.find((v) => v.id === versionId)?.file
+  const f = (title.data ? slotVersions(title.data) : []).find((v) => v.id === versionId)?.file
   if (!f) return null
   const audio = [f.audio_codec, f.audio_channels].filter(Boolean).join(' ')
   return <p className="text-xs break-words text-muted-foreground">{[f.quality, f.video_codec, f.hdr, audio, size(f.size)].filter(Boolean).join(' · ')}</p>

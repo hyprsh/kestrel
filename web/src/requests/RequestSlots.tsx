@@ -16,7 +16,7 @@ export function RequestSlots({ request: r, live = true, align = 'end' }: { reque
   const chips = r.slots.map((s) => {
     const st = slotState(s, live ? queue : [])
     const state = slotDot(s, st)
-    return { key: s.slot, short: slots.several ? slots.short(s.slot) : '', state, tip: `${slots.name(s.slot)}: ${st.text || stateName[state]}` }
+    return { key: s.slot, short: slots.short(s.slot), state, tip: `${slots.name(s.slot)}: ${st.text || stateName[state]}` }
   })
   return <SlotPills chips={chips} max={4} wrap align={align} />
 }

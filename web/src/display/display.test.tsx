@@ -11,8 +11,8 @@ const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { 
 
 /** A Series with Seasons 1 to 3 and Specials, two episodes in each of seasons 1 and 3, all aired. Everything is filled, but for Season 1 when `wantedInOne`. */
 function fakeLongSeries(wantedInOne = false) {
-  const filled = { standard: cell('filled', 100), '4k': cell('filled', 100) }
-  const has = (season: number) => (wantedInOne && season === 1 ? {} : { cells: filled })
+  const filled = { hd: cell('filled', 100), uhd: cell('filled', 100) }
+  const has = (season: number) => (wantedInOne && season === 1 ? {} : { versions: filled })
   const state = fakeSeries(false)
   state.episodes.splice(
     0,

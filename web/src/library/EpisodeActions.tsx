@@ -3,7 +3,7 @@
 // bar, and Delete files (DeleteFiles.tsx) in the ⋯ menus of an episode, a season and the bar.
 import { ActionBar } from '../components/ActionBar'
 import { termText } from '../filter/query'
-import { ArrowUpCircle, Bookmark, BookmarkCheck, ListChecks, ListFilter, ScrollText, Search, type LucideIcon } from 'lucide-react'
+import { ArrowUpCircle, Bookmark, BookmarkCheck, ListChecks, ListFilter, ScrollText, Search, type LucideIcon, MonitorUp } from 'lucide-react'
 import { useMemo, type FocusEvent, type KeyboardEvent } from 'react'
 import { useSearchNow } from '../api/grabs'
 import { useMonitorEpisodes, usePatchSeason, useProfiles, type Episode, type EpisodeScope, type TitleDetail } from '../api/queries'
@@ -13,7 +13,7 @@ import { useReport } from '../toasts'
 import { DeleteMenuItems, EpisodeDeleteConfirm, useEpisodeDeletes, type EpisodeDeletes } from './DeleteFiles'
 import { IconAction } from './IconAction'
 import { episodeCode, episodeRow, seasonName, seasonRow, type EpisodeVersion } from './episodes'
-import { cellOf, useSlotNames, type SlotNames } from './slots'
+import { cellOf, useSlotNames, type SlotNames, slotVersions } from './slots'
 import { TickBox } from './TickBox'
 import { scopeCode } from './scopeCode'
 import type { ManualSearchTarget } from './TitleDetail'
@@ -39,6 +39,8 @@ export type EpisodeActions = {
   monitor: (eps: Episode[], monitored: boolean) => void
   /** Monitors or unmonitors a whole season. */
   monitorSeason: (season: number, monitored: boolean) => void
+  /** Takes episodes, or a whole season, into or out of the 4K Version; null for a Series without one. */
+  fourK: { episodes: (eps: Episode[], on: boolean) => void; season: (season: number, on: boolean, monitored: boolean) => void } | null
   /** Opens the Log on this Series. */
   showInLog: () => void
   /** Delete files of an episode, a season or the ticked episodes, after a confirmation. */
@@ -55,8 +57,8 @@ export type EpisodeActions = {
 export function versionsOf(title: TitleDetail, slots: readonly string[], profiles: readonly { key: string; name: string }[] | undefined, slotNames: SlotNames): EpisodeVersion[] {
   const names = new Map((profiles ?? []).map((p) => [p.key, p.name]))
   return slots.flatMap((slot) => {
-    const v = title.versions.find((x) => x.slot === slot)
-    return v ? [{ id: v.id, slot, slotName: slotNames.name(slot), profileName: names.get(v.profile) ?? v.profile }] : []
+    const v = slotVersions(title).find((x) => x.slot === slot)
+    return v ? [{ id: v.id, slot, slotName: slotNames.name(slot), profileName: names.get(v.profile_key) ?? v.profile_key }] : []
   })
 }
 
@@ -114,6 +116,13 @@ export function useEpisodeActions(title: TitleDetail, episodes: Episode[], shown
   const manual: EpisodeActions['manual'] = (v, body, label) => onManualSearch?.({ versionId: v.id, slot: v.slot, profileName: v.profileName, scope: { body, label, code: scopeCode(body, episodes) } })
   const monitor: EpisodeActions['monitor'] = (eps, monitored) => monitorEpisodes.mutate({ ids: eps.map((e) => e.id), monitored })
   const monitorSeason: EpisodeActions['monitorSeason'] = (season, monitored) => patchSeason.mutate({ season, monitored })
+  // Asking for something in 4K that is not monitored monitors it too: 4K is only fetched while monitored.
+  const fourK: EpisodeActions['fourK'] = title.versions.uhd
+    ? {
+        episodes: (eps, on) => monitorEpisodes.mutate({ ids: eps.map((e) => e.id), uhd: on, ...(on && eps.some((e) => !e.monitored) ? { monitored: true } : {}) }),
+        season: (season, on, monitored) => patchSeason.mutate({ season, uhd: on, ...(on && !monitored ? { monitored: true } : {}) }),
+      }
+    : null
 
   const showInLog = () => openPlace(placePath('log', termText({ name: 'title', values: [title.title], excluded: false })))
 
@@ -152,7 +161,7 @@ export function useEpisodeActions(title: TitleDetail, episodes: Episode[], shown
     return false
   }
 
-  return { shown, selection, versions, search, upgrade, manual, monitor, monitorSeason, showInLog, deletes, onKey }
+  return { shown, selection, versions, search, upgrade, manual, monitor, monitorSeason, fourK, showInLog, deletes, onKey }
 }
 
 const filledIn = (eps: Episode[], versions: EpisodeVersion[]) => versions.filter((v) => eps.some((e) => cellOf(e, v.slot)?.file))
@@ -305,6 +314,7 @@ export function EpisodeMenu({ actions, episode, onOpenChange }: { actions: Episo
       >
         {episode.monitored ? 'Stop Monitoring Episode' : 'Monitor Episode'}
       </MenuItem>
+      {actions.fourK && <FourKItem on={episode.monitored && episode.uhd} what="" onSelect={(on) => actions.fourK!.episodes([episode], on)} />}
       <MenuItem prefix={<ScrollText aria-hidden className="size-4" />} onSelect={actions.showInLog}>
         Show in Log
       </MenuItem>
@@ -319,6 +329,15 @@ export function EpisodeMenu({ actions, episode, onOpenChange }: { actions: Episo
         at={episodeRow(episode.id)}
       />
     </DotsMenu>
+  )
+}
+
+/** "Get in 4K", or "Stop Getting in 4K" while it is: for an episode, or a season named in `what`. */
+function FourKItem({ on, what, onSelect }: { on: boolean; what: string; onSelect: (on: boolean) => void }) {
+  return (
+    <MenuItem prefix={<MonitorUp aria-hidden className="size-4" />} onSelect={() => onSelect(!on)}>
+      {on ? `Stop Getting ${what}in 4K` : `Get ${what}in 4K`}
+    </MenuItem>
   )
 }
 
@@ -348,6 +367,9 @@ export function SeasonMenu({ actions, season, episodes, monitored, onSelectAll }
       <MenuItem prefix={monitored ? <Bookmark aria-hidden className="size-4" /> : <BookmarkCheck aria-hidden className="size-4" />} onSelect={() => actions.monitorSeason(season, !monitored)}>
         {monitored ? `Stop Monitoring ${name}` : `Monitor ${name}`}
       </MenuItem>
+      {/* A season partly in 4K offers both: the rest, or none. */}
+      {actions.fourK && (!monitored || episodes.some((e) => !e.uhd)) && <FourKItem on={false} what={`${name} `} onSelect={(on) => actions.fourK!.season(season, on, monitored)} />}
+      {actions.fourK && monitored && episodes.some((e) => e.uhd) && <FourKItem on what={`${name} `} onSelect={(on) => actions.fourK!.season(season, on, monitored)} />}
       <MenuDivider />
       <DeleteMenuItems deletes={actions.deletes} versions={versions} episodes={episodes} label={name} scope={{ season }} text="Season's Files" at={seasonRow(season)} />
     </DotsMenu>
@@ -386,6 +408,12 @@ export function TickedBar({ actions }: { actions: EpisodeActions }) {
             </Button>
             <DotsMenu aria-label="More actions for the selected episodes" size="small" position="top-end" width={240}>
               <ManualItems versions={versions} onPick={(v) => actions.manual(v, { season, episode_ids: ticked.map((e) => e.id) }, label)} />
+              {actions.fourK && (
+                <>
+                  <MenuItem onSelect={() => actions.fourK!.episodes(ticked, true)}>Get in 4K</MenuItem>
+                  <MenuItem onSelect={() => actions.fourK!.episodes(ticked, false)}>Stop Getting in 4K</MenuItem>
+                </>
+              )}
               <MenuDivider />
               <DeleteMenuItems deletes={actions.deletes} versions={versions} episodes={ticked} label={label} scope={{ episode_ids: ticked.map((e) => e.id) }} text="Files" at={null} />
             </DotsMenu>

@@ -27,9 +27,9 @@ const summary = (rows: Row[]): Adoption['summary'] => ({
 
 const file = (name: string, over: Partial<components['schemas']['AdoptionFile']> = {}): components['schemas']['AdoptionFile'] => ({
   path: `/data/media/movies/old/${name}.mkv`,
-  to: `/data/media/movies/Paddington (2014) {tmdb-116149}/Paddington (2014) {tmdb-116149} - [Standard] ${name}.mkv`,
+  to: `/data/media/movies/Paddington (2014) {tmdb-116149}/Paddington (2014) {tmdb-116149} - [HD] ${name}.mkv`,
   size: 8 << 30,
-  slot: 'standard',
+  slot: 'hd',
   slot_guessed: false,
   profile: 'hd-primary',
   score: 1750,
@@ -93,7 +93,7 @@ const series: Row = {
         { season: 1, number: 3 },
       ],
     }),
-    file('4k', { slot: '4k', episodes: [{ season: 2, number: 1 }] }),
+    file('uhd', { slot: 'uhd', episodes: [{ season: 2, number: 1 }] }),
     file('stray', { left: 'unmatched', ticked: false }),
   ],
 }
@@ -286,7 +286,7 @@ describe('Adoption review', () => {
 
     expect(await screen.findByText('Kestrel could not find it on TheTVDB, so it cannot manage it')).toBeInTheDocument()
     const row = screen.getAllByRole('listitem').find((li) => li.textContent?.includes('Breaking Bad (2008)'))!
-    expect(row).toHaveTextContent('Standard: 3 episodes, 4K: 1 episode')
+    expect(row).toHaveTextContent('HD: 3 episodes, 4K: 1 episode')
     expect(row).toHaveTextContent('S01E02-E03')
     expect(row).toHaveTextContent('No matching episode, left in place')
     expect(screen.getByText('Kestrel could not find it on TheTVDB, so it cannot manage it')).toBeInTheDocument()

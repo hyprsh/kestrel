@@ -63,7 +63,7 @@ export function Coming({ onOpenTitle, nav }: { onOpenTitle: (id: number) => void
     name: item.title,
     line: comingLine(item),
     // An entry that is not out yet has nothing to say in a chip: every Slot would be Not out yet.
-    right: item.slots.every((s) => s.state === 'not_out') ? undefined : <SlotPills chips={entryChips(item, queue, names)} max={3} label={`${item.title} Slots`} />,
+    right: item.slots.every((s) => s.state === 'not_out') ? undefined : <SlotPills chips={entryChips(item, queue, names)} max={3} label={`${item.title} Versions`} />,
   }))
   return (
     <NowCard
@@ -90,12 +90,12 @@ export function RecentlyAdded({ onOpenTitle, nav }: { onOpenTitle: (id: number) 
   const openPlace = useOpenPlace()
   const all = recent.data?.items ?? []
   const items = firstThree(all).map((item) => ({
-    key: `${item.title_id}-${item.slot}-${item.imported_at}`,
+    key: `${item.title_id}-${item.resolution}-${item.imported_at}`,
     titleId: item.title_id,
     hasPoster: item.has_poster,
     name: item.title,
     line: ago(item.imported_at, now),
-    right: <SlotTag slot={item.slot} state="filled" />,
+    right: <SlotTag slot={item.resolution} state="filled" />,
   }))
   return (
     <NowCard

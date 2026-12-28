@@ -1,10 +1,12 @@
+import { on } from '../test/v2'
+import { getTitle, patchTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import { http } from '../test/handlers'
-import { detail, fakeLibrary, row, type Sent } from '../test/library'
+import { mapVersions, detail, fakeLibrary, row, type Sent, movieFile } from '../test/library'
 import { queueItem } from '../test/queue'
 import { fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
@@ -20,10 +22,10 @@ function fakeMovie() {
   const r = row(1, 'Heat', 'Heat')
   fakeLibrary([r])
   const state = { monitored: true, sent: [] as Sent[] }
-  const unmonitored = () => (state.monitored ? r : { ...r, slots: { standard: { ...r.slots.standard!, state: 'unmonitored' as const }, '4k': null } })
+  const unmonitored = () => (state.monitored ? r : { ...r, versions: { hd: { ...r.versions.hd!, state: 'unmonitored' as const }, uhd: null } })
   server.use(
-    http.get('/titles/{id}', ({ response }) => response(200).json(detail(unmonitored(), { monitored: state.monitored }))),
-    http.patch('/titles/{id}', async ({ request, response }) => {
+    on(getTitle, ({ response }) => response(200).json(detail(unmonitored(), { monitored: state.monitored }))),
+    on(patchTitle, async ({ request, response }) => {
       const body = await request.json()
       state.sent.push({ path: 'titles', body })
       if (body.monitored !== undefined) state.monitored = body.monitored
@@ -41,7 +43,7 @@ describe('monitoring a Movie', () => {
     const pane = await screen.findByRole('region', { name: 'Heat' })
     const button = await within(pane).findByRole('button', { name: 'Monitored' })
     expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(within(pane).getByRole('button', { name: 'Search Standard' })).toBeInTheDocument()
+    expect(within(pane).getByRole('button', { name: 'Search HD' })).toBeInTheDocument()
     expect(within(pane).queryByRole('button', { name: 'Monitor' })).not.toBeInTheDocument()
     expect(pane.querySelector('[data-muted]')).toBeNull()
 
@@ -56,13 +58,13 @@ describe('monitoring a Movie', () => {
     const search = within(pane).getByRole('button', { name: 'Search Wanted' })
     expect(search).toBeDisabled()
     expect(search).toHaveAttribute('title', 'Not monitored: turn monitoring on to search')
-    expect(within(pane).getByTitle('Kestrel searches nothing. Its Standard Version would be Wanted once monitored.')).toBeInTheDocument()
+    expect(within(pane).getByTitle('Kestrel searches nothing. Its HD Version would be Wanted once monitored.')).toBeInTheDocument()
 
     await userEvent.click(off)
 
     await waitFor(() => expect(state.sent[1]).toEqual({ path: 'titles', body: { monitored: true } }))
     expect(await within(pane).findByRole('button', { name: 'Monitored' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(pane).getByRole('button', { name: 'Search Standard' })).toBeInTheDocument()
+    expect(within(pane).getByRole('button', { name: 'Search HD' })).toBeInTheDocument()
   })
 })
 
@@ -71,7 +73,7 @@ describe('the header of a Movie that is not monitored', () => {
     const r = row(1, 'El Camino', 'El Camino')
     fakeLibrary([r])
     server.use(
-      http.get('/titles/{id}', ({ response }) => response(200).json(detail(r, { monitored: false, ...over }))),
+      on(getTitle, ({ response }) => response(200).json(detail(r, { monitored: false, ...over }))),
       http.get('/queue', ({ response }) => response(200).json({ items })),
     )
   }
@@ -82,22 +84,18 @@ describe('the header of a Movie that is not monitored', () => {
   }
 
   it('says a running download still finishes and Kestrel searches nothing else', async () => {
-    unmonitoredMovie({}, [queueItem({ title_id: 1, slot: 'standard', bytes_total: 100, bytes_left: 60 })])
+    unmonitoredMovie({}, [queueItem({ title_id: 1, slot: 'hd', bytes_total: 100, bytes_left: 60 })])
     const pane = await open()
-    expect(await within(pane).findByTitle('The Standard download (40%) still finishes; Kestrel searches nothing else.')).toBeInTheDocument()
+    expect(await within(pane).findByTitle('The HD download (40%) still finishes; Kestrel searches nothing else.')).toBeInTheDocument()
     expect(within(pane).queryByTitle(/would be Wanted/)).not.toBeInTheDocument()
     expect(within(pane).queryByTitle(/keeps its file/)).not.toBeInTheDocument()
   })
 
   it('says it keeps its file and searches nothing when it holds one', async () => {
-    const r = row(1, 'El Camino', 'El Camino', { slots: { standard: { version_id: 11, profile: 'hd-primary', state: 'filled', long_missing: false }, '4k': null } })
+    const r = row(1, 'El Camino', 'El Camino', { slots: { hd: { version_id: 11, profile: 'hd-primary', state: 'filled', long_missing: false }, uhd: null } })
     fakeLibrary([r])
     const d = detail(r, { monitored: false })
-    server.use(
-      http.get('/titles/{id}', ({ response }) =>
-        response(200).json({ ...d, versions: d.versions.map((v) => ({ ...v, file: { path: '/m/a.mkv', size: 1, release_name: 'a', imported_at: '2026-10-01T00:00:00Z', score: null } })) }),
-      ),
-    )
+    server.use(on(getTitle, ({ response }) => response(200).json({ ...d, versions: mapVersions(d.versions, (v) => ({ ...v, file: movieFile({ path: '/m/a.mkv' }) })) })))
     const pane = await open()
     expect(await within(pane).findByTitle('Kestrel keeps its file and searches nothing.')).toBeInTheDocument()
   })
@@ -209,8 +207,8 @@ describe('a Series in mode Not monitored with a monitored episode', () => {
     const fake = fakeSeries()
     // The server counts a monitored episode as monitoring the Series, whatever its mode.
     server.use(
-      http.get('/titles/{id}', ({ response }) =>
-        response(200).json(detail(seriesRow(5, 'Breaking Bad'), { kind: 'series', series_monitor: 'none', monitored: true, seasons: [{ number: 1, monitored: false }] })),
+      on(getTitle, ({ response }) =>
+        response(200).json(detail(seriesRow(5, 'Breaking Bad'), { kind: 'series', series_monitor: 'none', monitored: true, seasons: [{ number: 1, monitored: false, uhd: false }] })),
       ),
     )
     renderApp()

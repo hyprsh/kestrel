@@ -247,7 +247,7 @@ describe('manual search', () => {
     expect(screen.getByRole('heading', { name: 'Manual search' })).toBeInTheDocument()
     const line = await screen.findByText(/4 indexers searched/)
     expect(line).toHaveTextContent('0 s ago · 4 releases · 1 fit the Profile · Alpha: Request limit reached (retry in 90 s), retry')
-    expect(screen.getByText('Standard · HD')).toBeInTheDocument()
+    expect(screen.getByText('HD · HD')).toBeInTheDocument()
     expect(screen.getByText('1 Wanted')).toBeInTheDocument()
 
     await userEvent.click(within(line).getByRole('button', { name: 'retry' }))
@@ -503,7 +503,7 @@ describe('manual search', () => {
       expect(within(row).getByRole('button', { name: 'View in Activity' })).toBeInTheDocument()
       expect(await screen.findByText('1 downloading')).toBeInTheDocument()
       expect(screen.getByText('1 Wanted')).toBeInTheDocument()
-      expect(await findToast('Grabbed for Standard · S05E05')).toBeInTheDocument()
+      expect(await findToast('Grabbed for HD · S05E05')).toBeInTheDocument()
       expect(within(await toastRegion()).getByRole('button', { name: 'Back to Paddington' })).toBeInTheDocument()
       // The other rows stay grabbable.
       expect(within(table).getByRole('button', { name: /^Grab Show.S05E06/ })).toBeEnabled()
@@ -609,7 +609,7 @@ describe('manual search', () => {
 
     await userEvent.keyboard('{Escape}')
 
-    expect(await screen.findByRole('listitem', { name: 'Standard' })).toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'HD' })).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: /releases/i })).not.toBeInTheDocument()
   })
 

@@ -1,9 +1,10 @@
+import { on } from '../test/v2'
+import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { detail } from '../test/library'
 import { cell, episode, fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
@@ -36,9 +37,9 @@ async function closedAndOpen(scope: ReturnType<typeof within>, name: RegExp) {
 function stableTests() {
   it('a Season', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 100) } }), episode(3, 1, 2, 'Cat', { cells: { standard: cell('wanted') } })]
+    state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 100), uhd: null } }), episode(3, 1, 2, 'Cat', { versions: { hd: cell('wanted'), uhd: null } })]
     const r = seriesRow(5, 'Breaking Bad')
-    server.use(http.get('/titles/{id}', ({ response }) => response(200).json(detail(r, { kind: 'series', series_monitor: 'all' }))))
+    server.use(on(getTitle, ({ response }) => response(200).json(detail(r, { kind: 'series', series_monitor: 'all' }))))
     await openTitle(/breaking bad/i)
     const table = await screen.findByRole('table', { name: 'Seasons' })
     await within(table).findByRole('button', { name: /^Season 1:/ }, { timeout: 5000 })

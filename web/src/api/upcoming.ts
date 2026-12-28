@@ -2,15 +2,65 @@
 // key, so the stream's `title` hints refetch them when an Import or an edit lands.
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { api } from './client'
-import type { components } from './schema.gen'
+import { listRecentlyAdded, listUpcoming } from '@contract/library.ts'
+import type { Reply } from '@contract/route.ts'
+import { slotVersions, type Resolution } from '../library/slots'
+import { call } from './v2'
 
-type RawItem = components['schemas']['UpcomingItem']
-type Added = 'has_poster' | 'network' | 'overview' | 'air_at' | 'markers' | 'slots' | 'searchable' | 'dates' | 'episode_id' | 'monitored'
-/** An entry with everything the API added to it after its first version, which every answer carries now. */
-export type UpcomingItem = Omit<RawItem, Added> & Required<Pick<RawItem, Added>>
-export type UndatedItem = components['schemas']['UndatedItem']
-export type UpcomingSlot = components['schemas']['UpcomingSlot']
+type Agenda = Reply<typeof listUpcoming>
+type Raw = Agenda['items'][number]
+
+/** A Version as an entry shows it: nothing to do yet, out with no file, or filled. */
+export type UpcomingSlot = { slot: Resolution; version_id: number; state: 'not_out' | 'wanted' | 'imported'; wanted_since: string | null; long_missing: boolean; quality: string | null }
+
+/** An entry, flattened: a Movie's release or an episode, with its Versions. */
+export type UpcomingItem = Pick<Raw, 'date' | 'kind' | 'title_id' | 'title' | 'year' | 'has_poster' | 'network' | 'overview' | 'monitored' | 'released'> & {
+  release_type: NonNullable<Raw['release']>['type'] | null
+  searchable_from: string | null
+  /** Whether this is the date that makes a Movie searchable. */
+  searchable: boolean
+  dates: NonNullable<Raw['release']>['dates']
+  season: number | null
+  episode: number | null
+  episode_id: number | null
+  episode_name: string | null
+  air_at: string | null
+  markers: NonNullable<Raw['episode']>['markers']
+  slots: UpcomingSlot[]
+}
+
+/** A Title with no date to put it on. */
+export type UndatedItem = Omit<Agenda['undated'][number], 'versions'> & { slots: UpcomingSlot[] }
+
+const states = { filled: 'imported', wanted: 'wanted', downloading: 'wanted', unmonitored: 'not_out', unreleased: 'not_out' } as const
+
+const slotsIn = (versions: Raw['versions']): UpcomingSlot[] =>
+  slotVersions({ versions }).map((v) => ({ slot: v.slot, version_id: v.id, state: states[v.state], wanted_since: v.wanted_since, long_missing: v.long_missing, quality: v.quality }))
+
+/** A monitored entry without the Versions it is not wanted in (an episode left out of 4K); with no other left, it is not monitored. */
+function wantedSlots({ monitored, versions }: Raw): Pick<UpcomingItem, 'monitored' | 'slots'> {
+  const all = slotsIn(versions)
+  const wanted = all.filter((s) => !monitored || versions[s.slot]!.state !== 'unmonitored')
+  return wanted.length ? { monitored, slots: wanted } : { monitored: false, slots: all }
+}
+
+const flat = (raw: Raw): UpcomingItem => {
+  const { release, episode, versions: _, ...i } = raw
+  return {
+    ...i,
+    ...wantedSlots(raw),
+    release_type: release?.type ?? null,
+    searchable_from: release?.searchable_from ?? null,
+    searchable: release?.searchable ?? false,
+    dates: release?.dates ?? [],
+    season: episode?.season ?? null,
+    episode: episode?.number ?? null,
+    episode_id: episode?.id ?? null,
+    episode_name: episode?.name ?? null,
+    air_at: episode?.air_at ?? null,
+    markers: episode?.markers ?? [],
+  }
+}
 
 /** A local calendar day as YYYY-MM-DD, `plusDays` from today. */
 export function dayString(plusDays = 0, now = new Date()): string {
@@ -32,27 +82,11 @@ export function localDay(item: Pick<UpcomingItem, 'date' | 'air_at'>): string {
 }
 const localDays = new WeakMap<object, string>()
 
-// The added fields are optional in the spec, so an older answer still reads: with nothing known.
-const filled = (i: RawItem): UpcomingItem => ({
-  has_poster: false,
-  network: null,
-  overview: null,
-  air_at: null,
-  markers: [],
-  slots: [],
-  searchable: false,
-  dates: [],
-  episode_id: null,
-  monitored: true,
-  ...i,
-})
-
 async function fetchAgenda(from: string, to: string, unmonitored = false) {
-  const { data, error } = await api.GET('/upcoming', { params: { query: { from, to, ...(unmonitored ? { unmonitored } : {}) } } })
-  if (!data) throw error
+  const data = await call(listUpcoming, { query: { from, to, ...(unmonitored ? { unmonitored } : {}) } })
   // The server orders by air date; air times can move an entry to another local day, so order again (stable).
-  const items = data.items.map(filled).sort((a, b) => localDay(a).localeCompare(localDay(b)))
-  return { items, undated: data.undated ?? [] }
+  const items = data.items.map(flat).sort((a, b) => localDay(a).localeCompare(localDay(b)))
+  return { items, undated: data.undated.map(({ versions, ...u }): UndatedItem => ({ ...u, slots: slotsIn(versions) })) }
 }
 
 /** The entries from today to `days` days on (both included). */
@@ -101,12 +135,5 @@ export function useAgendaChunks(chunks: readonly AgendaChunk[]) {
 }
 
 export function useRecent() {
-  return useQuery({
-    queryKey: ['titles', 'recent'],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/recent')
-      if (!data) throw error
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['titles', 'recent'], queryFn: () => call(listRecentlyAdded) })
 }

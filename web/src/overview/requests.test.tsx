@@ -49,7 +49,7 @@ describe('Recent requests on the Overview', () => {
   it('badges each Slot with where it stands', async () => {
     fakeRequests([
       request({
-        slots: [requestSlot({ status: 'queued', status_label: 'Not out yet' }), requestSlot({ slot: '4k', version_id: 12, status: 'completed', status_label: 'Completed' })],
+        slots: [requestSlot({ status: 'queued', status_label: 'Not out yet' }), requestSlot({ slot: 'uhd', version_id: 12, status: 'completed', status_label: 'Completed' })],
       }),
       request({
         id: 2,
@@ -60,7 +60,7 @@ describe('Recent requests on the Overview', () => {
     renderApp()
 
     const [unreleased, downloading, searching] = await rows()
-    expect(unreleased).toHaveTextContent('Standard: Not out yet')
+    expect(unreleased).toHaveTextContent('HD: Not out yet')
     expect(unreleased).toHaveTextContent('4K: Completed')
     expect(downloading).toHaveTextContent('Downloading 43%')
     expect(searching).toHaveTextContent('Searching')
@@ -72,7 +72,7 @@ describe('Recent requests on the Overview', () => {
     renderApp()
 
     const [item] = await rows()
-    expect(await within(item).findByRole('img', { name: 'Standard: Downloading 75%' })).toBeInTheDocument()
+    expect(await within(item).findByRole('img', { name: 'HD: Downloading 75%' })).toBeInTheDocument()
   })
 
   it('names a rejected Request by what was asked for and says why in words', async () => {
@@ -83,7 +83,7 @@ describe('Recent requests on the Overview', () => {
         reject_reason: 'no_enabled_profile',
         title_id: null,
         title: 'Dune',
-        slots: [requestSlot({ slot: '4k', version_id: null, status: 'failed', status_label: 'No enabled Profile' })],
+        slots: [requestSlot({ slot: 'uhd', version_id: null, status: 'failed', status_label: 'No enabled Profile' })],
       }),
       request({ id: 2, outcome: 'rejected', reject_reason: 'not_on_tvdb', title_id: null, title: 'Obscure Show', slots: [requestSlot({ version_id: null, status: 'failed' })] }),
       request({ id: 1, outcome: 'rejected', reject_reason: 'unknown_title', title_id: null, title: null, slots: [requestSlot({ version_id: null, status: 'failed' })] }),

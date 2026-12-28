@@ -4,9 +4,9 @@ import { useToasts } from '../components/Toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { Ban, Command, Eraser, FolderInput, LogOut, Plus, Search, SunMoon, Wand } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ApiError, lookupDetailQuery, useCreateTitle, useLookup, useProfiles, useTitles, type LookupResult, type TitleRow } from '../api/queries'
+import { ApiError, lookupDetailQuery, useCreateTitle, useLookup, useTitles, type LookupResult, type TitleRow } from '../api/queries'
 import { rank } from '../fuzzy'
-import { useSlotNames } from '../library/slots'
+import { slotVersions, useSlotNames } from '../library/slots'
 import { Poster, TitlePoster } from '../poster'
 import { useAfter, useDebounced } from '../loading'
 import { usePhone } from '../responsive'
@@ -44,7 +44,7 @@ type Entry = { id: string; label: string; keywords?: string; node: ReactNode }
 
 /** A Library Title's state in a word or two: "6 Wanted · Downloading", "Have". */
 function stateLine(t: TitleRow): string {
-  const states = t.slot_states.map((v) => shownState(v.state as string, t.monitored))
+  const states = slotVersions(t).map((v) => shownState(v.state, t.monitored))
   const parts: string[] = []
   if (t.kind === 'series') {
     const wanted = t.wanted_episodes?.wanted ?? 0
@@ -83,7 +83,6 @@ export function CommandMenu({
   const [flow, setFlow] = useState<{ result: LookupResult; trail: Choice[] } | null>(null)
   const [saved, setSaved] = useState('')
   const titles = useTitles()
-  const profiles = useProfiles()
   const slots = useSlotNames()
   const choiceLabel = useChoiceLabel()
   const create = useCreateTitle()
@@ -142,12 +141,12 @@ export function CommandMenu({
   const quickAdd = async (r: LookupResult) => {
     try {
       const detail = await qc.fetchQuery(lookupDetailQuery(r.kind, r.tmdb_id))
-      const versions = versionsOf(pickedFrom(detail), { kind: r.kind, profiles: profiles.data ?? [], slots })
+      const versions = versionsOf(pickedFrom(detail))
       if (versions.length === 0) {
-        toasts.error(`Couldn’t add ${r.title}. No Slot has a default Profile; open it to choose one.`)
+        toasts.error(`Couldn’t add ${r.title}. No Version default is set; open it to choose a Profile.`)
         return
       }
-      const title = await create.mutateAsync(createBody(r, versions, allEpisodes, null, null))
+      const title = await create.mutateAsync(createBody(r, pickedFrom(detail), allEpisodes, null, null))
       added({
         id: title.id,
         title: r.title,

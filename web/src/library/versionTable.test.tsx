@@ -31,13 +31,13 @@ function recordSearches() {
   return sent
 }
 
-/** A Series with a season in which the Standard Version has everything and the 4K one is missing its second episode. */
+/** A Series with a season in which the HD Version has everything and the 4K one is missing its second episode. */
 function series() {
   const state = fakeSeries()
   state.get().episodes = [
-    episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 100), '4k': cell('filled', 100) } }),
-    episode(3, 1, 2, 'Cat', { cells: { standard: cell('filled', 100), '4k': cell('wanted') } }),
-    episode(4, 1, 3, 'Gray', { cells: { standard: cell('downloading'), '4k': cell('wanted') } }),
+    episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 100), uhd: cell('filled', 100) } }),
+    episode(3, 1, 2, 'Cat', { versions: { hd: cell('filled', 100), uhd: cell('wanted') } }),
+    episode(4, 1, 3, 'Gray', { versions: { hd: cell('downloading'), uhd: cell('wanted') } }),
   ]
   return state
 }
@@ -53,7 +53,7 @@ describe('the Series table on a wide screen', () => {
   it('has a column head per Version, and no Add Version while every Slot has one', async () => {
     series()
     const table = await openSeries()
-    expect(table.getAllByRole('columnheader').map((h) => h.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Standard', '4K']))
+    expect(table.getAllByRole('columnheader').map((h) => h.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['HD', '4K']))
     expect(table.queryByRole('button', { name: 'Add Version' })).not.toBeInTheDocument()
     expect(table.getByText('1 season · 3 episodes')).toBeInTheDocument()
   })
@@ -62,9 +62,8 @@ describe('the Series table on a wide screen', () => {
     series()
     const table = await openSeries()
     const cards = within(screen.getByRole('list', { name: 'Versions' }))
-    expect(cards.getAllByRole('listitem').map((c) => c.getAttribute('aria-label'))).toEqual(['Standard', '4K'])
-    expect(cards.queryByText('STD')).not.toBeInTheDocument()
-    expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(expect.arrayContaining(['Standard', '4K']))
+    expect(cards.getAllByRole('listitem').map((c) => c.getAttribute('aria-label'))).toEqual(['HD', '4K'])
+    expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(expect.arrayContaining(['HD', '4K']))
     const legend = within(screen.getByRole('list', { name: 'Legend' }))
     expect(legend.getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Wanted', 'Downloading', 'Not out yet', 'Not monitored'])
   })
@@ -74,7 +73,7 @@ describe('the Series table on a wide screen', () => {
     const table = await openSeries()
     const season = table.getByRole('button', { name: /^Season 1:/ })
     expect(season).toBeInTheDocument()
-    expect(table.getByRole('button', { name: 'Season 1, Standard: 1 downloading' })).toBeInTheDocument()
+    expect(table.getByRole('button', { name: 'Season 1, HD: 1 downloading' })).toBeInTheDocument()
     await userEvent.click(table.getByRole('button', { name: 'Season 1, 4K: 2 Wanted' }))
     const menu = await menuOf('Season 1, 4K: 2 Wanted')
     expect(
@@ -111,16 +110,16 @@ describe('the Series table on a wide screen', () => {
     await userEvent.click(within(await menuOf('S01E02 4K: Wanted')).getByRole('menuitem', { name: /Search S01E02 for 4K/ }))
     await waitFor(() => expect(sent).toEqual([{ version: 52, body: { season: 1, episode_ids: [3] } }]))
     // A Version that downloads the episode opens Activity; one that has a file shows its details.
-    await userEvent.click(rows.getByRole('button', { name: 'S01E03 Standard: Downloading' }))
-    expect(within(await menuOf('S01E03 Standard: Downloading')).getByRole('menuitem', { name: 'Open in Activity' })).toBeInTheDocument()
+    await userEvent.click(rows.getByRole('button', { name: 'S01E03 HD: Downloading' }))
+    expect(within(await menuOf('S01E03 HD: Downloading')).getByRole('menuitem', { name: 'Open in Activity' })).toBeInTheDocument()
   })
 
   /** A Series with a complete season 1 and a season 2 not out yet, and a record of the Manual searches. */
   function twoSeasons() {
     const state = fakeSeries()
     state.get().episodes = [
-      episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 100), '4k': cell('filled', 100) } }),
-      episode(5, 2, 1, 'Next', { air_date: null, cells: { standard: cell('unreleased'), '4k': cell('unreleased') } }),
+      episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 100), uhd: cell('filled', 100) } }),
+      episode(5, 2, 1, 'Next', { air_date: null, versions: { hd: cell('unreleased'), uhd: cell('unreleased') } }),
     ]
     const manual: Posted[] = []
     server.use(
@@ -135,8 +134,8 @@ describe('the Series table on a wide screen', () => {
   it('has Manual Search on the cell of a complete season, and picking it opens Manual search for that Version and season', async () => {
     const manual = twoSeasons()
     const table = await openSeries()
-    await userEvent.click(table.getByRole('button', { name: 'Season 1, Standard: 1 of 1' }))
-    await userEvent.click(within(await menuOf('Season 1, Standard: 1 of 1')).getByRole('menuitem', { name: 'Manual Search Season 1 (Standard)…' }))
+    await userEvent.click(table.getByRole('button', { name: 'Season 1, HD: 1 of 1' }))
+    await userEvent.click(within(await menuOf('Season 1, HD: 1 of 1')).getByRole('menuitem', { name: 'Manual Search Season 1 (HD)…' }))
     await waitFor(() => expect(manual).toEqual([{ version: 51, body: { season: 1 } }]))
   })
 
@@ -157,7 +156,7 @@ describe('the Series table on a wide screen', () => {
     const names = within(await menuOf('S01E02 Actions'))
       .getAllByRole('menuitem')
       .map((i) => i.textContent)
-    expect(names.slice(0, 4)).toEqual([expect.stringContaining('Search All Versions'), 'Manual Search (Standard)…', 'Manual Search (4K)…', 'Stop Monitoring Episode'])
+    expect(names.slice(0, 4)).toEqual([expect.stringContaining('Search All Versions'), 'Manual Search (HD)…', 'Manual Search (4K)…', 'Stop Monitoring Episode'])
   })
 })
 
@@ -172,10 +171,9 @@ describe('the Series table on a phone', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     await userEvent.click(await screen.findByRole('option', { name: /breaking bad/i }))
     const cards = within(await screen.findByRole('list', { name: 'Versions' }))
-    expect(cards.getAllByRole('listitem').map((c) => c.getAttribute('aria-label'))).toEqual(['Standard', '4K'])
-    expect(await cards.findByText('STD')).toBeInTheDocument()
+    expect(cards.getAllByRole('listitem').map((c) => c.getAttribute('aria-label'))).toEqual(['HD', '4K'])
     const table = within(screen.getByRole('table', { name: 'Seasons' }))
-    await waitFor(() => expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Season', 'STD', '4K']))
+    await waitFor(() => expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Season', 'HD', '4K']))
   })
 
   it('opens a cell’s actions as a bottom sheet titled with the season and Version', async () => {

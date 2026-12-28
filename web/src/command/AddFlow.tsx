@@ -4,7 +4,7 @@ import { Note } from '../components/Note'
 import { Ban, Bookmark, ChevronRight, Folder, Layers, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject, type TouchEvent } from 'react'
 import { ApiError, useCreateTitle, useLookupDetail, useProfiles, useSeriesOverview, type LookupResult, type TitleCreate } from '../api/queries'
-import { useSlotNames } from '../library/slots'
+import { profilesFor, resolutionKeys, useSlotNames } from '../library/slots'
 import { orderSeasons, seasonName } from '../library/episodes'
 import { useDisplay } from '../display/useDisplay'
 import { LoadingRegion } from '../loading'
@@ -22,11 +22,9 @@ import {
   presetLabel,
   presetNote,
   presets,
-  profileOf,
   seasonsOf,
   unavailable,
   versionsOf,
-  type Library,
   type Preset,
   type SeasonChoice,
 } from './addModel'
@@ -60,10 +58,10 @@ const matches = (query: string, ...text: (string | undefined)[]) => {
 }
 
 /**
- * A search result as a page inside the menu: its poster, facts and overview over one row per choice (each Slot with its Profile,
+ * A search result as a page inside the menu: its poster, facts and overview over one row per choice (HD and 4K with their Profiles,
  * Monitor, Root Folder) and the row that adds it. A choice opens its own list; `trail` is the lists opened so far. The choices start
- * as Kestrel would add the Title (the suggested Slots and their default Profiles, all episodes, the first root folder), and the
- * ones changed say so. The Slot defaults, the fallback Profile and the 422 mapping are what the old add panel had.
+ * as Kestrel would add the Title (the Version defaults, all episodes, the first root folder), and the
+ * ones changed say so. A 422 names the Version whose Profile was refused.
  */
 export function AddFlow({
   result,
@@ -110,23 +108,19 @@ export function AddFlow({
   }, [seeded, suggestion.data])
 
   const all = useMemo(() => profiles.data ?? [], [profiles.data])
-  const enabled = all.filter((p) => p.enabled) // any Profile can fill any Slot
-  const lib: Library = { kind: result.kind, profiles: all, slots }
   const folders = rootFolders.data
   const roots = (result.kind === 'series' ? folders?.series : folders?.movies) ?? []
   // The server files a new Title in the kind's first root folder when none is named.
   const defaultRoot = roots[0]
-  const single = slots.list.length === 1
-  const versions = versionsOf(picked, lib)
+  const versions = versionsOf(picked)
   const suggested = pickedFrom(suggestion.data)
   const kindWord = result.kind === 'series' ? 'Series' : 'Movie'
   const ready = seeded && versions.length > 0 && !create.isPending
 
   const nameOfProfile = (key: string | undefined) => all.find((p) => p.key === key)?.name ?? key ?? ''
-  const profileChanged = (k: string) => profileOf(picked, k, lib) !== (suggested[k] ?? (single ? profileOf({}, k, lib) : undefined))
-  // A 422 on `versions[i].profile` (profile_taken) belongs to the Profile of the i-th Slot sent.
-  const profileError = (k: string) =>
-    create.error instanceof ApiError ? create.error.fields.find((f) => f.field === `versions[${versions.findIndex((v) => v.slot === k)}].profile`)?.message : undefined
+  const profileChanged = (k: string) => picked[k] !== suggested[k]
+  // A 422 on `versions.hd` or `versions.uhd` belongs to that Version's Profile.
+  const profileError = (k: string) => (create.error instanceof ApiError ? create.error.fields.find((f) => f.field === `versions.${k}`)?.message : undefined)
   const monitorChanged = seasons.preset !== 'all'
   const rootChanged = root !== null && root !== defaultRoot
 
@@ -141,7 +135,7 @@ export function AddFlow({
 
   const add = () => {
     if (!ready) return
-    const body: TitleCreate = createBody(result, versions, seasons, series, root)
+    const body: TitleCreate = createBody(result, picked, seasons, series, root)
     create.mutateAsync(body).then(
       (title) =>
         onAdded({
@@ -181,22 +175,22 @@ export function AddFlow({
 
   const pageRows = () => {
     const rows: ReactNode[] = []
-    for (const r of slots.list) {
-      const on = !!profileOf(picked, r.id, lib)
-      const changed = profileChanged(r.id)
-      const err = profileError(r.id)
-      const sub = err ? <span className="text-destructive">{err}</span> : on ? `Profile ${nameOfProfile(profileOf(picked, r.id, lib))}${changed ? '' : ' · the default'}` : 'Not added'
-      if (!matches(query, slots.name(r.id), typeof sub === 'string' ? sub : '')) continue
+    for (const r of resolutionKeys) {
+      const on = !!picked[r]
+      const changed = profileChanged(r)
+      const err = profileError(r)
+      const sub = err ? <span className="text-destructive">{err}</span> : on ? `Profile ${nameOfProfile(picked[r])}${changed ? '' : ' · the default'}` : 'Not added'
+      if (!matches(query, slots.name(r), typeof sub === 'string' ? sub : '')) continue
       rows.push(
         <Row
-          key={`slot-${r.id}`}
+          key={`slot-${r}`}
           icon={<Layers />}
-          title={slots.name(r.id)}
+          title={slots.name(r)}
           sub={sub}
           trail={changed ? 'Changed' : on ? 'On' : 'Off'}
           trailTone={changed ? 'accent' : undefined}
           chevron={phone}
-          run={() => onPush({ id: 'slot', slot: r.id })}
+          run={() => onPush({ id: 'slot', slot: r })}
         />,
       )
     }
@@ -233,7 +227,7 @@ export function AddFlow({
         {rows.length > 0 && <CommandMenuGroup heading="Choices">{rows}</CommandMenuGroup>}
         {!phone && (
           <CommandMenuGroup>
-            <Row icon={<Plus />} title={`Add ${kindWord}`} sub={versions.length === 0 ? 'Switch on a Slot to add it' : summary} keys={[{ meta: true, key: '↵' }]} disabled={!ready} run={add} />
+            <Row icon={<Plus />} title={`Add ${kindWord}`} sub={versions.length === 0 ? 'Switch on HD or 4K to add it' : summary} keys={[{ meta: true, key: '↵' }]} disabled={!ready} run={add} />
           </CommandMenuGroup>
         )}
       </>
@@ -241,28 +235,18 @@ export function AddFlow({
   }
 
   const slotRows = (k: string) => {
-    const current = profileOf(picked, k, lib)
-    const rec = slots.list.find((r) => r.id === k)
-    const def = result.kind === 'series' ? rec?.default_series : rec?.default_movies
+    const current = picked[k]
+    const def = suggested[k]
     return (
       <CommandMenuGroup>
-        {!single && (
-          <Row
-            icon={<Ban />}
-            title="Off"
-            sub={`No Version in ${slots.name(k)}`}
-            check={!current}
-            run={choose(() => setPicked((p) => Object.fromEntries(Object.entries(p).filter(([s]) => s !== k))))}
-          />
-        )}
-        {enabled.map((p) => {
-          const user = slots.list.find((r) => r.id !== k && profileOf(picked, r.id, lib) === p.key)
+        <Row icon={<Ban />} title="Off" sub={`No ${slots.name(k)} Version`} check={!current} run={choose(() => setPicked((p) => Object.fromEntries(Object.entries(p).filter(([s]) => s !== k))))} />
+        {profilesFor(all, result.kind, k).map((p) => {
           return (
             <Row
               key={p.key}
               icon={<Layers />}
               title={p.name}
-              sub={user ? `Used by ${slots.name(user.id)}` : p.key === def ? `The default for a ${kindWord}` : undefined}
+              sub={p.key === def ? `The default for a ${kindWord}` : undefined}
               check={p.key === current}
               run={choose(() => setPicked((s) => ({ ...s, [k]: p.key })))}
             />
@@ -454,7 +438,7 @@ export function AddFlow({
         <div className="shrink-0">
           <Separator />
           <div className="flex flex-col gap-2 px-4 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
-            <span className="text-xs text-center text-muted-foreground">{versions.length === 0 ? 'Switch on a Slot to add it' : summary}</span>
+            <span className="text-xs text-center text-muted-foreground">{versions.length === 0 ? 'Switch on HD or 4K to add it' : summary}</span>
             <Button variant="primary" size="large" className="w-full" onClick={add} disabled={!ready} loading={create.isPending}>
               {`Add ${kindWord}`}
             </Button>

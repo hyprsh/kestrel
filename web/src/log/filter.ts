@@ -1,10 +1,9 @@
-// The Log's qualifiers (kind:, slot:, title:, by:, routine:) and how a parsed filter becomes the
+// The Log's qualifiers (kind:, resolution:, title:, by:, routine:) and how a parsed filter becomes the
 // structured GET /events parameters. The grammar is filter/query.ts's (parseQuery).
 import type { LogFilter } from '../api/log'
 import type { TitleRow } from '../api/queries'
 import { parseQuery, termText, valuesOf, type Query } from '../filter/query'
-import { slotQualifier, type Facet } from '../filter/qualifiers'
-import type { SlotNames } from '../library/slots'
+import { resolutionQualifier, type Facet } from '../filter/qualifiers'
 import { kindNames } from './sentence'
 import { triggerKinds } from './trigger'
 
@@ -122,7 +121,7 @@ const menuNames: Record<string, string> = {
 /** The Filter menu's names for the kinds, in menu order; `kind:` completion offers the same set. */
 export const kindLabels: Readonly<Record<string, string>> = Object.fromEntries(menuOrder.map((k) => [k, menuNames[k] ?? kindNames[k]]))
 
-export function logQualifiers(kinds: Readonly<Record<string, string>>, titles: readonly string[], slots: SlotNames): Facet[] {
+export function logQualifiers(kinds: Readonly<Record<string, string>>, titles: readonly string[]): Facet[] {
   return [
     {
       name: 'kind',
@@ -133,7 +132,7 @@ export function logQualifiers(kinds: Readonly<Record<string, string>>, titles: r
       excludable: true,
       options: { ...Object.fromEntries(Object.entries(kinds).map(([k, label]) => [k, { label }])), ...groupText },
     },
-    slotQualifier(slots, { label: 'Slot', help: 'Events about a Version in that Slot', excludable: true }),
+    resolutionQualifier({ label: 'Version', help: 'Events about an HD or a 4K Version', excludable: true }),
     { name: 'title', help: 'Events about a Title, by name; quote names with spaces', suggestions: titles, excludable: true },
     {
       name: 'by',
@@ -184,8 +183,8 @@ export function logFilter(q: Query, titles: readonly TitleRow[]): LogFilter {
   return {
     kinds: valuesOf(q, 'kind', expand),
     excludeKinds: expand(negated('kind')),
-    slots: valuesOf(q, 'slot'),
-    excludeSlots: [...new Set(negated('slot'))],
+    slots: valuesOf(q, 'resolution'),
+    excludeSlots: [...new Set(negated('resolution'))],
     titleIds: valuesOf(q, 'title', named),
     excludeTitleIds: named(negated('title')),
     // Routine events are in the Log unless routine:no leaves them out; they show folded.
@@ -244,7 +243,7 @@ export function refinements(query: string, qualifiers: readonly Facet[]): number
   const ownValues = (name: string) => own.filter((t) => t.name === name).flatMap((t) => t.values)
   const names = new Set<string>()
   for (const t of parsed.terms) {
-    if (t.name !== 'kind' && t.name !== 'slot' && t.name !== 'routine' && t.name !== 'by') continue
+    if (t.name !== 'kind' && t.name !== 'resolution' && t.name !== 'routine' && t.name !== 'by') continue
     if (t.excluded || !ownValues(t.name).length || t.values.some((v) => !ownValues(t.name).includes(v))) names.add(t.name)
   }
   return names.size

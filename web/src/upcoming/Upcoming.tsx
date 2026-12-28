@@ -25,7 +25,6 @@ import { AgendaRow } from './AgendaRow'
 import { Standings } from './bits'
 import { DisplayButton, useDisplayMode } from './displayMode'
 import { upcomingFilter, upcomingQualifiers } from './filter'
-import { useSlotNames } from '../library/slots'
 import { useSeededQuery } from './filters'
 import { gridDays, MonthCalendar, monthEnd, monthOf, monthsBetween, shiftMonth } from './MonthCalendar'
 import { MonthDisplay } from './MonthDisplay'
@@ -94,7 +93,7 @@ const estimateUnit = (unit: Unit | undefined, phone: boolean) => {
 const viewIcons: Record<ViewKey, React.ReactNode> = { all: <CalendarDays />, wanted: <Clock />, recent: <History />, unmonitored: <EyeOff /> }
 
 const reasonText = {
-  no_air_date: (u: UndatedItem) => `${plural(u.episodes, 'episode')} without an air date`,
+  no_air_date: (u: UndatedItem) => `${plural(u.episodes ?? 0, 'episode')} without an air date`,
   no_release_date: () => 'No release date yet',
   announced: () => 'Announced by TheTVDB, no episodes dated yet',
 } as const
@@ -115,9 +114,8 @@ export function Upcoming({ query, onQuery, onOpenTitle }: { query: string; onQue
   const queue = useQueue().data ?? []
   const now = useNow()
   useSeededQuery(query, onQuery)
-  const slotNames = useSlotNames()
-  const upcomingFacets = useMemo(() => upcomingQualifiers(slotNames), [slotNames])
-  const passes = useMemo(() => upcomingFilter(query, slotNames), [query, slotNames])
+  const upcomingFacets = useMemo(() => upcomingQualifiers(), [])
+  const passes = useMemo(() => upcomingFilter(query), [query])
   const search = useSearchNow()
   const report = useReport()
   const today = dayString()

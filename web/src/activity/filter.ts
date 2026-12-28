@@ -1,16 +1,15 @@
-// Activity's qualifiers (stage:, kind:, slot:, grab:, day:, from:, to:, indexer:) and how a parsed filter narrows the pipeline.
+// Activity's qualifiers (stage:, kind:, resolution:, grab:, day:, from:, to:, indexer:) and how a parsed filter narrows the pipeline.
 // The grammar is filter/query.ts's (parseQuery); the Stage menu edits the `stage:` qualifier, so a
 // path such as "/activity?q=stage:done" opens the screen on one stage.
 import { valuesOf, type Query } from '../filter/query'
 import { matchText } from '../fuzzy'
-import { kindQualifier, slotQualifier, type Facet } from '../filter/qualifiers'
-import type { SlotNames } from '../library/slots'
+import { kindQualifier, resolutionQualifier, type Facet } from '../filter/qualifiers'
 import { facetsOf, stageLabel, stages, type Entry, type Stage } from './stages'
 
 const dayHelp = 'A UTC day, like 2026-10-18'
 
 /** `indexers` names the indexers by id for the chips; any id is accepted as typed, such as one of an indexer since removed. */
-export const activityQualifiers = (slots: SlotNames, indexers: Readonly<Record<string, string>> = {}): Facet[] => [
+export const activityQualifiers = (indexers: Readonly<Record<string, string>> = {}): Facet[] => [
   {
     // No label, so no menu section: the Views are the stages, and a phone's Filter menu opens with them.
     name: 'stage',
@@ -19,7 +18,7 @@ export const activityQualifiers = (slots: SlotNames, indexers: Readonly<Record<s
     options: Object.fromEntries(stages.map((s) => [s, { label: stageLabel[s] }])),
   },
   { ...kindQualifier(), label: 'Kind', options: { movie: { label: 'Movies' }, series: { label: 'Series' } } },
-  slotQualifier(slots, { label: 'Slot', help: 'Grabs for a Version in that Slot' }),
+  resolutionQualifier({ label: 'Version', help: 'Grabs for an HD or a 4K Version' }),
   { name: 'grab', help: 'One Grab, by its id, in whatever stage it is in' },
   // The Overview's drill-downs: the Grabs that finished on a day or in a range, or came from an indexer. They look at
   // finished Grabs only, so a filter on them leaves out what is still in progress.
@@ -45,7 +44,7 @@ type ActivityFilter = {
 /** Values of one qualifier are OR-ed; the same qualifier typed twice must match both. */
 export function activityFilter(q: Query): ActivityFilter {
   const kinds = valuesOf(q, 'kind')
-  const slots = valuesOf(q, 'slot')
+  const slots = valuesOf(q, 'resolution')
   const grabs = valuesOf(q, 'grab')
   // The server filters the finished Grabs by these; no other row has a finishing day or an indexer id to match.
   const finished = valuesOf(q, 'day') !== null || valuesOf(q, 'from') !== null || valuesOf(q, 'to') !== null || valuesOf(q, 'indexer') !== null

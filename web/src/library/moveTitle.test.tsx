@@ -1,9 +1,10 @@
+import { on } from '../test/v2'
+import { getTitle, patchTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { detail, fakeLibrary, row, type Sent } from '../test/library'
 import { server } from '../test/server'
 import { chooseTitleItem } from '../test/titleHeader'
@@ -24,12 +25,12 @@ function fakeMovie(refuse?: Refusal) {
   const state = { root: roots.movies[0], sent: [] as Sent[] }
   server.use(
     ...settingsHandlers({ ...settingsDefaults(), 'root-folders': { ...roots, from_config_file: false } }),
-    http.get('/titles/{id}', ({ response }) => response(200).json(detail(r, { root_folder: state.root }))),
-    http.patch('/titles/{id}', async ({ request, response }) => {
+    on(getTitle, ({ response }) => response(200).json(detail(r, { root_folder: state.root }))),
+    on(patchTitle, async ({ request, response }) => {
       const body = await request.json()
       state.sent.push({ path: 'titles', body })
       if (refuse) {
-        return response(refuse.status).json({ type: 'about:blank', title: 'refused', status: refuse.status, code: refuse.code, detail: refuse.detail, errors: refuse.errors })
+        return response('default').json({ type: 'about:blank', title: 'refused', status: refuse.status, code: refuse.code, detail: refuse.detail, errors: refuse.errors }, { status: refuse.status })
       }
       if (body.root_folder) state.root = body.root_folder
       return response(200).json(detail(r, { root_folder: state.root }))

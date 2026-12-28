@@ -1,10 +1,11 @@
+import { on } from '../test/v2'
+import { bulkTitles } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
+import type { Body, Reply } from '@contract/route.ts'
 import { fakeLibrary, row } from '../test/library'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
@@ -16,8 +17,8 @@ const rows = () => [
   row(1, 'Paddington', 'Paddington', {
     size: 6 * 1024 ** 3,
     slots: {
-      standard: { version_id: 11, profile: 'hd-primary', state: 'filled', long_missing: false },
-      '4k': { version_id: 12, profile: '4k-primary', state: 'wanted', long_missing: false },
+      hd: { version_id: 11, profile: 'hd-primary', state: 'filled', long_missing: false },
+      uhd: { version_id: 12, profile: '4k-primary', state: 'wanted', long_missing: false },
     },
   }),
   row(2, 'Heat', 'Heat', { year: 1995, size: 4 * 1024 ** 3 }),
@@ -100,13 +101,14 @@ describe('selecting Titles in the Library', () => {
   })
 })
 
-type Outcome = components['schemas']['TitleBulkOutcome']
+type Outcome = Reply<typeof bulkTitles>['items'][number]
+type Bulk = Body<typeof bulkTitles>
 
 /** Answers POST /titles/bulk with `answer` and records the bodies sent. */
-function fakeBulk(answer: (body: components['schemas']['TitlesBulk']) => Outcome[]) {
-  const sent: components['schemas']['TitlesBulk'][] = []
+function fakeBulk(answer: (body: Bulk) => Outcome[]) {
+  const sent: Bulk[] = []
   server.use(
-    http.post('/titles/bulk', async ({ request, response }) => {
+    on(bulkTitles, async ({ request, response }) => {
       const body = await request.clone().json()
       sent.push(body)
       return response(200).json({ items: answer(body) })
@@ -171,24 +173,24 @@ describe('changing the ticked Titles together', () => {
     expect(sent).toEqual([{ action: 'monitor', monitored: true, title_ids: [1, 2] }])
   })
 
-  it('switches the Profile of one Slot and counts the Titles without a Version there', async () => {
+  it('switches the Profile of one Version and counts the Titles without a Version there', async () => {
     fakeLibrary(rows())
     const sent = fakeBulk(({ title_ids: [first, ...rest] }) => [changed(first), ...rest.map((id) => skipped(id, 'no_version', 'Has no 4K Version'))])
     const pane = await withTicked('Paddington', 'Heat', 'Zodiac')
 
     await choose(pane, 'Switch Profile…')
     const form = screen.getByRole('dialog', { name: 'Switch Profile' })
-    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Slot' }), '4K')
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Version' }), '4K')
     await userEvent.selectOptions(await within(form).findByRole('combobox', { name: 'Profile' }), '4K')
     await userEvent.click(within(form).getByRole('button', { name: 'Apply' }))
 
     expect(await findToast('Switch Profile: 1 changed; 2 have no 4K Version')).toBeInTheDocument()
-    expect(sent).toEqual([{ action: 'switch_profile', slot: '4k', profile: '4k-primary', title_ids: [1, 2, 3] }])
+    expect(sent).toEqual([{ action: 'switch_profile', resolution: 'uhd', profile_key: '4k-primary', title_ids: [1, 2, 3] }])
   })
 
-  it('adds a Version to an empty Slot under the default Profile and counts the taken Slots', async () => {
+  it('adds a missing Version under the default Profile and counts the Titles that have it', async () => {
     fakeLibrary(rows())
-    const sent = fakeBulk(({ title_ids: [first, ...rest] }) => [skipped(first, 'slot_taken', 'Already has a Standard Version'), ...rest.map(changed)])
+    const sent = fakeBulk(({ title_ids: [first, ...rest] }) => [skipped(first, 'slot_taken', 'Already has an HD Version'), ...rest.map(changed)])
     const pane = await withTicked('Paddington', 'Heat')
 
     await choose(pane, 'Add Version…')
@@ -196,23 +198,23 @@ describe('changing the ticked Titles together', () => {
     expect(await within(form).findByRole('combobox', { name: 'Profile' })).toHaveDisplayValue('HD')
     await userEvent.click(within(form).getByRole('button', { name: 'Apply' }))
 
-    expect(await findToast('Add Version: 1 changed; 1 already has a Standard Version')).toBeInTheDocument()
-    expect(sent).toEqual([{ action: 'add_version', slot: 'standard', profile: 'hd-primary', title_ids: [1, 2] }])
+    expect(await findToast('Add Version: 1 changed; 1 already has an HD Version')).toBeInTheDocument()
+    expect(sent).toEqual([{ action: 'add_version', resolution: 'hd', profile_key: 'hd-primary', title_ids: [1, 2] }])
   })
 
-  it('removes the Version in a Slot, keeping files unless asked', async () => {
+  it('removes a Version, keeping files unless asked', async () => {
     fakeLibrary(rows())
     const sent = fakeBulk((b) => b.title_ids.map(changed))
     const pane = await withTicked('Paddington', 'Heat')
 
     await choose(pane, 'Remove Version…')
     const form = screen.getByRole('alertdialog', { name: 'Remove Version' })
-    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Slot' }), '4K')
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Version' }), '4K')
     expect(within(form).getByRole('checkbox', { name: 'Also delete files' })).not.toBeChecked()
     await userEvent.click(within(form).getByRole('button', { name: 'Remove' }))
 
     expect(await findToast('Remove Version: 2 changed')).toBeInTheDocument()
-    expect(sent).toEqual([{ action: 'remove_version', slot: '4k', delete_files: false, title_ids: [1, 2] }])
+    expect(sent).toEqual([{ action: 'remove_version', resolution: 'uhd', delete_files: false, title_ids: [1, 2] }])
   })
 
   it('removes them from the Library after saying how many and how much is on disk', async () => {
@@ -233,7 +235,9 @@ describe('changing the ticked Titles together', () => {
   it('says why the call failed', async () => {
     fakeLibrary(rows())
     server.use(
-      http.post('/titles/bulk', ({ response }) => response(422).json({ type: 'about:blank', title: 'unprocessable entity', status: 422, code: 'validation', detail: 'That Profile is disabled' })),
+      on(bulkTitles, ({ response }) =>
+        response('default').json({ type: 'about:blank', title: 'unprocessable entity', status: 422, code: 'invalid', detail: 'That Profile is disabled' }, { status: 422 }),
+      ),
     )
     const pane = await withTicked('Heat')
 
@@ -244,9 +248,7 @@ describe('changing the ticked Titles together', () => {
 
   it('says why Remove Version and Remove from Library failed, and closes the dialog on confirm', async () => {
     fakeLibrary(rows())
-    server.use(
-      http.post('/titles/bulk', ({ response }) => response('default').json({ type: 'about:blank', title: 'internal', status: 500, code: 'internal', detail: 'database locked' }, { status: 500 })),
-    )
+    server.use(on(bulkTitles, ({ response }) => response('default').json({ type: 'about:blank', title: 'internal', status: 500, code: 'internal', detail: 'database locked' }, { status: 500 })))
     const pane = await withTicked('Paddington', 'Heat')
 
     await choose(pane, 'Remove Version…')

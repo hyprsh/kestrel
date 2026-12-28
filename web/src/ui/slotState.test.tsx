@@ -20,8 +20,8 @@ describe('the Slot state language', () => {
 
 describe('the address of a Title at a Slot', () => {
   it('writes and reads ?slot=', () => {
-    expect(placePath('library', '', '12', { season: null, episode: null, slot: '4k' })).toBe('/library/12?slot=4k')
-    expect(placeOf('/library/12?slot=4k')).toMatchObject({ screen: 'library', section: '12', slot: '4k' })
+    expect(placePath('library', '', '12', { season: null, episode: null, slot: 'uhd' })).toBe('/library/12?slot=uhd')
+    expect(placeOf('/library/12?slot=uhd')).toMatchObject({ screen: 'library', section: '12', slot: 'uhd' })
     expect(placeOf('/library/12?slot=%3Cb%3E').slot).toBeNull()
   })
 })

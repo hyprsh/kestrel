@@ -1,3 +1,4 @@
+import { listTitles, listUpcoming } from '@contract/library.ts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -34,7 +35,7 @@ describe('the Library while its Titles load', () => {
     const titles = held()
     fakeLibrary([row(1, 'Paddington', 'Paddington'), row(2, 'Heat', 'Heat')])
     server.use(
-      http.get('/titles', async ({ response }) => {
+      on(listTitles, async ({ response }) => {
         await titles.gate
         return response(200).json({ items: [row(1, 'Paddington', 'Paddington'), row(2, 'Heat', 'Heat')], next_cursor: null })
       }),
@@ -61,7 +62,7 @@ describe('the Title pane while the Library list loads', () => {
     const titles = held()
     fakeLibrary([row(1, 'Paddington', 'Paddington')])
     server.use(
-      http.get('/titles', async ({ response }) => {
+      on(listTitles, async ({ response }) => {
         await titles.gate
         return response(200).json({ items: [row(1, 'Paddington', 'Paddington')], next_cursor: null })
       }),
@@ -102,9 +103,9 @@ describe('the Overview while its sections load', () => {
 
   it('shows no empty line in Coming this week or Recent requests before their data arrives', async () => {
     server.use(
-      http.get('/upcoming', async ({ response }) => {
+      on(listUpcoming, async ({ response }) => {
         await delay('infinite')
-        return response(200).json({ from: '2026-10-01', to: '2026-10-07', items: [] })
+        return response(200).json({ from: '2026-10-01', to: '2026-10-07', items: [], undated: [] })
       }),
       http.get('/requests', async ({ response }) => {
         await delay('infinite')

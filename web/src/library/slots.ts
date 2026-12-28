@@ -1,83 +1,55 @@
-// The Slots of the library as the screens see them: the stored records, in the admin's order, with their labels.
-// A Title's page takes its Slots from its Versions, in that order. No Slot is special: nothing here knows an id.
-import { useMemo } from 'react'
-import type { Episode, TitleDetail } from '../api/queries'
-import { useSlots, type Slot } from '../api/slots'
+// A Title's Versions as the screens see them: one in HD and one in 4K at most, shown in that order. The code calls the
+// place a Version takes its "slot"; its key is the resolution.
+import type { Episode, Profile, TitleDetail } from '../api/queries'
 
+export type Resolution = keyof TitleDetail['versions']
+/** One of a Title's Versions, with the slot it takes. */
+export type TitleVersion = NonNullable<TitleDetail['versions']['hd']> & { slot: Resolution }
 export type SlotInfo = { key: string; name: string; short: string }
 
-/** "german" as "German". */
-const capitalised = (key: string) => key.charAt(0).toUpperCase() + key.slice(1)
+export const resolutionKeys: readonly Resolution[] = ['hd', 'uhd']
+const labels: Record<string, string> = { hd: 'HD', uhd: '4K' }
 
-/**
- * A chip's short text for a label: "Standard" keeps STD, any other label of four characters or fewer shows in full, and
- * a longer one gives its first `n` letters. It reads the label, never the id: a Slot of any id can carry the label.
- */
-const shorten = (label: string, n: number): string => {
-  const letters = label.replace(/\s+/g, '')
-  if (letters.toLowerCase() === 'standard') return 'STD'
-  return (letters.length <= 4 ? letters : letters.slice(0, n)).toUpperCase()
-}
-
-/**
- * The library's Slots as a component uses them. A Slot with no record (a Version's Slot while the list loads) reads as
- * its id, capitalised.
- */
 export type SlotNames = {
-  /** The records, in Slot order. */
-  list: readonly Slot[]
-  /** The Slot's label. */
   name: (key: string) => string
-  /** The Slot's short label for a chip: its label when it is four characters or fewer (STD for Standard), else its first three letters (more where two Slots would read alike). */
+  /** The label as a chip shows it. */
   short: (key: string) => string
-  /** `keys` in Slot order; a key that is no Slot goes last. */
+  /** `keys` in HD, 4K order; a key that is neither goes last. */
   order: <T extends string>(keys: readonly T[]) => T[]
-  /** Whether Slot chrome says something: false only for a library of exactly one Slot, whose label it would repeat. */
-  several: boolean
 }
 
-export function slotNamesOf(records: readonly Slot[] = []): SlotNames {
-  const list = [...records].sort((a, b) => a.position - b.position)
-  const label = (key: string) => list.find((r) => r.id === key)?.label ?? capitalised(key)
-  const rank = (key: string) => {
-    const i = list.findIndex((r) => r.id === key)
-    return i < 0 ? list.length : i
-  }
-  const shorts = new Map<string, string>()
-  for (let n = 3; n <= 6; n++) {
-    const made = list.map((r) => shorten(r.label, n))
-    if (new Set(made).size === made.length || n === 6) {
-      list.forEach((r, i) => shorts.set(r.id, made[i]))
-      break
-    }
-  }
-  return {
-    list,
-    name: label,
-    short: (key) => shorts.get(key) ?? shorten(label(key), 3),
-    order: (keys) => [...keys].sort((a, b) => rank(a) - rank(b)),
-    several: list.length !== 1, // until the list arrives a Slot's label is not known to be redundant
-  }
+const rank = (key: string) => {
+  const i = resolutionKeys.indexOf(key as Resolution)
+  return i < 0 ? resolutionKeys.length : i
 }
 
-/** The library's Slots for a component, refetched when they change so a rename reaches every label. */
-export function useSlotNames(): SlotNames {
-  const { data } = useSlots()
-  return useMemo(() => slotNamesOf(data), [data])
+export const slotNames: SlotNames = {
+  name: (key) => labels[key] ?? key,
+  short: (key) => labels[key] ?? key,
+  order: (keys) => [...keys].sort((a, b) => rank(a) - rank(b)),
 }
 
-/** The Slots of a Title in Slot order, taken from its Versions: a Slot with no Version in the Title has no place on its page. */
-export function slotsOf(title: Pick<TitleDetail, 'versions'>, names: SlotNames): SlotInfo[] {
-  return names.order(title.versions.map((v) => v.slot as string)).map((key) => ({ key, name: names.name(key), short: names.short(key) }))
+export const useSlotNames = () => slotNames
+
+/** The Profiles a Version of `resolution` can use: enabled, of that resolution and backing the kind. */
+export const profilesFor = (profiles: readonly Profile[], kind: TitleDetail['kind'], resolution: string): Profile[] =>
+  profiles.filter((p) => p.enabled && p.resolution === resolution && p.kinds.includes(kind))
+
+/** The Versions something has, HD first, each with its slot. */
+export function slotVersions<V>(of: { versions: { hd: V | null; uhd: V | null } }): (V & { slot: Resolution })[] {
+  return resolutionKeys.flatMap((slot) => {
+    const v = of.versions[slot]
+    return v ? [{ ...v, slot }] : []
+  })
 }
 
-/** The key of the Profile a Slot gives a new Title of `kind`, if it names one: its default, from the stored Slot record. */
-export const slotDefault = (rec: Slot | undefined, kind: 'movie' | 'series'): string | undefined => (kind === 'series' ? rec?.default_series : rec?.default_movies) ?? undefined
+/** The Versions of a Title as columns. */
+export const slotsOf = (title: Pick<TitleDetail, 'versions'>): SlotInfo[] => slotVersions(title).map((v) => ({ key: v.slot, name: slotNames.name(v.slot), short: slotNames.short(v.slot) }))
 
-type Cell = NonNullable<Episode['cells'][string]>
+type Cell = NonNullable<Episode['versions']['hd']>
 
-/** An episode's cell in a Slot (null: the Title has no Version there). */
-export const cellOf = (e: Pick<Episode, 'cells'>, key: string): Cell | null => e.cells[key] ?? null
+/** An episode's cell in a slot (null: the Title has no Version there). */
+export const cellOf = (e: Pick<Episode, 'versions'>, key: string): Cell | null => e.versions[key as Resolution] ?? null
 
 /**
  * The state of an episode across all its Slots as one square: `filled` (every Slot has it), `partial` (some Slots have
@@ -86,7 +58,7 @@ export const cellOf = (e: Pick<Episode, 'cells'>, key: string): Cell | null => e
  */
 export type Combined = 'filled' | 'partial' | 'wanted' | 'long_missing' | 'downloading' | 'unreleased' | 'unmonitored'
 
-export function combinedState(e: Pick<Episode, 'cells' | 'monitored'>, keys: readonly string[]): Combined {
+export function combinedState(e: Pick<Episode, 'versions' | 'monitored'>, keys: readonly string[]): Combined {
   const cells = keys.flatMap((k) => cellOf(e, k) ?? [])
   const states = cells.map((c) => c.state as string)
   const live = states.filter((s) => s !== 'unmonitored')

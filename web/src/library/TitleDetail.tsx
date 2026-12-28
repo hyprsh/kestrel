@@ -40,7 +40,7 @@ export const TitleDetail = forwardRef<HTMLElement, { row: TitleRow; onEscape: ()
           Could not load this Title.
         </Note>
       ) : data ? (
-        <Body title={data} row={row} onManualSearch={onManualSearch} />
+        <Body title={data} onManualSearch={onManualSearch} />
       ) : (
         <>
           <p role="status" className="sr-only">
@@ -117,7 +117,7 @@ const statusWord = (status: string) => status.charAt(0).toUpperCase() + status.s
 /** The Version a manual search is opened for, of a Series maybe narrowed to a season or episodes. */
 export type ManualSearchTarget = { versionId: number; slot: string; profileName: string; scope?: { body: EpisodeScope; label: string; code: string | null } }
 
-function Body({ title, row, onManualSearch }: { title: Detail; row?: TitleRow; onManualSearch: (search: ManualSearchTarget) => void }) {
+function Body({ title, onManualSearch }: { title: Detail; onManualSearch: (search: ManualSearchTarget) => void }) {
   const phone = usePhone()
   const profiles = useProfiles()
   const names = new Map((profiles.data ?? []).map((p) => [p.key, p.name]))
@@ -125,7 +125,7 @@ function Body({ title, row, onManualSearch }: { title: Detail; row?: TitleRow; o
   const seasons = title.seasons.filter((s) => s.number > 0).length
   const meta: ReactNode[] = [
     title.year,
-    title.kind === 'series' ? (seasons > 0 ? plural(seasons, 'season') : null) : runtime(title.runtime),
+    title.kind === 'series' ? (seasons > 0 ? plural(seasons, 'season') : null) : runtime(title.runtime_minutes),
     title.kind === 'series' && title.series_status ? statusWord(title.series_status) : null,
     title.certification,
     rated(title.ratings) ? <Ratings ratings={title.ratings} compact /> : null,
@@ -156,7 +156,7 @@ function Body({ title, row, onManualSearch }: { title: Detail; row?: TitleRow; o
             ))}
           </div>
           {title.overview && <p className="text-sm line-clamp-2 max-w-prose text-muted-foreground">{title.overview}</p>}
-          <TitleBadges title={title} row={row} profileName={profileName} onManualSearch={onManualSearch} />
+          <TitleBadges title={title} profileName={profileName} onManualSearch={onManualSearch} />
         </div>
       </div>
 

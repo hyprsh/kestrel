@@ -12,14 +12,14 @@ import { usePhone } from '../responsive'
 import { useNow } from '../time'
 import { dotClass, type CellKind } from './CellButton'
 import { AddVersion } from './ManageVersion'
-import { useSlotNames, type SlotInfo } from './slots'
+import { resolutionKeys, slotVersions, type SlotInfo, type TitleVersion } from './slots'
 import { gridOf, TRACKS } from './tableGrid'
 import { useTitleDownloads } from './TitleDownloads'
 import type { ManualSearchTarget } from './TitleDetail'
 import { VersionCard } from './VersionCards'
 import { Button } from '../components/Button'
 
-type Version = TitleDetail['versions'][number]
+type Version = TitleVersion
 
 export function VersionTable({
   title,
@@ -51,10 +51,9 @@ export function VersionTable({
   const phone = usePhone()
   const now = useNow()
   const downloads = useTitleDownloads(title.id)
-  const slotNames = useSlotNames()
   const [adding, setAdding] = useState(false)
-  const versions = slots.flatMap((s) => title.versions.filter((v) => v.slot === s.key))
-  const free = title.versions.length < slotNames.list.length && versions.length < TRACKS // a Slot is left without a Version
+  const versions = slots.flatMap((s) => slotVersions(title).filter((v) => v.slot === s.key))
+  const free = versions.length < resolutionKeys.length && versions.length < TRACKS // a Slot is left without a Version
   const card = { title, profiles, profileName, onManualSearch }
   const grid = gridOf(slots.length, phone)
 

@@ -44,8 +44,8 @@ describe('the sentence of each kind the server records', () => {
     ['import_stalled', ev('import_stalled', `Import of ${R} stalled: disk full`), `Import stalled Paddington · disk full · ${R}`],
     ['import_episode imported', ev('import_episode', 'S01E02: imported as /tv/x.mkv', { status: 'imported', file: 'x.mkv', path: '/tv/x.mkv' }), 'Imported Paddington · S01E02 · x.mkv'],
     ['import_episode left alone', ev('import_episode', 'S01E03: left alone (unmonitored)', { status: 'skipped', reason: 'unmonitored' }), 'Left alone Paddington · S01E03 · episode not monitored'],
-    ['adoption', ev('adoption', 'Adopted Paddington (2014) in Standard, 4K'), 'Adopted Paddington · into Standard, 4K'],
-    ['adoption of a Title the Library lost', ev('adoption', 'Adopted Heat (1995) in Standard'), 'Adopted Heat (1995) · into Standard', ''],
+    ['adoption', ev('adoption', 'Adopted Paddington (2014) in HD, 4K'), 'Adopted Paddington · into HD, 4K'],
+    ['adoption of a Title the Library lost', ev('adoption', 'Adopted Heat (1995) in HD'), 'Adopted Heat (1995) · into HD', ''],
     [
       'adoption_scanned',
       ev('adoption_scanned', 'Adoption scan: 4 matched, 1 need a choice, 0 skipped', null, { routine: true, title_id: null }),
@@ -67,9 +67,9 @@ describe('the sentence of each kind the server records', () => {
     ],
     ['health_cleared', ev('health_cleared', 'Cleared: SABnzbd refused the connection', null, { title_id: null }), 'Cleared: SABnzbd refused the connection'],
     ['search found nothing', ev('search', 'Searched by hand for S05 in 4K: nothing to grab', null, { routine: true }), 'Searched Paddington · S05 · 4K · nothing to grab'],
-    ['an automatic search', ev('search', 'Searched in Standard: nothing to grab', null, { routine: true }), 'Searched Paddington · Standard · nothing to grab'],
+    ['an automatic search', ev('search', 'Searched in HD: nothing to grab', null, { routine: true }), 'Searched Paddington · HD · nothing to grab'],
     ['an automatic Upgrade search', ev('search', 'Searched for Upgrades in 4K: grabbed 1 Release', null, { routine: true }), 'Searched Paddington · Upgrades · 4K · grabbed 1 Release'],
-    ['search of a whole Title', ev('search', 'Searched by hand in Standard: grabbed 1 Release', null, { routine: true }), 'Searched Paddington · Standard · grabbed 1 Release'],
+    ['search of a whole Title', ev('search', 'Searched by hand in HD: grabbed 1 Release', null, { routine: true }), 'Searched Paddington · HD · grabbed 1 Release'],
     [
       'search with what it checked and grabbed',
       ev('search', 'Searched by hand for S05 in 4K: grabbed 1 Release', { scope: 'S05', slot: '4K', releases: 37, grabbed: 1, result: 'grabbed' }, { routine: true }),
@@ -77,14 +77,14 @@ describe('the sentence of each kind the server records', () => {
     ],
     [
       'search where nothing fit',
-      ev('search', 'Searched by hand in Standard: nothing to grab', { scope: '', slot: 'Standard', releases: 23, grabbed: 0, result: 'nothing_fit' }, { routine: true }),
-      'Searched Paddington · Standard · 23 releases · none fit',
+      ev('search', 'Searched by hand in HD: nothing to grab', { scope: '', slot: 'HD', releases: 23, grabbed: 0, result: 'nothing_fit' }, { routine: true }),
+      'Searched Paddington · HD · 23 releases · none fit',
     ],
-    ['search that failed', ev('search', 'Searched by hand in Standard and failed: indexers down', null, { routine: true }), 'Searched Paddington · Standard · failed: indexers down'],
+    ['search that failed', ev('search', 'Searched by hand in HD and failed: indexers down', null, { routine: true }), 'Searched Paddington · HD · failed: indexers down'],
     [
       'original_offered',
-      ev('original_offered', 'Standard has the Original Language only: accept or dismiss it in Needs attention', null, { routine: true }),
-      'Offered the Original Language only Paddington · Standard · accept or dismiss it in Needs attention',
+      ev('original_offered', 'HD has the Original Language only: accept or dismiss it in Needs attention', null, { routine: true }),
+      'Offered the Original Language only Paddington · HD · accept or dismiss it in Needs attention',
     ],
   ]
   it.each(cases)('%s', (_, e, want, title = 'Paddington') => expect(text(e, title || undefined)).toBe(want))
@@ -120,8 +120,8 @@ describe('the one action of an event', () => {
   it('opens the Title of an event about one, offering a Manual search when a search found nothing', () => {
     expect(actionOf(ev('import', 'Imported R as /x'))).toEqual({ label: 'Open', title: 3 })
     // Without a Version to search an event only opens the Title.
-    expect(actionOf(ev('search', 'Searched by hand in Standard: nothing to grab'))).toEqual({ label: 'Open', title: 3 })
-    expect(actionOf(ev('search', 'Searched in Standard: nothing to grab', null, { version_id: 9 }))).toEqual({ label: 'Manual Search', path: '/library/3/search?version=9' })
+    expect(actionOf(ev('search', 'Searched by hand in HD: nothing to grab'))).toEqual({ label: 'Open', title: 3 })
+    expect(actionOf(ev('search', 'Searched in HD: nothing to grab', null, { version_id: 9 }))).toEqual({ label: 'Manual Search', path: '/library/3/search?version=9' })
     expect(actionOf(ev('search', 'Searched by hand for S05 in 4K: nothing to grab', { scope: 'S05' }, { version_id: 9 }))).toEqual({
       label: 'Manual Search',
       path: '/library/3/search?version=9&scope=S05',
@@ -134,9 +134,9 @@ describe('the one action of an event', () => {
 
 describe('a search message', () => {
   it('is read into scope, Slot, result and Grabs', () => {
-    expect(searchResult('Searched by hand for S01E02 in Standard: grabbed 2 Releases; 1 indexer did not answer')).toEqual({
+    expect(searchResult('Searched by hand for S01E02 in HD: grabbed 2 Releases; 1 indexer did not answer')).toEqual({
       scope: 'S01E02',
-      slot: 'Standard',
+      slot: 'HD',
       result: 'grabbed 2 Releases; 1 indexer did not answer',
       grabbed: 2,
     })
@@ -149,8 +149,8 @@ describe('the summary of a fold', () => {
     const search = (n: number, m: string) => ev('search', m, null, { id: n, routine: true })
     expect(
       foldSummary([
-        search(1, 'Searched by hand in Standard: grabbed 1 Release'),
-        search(2, 'Searched by hand in Standard: nothing to grab'),
+        search(1, 'Searched by hand in HD: grabbed 1 Release'),
+        search(2, 'Searched by hand in HD: nothing to grab'),
         ev('grab_downloading', 'Download started: R', null, { routine: true }),
       ]),
     ).toBe('2 searches · 1 download started · 1 Grab')
@@ -158,7 +158,7 @@ describe('the summary of a fold', () => {
 })
 
 describe('a fold of searches that recorded what they checked', () => {
-  const search = (n: number, data: Record<string, unknown>) => ev('search', 'Searched by hand in Standard: nothing to grab', data, { id: n, routine: true })
+  const search = (n: number, data: Record<string, unknown>) => ev('search', 'Searched by hand in HD: nothing to grab', data, { id: n, routine: true })
 
   it('adds up the Releases they checked and the Grabs they made', () => {
     expect(foldSummary([search(1, { releases: 37, grabbed: 1 }), search(2, { releases: 381, grabbed: 0 }), ev('grab_downloading', 'Download started: R', null, { id: 3, routine: true })])).toBe(

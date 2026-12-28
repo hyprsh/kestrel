@@ -28,7 +28,7 @@ describe('a line that shortens to fit', () => {
 
   it('has nothing to shorten without a short form', () => {
     widths(300, 200)
-    render(<FitLine text="Standard & 4K · 3.0 GB" />)
-    expect(screen.getByText('Standard & 4K · 3.0 GB')).not.toHaveAttribute('title')
+    render(<FitLine text="HD & 4K · 3.0 GB" />)
+    expect(screen.getByText('HD & 4K · 3.0 GB')).not.toHaveAttribute('title')
   })
 })

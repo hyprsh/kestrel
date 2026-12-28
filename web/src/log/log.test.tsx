@@ -78,11 +78,11 @@ describe('Log', () => {
     expect(sent.at(-1)?.get('routine')).toBe('true')
     expect(sent.at(-1)?.has('kind')).toBe(false)
 
-    await user.type(filter(), 'kind:grab_failed,import_rejected slot:4k routine:yes')
+    await user.type(filter(), 'kind:grab_failed,import_rejected resolution:uhd routine:yes')
 
     await expect.poll(() => sent.at(-1)?.get('routine')).toBe('true')
     expect(sent.at(-1)?.getAll('kind')).toEqual(['grab_failed', 'import_rejected'])
-    expect(sent.at(-1)?.getAll('slot')).toEqual(['4k'])
+    expect(sent.at(-1)?.getAll('slot')).toEqual(['uhd'])
   })
 
   it('expands kind groups, sends excluded kinds apart, and finds Titles by name', async () => {
@@ -105,10 +105,10 @@ describe('Log', () => {
     const user = await openLog()
     await ready()
 
-    await user.type(filter(), '-slot:4k -title:paddington -routine:no')
+    await user.type(filter(), '-resolution:uhd -title:paddington -routine:no')
 
     await expect.poll(() => sent.at(-1)?.getAll('exclude_title_id')).toEqual(['3'])
-    expect(sent.at(-1)?.getAll('exclude_slot')).toEqual(['4k'])
+    expect(sent.at(-1)?.getAll('exclude_slot')).toEqual(['uhd'])
     expect(sent.at(-1)?.get('routine')).toBe('true')
     expect(sent.at(-1)?.has('slot')).toBe(false)
     expect(sent.at(-1)?.has('title_id')).toBe(false)
@@ -220,22 +220,22 @@ describe('Log', () => {
     const user = await openLog()
     await ready()
 
-    await user.type(filter(), 'slot:')
+    await user.type(filter(), 'resolution:')
     const options = screen.getByRole('listbox', { name: 'Suggestions' })
     expect(
       within(options)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['standard', '4k'])
+    ).toEqual(['hd', 'uhd'])
     expect(filter()).toHaveAttribute('aria-expanded', 'true')
 
     await user.keyboard('{ArrowDown}{Enter}')
-    expect(filter()).toHaveValue('slot:4k')
+    expect(filter()).toHaveValue('resolution:uhd')
     expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
 
     await user.type(filter(), ' title:bre')
     await user.click(screen.getByRole('option', { name: 'Breaking Bad' }))
-    expect(filter()).toHaveValue('slot:4k title:"Breaking Bad"')
+    expect(filter()).toHaveValue('resolution:uhd title:"Breaking Bad"')
     expect(filter()).toHaveFocus()
 
     await user.type(filter(), ' kind:gr')
@@ -285,10 +285,10 @@ describe('Log', () => {
     const user = await openLog()
     await ready()
 
-    await user.type(filter(), 'slot:xl')
-    expect(screen.queryByText('slot: takes standard or 4k, not “xl”')).not.toBeInTheDocument()
+    await user.type(filter(), 'resolution:xl')
+    expect(screen.queryByText('resolution: takes hd or uhd, not “xl”')).not.toBeInTheDocument()
     await user.type(filter(), ' heat')
-    expect(screen.getByRole('status')).toHaveTextContent('slot: takes standard or 4k, not “xl”')
+    expect(screen.getByRole('status')).toHaveTextContent('resolution: takes hd or uhd, not “xl”')
   })
 
   it('lists the qualifiers in a help popover', async () => {
@@ -299,7 +299,7 @@ describe('Log', () => {
     await user.click(screen.getByRole('button', { name: 'Query Help' }))
     const help = screen.getByRole('dialog', { name: 'Query Help' })
     expect(within(help).getByText('kind:')).toBeInTheDocument()
-    expect(within(help).getByText('slot:')).toBeInTheDocument()
+    expect(within(help).getByText('resolution:')).toBeInTheDocument()
     expect(within(help).getByText('title:')).toBeInTheDocument()
     expect(within(help).getByText('routine:')).toBeInTheDocument()
     await user.keyboard('{Escape}')
@@ -321,11 +321,11 @@ describe('Log', () => {
 
   it('opens a bookmarked, filtered Log', async () => {
     const sent = events()
-    history.replaceState(null, '', '/log?q=slot%3A4k+heat')
+    history.replaceState(null, '', '/log?q=resolution%3Auhd+heat')
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
-    expect(await screen.findByRole('combobox', { name: 'Filter the Log' })).toHaveValue('slot:4k heat')
-    await expect.poll(() => sent.at(-1)?.getAll('slot')).toEqual(['4k'])
+    expect(await screen.findByRole('combobox', { name: 'Filter the Log' })).toHaveValue('resolution:uhd heat')
+    await expect.poll(() => sent.at(-1)?.getAll('slot')).toEqual(['uhd'])
   })
 
   it('opens from a Title page, filtered to that Title', async () => {
@@ -417,7 +417,7 @@ describe('Log', () => {
     expect(items).toContain('Hide routine events')
     for (const gone of ['Grabs', 'Imports', 'Adoption', 'Errors', 'Warnings', 'Failures', 'Breaking Bad', 'Paddington']) expect(items).not.toContain(gone)
     expect(within(menu).queryByText('Title')).not.toBeInTheDocument()
-    expect(within(menu).getByText('Slot')).toBeInTheDocument()
+    expect(within(menu).getByText('Version')).toBeInTheDocument()
 
     // A single kind is none of the Views, and Everything is no longer current; it is one refinement.
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Grabbed' }))
@@ -435,7 +435,7 @@ describe('Log', () => {
 
     await user.click(within(views).getByRole('button', { name: /^Errors/ }))
     expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
-    await user.type(filter(), ' slot:4k')
+    await user.type(filter(), ' resolution:uhd')
     expect(within(views).getByRole('button', { name: /^Errors/ })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeInTheDocument()
     await user.type(filter(), ' title:Heat')

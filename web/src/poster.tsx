@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // The one poster frame the SPA draws: a lazy image, or the same-size placeholder when there is none.
 import { useState } from 'react'
-import { apiBaseUrl } from './api/client'
+import { apiUrl } from './api/v2'
 import { cx } from './ui'
 import { Skeleton } from './components/Skeleton'
 
@@ -87,5 +87,5 @@ export function Poster({ src, alt = '', size }: { src: string | null; alt?: stri
 
 /** A Library Title's poster, served by `GET /titles/{id}/poster` when the Title has one (`has_poster`). */
 export function TitlePoster({ id, hasPoster, alt, size }: { id: number; hasPoster: boolean; alt?: string; size: PosterSize }) {
-  return <Poster src={hasPoster ? `${apiBaseUrl}/titles/${id}/poster` : null} alt={alt} size={size} />
+  return <Poster src={hasPoster ? `${apiUrl}/titles/${id}/poster` : null} alt={alt} size={size} />
 }

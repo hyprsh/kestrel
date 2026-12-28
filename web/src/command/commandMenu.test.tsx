@@ -1,7 +1,8 @@
+import { on } from '../test/v2'
+import { lookup } from '@contract/library.ts'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { server } from '../test/server'
 import { fakeTmdb, openMenu, renderApp, result } from './testkit'
@@ -32,9 +33,9 @@ describe('the command menu', () => {
     let answer: () => void = () => {}
     const gate = new Promise<void>((resolve) => (answer = resolve))
     server.use(
-      http.get('/lookup', async ({ response }) => {
+      on(lookup, async ({ response }) => {
         await gate
-        return response(200).json({ items: [], next_cursor: null, did_you_mean: null })
+        return response(200).json({ items: [], did_you_mean: null })
       }),
     )
     renderApp()
@@ -274,11 +275,7 @@ describe('the command menu', () => {
 
   it('greys out a Series TheTVDB does not have, and says so', async () => {
     fakeLibrary([])
-    server.use(
-      http.get('/lookup', ({ response }) =>
-        response(200).json({ items: [result(5, 'Lost Show', { kind: 'series', addable: false, not_addable_reason: 'not_on_tvdb' })], next_cursor: null, did_you_mean: null }),
-      ),
-    )
+    server.use(on(lookup, ({ response }) => response(200).json({ items: [result(5, 'Lost Show', { kind: 'series', addable: false, not_addable_reason: 'not_on_tvdb' })], did_you_mean: null })))
     renderApp()
     const menu = await search('lost show')
     const option = await within(menu).findByRole('option', { name: /lost show/i })
@@ -290,12 +287,11 @@ describe('the command menu', () => {
     fakeLibrary([])
     const queries: string[] = []
     server.use(
-      http.get('/lookup', ({ request, response }) => {
+      on(lookup, ({ request, response }) => {
         const q = new URL(request.url).searchParams.get('q') ?? ''
         queries.push(q)
         return response(200).json({
           items: [result(329, 'Jurassic Park'), result(330, 'The Lost World: Jurassic Park')],
-          next_cursor: null,
           did_you_mean: q === 'qzx prak' ? 'Jurassic Park' : null,
         })
       }),
@@ -316,7 +312,7 @@ describe('the command menu', () => {
   it('says why a search failed', async () => {
     fakeLibrary([])
     server.use(
-      http.get('/lookup', ({ response }) =>
+      on(lookup, ({ response }) =>
         response('default').json(
           { type: 'about:blank', title: 'bad gateway', status: 502, code: 'upstream_unavailable', detail: 'The metadata provider refused or lacks an API key' },
           { status: 502 },

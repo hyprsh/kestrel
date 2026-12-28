@@ -15,7 +15,7 @@ const grab = (over: Partial<QueueItem> = {}): QueueItem => ({
   title: 'x',
   year: null,
   kind: 'movie',
-  slot: 'standard',
+  slot: 'hd',
   episodes: [],
   episode_ids: [],
   release_name: 'X.1080p-GRP',
@@ -36,7 +36,7 @@ const grab = (over: Partial<QueueItem> = {}): QueueItem => ({
 
 describe('the state line of a Library row', () => {
   it('says how long a Long Missing Movie has been Wanted, in red', () => {
-    const r = row(1, 'Shore', 'Shore', { slots: { standard: slot('wanted', true), '4k': null }, wanted_since: '2026-07-13T12:00:00Z' })
+    const r = row(1, 'Shore', 'Shore', { slots: { hd: slot('wanted', true), uhd: null }, wanted_since: '2026-07-13T12:00:00Z' })
     expect(stateLine(r, [], now)).toEqual({ text: 'Long Missing · Wanted for 96 days', tone: 'error', short: 'Long Missing · 96 d' })
     expect(posterBadge(r, [])).toEqual({ label: 'Long Missing', tone: 'error' })
   })
@@ -47,13 +47,13 @@ describe('the state line of a Library row', () => {
   })
 
   it("follows a Movie's Grab with its Slot, progress and time left, and shows its dot downloading", () => {
-    const r = row(1, 'Orbit', 'Orbit', { slots: { standard: slot('filled'), '4k': slot('wanted') } })
-    const g = [grab({ slot: '4k' })]
+    const r = row(1, 'Orbit', 'Orbit', { slots: { hd: slot('filled'), uhd: slot('wanted') } })
+    const g = [grab({ slot: 'uhd' })]
     expect(stateLine(r, g, now)).toEqual({ text: '4K downloading · 64% · 6 min left', tone: 'info', short: '4K downloading · 64%' })
-    expect(shownSlots(r, g).find((v) => v.slot === '4k')?.state).toBe('downloading')
+    expect(shownSlots(r, g).find((v) => v.slot === 'uhd')?.state).toBe('downloading')
     expect(posterBadge(r, g)).toEqual({ label: '64%', tone: 'info' })
     // An Upgrade leaves a filled dot filled.
-    expect(shownSlots(r, [grab({ is_upgrade: true })]).find((v) => v.slot === 'standard')?.state).toBe('filled')
+    expect(shownSlots(r, [grab({ is_upgrade: true })]).find((v) => v.slot === 'hd')?.state).toBe('filled')
   })
 
   it("counts a Series' Wanted episodes by season, with those downloading", () => {
@@ -73,21 +73,21 @@ describe('the state line of a Library row', () => {
   })
 
   it('names the episodes a Series Grab brings when nothing else is Wanted', () => {
-    const r = row(1, 'Copper', 'Copper', { kind: 'series', slots: { standard: slot('filled'), '4k': null }, wanted_episodes: { wanted: 0, long_missing: 0, seasons: [] } })
+    const r = row(1, 'Copper', 'Copper', { kind: 'series', slots: { hd: slot('filled'), uhd: null }, wanted_episodes: { wanted: 0, long_missing: 0, seasons: [] } })
     expect(stateLine(r, [grab({ kind: 'series', episodes: ['S03E07'], bytes_left: 59, eta: null })], now)).toEqual({ text: 'S03E07 downloading · 41%', tone: 'info' })
   })
 
   it('says what a Title that wants nothing holds', () => {
-    const both = row(1, 'Static', 'Static', { slots: { standard: slot('filled'), '4k': slot('filled') }, wanted_since: null, size: 3 * 1024 ** 3, added_at: '2026-01-01T00:00:00Z' })
-    expect(stateLine(both, [], now, { size: true }).text).toBe('Standard & 4K · 3 GB')
-    const translated = row(2, 'Salt and Iron', 'Sel et fer', { slots: { standard: slot('filled'), '4k': null }, wanted_since: null, added_at: '2026-10-16T12:00:00Z' })
+    const both = row(1, 'Static', 'Static', { slots: { hd: slot('filled'), uhd: slot('filled') }, wanted_since: null, size: 3 * 1024 ** 3, added_at: '2026-01-01T00:00:00Z' })
+    expect(stateLine(both, [], now, { size: true }).text).toBe('HD & 4K · 3 GB')
+    const translated = row(2, 'Salt and Iron', 'Sel et fer', { slots: { hd: slot('filled'), uhd: null }, wanted_since: null, added_at: '2026-10-16T12:00:00Z' })
     expect(stateLine(translated, [], now)).toEqual({ text: 'Sel et fer · added 1 d ago', tone: 'quiet' })
-    expect(stateLine(row(3, 'Glass', 'Glass', { slots: { standard: slot('unreleased'), '4k': null }, wanted_since: null }), [], now).text).toBe('Not out yet')
-    expect(stateLine(row(4, 'Wren', 'Wren', { slots: { standard: slot('unmonitored'), '4k': null }, wanted_since: null }), [], now).text).toBe('Not monitored')
+    expect(stateLine(row(3, 'Glass', 'Glass', { slots: { hd: slot('unreleased'), uhd: null }, wanted_since: null }), [], now).text).toBe('Not out yet')
+    expect(stateLine(row(4, 'Wren', 'Wren', { slots: { hd: slot('unmonitored'), uhd: null }, wanted_since: null }), [], now).text).toBe('Not monitored')
   })
 
   it('ranks Not monitored over Not out yet in the row and its Slots, and leaves a monitored one Not out yet', () => {
-    const slots = { standard: slot('unreleased'), '4k': null }
+    const slots = { hd: slot('unreleased'), uhd: null }
     const off = row(1, 'Saul', 'Saul', { kind: 'series', monitored: false, slots, wanted_since: null })
     expect(stateLine(off, [], now).text).toBe('Not monitored')
     expect(shownSlots(off, []).map((v) => v.state)).toEqual(['unmonitored'])
@@ -97,12 +97,9 @@ describe('the state line of a Library row', () => {
   })
 
   it('has a short form for the width a row may lack, and the full text to fall back on', () => {
-    const up = row(1, 'Heat', 'Heat', { slots: { standard: slot('filled'), '4k': slot('filled') }, wanted_since: null })
-    up.slot_states[1] = { ...up.slot_states[1], upgrade_wanted: true }
-    expect(stateLine(up, [], now)).toMatchObject({ text: '4K Upgrade wanted · below cutoff', short: '4K Upgrade wanted' })
     const w = row(2, 'Cranes', 'Cranes', { wanted_since: null })
     expect(stateLine(w, [], now).short).toBe('Wanted')
     // Holding lines have no short form: they are what the Title is, not a count to shorten.
-    expect(stateLine(row(3, 'Static', 'Static', { slots: { standard: slot('filled'), '4k': null }, wanted_since: null }), [], now).short).toBeUndefined()
+    expect(stateLine(row(3, 'Static', 'Static', { slots: { hd: slot('filled'), uhd: null }, wanted_since: null }), [], now).short).toBeUndefined()
   })
 })

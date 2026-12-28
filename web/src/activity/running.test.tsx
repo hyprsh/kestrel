@@ -101,7 +101,7 @@ describe('the rail', () => {
   })
 
   it('adds the Releases checked to the search pass, and what is searched now to the tooltip', async () => {
-    const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'Standard', season: 5, episodes: [], releases_seen: 12 }
+    const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'HD', season: 5, episodes: [], releases_seen: 12 }
     server.use(
       http.get('/search/status', ({ response }) =>
         response(200).json({
@@ -118,7 +118,7 @@ describe('the rail', () => {
     act(() => vi.advanceTimersByTime(1000))
 
     const button = await topBar().findByRole('button', { name: 'Searching 1/4 · 12 releases' })
-    expect(button).toHaveAttribute('title', expect.stringContaining('Now: Breaking Bad · S05 · Standard · 12 releases'))
+    expect(button).toHaveAttribute('title', expect.stringContaining('Now: Breaking Bad · S05 · HD · 12 releases'))
   })
 
   it('shows an Adoption scan with its progress', async () => {

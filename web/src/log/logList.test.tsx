@@ -225,7 +225,7 @@ describe('the Manual search action of a search that found nothing', () => {
 })
 
 describe('folded routine events', () => {
-  const search = (id: number, scope: string, result: string) => event(id, 'search', `Searched by hand for ${scope} in Standard: ${result}`, { routine: true, title_id: 3 })
+  const search = (id: number, scope: string, result: string) => event(id, 'search', `Searched by hand for ${scope} in HD: ${result}`, { routine: true, title_id: 3 })
 
   it('folds a run into one gray row with its counts, lists five compactly and shows the rest on request', async () => {
     fakeLibrary([row(3, 'Breaking Bad', 'Breaking Bad')])
@@ -244,7 +244,7 @@ describe('folded routine events', () => {
 
     await user.click(within(fold).getByRole('button', { name: 'Show 7 routine events' }))
     expect(within(fold).getAllByText(/^Searched/)).toHaveLength(5)
-    expect(within(fold).getAllByText(/^Searched/)[0]).toHaveTextContent('Searched Breaking Bad S01 · Standard · grabbed 1 Release')
+    expect(within(fold).getAllByText(/^Searched/)[0]).toHaveTextContent('Searched Breaking Bad S01 · HD · grabbed 1 Release')
     expect(fold).toHaveTextContent('… 2 more')
 
     await user.click(within(fold).getByRole('button', { name: 'Show All' }))
@@ -307,7 +307,7 @@ describe('an opened event', () => {
   })
 
   it('says in an opened entry who or what started it and why', async () => {
-    serve(() => [event(5, 'search', 'Searched in Standard: nothing to grab', { trigger: { kind: 'sweep', actor: null, via: null }, reason: 'due: 3 days after it became Wanted' })])
+    serve(() => [event(5, 'search', 'Searched in HD: nothing to grab', { trigger: { kind: 'sweep', actor: null, via: null }, reason: 'due: 3 days after it became Wanted' })])
     const user = await openLog()
     await ready()
 

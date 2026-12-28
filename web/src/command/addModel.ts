@@ -1,18 +1,13 @@
-// What adding a Title from the command menu chooses, and the words for it: the Slots with their Profiles, how a Series
+// What adding a Title from the command menu chooses, and the words for it: the Versions with their Profiles, how a Series
 // is monitored, the root folder, and the line that tells one search result from another. Pure functions, so the Title
 // page, its choice lists and "Add with Defaults" (⌘↵) answer the same.
-import type { LookupDetail, LookupResult, Profile, TitleCreate } from '../api/queries'
-import type { components } from '../api/schema.gen'
+import type { lookupSeriesOverview } from '@contract/library.ts'
+import type { Reply } from '@contract/route.ts'
+import type { LookupDetail, LookupResult, TitleCreate } from '../api/queries'
 import { plural } from '../format'
-import { slotDefault, type SlotNames } from '../library/slots'
+import { resolutionKeys, type Resolution } from '../library/slots'
 
-export type LookupSeries = components['schemas']['LookupSeries']
-
-/** The Profile a Slot gets when switched on without a suggestion: its default, else the first enabled Primary-Language one (Any comes after HD in the list). */
-function fallbackProfile(profiles: Profile[], want: string | undefined, taken: readonly (string | undefined)[] = []): string | undefined {
-  const of = profiles.filter((p) => p.enabled && !taken.includes(p.key))
-  return (of.find((p) => p.key === want) ?? of.find((p) => p.language_rule === 'primary') ?? of[0])?.key
-}
+export type LookupSeries = Reply<typeof lookupSeriesOverview>
 
 // ---- How a Series starts ----
 
@@ -123,41 +118,23 @@ export function monitorClause(c: SeasonChoice, series: LookupSeries | null): str
   }
 }
 
-// ---- The Slots ----
+// ---- The Versions ----
 
-/** What the model needs of the library to say which Profile a Slot gets. */
-export type Library = { kind: LookupResult['kind']; profiles: Profile[]; slots: SlotNames }
+/** The Profile picked for each Version a new Title gets; a resolution left out is off. */
+export type Picked = Partial<Record<string, string>>
 
-/** The Slots a suggestion switches on, with their Profiles. */
-export const pickedFrom = (s: Pick<LookupDetail, 'slots'> | undefined): Partial<Record<string, string>> => Object.fromEntries((s?.slots ?? []).map((x) => [x.slot as string, x.profile]))
+/** The Versions a suggestion switches on, with their Profiles: the household's Version defaults. */
+export const pickedFrom = (s: Pick<LookupDetail, 'versions'> | undefined): Picked => Object.fromEntries(resolutionKeys.flatMap((r) => (s?.versions[r] ? [[r, s.versions[r]]] : [])))
 
-/** The Profile a Slot gets in `picked`, if any. A library with one Slot has no Slot to switch off: its Version is always added, under the Profile picked, else the default. */
-export function profileOf(picked: Partial<Record<string, string>>, slot: string, lib: Library): string | undefined {
-  if (picked[slot]) return picked[slot]
-  if (lib.slots.list.length !== 1) return undefined
-  return fallbackProfile(
-    lib.profiles,
-    slotDefault(
-      lib.slots.list.find((r) => r.id === slot),
-      lib.kind,
-    ),
-  )
-}
-
-/** The Versions to add, in Slot order. */
-export function versionsOf(picked: Partial<Record<string, string>>, lib: Library): { slot: string; profile: string }[] {
-  return lib.slots.list.flatMap((r) => {
-    const profile = profileOf(picked, r.id, lib)
-    return profile ? [{ slot: r.id, profile }] : []
-  })
-}
+/** The Versions to add, HD first. */
+export const versionsOf = (picked: Picked): { slot: Resolution; profile: string }[] => resolutionKeys.flatMap((slot) => (picked[slot] ? [{ slot, profile: picked[slot] }] : []))
 
 /** What POST /titles takes to add a result. */
-export function createBody(result: LookupResult, versions: { slot: string; profile: string }[], seasons: SeasonChoice, series: LookupSeries | null, root: string | null): TitleCreate {
+export function createBody(result: LookupResult, picked: Picked, seasons: SeasonChoice, series: LookupSeries | null, root: string | null): TitleCreate {
   return {
     kind: result.kind,
     tmdb_id: result.tmdb_id,
-    versions: versions as TitleCreate['versions'],
+    versions: { hd: picked.hd ?? null, uhd: picked.uhd ?? null },
     ...(result.kind === 'series' ? seasonBody(seasons, series) : {}),
     ...(root ? { root_folder: root } : {}),
   }
@@ -198,7 +175,7 @@ export function resultLine(r: LookupResult): string {
     r.kind === 'series' ? 'Series' : 'Movie',
     r.network,
     countryName(r.origin_country),
-    r.kind === 'series' ? (r.seasons ? plural(r.seasons, 'season') : null) : r.runtime ? runtimeText(r.runtime) : null,
+    r.kind === 'series' ? (r.seasons ? plural(r.seasons, 'season') : null) : r.runtime_minutes ? runtimeText(r.runtime_minutes) : null,
     scoreText(r.ratings),
   ]
     .filter(Boolean)
@@ -213,7 +190,7 @@ export function factsLine(r: LookupResult, series: LookupSeries | null | undefin
     r.kind === 'series' ? 'Series' : 'Movie',
     r.network ?? series?.network,
     countryName(r.origin_country),
-    r.kind === 'series' ? (seasons || r.seasons ? plural(seasons || r.seasons!, 'season') : null) : r.runtime ? runtimeText(r.runtime) : null,
+    r.kind === 'series' ? (seasons || r.seasons ? plural(seasons || r.seasons!, 'season') : null) : r.runtime_minutes ? runtimeText(r.runtime_minutes) : null,
     episodes ? plural(episodes, 'episode') : null,
     series?.status ? (statusLabel[series.status] ?? series.status) : null,
   ]

@@ -1,10 +1,11 @@
+import { on } from '../test/v2'
+import { getTitle, patchTitle, refreshTitle, removeTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
-import { detail, fakeLibrary, row } from '../test/library'
+import { mapVersions, detail, fakeLibrary, row, movieFile } from '../test/library'
 import { fakeQueue, queueItem } from '../test/queue'
 import { cell, episode, fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
@@ -38,10 +39,10 @@ describe('the Title page header', () => {
   it('shows what is Wanted, downloading and next as badges, and the year and seasons on one line, and monitoring in its own button', async () => {
     const fake = fakeSeries()
     fake.episodes.push(
-      episode(4, 1, 3, 'Down', { cells: { standard: cell('downloading'), '4k': cell('unreleased') } }),
-      episode(5, 1, 4, 'Soon', { air_date: '2999-01-02', cells: { standard: cell('unreleased'), '4k': cell('unreleased') } }),
+      episode(4, 1, 3, 'Down', { versions: { hd: cell('downloading'), uhd: cell('unreleased') } }),
+      episode(5, 1, 4, 'Soon', { air_date: '2999-01-02', versions: { hd: cell('unreleased'), uhd: cell('unreleased') } }),
     )
-    fakeQueue([queueItem({ title_id: 5, slot: 'standard', episodes: ['S01E03'] })])
+    fakeQueue([queueItem({ title_id: 5, slot: 'hd', episodes: ['S01E03'] })])
     const pane = await openTitle(/breaking bad/i)
 
     expect((await within(pane).findAllByText('1 Wanted')).length).toBeGreaterThan(0)
@@ -56,7 +57,7 @@ describe('the Title page header', () => {
     fakeLibrary([row(1, 'Paddington', 'Paddington')])
     const removed: string[] = []
     server.use(
-      http.delete('/titles/{id}', ({ request, response }) => {
+      on(removeTitle, ({ request, response }) => {
         removed.push(request.url)
         return response(204).empty()
       }),
@@ -80,7 +81,7 @@ describe('the Title page header', () => {
 
   it('closes the Remove Title dialog on confirm and says in a Toast why the removal failed', async () => {
     fakeLibrary([row(1, 'Paddington', 'Paddington')])
-    server.use(http.delete('/titles/{id}', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'disk offline' }, { status: 500 })))
+    server.use(on(removeTitle, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'disk offline' }, { status: 500 })))
     const pane = await openTitle(/paddington/i)
 
     await chooseTitleItem(pane, 'Remove Title…')
@@ -95,12 +96,12 @@ describe('the Title page header', () => {
     fakeLibrary([r])
     const state = { frozen: false, refreshes: 0, sent: [] as unknown[] }
     server.use(
-      http.get('/titles/{id}', ({ response }) => response(200).json(detail(r, { metadata_frozen: state.frozen }))),
-      http.post('/titles/{id}/refresh', ({ response }) => {
+      on(getTitle, ({ response }) => response(200).json(detail(r, { metadata_frozen: state.frozen }))),
+      on(refreshTitle, () => {
         state.refreshes++
-        return response(202).empty()
+        return new Response(null, { status: 202 }) as never
       }),
-      http.patch('/titles/{id}', async ({ request, response }) => {
+      on(patchTitle, async ({ request, response }) => {
         const body = await request.json()
         state.sent.push(body)
         if (body.metadata_frozen !== undefined) state.frozen = body.metadata_frozen
@@ -130,11 +131,11 @@ describe('the Title page header', () => {
 })
 
 describe('the Version cards', () => {
-  const standardOnly = (r: ReturnType<typeof seriesRow>, coverage: NonNullable<ReturnType<typeof detail>['versions'][number]['coverage']>) =>
+  const standardOnly = (r: ReturnType<typeof seriesRow>, coverage: NonNullable<ReturnType<typeof detail>['versions']['hd']>['coverage']) =>
     server.use(
-      http.get('/titles/{id}', ({ response }) => {
+      on(getTitle, ({ response }) => {
         const d = detail(r, { kind: 'series', tvdb_id: 81189, series_monitor: 'all' })
-        return response(200).json({ ...d, versions: d.versions.filter((v) => v.slot === 'standard').map((v) => ({ ...v, coverage })) })
+        return response(200).json({ ...d, versions: { hd: { ...d.versions.hd!, coverage }, uhd: null } })
       }),
     )
 
@@ -144,8 +145,8 @@ describe('the Version cards', () => {
     standardOnly(r, { episodes: 236, filled: 228, wanted: 8, long_missing: 2, unmonitored: 4, downloading: 0, downloading_long_missing: 0, size: 412 * 1024 ** 3 })
     const pane = await openTitle(/breaking bad/i)
 
-    const hd = await within(pane).findByRole('listitem', { name: 'Standard' })
-    expect(within(hd).getByRole('img', { name: /^Standard: 228 of 240 episodes/ })).toHaveTextContent(/228\/240/)
+    const hd = await within(pane).findByRole('listitem', { name: 'HD' })
+    expect(within(hd).getByRole('img', { name: /^HD: 228 of 240 episodes/ })).toHaveTextContent(/228\/240/)
     // Long Missing is its own red segment after Wanted, and counts once: 8 Wanted less 2 Long Missing leaves 6 Wanted.
     expect(Array.from(hd.querySelectorAll('[data-bar]')).map((q) => q.getAttribute('data-bar'))).toEqual(['filled', 'wanted', 'long_missing', 'unmonitored'])
     expect(hd.querySelector('[data-bar="wanted"]')).toHaveStyle({ flex: '6 0 0' })
@@ -160,8 +161,8 @@ describe('the Version cards', () => {
     standardOnly(r, { episodes: 62, filled: 62, wanted: 0, long_missing: 0, unmonitored: 0, downloading: 0, downloading_long_missing: 0, size: 1024 ** 3 })
     const pane = await openTitle(/breaking bad/i)
 
-    const hd = await within(pane).findByRole('listitem', { name: 'Standard' })
-    expect(within(hd).getByRole('img', { name: /^Standard: 62 of 62 episodes/ })).toHaveTextContent(/62\/62/)
+    const hd = await within(pane).findByRole('listitem', { name: 'HD' })
+    expect(within(hd).getByRole('img', { name: /^HD: 62 of 62 episodes/ })).toHaveTextContent(/62\/62/)
     expect(hd.querySelector('[data-complete]')).not.toBeNull()
     expect(within(hd).queryByText('Complete')).not.toBeInTheDocument()
     expect(within(hd).getByRole('button', { name: 'Search for Upgrade' })).toBeInTheDocument()
@@ -174,19 +175,19 @@ describe('the Version cards', () => {
     standardOnly(r, { episodes: 2, filled: 2, wanted: 1, long_missing: 0, unmonitored: 0, downloading: 0, downloading_long_missing: 0, size: 1024 ** 3 })
     const pane = await openTitle(/breaking bad/i)
 
-    const hd = await within(pane).findByRole('listitem', { name: 'Standard' })
+    const hd = await within(pane).findByRole('listitem', { name: 'HD' })
     expect(within(hd).getByText('1 Wanted')).toBeInTheDocument()
-    expect(within(hd).getByRole('img', { name: /^Standard: 2 of 2 episodes/ })).toHaveTextContent(/2\/2/)
+    expect(within(hd).getByRole('img', { name: /^HD: 2 of 2 episodes/ })).toHaveTextContent(/2\/2/)
   })
 
   it('keep both Versions’ heads on a Series with two Slots, and ring the one ?slot= names', async () => {
     fakeSeries()
-    history.replaceState(null, '', '/library?slot=4k')
+    history.replaceState(null, '', '/library?slot=uhd')
     const pane = await openTitle(/breaking bad/i)
 
-    await within(pane).findByRole('listitem', { name: 'Standard' })
+    await within(pane).findByRole('listitem', { name: 'HD' })
     expect(within(pane).getByRole('listitem', { name: '4K' })).toHaveAttribute('data-current')
-    expect(within(pane).getByRole('listitem', { name: 'Standard' })).not.toHaveAttribute('data-current')
+    expect(within(pane).getByRole('listitem', { name: 'HD' })).not.toHaveAttribute('data-current')
     expect(within(pane).queryByRole('button', { name: 'Add Version' })).not.toBeInTheDocument() // both Slots have a Version
   })
 
@@ -196,7 +197,7 @@ describe('the Version cards', () => {
     standardOnly(r, { episodes: 21, filled: 21, wanted: 0, long_missing: 0, unmonitored: 0, downloading: 0, downloading_long_missing: 0, size: 1024 ** 3 })
     const pane = await openTitle(/breaking bad/i)
 
-    await within(pane).findByRole('listitem', { name: 'Standard' })
+    await within(pane).findByRole('listitem', { name: 'HD' })
     expect(within(pane).queryByRole('listitem', { name: '4K' })).not.toBeInTheDocument()
     expect(within(pane).getByRole('button', { name: 'Add Version' })).toBeInTheDocument() // the column after the last Version
   })
@@ -205,21 +206,21 @@ describe('the Version cards', () => {
     const r = row(1, 'Paddington', 'Paddington')
     fakeLibrary([r])
     server.use(
-      http.get('/titles/{id}', ({ response }) => {
+      on(getTitle, ({ response }) => {
         const d = detail(r)
-        return response(200).json({ ...d, versions: d.versions.map((v) => ({ ...v, state: 'unreleased' })) })
+        return response(200).json({ ...d, versions: mapVersions(d.versions, (v) => ({ ...v, state: 'unreleased' })) })
       }),
     )
     const pane = await openTitle(/paddington/i)
 
-    const hd = await within(pane).findByRole('listitem', { name: 'Standard' })
+    const hd = await within(pane).findByRole('listitem', { name: 'HD' })
     expect(await within(hd).findByText('Not out yet')).toBeInTheDocument()
   })
 
   it('show a Movie Version’s file as quality, codec, audio, languages and size, with when it was imported and the path behind File details', async () => {
     const r = row(1, 'Paddington', 'Paddington')
     fakeLibrary([r])
-    const file = {
+    const file = movieFile({
       path: '/data/media/movies/Paddington (2014)/Paddington.mkv',
       size: 8 * 1024 ** 3,
       release_name: 'Paddington.2014.1080p.BluRay',
@@ -231,23 +232,23 @@ describe('the Version cards', () => {
       languages: ['English', 'German'],
       release_group: 'GRP',
       custom_formats: [
-        { name: 'Remux Tier 01', points: 2300 },
-        { name: 'x265', points: -10 },
+        { name: 'Remux Tier 01', score: 2300 },
+        { name: 'x265', score: -10 },
       ],
       imported_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
-    }
+    })
     server.use(
-      http.get('/titles/{id}', ({ response }) => {
+      on(getTitle, ({ response }) => {
         const d = detail(r)
-        return response(200).json({ ...d, versions: d.versions.map((v) => ({ ...v, state: 'filled', file })) })
+        return response(200).json({ ...d, versions: mapVersions(d.versions, (v) => ({ ...v, state: 'filled', file })) })
       }),
     )
     const pane = await openTitle(/paddington/i)
 
-    const hd = await within(pane).findByRole('listitem', { name: 'Standard' })
-    await userEvent.click(within(hd).getByRole('button', { name: 'Standard Actions' }))
+    const hd = await within(pane).findByRole('listitem', { name: 'HD' })
+    await userEvent.click(within(hd).getByRole('button', { name: 'HD Actions' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'File Details…' }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'Standard File Details' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'HD File Details' }))
     // A fact is the label with its value after it.
     const fact = (k: string) => dialog.getByText(k).nextElementSibling
     expect(fact('Quality')).toHaveTextContent('BluRay 1080p')
@@ -267,14 +268,14 @@ describe('the Version cards', () => {
     const r = row(1, 'Paddington', 'Paddington')
     fakeLibrary([r])
     server.use(
-      http.get('/titles/{id}', ({ response }) => {
+      on(getTitle, ({ response }) => {
         const d = detail(r)
-        return response(200).json({ ...d, versions: d.versions.map((v) => ({ ...v, state: 'wanted', wanted_since: new Date(Date.now() - 12 * 86_400_000).toISOString() })) })
+        return response(200).json({ ...d, versions: mapVersions(d.versions, (v) => ({ ...v, state: 'wanted', wanted_since: new Date(Date.now() - 12 * 86_400_000).toISOString() })) })
       }),
     )
     const pane = await openTitle(/paddington/i)
 
-    const hd = await within(pane).findByRole('listitem', { name: 'Standard' })
+    const hd = await within(pane).findByRole('listitem', { name: 'HD' })
     expect(within(hd).getByRole('button', { name: 'Search Now' })).toBeEnabled()
     expect(hd).toHaveTextContent('Wanted 12 days')
     expect(hd).toHaveTextContent('Not searched yet')
@@ -284,8 +285,8 @@ describe('the Version cards', () => {
     fakeLibrary([row(1, 'Paddington', 'Paddington')])
     const pane = await openTitle(/paddington/i)
 
-    await userEvent.click(await within(pane).findByRole('button', { name: 'Standard Actions' }))
-    const menu = screen.getByRole('menu', { name: 'Standard Actions' })
+    await userEvent.click(await within(pane).findByRole('button', { name: 'HD Actions' }))
+    const menu = screen.getByRole('menu', { name: 'HD Actions' })
     expect(
       within(menu)
         .getAllByRole('menuitem')
@@ -298,8 +299,8 @@ describe('the Version cards', () => {
     fakeSeries()
     const pane = await openTitle(/breaking bad/i)
 
-    await userEvent.click(await within(pane).findByRole('button', { name: 'Standard Actions' })) // on the column head
-    const menu = screen.getByRole('menu', { name: 'Standard Actions' })
+    await userEvent.click(await within(pane).findByRole('button', { name: 'HD Actions' })) // on the column head
+    const menu = screen.getByRole('menu', { name: 'HD Actions' })
     expect(
       within(menu)
         .getAllByRole('menuitem')

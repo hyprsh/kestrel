@@ -5,11 +5,12 @@
 // download's progress moves without the Library being fetched again.
 import type { TitleRow } from '../api/queries'
 import type { QueueItem } from '../api/queue'
-import { percent, plural } from '../format'
+import { percent } from '../format'
 import { ago, clockTime, span } from '../time'
 import { expandCodes } from './cellDetail'
 import { size as bytes } from './bits'
 import { shownState } from '../ui/slotState'
+import { slotNames, slotVersions } from './slots'
 
 export type Tone = 'error' | 'warning' | 'info' | 'quiet'
 
@@ -65,7 +66,7 @@ function episodes(g: QueueItem): string {
 }
 
 /** The Title's Versions with their Slots, in Slot order, in the state the Title's monitoring leaves them (see shownState). */
-const kept = (r: TitleRow) => r.slot_states.map((v) => ({ slot: v.slot as string, v: { ...v, state: shownState(v.state, r.monitored) } }))
+const kept = (r: TitleRow) => slotVersions(r).map((v) => ({ slot: v.slot, v: { ...v, label: slotNames.name(v.slot), state: shownState(v.state, r.monitored) } }))
 
 /** Whether a Grab fills a Version that has nothing yet (or a misfit), rather than Upgrading a file. */
 const filling = (g: QueueItem) => !g.is_upgrade
@@ -99,7 +100,7 @@ export function stateLine(r: TitleRow, grabs: readonly QueueItem[], now: number,
   const [g] = grabs
   if (g) {
     const verb = g.is_upgrade ? 'upgrading' : 'downloading'
-    const what = r.kind === 'series' ? episodes(g) : two && g.slot ? (r.slot_states.find((s) => s.slot === g.slot)?.label ?? null) : null
+    const what = r.kind === 'series' ? episodes(g) : two && g.slot ? slotNames.name(g.slot) : null
     const lead = what ? `${what} ${verb}` : verb[0].toUpperCase() + verb.slice(1)
     const pct = g.phase === 'downloading' ? percent(g.bytes_total, g.bytes_left) : null
     const text = `${lead} · ${progress(g)}`
@@ -122,14 +123,6 @@ export function stateLine(r: TitleRow, grabs: readonly QueueItem[], now: number,
   }
   if (vs.length > 0 && vs.every((x) => x.v.state === 'unmonitored')) return { text: 'Not monitored', tone: 'quiet' }
   if (vs.some((x) => x.v.state === 'unreleased') && !vs.some((x) => x.v.state === 'filled')) return { text: 'Not out yet', tone: 'quiet' }
-  const upgrading = vs.filter((x) => x.v.upgrade_wanted)
-  if (upgrading.length > 0) {
-    // Series: how many episodes sit below the Profile's cutoff; a Movie names the Slot when only some of its Versions do.
-    const episodes = upgrading.reduce((n, x) => n + (x.v.episodes_upgrade ?? 0), 0)
-    const text = r.kind === 'series' && episodes > 0 ? `Upgrade wanted \u00b7 ${plural(episodes, 'episode')} below cutoff` : `${which(upgrading)}Upgrade wanted \u00b7 below cutoff`.trim()
-    const short = r.kind === 'series' && episodes > 0 ? `Upgrade wanted \u00b7 ${episodes} ${episodes === 1 ? 'ep' : 'eps'}` : `${which(upgrading)}Upgrade wanted`.trim()
-    return { text: text[0].toUpperCase() + text.slice(1), tone: 'warning', short: short[0].toUpperCase() + short.slice(1) }
-  }
   return { text: holding(r, vs, now, opts.size ?? false), tone: 'quiet' }
 }
 
@@ -150,8 +143,8 @@ function holding(r: TitleRow, vs: ReturnType<typeof kept>, now: number, withSize
 export const isMonitoredRow = (r: TitleRow) => r.monitored
 
 /** The Slots as the chips show them, in Slot order: a Wanted Version a Grab is filling is downloading. */
-export function shownSlots(r: TitleRow, grabs: readonly QueueItem[]): TitleRow['slot_states'] {
-  return r.slot_states.map((v) => (v.state === 'wanted' && grabs.some((g) => g.slot === v.slot && filling(g)) ? { ...v, state: 'downloading' } : { ...v, state: shownState(v.state, r.monitored) }))
+export function shownSlots(r: TitleRow, grabs: readonly QueueItem[]) {
+  return slotVersions(r).map((v) => (v.state === 'wanted' && grabs.some((g) => g.slot === v.slot && filling(g)) ? { ...v, state: 'downloading' } : { ...v, state: shownState(v.state, r.monitored) }))
 }
 
 /** The grid's poster badge: Long Missing, or how far a Grab has got. */

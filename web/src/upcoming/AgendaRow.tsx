@@ -39,7 +39,7 @@ export function AgendaRow({ item, queue, status, today, now, current, index, onO
   const code = item.kind === 'series' ? episodeCode(item.season!, item.episode!) : null
   const what = item.kind === 'series' ? [code, item.episode_name].filter(Boolean).join(' · ') : item.release_type ? releaseName[item.release_type] : ''
   const when = whenLine(item, today, now)
-  const chips = <SlotPills chips={entryChips(item, queue, names)} max={4} wrap label={`${item.title} Slots`} />
+  const chips = <SlotPills chips={entryChips(item, queue, names)} max={4} wrap label={`${item.title} Versions`} />
   const at = airTime(item)
   const name = (
     <>

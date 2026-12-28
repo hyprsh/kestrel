@@ -80,7 +80,7 @@ describe('Activity', () => {
   it('shows In progress above History: one row per live Grab with its state, and the Grabs that ended by day', async () => {
     fakeQueue([
       queueItem({ grab_id: 1, phase: 'queued', release_name: 'A.Queued-GRP' }),
-      queueItem({ grab_id: 3, phase: 'downloading', release_name: 'C.Downloading-GRP', slot: '4k', episodes: ['S05E07'], title: 'Breaking Bad' }),
+      queueItem({ grab_id: 3, phase: 'downloading', release_name: 'C.Downloading-GRP', slot: 'uhd', episodes: ['S05E07'], title: 'Breaking Bad' }),
       queueItem({ grab_id: 5, phase: 'importing', release_name: 'E.Importing-GRP', checking_files: 2 }),
     ])
     fakeGrabs([
@@ -155,7 +155,7 @@ describe('Activity', () => {
       grabEntry({
         grab_id: 2,
         title: 'Breaking Bad',
-        slot: '4k',
+        slot: 'uhd',
         episodes: ['S05E09'],
         state: 'failed',
         failure: 'language',
@@ -392,9 +392,9 @@ describe('Activity', () => {
 
   it('narrows the list to Movies or Series, a Slot and text', async () => {
     fakeQueue([
-      queueItem({ grab_id: 1, title: 'Paddington', kind: 'movie', slot: 'standard', release_name: 'Paddington.2014-GRP' }),
-      queueItem({ grab_id: 2, title: 'Severance', kind: 'series', slot: '4k', release_name: 'Severance.S02-GRP', episodes: ['S02E01'] }),
-      queueItem({ grab_id: 3, title: 'Heat', kind: 'movie', slot: '4k', release_name: 'Heat.1995.2160p-GRP', indexer: 'DrunkenSlug' }),
+      queueItem({ grab_id: 1, title: 'Paddington', kind: 'movie', slot: 'hd', release_name: 'Paddington.2014-GRP' }),
+      queueItem({ grab_id: 2, title: 'Severance', kind: 'series', slot: 'uhd', release_name: 'Severance.S02-GRP', episodes: ['S02E01'] }),
+      queueItem({ grab_id: 3, title: 'Heat', kind: 'movie', slot: 'uhd', release_name: 'Heat.1995.2160p-GRP', indexer: 'DrunkenSlug' }),
     ])
     await openActivity()
     const field = await screen.findByRole('combobox', { name: 'Filter Activity' })
@@ -405,7 +405,7 @@ describe('Activity', () => {
 
     await userEvent.type(field, 'kind:movie ')
     expect(shown()).toEqual([expect.stringContaining('Paddington'), expect.stringContaining('Heat')])
-    await userEvent.type(field, 'slot:4k ')
+    await userEvent.type(field, 'resolution:uhd ')
     expect(shown()).toEqual([expect.stringContaining('Heat')])
     await userEvent.clear(field)
     await userEvent.type(field, 'drunkenslug')
@@ -568,7 +568,7 @@ describe('Activity', () => {
         failure: 'the file has German audio only',
         title: 'Breaking Bad',
         kind: 'series',
-        slot: '4k',
+        slot: 'uhd',
         episodes: ['S05E09'],
         episode_ids: [909],
         version_id: 11,

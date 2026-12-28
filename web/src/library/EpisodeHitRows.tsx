@@ -11,6 +11,7 @@ import { episodeCode, seasonName, seasonStanding } from './episodes'
 import { toneText, type Tone } from './rowState'
 import type { EpisodeVersion } from './episodes'
 import { Button } from '../components/Button'
+import { cellOf } from './slots'
 
 type State = 'wanted' | 'downloading' | 'unreleased' | 'unmonitored' | 'filled'
 
@@ -18,7 +19,7 @@ export const hitDomId = (h: EpisodeHit) => `hit-${h.key}`
 
 /** What the episode's state says, toned: Wanted (in which Slot, when only one is), downloading, or what it holds. */
 function episodeState(e: Episode, versions: readonly EpisodeVersion[]): { text: string; tone: Tone; state: State } {
-  const states = versions.map((v) => ({ name: v.slotName, s: e.cells[v.slot]?.state }))
+  const states = versions.map((v) => ({ name: v.slotName, s: cellOf(e, v.slot)?.state }))
   const some = (state: string) => states.filter((x) => x.s === state)
   const which = (xs: typeof states) => (versions.length > 1 && xs.length < states.length ? ` in ${xs[0].name}` : '')
   if (some('wanted').length > 0) return { text: `Wanted${which(some('wanted'))}`, tone: 'warning', state: 'wanted' }
@@ -110,7 +111,7 @@ export function EpisodeHitRows({ hits, current, actionsOf, onPick, phone }: Prop
 /** A season result's buttons: Search N (its Wanted episodes) and Manual…. */
 function SeasonButtons({ actions, season, episodes }: { actions: Pick<EpisodeActions, 'versions' | 'search' | 'upgrade' | 'manual'>; season: number; episodes: Episode[] }) {
   const name = seasonName(season)
-  const wanted = episodes.filter((e) => actions.versions.some((v) => e.cells[v.slot]?.state === 'wanted')).length
+  const wanted = episodes.filter((e) => actions.versions.some((v) => cellOf(e, v.slot)?.state === 'wanted')).length
   return (
     <>
       <Button
