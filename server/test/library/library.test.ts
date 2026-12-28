@@ -171,10 +171,10 @@ describe('Series', () => {
     expect(added.status).toBe(201)
     expect(added.body).toMatchObject({ tvdb_id: 81189, series_monitor: 'all', monitor_new_seasons: true, monitor_specials: false })
     expect(added.body.seasons).toEqual([
-      { number: 0, monitored: false },
-      { number: 1, monitored: true },
-      { number: 2, monitored: true },
-      { number: 3, monitored: true },
+      { number: 0, monitored: false, uhd: true },
+      { number: 1, monitored: true, uhd: true },
+      { number: 2, monitored: true, uhd: true },
+      { number: 3, monitored: true, uhd: true },
     ])
     expect(store.db.query('SELECT season FROM search_state ORDER BY season').all()).toEqual([{ season: 1 }, { season: 2 }, { season: 3 }])
     const episodes = (await call('GET', `/titles/${added.body.id}/episodes`)).body.items
@@ -210,7 +210,7 @@ describe('Series', () => {
     const all = await episodes()
     expect((await call('POST', `${path}/episodes/monitor`, { episode_ids: [all[4].id, 999999], monitored: true })).status).toBe(404)
     expect((await call('POST', `${path}/episodes/monitor`, { episode_ids: [all[4].id], monitored: true })).status).toBe(204)
-    expect((await call('GET', path)).body.seasons[2]).toEqual({ number: 2, monitored: true })
+    expect((await call('GET', path)).body.seasons[2]).toEqual({ number: 2, monitored: true, uhd: true })
 
     // Turning Specials on applies the mode to season 0 only: what was chosen elsewhere stays.
     await call('PATCH', path, { series_monitor: 'all' })

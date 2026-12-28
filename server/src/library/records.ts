@@ -3,7 +3,7 @@ import type { Database } from 'bun:sqlite'
 import { releasedOn } from '../metadata/release-dates.ts'
 import type { Kind, ReleaseDate } from '../metadata/types.ts'
 import type { Resolution } from '../profiles/service.ts'
-import { type AiredEpisode, dayStart, type SeriesMonitor, type Unit } from './rules.ts'
+import { type AiredEpisode, dayStart, type SeriesMonitor, type Unit, wants } from './rules.ts'
 
 export interface TitleRecord {
   id: number
@@ -29,6 +29,7 @@ export interface TitleRecord {
   series_monitor: SeriesMonitor | null
   monitor_new_seasons: number
   monitor_specials: number
+  uhd_new_episodes: number
   metadata_frozen: number
   root_folder: string
   folder: string | null
@@ -52,9 +53,11 @@ export interface EpisodeRecord extends AiredEpisode {
   overview: string
   tvdbId: number | null
   monitored: number
+  uhd: number
 }
 
-export const episodeColumns = 'id, title_id AS titleId, season, number, tvdb_id AS tvdbId, name, primary_name AS primaryName, overview, air_date AS airDate, monitored, placeholder_at AS placeholderAt'
+export const episodeColumns =
+  'id, title_id AS titleId, season, number, tvdb_id AS tvdbId, name, primary_name AS primaryName, overview, air_date AS airDate, monitored, uhd, placeholder_at AS placeholderAt'
 
 export const clockOf = (t: TitleRecord) => ({ time: t.air_time, timezone: t.air_timezone })
 
@@ -72,7 +75,7 @@ export const movieUnit = (t: TitleRecord, v: VersionRecord, hasFile: boolean, re
 })
 
 export const episodeUnit = (e: EpisodeRecord, v: VersionRecord, released: Map<number, number>, held: Set<string>): Unit => ({
-  monitored: e.monitored === 1,
+  monitored: wants(e, v.resolution),
   hasFile: held.has(`${v.id}:${e.id}`),
   released: released.get(e.id) ?? null,
   addedAt: v.added_at,

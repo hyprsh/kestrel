@@ -130,7 +130,10 @@ export const titleDetail = s.object({
   series_monitor: s.nullable(seriesMonitor),
   monitor_new_seasons: s.nullable(s.boolean()),
   monitor_specials: s.nullable(s.boolean()),
-  seasons: s.array(s.object({ number: s.int(), monitored: s.boolean() })),
+  /** Whether a new episode is wanted in UHD too; null for a Movie. */
+  uhd_new_episodes: s.nullable(s.boolean()),
+  /** `uhd`: whether the UHD Version wants any episode of the season. */
+  seasons: s.array(s.object({ number: s.int(), monitored: s.boolean(), uhd: s.boolean() })),
   release_dates: s.array(releaseDate),
   ratings: s.array(rating),
   versions: perResolution(versionDetail),
@@ -153,6 +156,8 @@ export const episode = s.object({
   primary_name: s.string(),
   air_date: s.nullable(day),
   monitored: s.boolean(),
+  /** Whether the UHD Version wants it while it is monitored. */
+  uhd: s.boolean(),
   /** Added because a Release named it before TheTVDB listed it. */
   placeholder: s.boolean(),
   versions: perResolution(episodeCell),
@@ -277,6 +282,7 @@ export const patchTitle = route({
     series_monitor: s.optional(seriesMonitor),
     monitor_new_seasons: s.optional(s.boolean()),
     monitor_specials: s.optional(s.boolean()),
+    uhd_new_episodes: s.optional(s.boolean()),
     metadata_frozen: s.optional(s.boolean()),
     /** Another Root folder of the kind, on the same filesystem: the Title's folder moves there. */
     root_folder: s.optional(s.string()),
@@ -367,18 +373,20 @@ export const monitorEpisodes = route({
   method: 'POST',
   path: '/titles/:id/episodes/monitor',
   operationId: 'monitorEpisodes',
-  summary: 'Monitor or unmonitor episodes',
+  summary: 'Monitor or unmonitor episodes, or take them into or out of the UHD Version',
   params: id,
-  body: s.object({ episode_ids: s.array(s.int(), { max: 10000 }), monitored: s.boolean() }),
+  /** At least one of `monitored` and `uhd`. */
+  body: s.object({ episode_ids: s.array(s.int(), { max: 10000 }), monitored: s.optional(s.boolean()), uhd: s.optional(s.boolean()) }),
 })
 
 export const patchSeason = route({
   method: 'PATCH',
   path: '/titles/:id/seasons/:season',
   operationId: 'patchSeason',
-  summary: 'Monitor or unmonitor a season',
+  summary: 'Monitor or unmonitor a season, or take it into or out of the UHD Version',
   params: s.object({ id: s.int(), season: s.int({ min: 0 }) }),
-  body: s.object({ monitored: s.boolean() }),
+  /** At least one of the two. */
+  body: s.object({ monitored: s.optional(s.boolean()), uhd: s.optional(s.boolean()) }),
 })
 
 export const getPoster = route({ method: 'GET', path: '/titles/:id/poster', operationId: 'getPoster', summary: "A Title's poster", params: id, contentType: 'image/jpeg' })

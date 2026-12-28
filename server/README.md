@@ -125,6 +125,10 @@ backing TRaSH profiles are worked out from its recipe, not stored.
 `src/library/` keeps the Titles: lookup, add, the HD and UHD Versions, episodes and monitoring. `rules.ts` holds when
 something counts as released, what state a Version is in and what a monitoring mode covers; nothing of that is stored.
 
+A Series is monitored episode by episode, for HD and UHD alike, and its UHD Version can leave episodes out: it wants an
+episode that is monitored and has `uhd` set. The `uhd` of an episode or a season turns that on and off, and the Series'
+`uhd_new_episodes` is what a new episode takes. Adding a UHD Version turns everything on; Adoption decides from the files.
+
 `refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
 left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. `bulk.ts` is
@@ -175,8 +179,8 @@ chosen by hand. Of two files for one Version the higher Score wins and the other
 replace one the Version holds starts unticked, and only the files held at the scan are replaced. `POST /adoption/commit`
 renames the ticked files under the fixed names and writes one Title at a time (`adoption.ts`); a row that fails gets its
 renames undone. A new Version is not searched on add, and its first Upgrade search waits 30 days. What is monitored but
-has no file is Wanted as usual, in every Version of the Title: one UHD episode on disk makes the Series want the others
-in UHD too.
+has no file is Wanted as usual, except in UHD for a Series with an episode on disk only in HD: its new UHD Version wants
+just the episodes it has a UHD file for, and no new ones (`keptInUhd`).
 
 ## Health, statistics and updates
 

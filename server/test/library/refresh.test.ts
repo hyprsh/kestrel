@@ -26,7 +26,7 @@ async function start() {
   const db = app.store.db
   const episodes = () =>
     db
-      .query<{ id: number; season: number; number: number; name: string; monitored: number; placeholder_at: number | null }, [number]>(
+      .query<{ id: number; season: number; number: number; name: string; monitored: number; uhd: number; placeholder_at: number | null }, [number]>(
         'SELECT * FROM episodes WHERE title_id = ? ORDER BY season, number',
       )
       .all(series)
@@ -125,6 +125,19 @@ describe('refresh', () => {
     db.run('UPDATE seasons SET monitored = 0 WHERE title_id = ? AND number = 2', [series])
     await refresh(series)
     expect(episode(2, 3).monitored).toBe(0)
+  })
+
+  test('a new episode is wanted in UHD as the Series says', async () => {
+    const { db, series, episode, refresh, app, store } = await start()
+    db.run('UPDATE titles SET uhd_new_episodes = 0 WHERE id = ?', [series])
+    db.run('DELETE FROM episodes WHERE title_id = ? AND season = 2 AND number = 3', [series])
+    await refresh(series)
+    createLibrary({ store, history: app.history, profiles: {} as never }).addPlaceholders(series, [{ season: 1, number: 4 }])
+    expect([episode(2, 3), episode(1, 4)]).toMatchObject([
+      { monitored: 1, uhd: 0 },
+      { monitored: 1, uhd: 0 },
+    ])
+    expect(episode(2, 2)).toMatchObject({ uhd: 1 })
   })
 
   test('a Placeholder Episode that a Grab is fetching stays', async () => {

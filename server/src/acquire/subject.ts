@@ -1,7 +1,7 @@
 // A Title as a search sees it: its names, what each Version holds or lacks, and the Profiles that score for it.
 import type { Store } from '../db/store.ts'
 import { type EpisodeRecord, episodeColumns, clockOf, holdings, movieReleased, type TitleRecord, type VersionRecord } from '../library/records.ts'
-import { releasedOf, stateAt, type VersionState } from '../library/rules.ts'
+import { releasedOf, stateAt, type VersionState, wants } from '../library/rules.ts'
 import { releasedOn } from '../metadata/release-dates.ts'
 import type { ReleaseDate } from '../metadata/types.ts'
 import type { Profiles, Resolution } from '../profiles/service.ts'
@@ -108,7 +108,7 @@ export function createSubjects({ store: { db }, profiles, now }: { store: Store;
         const cells: SubjectEpisode['cells'] = {}
         for (const v of versions) {
           const key = `${v.id}:${e.id}`
-          const unit = { monitored: e.monitored === 1, hasFile: held.has(key), released: released.get(e.id) ?? null, addedAt: 0 }
+          const unit = { monitored: wants(e, v.resolution), hasFile: held.has(key), released: released.get(e.id) ?? null, addedAt: 0 }
           const file = byCell.get(key)
           cells[v.resolution] = { state: stateAt(unit, at).state, file: file ? heldFile(file) : null }
         }

@@ -25,6 +25,7 @@ The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path an
 - **TRaSH** has its own section, `/settings/trash`, with the daily switch and the commit in use.
 - **File names** carry no label, so renaming a Slot's files goes.
 - **Adoption** files a video under HD or UHD by what the probe says, so `slot` and `slot_guessed` go; a file says `resolution` and `profile_key`.
+- **4K per episode.** A Series' UHD Version wants a monitored episode only where the episode's `uhd` is on. Adopting a Series partly in 4K does not fetch the rest; one wholly in 4K stays so.
 - **The update check** has its own section, `/settings/updates`. Statistics and Needs attention name `resolution`s instead of Slots, and Long Missing gives `profile_key`.
 
 ## Port order

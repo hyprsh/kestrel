@@ -354,6 +354,7 @@ export function createAdoption(deps: AdoptionDeps) {
       const chosen: Partial<Record<Resolution, string>> = {}
       for (const file of files) chosen[file.resolution] ??= file.profileKey!
       let titleId = tracked
+      const hadUhd = tracked !== undefined && records.versionsOf(tracked).some((v) => v.resolution === 'uhd')
       if (titleId === undefined) {
         const choices = { versions: chosen, rootFolder: root }
         if (row.kind === 'movie') titleId = library.addMovie({ ...choices, details: movie!, adopted: { monitored: monitor !== 'none' } })
@@ -392,8 +393,24 @@ export function createAdoption(deps: AdoptionDeps) {
         written.add(id)
         records.applyRescore([{ fileId: id, score: file.score, misfit: file.misfit, original: false }])
       }
+      if (row.kind === 'series' && versions.has('uhd')) keptInUhd(row, titleId, files, !hadUhd)
       return { titleId, versions, replaced }
     })()
+  }
+
+  /** Which episodes are on disk in UHD and in HD: the files being adopted, the plan's others of the Series and the Library's. */
+  function keptInUhd(row: Row, titleId: number, adopting: PlanFile[], added: boolean): void {
+    const others = rows().filter((r) => r.id !== row.id && r.kind === 'series' && r.match?.tmdbId === row.match!.tmdbId)
+    const files = [...others.flatMap((r) => r.files), ...row.files]
+    const episodes = records.episodesOf(titleId)
+    const versions = records.versionsOf(titleId)
+    const onDisk = (resolution: Resolution, planned: PlanFile[]) => {
+      const places = new Set(planned.filter((f) => f.resolution === resolution).flatMap((f) => f.episodes.map((p) => `${p.season}:${p.number}`)))
+      const version = versions.find((v) => v.resolution === resolution)
+      return episodes.filter((e) => places.has(`${e.season}:${e.number}`) || (version && records.cell(version.id, e.id))).map((e) => e.id)
+    }
+    // A UHD file left unticked does not make its episode one kept in UHD, unless another row or the Library has it.
+    library.adoptUhd(titleId, { uhd: onDisk('uhd', [...others.flatMap((r) => r.files), ...adopting]), hd: onDisk('hd', files), added })
   }
 
   const titleOf = (row: Row) => (row.match!.year ? `${row.match!.title} (${row.match!.year})` : row.match!.title)

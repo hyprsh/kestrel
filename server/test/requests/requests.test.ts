@@ -134,6 +134,28 @@ describe('requests', () => {
     expect((await call('GET', `/titles/${film.body.id}`)).body.monitored).toBe(true)
   })
 
+  test('asking for UHD turns on the episodes a UHD Version had left out', async () => {
+    const { call, store } = await start()
+    const added = await call('POST', '/titles', { kind: 'series', tmdb_id: 1396, versions: { hd: 'hd-primary', uhd: '4k-primary' } })
+    // As Adoption leaves a Series that is only partly in UHD.
+    store.db.run('UPDATE episodes SET uhd = 0')
+    store.db.run('UPDATE titles SET uhd_new_episodes = 0')
+    const inUhd = () =>
+      store.db
+        .query<{ season: number }, []>('SELECT DISTINCT season FROM episodes WHERE uhd = 1 ORDER BY season')
+        .all()
+        .map((e) => e.season)
+    const uhd = [{ resolution: 'uhd' }]
+    const title = async () => (await call('GET', `/titles/${added.body.id}`)).body
+
+    await call('POST', '/requests', { ...series, source_request_id: '7' })
+    expect(inUhd()).toEqual([])
+    await call('POST', '/requests', { ...series, source_request_id: '8', resolutions: uhd, seasons: [2] })
+    expect([inUhd(), (await title()).uhd_new_episodes]).toEqual([[2], false])
+    await call('POST', '/requests', { ...series, source_request_id: '9', resolutions: uhd })
+    expect([inUhd(), (await title()).uhd_new_episodes]).toEqual([[1, 2, 3], true])
+  })
+
   test('an empty list of seasons is the whole Series, and a rejection names no Title', async () => {
     const { call } = await start()
     const whole = await call('POST', '/requests', { ...series, seasons: [] })

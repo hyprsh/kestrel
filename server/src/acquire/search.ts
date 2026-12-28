@@ -11,6 +11,7 @@ import { namedEpisodes } from './named.ts'
 import { type Cache, type Entry, entryKey, type Group } from './releases.ts'
 import type { HeldFile, Subject, SubjectVersion } from './subject.ts'
 import { type Placeholders, planUnlisted, unlistedReasons } from './unlisted.ts'
+import { wants } from '../library/rules.ts'
 
 /** A Grab refused for the Release's rejections. */
 export class Rejected extends Error {
@@ -114,7 +115,7 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
         const covered = new Set(own.map((g) => g.episode_id))
         units = subject.episodes.flatMap((e) => {
           const cell = e.cells[v.resolution]!
-          if (cell.state !== want || covered.has(e.id) || (upgrade && !e.monitored) || !inScope(scope, e)) return []
+          if (cell.state !== want || covered.has(e.id) || (upgrade && !wants(e, v.resolution)) || !inScope(scope, e)) return []
           const held = upgrade && cell.file ? heldOf(cell.file, v, 'series') : null
           return held?.done ? [] : [{ season: e.season, episode: e.number, held }]
         })
