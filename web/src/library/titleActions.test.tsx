@@ -26,6 +26,7 @@ import {
   openTitleSubmenu,
 } from "../test/titleHeader";
 import { findToast } from "../test/toasts";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -38,7 +39,7 @@ const renderApp = () =>
 
 async function openTitle(name: RegExp) {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(name);
   const pane = await screen.findByRole("region", { name });
   await within(pane).findByRole("button", { name: "Title actions" });
   return pane;

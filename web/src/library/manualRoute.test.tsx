@@ -19,6 +19,7 @@ import { fakeSeries } from "../test/series";
 import { server } from "../test/server";
 import { chooseSearchItem } from "../test/titleHeader";
 import { placeOf } from "../place";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -56,9 +57,7 @@ describe("the address of Manual search", () => {
     fakeLibrary([row(1, "Paddington", "Paddington")]);
     fakeReleases();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary(/paddington/i);
     await chooseSearchItem(
       await screen.findByRole("region", { name: /paddington/i }),
       /manual search/i,
@@ -75,16 +74,14 @@ describe("the address of Manual search", () => {
     expect(
       await screen.findByRole("region", { name: /paddington/i }),
     ).toBeInTheDocument();
-    expect(here()).toBe("/library");
+    expect(here()).toBe("/library/1");
   });
 
   it("goes back to the Title with the Back button of the page, which also pops the address", async () => {
     fakeLibrary([row(1, "Paddington", "Paddington")]);
     fakeReleases();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary(/paddington/i);
     await chooseSearchItem(
       await screen.findByRole("region", { name: /paddington/i }),
       /manual search/i,
@@ -96,7 +93,7 @@ describe("the address of Manual search", () => {
     expect(
       await screen.findByRole("region", { name: /paddington/i }),
     ).toBeInTheDocument();
-    await waitFor(() => expect(here()).toBe("/library"));
+    await waitFor(() => expect(here()).toBe("/library/1"));
   });
 
   it("stays on Manual search after a reload, and Back then shows the Title", async () => {
@@ -113,7 +110,7 @@ describe("the address of Manual search", () => {
     expect(
       await screen.findByRole("region", { name: /paddington/i }),
     ).toBeInTheDocument();
-    expect(here()).toBe("/library");
+    expect(here()).toBe("/library/1");
   });
 
   it("narrows to the season or episode the address names", async () => {

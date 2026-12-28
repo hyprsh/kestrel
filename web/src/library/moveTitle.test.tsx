@@ -10,6 +10,7 @@ import { server } from "../test/server";
 import { chooseTitleItem } from "../test/titleHeader";
 import { findToast } from "../test/toasts";
 import { settingsDefaults, settingsHandlers } from "../test/settings";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -70,7 +71,7 @@ function fakeMovie(refuse?: Refusal) {
 }
 
 async function openPicker() {
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   await chooseTitleItem(document.body, "Move…", "Files");
   return screen.findByRole("dialog", { name: "Move Title" });
 }

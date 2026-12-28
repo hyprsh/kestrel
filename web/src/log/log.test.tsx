@@ -17,6 +17,7 @@ import {
 } from "@contract/events.ts";
 import { on } from "../test/v2";
 import { goTo } from "../test/goTo";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const event = (
   id: number,
@@ -498,7 +499,7 @@ describe("Log", () => {
         }
       />,
     );
-    await goTo("Library");
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
     await chooseTitleItem(pane, "Show in Log");
 

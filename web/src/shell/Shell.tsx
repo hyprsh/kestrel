@@ -50,6 +50,7 @@ import {
   PlaceOpener,
   placeOf,
   placePath,
+  openedFromList,
   pushedPlace,
   pushPlace,
   showPlace,
@@ -248,7 +249,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   const [screen, setScreen] = useState(
     isPlace(start.screen) ? start.screen : "overview",
   );
-  // A phone shows the Library's list and an opened Title page as two screens; "/library/42" is the second.
+  // The Library's list and an opened Title page are two screens; "/library/42" is the second.
   const phone = usePhone();
   const startTitle =
     start.screen === "library" && isTitleId(start.section)
@@ -315,15 +316,13 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       ? requestId !== null
         ? String(requestId)
         : ""
-      : !phone
-        ? ""
-        : screen === "library"
-          ? titleOpen && libraryId !== null
-            ? String(libraryId)
-            : ""
-          : screen === "settings"
-            ? settingsSection
-            : "";
+      : screen === "library"
+        ? titleOpen && libraryId !== null
+          ? String(libraryId)
+          : ""
+        : phone && screen === "settings"
+          ? settingsSection
+          : "";
   // Health's section ("/health/jobs") is scrolled to; the address keeps it until the screen changes.
   const [healthSection, setHealthSection] = useState(
     start.screen === "health" ? start.section : "",
@@ -573,6 +572,8 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       }
       const go = () => {
         setScreen(key);
+        // A link to the Library means its list, whichever Title was open last.
+        if (key === "library") setTitleOpen(false);
         setFilter({ screen: key, q });
         if (key === "settings") {
           // A phone opens the section as its own screen; elsewhere it is scrolled to.
@@ -603,29 +604,34 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   );
   useSearchResultToasts(goPath);
   // An opened Title is shown, so the Library's filter must not hide it.
-  const openTitle = useCallback(
-    (id: number) => {
-      setLibraryId(id);
-      setFilter({ screen: "library", q: "" });
-      setScreen("library");
-      setTitleOpen(true);
-      if (phone) pushPlace(placePath("library", "", String(id)));
-    },
-    [phone],
-  );
-  // A tap on a Title in the Library's list on a phone.
+  const openTitle = useCallback((id: number) => {
+    setLibraryId(id);
+    setFilter({ screen: "library", q: "" });
+    setScreen("library");
+    setTitleOpen(true);
+    pushPlace(placePath("library", "", String(id)));
+  }, []);
+  // A Title opened from the Library's list: the entry says so, so the breadcrumb can go back to it.
   const openLibraryTitle = useCallback(
     (id: number) => {
       setLibraryId(id);
       setTitleOpen(true);
-      pushPlace(placePath("library", query, String(id)));
+      pushPlace(placePath("library", query, String(id)), { fromList: true });
     },
     [query],
   );
+  // A phone's back arrow returns to wherever the Title was opened from. The desktop's breadcrumb says "Library", so it
+  // goes there.
   const closeLibraryTitle = useCallback(() => {
-    if (pushedPlace()) history.back();
-    else setTitleOpen(false);
-  }, []);
+    if (phone ? pushedPlace() : openedFromList()) history.back();
+    else {
+      setTitleOpen(false);
+      if (!phone) {
+        setManual(null);
+        pushPlace(placePath("library", query, ""));
+      }
+    }
+  }, [phone, query]);
   const closeRequest = useCallback(() => {
     if (phone && pushedPlace()) history.back();
     else setRequestId(null);
@@ -642,7 +648,13 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   const select = useCallback((key: string) => {
     guardLeave(() => {
       setScreen(key);
-      if (key === "library") setTitleOpen(false);
+      if (key === "library") {
+        // From a Title's page the list is a new entry, so Back returns to the Title.
+        const at = currentPlace();
+        if (at.screen === "library" && isTitleId(at.section))
+          pushPlace(placePath("library", "", ""));
+        setTitleOpen(false);
+      }
       if (key === "health") setHealthSection("");
       if (key === "settings") setSettingsSection("");
     });
@@ -672,7 +684,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                 <AppSidebar
                   screens={screens}
                   screen={screen}
-                  onSelect={(key) => guardLeave(() => setScreen(key))}
+                  onSelect={select}
                   overviewBadge={
                     needs && needs.count > 0
                       ? {
@@ -821,11 +833,11 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                     actions={actions}
                     places={places}
                     onClose={closeMenu}
-                    onGo={(place) =>
-                      place === "about"
-                        ? goPath("/settings/about")
-                        : setScreen(place)
-                    }
+                    onGo={(place) => {
+                      if (place === "about") return goPath("/settings/about");
+                      if (place === "library") setTitleOpen(false);
+                      setScreen(place);
+                    }}
                     onOpenTitle={openTitle}
                   />
                 </Suspense>

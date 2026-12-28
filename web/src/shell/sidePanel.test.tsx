@@ -32,13 +32,13 @@ describe("the desktop shell without a top bar", () => {
     ).toBeInTheDocument();
   });
 
-  it("holds the Library's name, actions, filter, Filter and Sort in its side panel, and no heading line", async () => {
+  it("holds the Library's name and actions in its header, and filter, Filter and Sort over the table", async () => {
     fakeLibrary([row(1, "Heat", "Heat")]);
     renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: "Library" }),
     );
-    const panel = await screen.findByRole("complementary", { name: "Library" });
+    const panel = await screen.findByRole("main");
     expect(
       within(panel).getByRole("heading", { level: 1, name: "Library" }),
     ).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe("the desktop shell without a top bar", () => {
     expect(
       within(panel).getByRole("button", { name: "Add Title" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    // The header is the screen's own, inside main; no bar over the whole app.
     expect(
       screen.queryByRole("button", { name: "Search or Add" }),
     ).not.toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("the desktop shell without a top bar", () => {
     fakeLibrary([row(1, "Heat", "Heat")]);
     history.replaceState(null, "", "/library?q=is%3Awanted");
     renderApp();
-    const panel = await screen.findByRole("complementary", { name: "Library" });
+    const panel = await screen.findByRole("main");
     expect(
       within(panel).getByRole("button", { name: "Filter · 1" }),
     ).toBeInTheDocument();
@@ -84,15 +84,16 @@ describe("the desktop shell without a top bar", () => {
     ).toHaveValue("");
   });
 
-  it("keeps `/` focusing the filter field in the side panel", async () => {
+  it("keeps `/` focusing the Library filter field", async () => {
     fakeLibrary([row(1, "Heat", "Heat")]);
     renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: "Library" }),
     );
-    const field = await within(
-      await screen.findByRole("complementary", { name: "Library" }),
-    ).findByRole("combobox", { name: "Filter the Library" });
+    const field = await within(await screen.findByRole("main")).findByRole(
+      "combobox",
+      { name: "Filter the Library" },
+    );
     await screen.findAllByRole("option");
     await userEvent.keyboard("/");
     expect(field).toHaveFocus();

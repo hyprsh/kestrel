@@ -87,11 +87,12 @@ export function AddTitle({ onAdd }: { onAdd: () => void }) {
     <Button
       variant="primary"
       size={phone ? "medium" : "small"}
-      svgOnly
+      svgOnly={phone}
       aria-label="Add Title"
       onClick={onAdd}
     >
       <Plus />
+      {!phone && "Add Title"}
     </Button>
   );
 }

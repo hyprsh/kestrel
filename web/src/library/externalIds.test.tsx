@@ -1,11 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "bun:test";
 import { App } from "../App";
 import { fakeLibrary, row } from "../test/library";
 import { fakeSeries } from "../test/series";
 import { openTitleSubmenu } from "../test/titleHeader";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -18,7 +18,7 @@ const renderApp = () =>
 
 async function openTitle(name: string) {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(name);
   const pane = await screen.findByRole("region", { name });
   await within(pane).findByRole("heading", { name });
   return openTitleSubmenu(pane, "Open in");

@@ -21,6 +21,7 @@ import {
 } from "../live/searchFinished";
 import { releaseList } from "../test/grabs";
 import { actionBar, queryActionBar, runQuiet } from "../test/actionBar";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -67,7 +68,7 @@ async function openSeries() {
     }),
   );
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   const grid = await screen.findByRole("rowgroup", {
     name: "Season 1 episodes",
   });
@@ -327,9 +328,7 @@ describe("searching from the episode list", () => {
       }),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });
@@ -375,9 +374,7 @@ describe("searching from the episode list", () => {
       }),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });
@@ -418,9 +415,7 @@ describe("searching from the episode list", () => {
       }),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });
@@ -711,9 +706,7 @@ describe("the Toast at the end of a search started here", () => {
       ),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });

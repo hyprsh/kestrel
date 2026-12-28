@@ -20,7 +20,7 @@ import { TitleBadges } from "./TitleBadges";
 import { Skeleton } from "../components/Skeleton";
 
 /**
- * The right pane of the Library: the selected Title's header with its search button and menu, its Versions, and a Series' episodes under them.
+ * A Title's page: its header with its search button and menu, its Versions, and a Series' episodes under them.
  * It takes the width it is given.
  */
 export const TitleDetail = forwardRef<
@@ -196,11 +196,11 @@ function Body({
             {phone ? (
               <div className="min-w-0 flex-1 basis-48" />
             ) : (
-              <h2
+              <h1
                 className={`text-3xl font-semibold tracking-tight min-w-0 flex-1 basis-48 ${muted ? "text-muted-foreground" : ""}`}
               >
                 {title.title}
-              </h2>
+              </h1>
             )}
             <TitleActions
               title={title}

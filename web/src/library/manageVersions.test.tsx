@@ -17,6 +17,7 @@ import { server } from "../test/server";
 import { chooseTitleItem, openVersionMenu } from "../test/titleHeader";
 import { findToast } from "../test/toasts";
 import { on } from "../test/v2";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -51,7 +52,7 @@ function fakeManage() {
 
 async function openPane() {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(/paddington/i);
   return screen.findByRole("region", { name: /paddington/i });
 }
 
@@ -120,9 +121,7 @@ describe("manage Versions", () => {
       ),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary(/dark/i);
     await chooseTitleItem(
       await screen.findByRole("region", { name: /dark/i }),
       "Add Version…",

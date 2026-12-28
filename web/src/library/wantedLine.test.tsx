@@ -11,6 +11,7 @@ import { App } from "../App";
 import { mapVersions, detail, fakeLibrary, row } from "../test/library";
 import { fakeSeries, seriesRow } from "../test/series";
 import { server } from "../test/server";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 type LastSearch = NonNullable<
   NonNullable<Reply<typeof getTitle>["versions"]["hd"]>["last_search"]
@@ -47,7 +48,7 @@ async function openMovie() {
       }
     />,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(/paddington/i);
   const pane = await screen.findByRole("region", { name: /paddington/i });
   await within(pane).findByRole("button", { name: "Title actions" });
   return within(await within(pane).findByRole("listitem", { name: "HD" }));
@@ -176,9 +177,7 @@ describe("a Wanted Version’s search line", () => {
         }
       />,
     );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const head = within(await screen.findByRole("listitem", { name: "HD" }));
 
     expect(await head.findByText(/^2 Wanted/)).toBeInTheDocument();

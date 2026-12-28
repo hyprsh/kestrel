@@ -14,6 +14,7 @@ import {
   fakeSeries,
   pickSeason,
 } from "../test/series";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const pilotPath =
   "/media/tv/Breaking Bad (2008) {tvdb-81189}/Season 01/Breaking Bad (2008) - S01E01-E02 - [HD][WEBDL-1080p].mkv";
@@ -71,7 +72,7 @@ async function openSeries() {
       }
     />,
   );
-  await user.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   await screen.findAllByRole("rowgroup", { name: /episodes$/ });
   await pickSeason("Season 1"); // Season 2, the latest, opens with Season 1, which has something Wanted
   const grid = screen.getByRole("rowgroup", { name: "Season 1 episodes" });
@@ -136,9 +137,7 @@ describe("the episodes loading Skeleton", () => {
         }
       />,
     );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     const region = await screen.findByRole("region", { name: "Seasons" });
     expect(within(region).getByText("Loading episodes")).toBeInTheDocument();
     expect(
@@ -279,7 +278,7 @@ describe("the file of an episode Version, in the opened season", () => {
         }
       />,
     );
-    await user.click(await screen.findByRole("button", { name: "Library" }));
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });
@@ -321,7 +320,7 @@ describe("the file of an episode Version, in the opened season", () => {
         }
       />,
     );
-    await user.click(await screen.findByRole("button", { name: "Library" }));
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });
@@ -353,7 +352,7 @@ describe("the file of an episode Version, in the opened season", () => {
         }
       />,
     );
-    await user.click(await screen.findByRole("button", { name: "Library" }));
+    await openFromLibrary();
     const grid = await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });

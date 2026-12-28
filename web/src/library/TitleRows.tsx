@@ -5,6 +5,7 @@ import { Entity } from "../components/Entity";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   useEffect,
+  useRef,
   useLayoutEffect,
   useState,
   type ReactNode,
@@ -33,19 +34,24 @@ const OVERSCAN = 8;
  * so the scrollbar and the separators stay as they were. A scroller that cannot be measured (it has no height yet) draws all.
  * `scrollTo` keeps the cursor's row in view: a row that is not drawn has nothing to scroll into view.
  */
-function useWindowedRows(
+export function useWindowedRows(
   count: number,
   listRef: RefObject<HTMLDivElement | null>,
   index: number,
   phone: boolean,
   topOffset: number,
+  /** Where the scroller was when it was last drawn, to start there. */
+  initialOffset = 0,
+  /** A row's height before it is measured. */
+  estimate: number = phone ? ROW_ESTIMATE.phone : ROW_ESTIMATE.desktop,
 ) {
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => listRef.current,
-    estimateSize: () => (phone ? ROW_ESTIMATE.phone : ROW_ESTIMATE.desktop),
+    estimateSize: () => estimate,
     overscan: OVERSCAN,
     scrollMargin: topOffset,
+    initialOffset,
     // The scroller is measured only after the first commit. Until then the list is taken to be as tall as the window, so
     // that commit draws a screenful of rows rather than every Title (a Library opened from another screen has its Titles cached).
     initialRect: {
@@ -53,9 +59,15 @@ function useWindowedRows(
       height: typeof window === "undefined" ? 0 : window.innerHeight,
     },
   });
+  const mounted = useRef(false);
   useEffect(() => {
-    if (index >= 0 && index < count)
-      virtualizer.scrollToIndex(index, { align: "auto" });
+    const first = !mounted.current;
+    mounted.current = true;
+    if (index < 0 || index >= count) return;
+    // The table's first row belongs under its column names: to it is to the very top, where a new table already is.
+    if (index === 0 && !phone) {
+      if (!first) virtualizer.scrollToOffset(0);
+    } else virtualizer.scrollToIndex(index, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
   const all = virtualizer.getVirtualItems(); // sets `scrollRect` from `initialRect` before it is measured

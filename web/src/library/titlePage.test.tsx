@@ -2,12 +2,12 @@ import { on } from "../test/v2";
 import { getTitle } from "@contract/library.ts";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { delay } from "msw";
 import { describe, expect, it } from "bun:test";
 import { App } from "../App";
 import { fakeLibrary, row } from "../test/library";
 import { server } from "../test/server";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -28,9 +28,7 @@ describe("the Title page", () => {
       }),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
 
     const status = within(pane).getAllByRole("status");
@@ -42,9 +40,7 @@ describe("the Title page", () => {
   it("lists the Versions as one card per Slot the Title keeps", async () => {
     fakeLibrary([row(1, "Paddington", "Paddington")]);
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
 
     const versions = await within(pane).findByRole("region", {

@@ -97,9 +97,8 @@ type Form =
 
 /**
  * The ActionBar at the foot of the list while Titles are ticked: how many with its × (Escape clears too) and Select All,
- * then Search Now, Unmonitor (quiet, under the bar's More when narrow) and the rarer actions in a ⋯ menu (on a phone, in the bar's More). The Title pane
- * beside the list stays open. An action that needs a choice (a Slot, a Profile, a monitoring mode) or a confirmation asks
- * in a dialog.
+ * then Search Now, Unmonitor (quiet, under the bar's More when narrow) and the rarer actions in a ⋯ menu (on a phone, in the bar's More).
+ * An action that needs a choice (a Slot, a Profile, a monitoring mode) or a confirmation asks in a dialog.
  */
 export function BulkActions({
   rows,

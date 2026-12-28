@@ -5,11 +5,6 @@ import { X } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { usePhone } from "../responsive";
 
-/** The panel's width in px on a desktop: the Library's list column is wide, every other screen's panel is narrow. */
-export const SIDE_PANEL_WIDTH = { wide: 380, narrow: 280 } as const;
-// Tailwind reads class names off the source text, so these spell the widths above out; keep the two in step.
-const widthClass = { wide: "w-[380px]", narrow: "w-[280px]" } as const;
-
 /**
  * What a phone's panel header shows between the screen name and the screen's own actions (what runs, Health). The Shell
  * provides it, so a screen gets them without knowing about either.
@@ -23,13 +18,12 @@ export const SidePanelPhoneContext = createContext<ReactNode>(null);
  *
  * Top to bottom: the header (`title` as the h1, then `actions`, the icon buttons: a "…" menu, at most one primary "+"),
  * the `filter` field at full width, `controls` (a FilterButton, a SortButton) on a row, `chips` (FilterChips), `views`
- * (SidePanelViews), the body (`children`: the Library's list, Settings' sections; it fills the rest and scrolls itself)
+ * (SidePanelViews), the body (`children`: Settings' sections; it fills the rest and scrolls itself)
  * and the `footer`. Every part but the title is optional. A phone shows no `views`, no body and no footer: the body is the
  * screen's content there, so the screen renders it after the panel.
  */
 export function SidePanel({
   title,
-  width = "narrow",
   actions,
   filter,
   controls,
@@ -40,7 +34,6 @@ export function SidePanel({
 }: {
   /** The screen's name: the h1 and the panel's accessible name. */
   title: string;
-  width?: keyof typeof SIDE_PANEL_WIDTH;
   actions?: ReactNode;
   filter?: ReactNode;
   controls?: ReactNode;
@@ -73,7 +66,7 @@ export function SidePanel({
   return (
     <aside
       aria-label={title}
-      className={`flex min-h-0 shrink-0 flex-col border-r border-border bg-background ${widthClass[width]}`}
+      className="flex min-h-0 w-[280px] shrink-0 flex-col border-r border-border bg-background"
     >
       <div className="flex shrink-0 flex-col gap-2.5 pt-3.5 pr-3 pb-2.5 pl-4">
         <div className="flex h-8 items-center gap-2">

@@ -6,6 +6,7 @@ import { App } from "../App";
 import { serveDisplay } from "../test/serveDisplay";
 import { cell, episode, fakeSeries } from "../test/series";
 import { actionBar, queryActionBar } from "../test/actionBar";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -37,7 +38,7 @@ function fakeLongSeries(wantedInOne = false) {
 
 async function openGrid() {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   return (await screen.findAllByRole("rowgroup", { name: /episodes$/ }))[0];
 }
 
@@ -278,9 +279,7 @@ describe("Settings, Display", () => {
     serveDisplay();
     fakeLongSeries(true);
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findByRole("button", { name: /^Specials:/ });
     expect(await tabsOf()).toEqual([
       "Specials",

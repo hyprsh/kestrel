@@ -71,7 +71,6 @@ describe("SidePanel", () => {
   const panel = (
     <SidePanel
       title="Library"
-      width="wide"
       actions={<button>Add</button>}
       filter={<input aria-label="Field" />}
       controls={<button>Filter</button>}

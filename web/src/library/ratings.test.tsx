@@ -9,6 +9,7 @@ import { App } from "../App";
 import { detail, fakeLibrary, row, type LookupResult } from "../test/library";
 import { server } from "../test/server";
 import { Ratings } from "./Ratings";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 type Rating = TitleDetail["ratings"][number];
 
@@ -60,9 +61,7 @@ describe("TMDB's audience rating", () => {
       ),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary("Heat");
     const pane = await screen.findByRole("region", { name: "Heat" });
 
     const link = await within(pane).findByRole("link", { name: "TMDB 8.4" });
