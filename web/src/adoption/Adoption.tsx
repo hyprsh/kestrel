@@ -40,6 +40,7 @@ import { Select } from "../components/Select";
 import { useToasts } from "../components/Toast";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
+import { Label } from "@/components/ui/label";
 import { Checkbox } from "../components/Checkbox";
 import { Skeleton } from "../components/Skeleton";
 import { Spinner } from "../components/ui/spinner";
@@ -623,13 +624,7 @@ function MatchedRow({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-2 max-sm:gap-y-1">
-        <Checkbox
-          checked={row.ticked}
-          onChange={(ticked) => patch.mutate({ id: row.id, patch: { ticked } })}
-          aria-label={`Adopt ${title}`}
-        >
-          <span className="text-sm">{title}</span>
-        </Checkbox>
+        <span className="text-sm">{title}</span>
         {m.title_id !== null && (
           <Badge variant="blue" contrast="low" size="sm">
             In library
@@ -662,13 +657,24 @@ function MatchedRow({
             options={rowMonitorOptions(row.kind)}
           />
         )}
+        {/* At the end and named, so it is not taken for the row's selection box. */}
+        <Label className="ml-auto font-normal">
+          <Checkbox
+            checked={row.ticked}
+            onChange={(ticked) =>
+              patch.mutate({ id: row.id, patch: { ticked } })
+            }
+            aria-label={`Adopt ${title}`}
+          />
+          Adopt
+        </Label>
       </div>
       {row.kind === "series" && (
-        <div className="text-xs mt-1 pl-6 text-muted-foreground max-sm:pl-0">
+        <div className="text-xs mt-1 text-muted-foreground">
           {versionsSummary(row, slots)}
         </div>
       )}
-      <ul className="mt-2 flex flex-col gap-1.5 pl-6 max-sm:pl-0">
+      <ul className="mt-2 flex flex-col gap-1.5">
         {row.files.map((f) => (
           <li
             key={f.path}

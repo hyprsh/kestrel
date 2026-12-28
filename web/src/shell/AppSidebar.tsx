@@ -89,7 +89,9 @@ export function AppSidebar({
           ref={nav}
           aria-label="Screens"
           onKeyDown={onKeyDown}
-          className="flex min-h-0 flex-1 flex-col"
+          // A window too short for it all (a phone on its side) scrolls the whole sidebar, so the screens are never
+          // squeezed between the header and the footer.
+          className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
           <SidebarHeader>
             <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
@@ -126,8 +128,7 @@ export function AppSidebar({
               />
             </SidebarMenu>
           </SidebarHeader>
-          {/* A short window scrolls the folded items too. */}
-          <SidebarContent className="group-data-[collapsible=icon]:overflow-y-auto">
+          <SidebarContent className="flex-[1_0_auto] overflow-visible group-data-[collapsible=icon]:overflow-visible">
             <SidebarGroup>
               <SidebarMenu>
                 {screens.filter((s) => s.key !== "settings").map(item)}

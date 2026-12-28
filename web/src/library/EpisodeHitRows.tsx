@@ -189,9 +189,9 @@ export function EpisodeHitRows({
             </span>
           </TableCell>
           {/* The type column's cell, then the buttons over status and versions. */}
-          <TableCell className="p-0 max-xl:hidden" />
+          <TableCell className="p-0 max-[90rem]:hidden" />
           <TableCell colSpan={2}>{buttons}</TableCell>
-          <TableCell className="p-0 max-lg:hidden" />
+          <TableCell className="p-0 max-xl:hidden" />
           <TableCell className="p-0 max-lg:hidden" />
         </TableRow>
       );
