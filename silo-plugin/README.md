@@ -22,5 +22,5 @@ uses (Apache-2.0, see `proto/silo/LICENSE`).
 - No AutoMTLS and no broker multiplexing. The plugin refuses AutoMTLS.
 - Silo hands over a `RuntimeHost` address on the broker stream. Kestrel calls
   nothing on it, so dialling back is not written.
-- All calls share one HTTP/2 connection. Bun's default cap of 10 MB per session
-  refused calls with 50 answers of 1 MB in flight, so it is raised.
+- All calls share one HTTP/2 connection. Build with Bun 1.5: 1.4.5 refuses calls
+  once about 10 MB of answers are in flight.
