@@ -2,7 +2,7 @@
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates and the Library. It does not search or download on its own yet; the Go server is still
+TRaSH updates, the Library, health, statistics and the update check. It does not search or download on its own yet; the Go server is still
 Kestrel.
 
 ```sh
@@ -132,6 +132,17 @@ left alone. The loop has no "Run now", since it works at most once a day. `upcom
 retries rejected Imports start, and cancelling the downloads of a removed Title or Version, which a download client that
 cannot be reached stops. Nothing searches or grabs.
 
+## Health, statistics and updates
+
+`src/health/` keeps Needs attention: `health.ts` stores the rows (`raise`, `clear`, a key per condition), `checks.ts`
+decides when a failure is worth one and runs the `health` loop, `routes.ts` answers `/attention` and `/system/status`.
+It hears of the plugins through `instances.onCheck`, so whatever records a call with `instances.observe` needs nothing
+more, and of TMDB and TheTVDB through their clients' `onCall`. A new kind of row gets its buttons in `routes.ts`.
+
+`src/stats/` works the Overview's figures out of the database at each request and writes nothing. `src/updates/` asks
+GitHub once a day for a newer release and security advisories; `check_github_updates` (`/settings/updates`, and the
+Config File under the same name) switches that and the daily TRaSH check off.
+
 ## Metadata
 
 `src/metadata/` talks to TMDB and TheTVDB and caches posters. `KESTREL_TMDB_API_URL`, `KESTREL_TMDB_IMAGE_URL` and
@@ -143,7 +154,7 @@ cannot be reached stops. Nothing searches or grabs.
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,
 and `instances.ts`, which stores what a household set up. A secret goes in and never comes back out of the API.
 `src/indexers/` searches and Grabs within each indexer's budget, and `src/downloads/` hands jobs to the download client.
-Nothing calls them on its own yet: search, import and health are later pieces. The Config File declares instances as
+Only the health checks call them on their own so far: search and import are later pieces. The Config File declares instances as
 `plugin_instances`, a list of `name`, `plugin_id`, `enabled`, `priority` and `config`, with each secret as `<field>_env`.
 
 ## Build

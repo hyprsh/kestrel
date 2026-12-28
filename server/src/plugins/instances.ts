@@ -151,6 +151,8 @@ export function createInstances({ db }: Store, registry: Registry, now: () => nu
     if (others >= cap) throw invalid('enabled', 'conflict', `only ${cap} ${contract} instance can be enabled at a time: disable the other first`)
   }
 
+  const listeners = new Set<(instance: Instance, error?: PluginError, tested?: boolean) => void>()
+
   // A latency of 0 (a call that measured none) keeps the one from the last test.
   function recordCheck(id: number, at: number, error?: unknown, latencyMs = 0): void {
     const failure = error === undefined ? null : asPluginError(error)
@@ -161,9 +163,11 @@ export function createInstances({ db }: Store, registry: Registry, now: () => nu
   }
 
   /** Records a call to an instance as its last check. A check that cannot be stored is not worth failing the call. */
-  function observe(id: number, error?: unknown, latencyMs = 0): void {
+  function observe(id: number, error?: unknown, latencyMs = 0, tested = false): void {
     try {
       recordCheck(id, now(), error, latencyMs)
+      const instance = find(id)
+      if (instance) for (const listener of listeners) listener(instance, error === undefined ? undefined : asPluginError(error), tested)
     } catch (thrown) {
       console.warn(`recording a check of plugin instance ${id} failed:`, thrown)
     }
@@ -244,6 +248,8 @@ export function createInstances({ db }: Store, registry: Registry, now: () => nu
     find,
     get,
     observe,
+    /** Hears how every call recorded with `observe` went: tests, searches and the download client's calls. */
+    onCheck: (listener: (instance: Instance, error?: PluginError, tested?: boolean) => void) => void listeners.add(listener),
     recordCheck,
     refuseDeclaredName,
 
@@ -332,11 +338,11 @@ export function createInstances({ db }: Store, registry: Registry, now: () => nu
       const began = performance.now()
       try {
         const result = await plugin.test(connection, signal)
-        if (check) observe(connection.id, undefined, Math.max(1, Math.round(performance.now() - began)))
+        if (check) observe(connection.id, undefined, Math.max(1, Math.round(performance.now() - began)), true)
         return result
       } catch (error) {
         const failure = signal.aborted ? new PluginError('unavailable', 'the plugin did not answer in time') : error
-        if (check) observe(connection.id, failure)
+        if (check) observe(connection.id, failure, 0, true)
         throw failure
       }
     },

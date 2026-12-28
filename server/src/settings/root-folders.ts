@@ -38,7 +38,7 @@ export function checkRootFolders(change: Partial<RootFolders>): FieldError[] {
   return errors
 }
 
-function checkFolder(path: string): [string, string] | null {
+export function checkFolder(path: string): [string, string] | null {
   if (!path) return ['required', 'Enter a folder']
   if (!isAbsolute(path)) return ['not_absolute', 'Use an absolute path']
   let directory: boolean
