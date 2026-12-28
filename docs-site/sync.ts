@@ -3,6 +3,7 @@
 // Both outputs (src/content/docs/ apart from index.mdx, and public/) are ignored by git.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, resolve } from 'node:path'
+import { openapi } from '../server/src/api/openapi.ts'
 
 export const base = '/kestrel/'
 export const repoUrl = 'https://github.com/hyprsh/kestrel'
@@ -11,7 +12,7 @@ const here = import.meta.dirname
 const repo = resolve(here, '..')
 
 /** The repo files and folders the site is made from, for the dev server to watch. */
-export const sources = ['docs/guide', 'CONTRIBUTING.md', 'CHANGELOG.md', 'api/openapi.yaml'].map((p) => join(repo, p))
+export const sources = ['docs/guide', 'CONTRIBUTING.md', 'CHANGELOG.md', 'server/src/api/contract'].map((p) => join(repo, p))
 
 /** The page a repo file becomes, as a path under the content folder, or undefined if it is not on the site. */
 export function pageOf(source: string): string | undefined {
@@ -78,7 +79,21 @@ export function toPage(source: string, markdown: string, exists: (path: string) 
   return `---\ntitle: ${JSON.stringify(title)}\neditUrl: ${repoUrl}/edit/main/${source}\n---\n${body}`
 }
 
-// The same renderer the app serves at {base}/api/docs, over the same spec.
+const contract = join(repo, 'server/src/api/contract')
+
+/** The API's spec, as a running server builds it: from every route the contract declares. */
+export async function spec(): Promise<object> {
+  const routes = new Map<string, Parameters<typeof openapi>[0][number]>()
+  const collect = (value: unknown) => {
+    if (typeof value !== 'object' || value === null) return
+    if ('operationId' in value) routes.set(value.operationId as string, value as Parameters<typeof openapi>[0][number])
+    // A settings section exports its two routes together.
+    else if ('get' in value && 'patch' in value) Object.values(value).forEach(collect)
+  }
+  for (const file of readdirSync(contract).sort()) Object.values(await import(join(contract, file))).forEach(collect)
+  return openapi([...routes.values()], { version: '2', baseUrl: '' })
+}
+
 const apiReference = `<!doctype html>
 <html lang="en">
   <head>
@@ -91,7 +106,7 @@ const apiReference = `<!doctype html>
     <p style="margin: 0; padding: 8px 16px; font: 14px system-ui, sans-serif">
       <a href="${base}">Kestrel documentation</a> · <a href="${base}guide/api/">Authentication</a>
     </p>
-    <script id="api-reference" data-url="${base}api/openapi.yaml"></script>
+    <script id="api-reference" data-url="${base}api/openapi.json"></script>
     <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.76.4"></script>
   </body>
 </html>
@@ -109,7 +124,7 @@ function copy(from: string, to: string) {
   copyFileSync(from, to)
 }
 
-export function sync() {
+export async function sync() {
   const exists = (path: string) => existsSync(join(repo, path))
   const guides = readdirSync(join(repo, 'docs/guide')).filter((f) => f.endsWith('.md'))
   for (const source of [...guides.map((f) => `docs/guide/${f}`), 'CONTRIBUTING.md', 'CHANGELOG.md']) {
@@ -120,6 +135,6 @@ export function sync() {
     if (statSync(join(images, f)).isFile()) copy(join(images, f), join(here, 'public/images', f))
   }
   copy(join(repo, 'web/public/favicon.svg'), join(here, 'public/favicon.svg'))
-  copy(join(repo, 'api/openapi.yaml'), join(here, 'public/api/openapi.yaml'))
+  write(join(here, 'public/api/openapi.json'), JSON.stringify(await spec()))
   write(join(here, 'public/api/reference/index.html'), apiReference)
 }

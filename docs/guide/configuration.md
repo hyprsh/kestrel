@@ -15,9 +15,7 @@ Kestrel works with the answers you gave in the setup screen. To change something
 
 | I want to…                                          | Do this                                                                                                           |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Keep 1080p and 4K of some Titles                    | Add a 4K Slot, with the 4K Profile as its default ([Versions](concepts.md#slot)). Turn it on when you add a Title. |
-| Keep the dub and the Original Language side by side | Add a Slot whose default is HD Original ([Versions](concepts.md#slot)).                                            |
-| Keep a Remux next to a smaller file                 | Add a Remux Slot, with a Remux Profile as its default ([Versions](concepts.md#slot)).                              |
+| Keep 1080p and 4K of some Titles                    | On the Title's page, add the other [Version](concepts.md#version) from the **...** menu, or switch both on while adding it. |
 | Get one Title in its Original Language              | On its page, open a Version's **...** menu and choose **Switch Profile…**, such as HD Original.                   |
 | Get an old Title that never had an HD Release       | **Switch Profile…** to Any.                                                                                       |
 | Stop Kestrel replacing files that are good enough   | Set a Cutoff on the Profile ([Quality](concepts.md#profile)).                                                       |
@@ -25,14 +23,14 @@ Kestrel works with the answers you gave in the setup screen. To change something
 | Keep kids' Titles in their own folder               | Add a second root folder and choose it when you add a Title ([Folders](#folders-and-indexers)).                                |
 | Use a paid indexer only as a fallback               | Give it a higher priority number ([Indexers](#folders-and-indexers)).                                                         |
 | Stop downloads for a while                          | Switch off **Grab automatically** in Settings > Downloads > Automatic Grabs.                                      |
-| Let friends ask for Titles                          | Switch on Plex sign-in ([Requests](#requesters-plex-sign-in)).                                                                   |
+| Let people ask for Titles                           | Use Silo with Kestrel's plugin ([Silo requests](#silo-requests)).                                                                 |
 
 ### Folders and indexers
 
 - **Root folders** (Settings > Library): a list for Movies and one for Series. **Make Default** chooses the one new Titles start with, and **Move…** in a Title's **...** menu moves it. Keep every root folder on the same mount as your downloads, or Imports can't hardlink.
 - **Indexers** (Settings > Downloads): indexers with the same priority are asked together, lowest number first, and the next priority is asked only for what the earlier ones left. Each can have [limits](troubleshooting.md#an-indexers-daily-limit).
 - **Media servers** (Settings > Media servers): Jellyfin, Plex and Silo are asked to refresh after an Import. All are optional.
-- **TRaSH** (Settings > Slots & Profiles): **Check TRaSH daily and update automatically** and **Update from TRaSH**.
+- **TRaSH** (Settings > Profiles): **Check TRaSH daily and update automatically** and **Update from TRaSH**.
 - **Display** (Settings > General): season order, how Manual search sorts and how Upcoming starts, for the whole household.
 
 ### What you can't change
@@ -45,10 +43,9 @@ The naming scheme, Custom Formats and their Scores, the download client (SABnzbd
 | ---------------------- | --------- | ---------------------------------------------------------------------------------- |
 | `PUID` / `PGID`        | `1000`    | The user and group Kestrel runs as. [Notes](#puid-and-pgid).                       |
 | `UMASK`                | `002`     | The permission mask for files Kestrel creates.                                     |
-| `TZ`                   | `UTC`     | Your time zone, for log timestamps and what counts as "today".                     |
+| `TZ`                   | `UTC`     | Your time zone, for what counts as "today".                                        |
 | `KESTREL_PORT`         | `7676`    | The port Kestrel listens on.                                                       |
 | `KESTREL_BASE_URL`     | empty     | A path prefix such as `/kestrel`, for a reverse proxy. [Notes](#kestrel_base_url). |
-| `KESTREL_LOG_LEVEL`    | `info`    | `debug`, `info`, `warn` or `error`. [Notes](#kestrel_log_level).                   |
 | `KESTREL_CONFIG_DIR`   | `/config` | Holds the database, its backups and the poster cache.                              |
 | `KESTREL_DATA_DIR`     | `/data`   | Prefills the root folders, and is the mount the disk-space checks watch.           |
 | `KESTREL_TMDB_API_KEY` | empty     | Your own TMDB key. [Notes](#provider-keys).                                        |
@@ -64,14 +61,9 @@ The container starts as root, takes ownership of `/config` (never `/data`) and t
 
 The prefix goes in front of every route, including `/ping` and the API. With `KESTREL_BASE_URL=/kestrel`, Kestrel answers at `http://host:7676/kestrel/`. The image's health check calls the unauthenticated `GET {base}/ping`.
 
-### KESTREL_LOG_LEVEL
+### Logs
 
-Logs go to stdout as text. Each level shows what the one above it shows, and more:
-
-- `error`: what failed, such as a background job's pass or a failed Grab.
-- `warn`: also what wants a look, such as a stalled Import or a Needs attention row. This is how quiet the log was before Kestrel logged its jobs and the events it adds to the Log.
-- `info`: also every finished pass of a background job, with how long it took, and every event added to the Log, with its kind, trigger, reason and IDs.
-- `debug`: also the download poll and Import passes that found nothing to do, and the routine events, such as searches and finished downloads. On top of those: each indexer query, with what was asked, the Releases returned and how long it took; one line per search of a Version, with the Releases weighed, the rejections per code and the Release picked with its Score; for a manual search, each Release with its Score and rejections; and each Grab a download poll moved, with its old and new state and why it failed.
+Logs go to stdout as text: what failed, and every event Kestrel adds to the Log.
 
 ### Provider keys
 
@@ -99,7 +91,7 @@ Kestrel copies the database into `backups/` in two cases, and keeps each kind ap
 - Before each schema migration of an existing database, as `backups/kestrel-<schema>-<timestamp>.db`. The newest five are kept.
 - Once a day, as `backups/kestrel-daily-<timestamp>.db`, by the **Backup** job (Health > Background jobs). The newest seven are kept, so a bad day is recoverable for a week. Kestrel checks hourly and takes one when the newest is about a day old, so a Kestrel that was off for a while backs up soon after it starts. The number kept is fixed, not a setting.
 
-Health > Storage shows the database's size and how long ago the last daily backup was taken ("84 MB · last backup 3 h ago"). Each copy is a full, consistent copy of the database made while Kestrel runs, about as large as `kestrel.db`, so seven of them need roughly eight times its size in `/config`. Your media is never in a backup.
+Health shows the database's size and how long ago the last daily backup was taken ("84 MB · last backup 3 h ago"). Each copy is a full, consistent copy of the database made while Kestrel runs, about as large as `kestrel.db`, so seven of them need roughly eight times its size in `/config`. Your media is never in a backup.
 
 Kestrel never downgrades. If the database is newer than the binary, Kestrel refuses to start and names the backup to restore.
 
@@ -132,25 +124,21 @@ root_folders: # the first of each list is the default
   series: [/data/media/tv]
 
 profiles: # every Profile you have, each with enabled and original_language
-  hd-primary: { enabled: true, original_language: accept }
-  4k-primary: { enabled: true, original_language: accept }
+  hd-primary: { enabled: true, original_language: offer }
+  4k-primary: { enabled: true, original_language: offer }
   remux-4k:
     {
       enabled: true,
       original_language: reject,
       name: 4K Remux,
       release_family: remux-web,
-      resolution: 4k,
+      resolution: uhd,
       language_rule: primary,
     }
 
-slots: # in order; at least one, at most four, one on for new Titles
-  - id: standard
-    label: Standard
-    default_movies: hd-primary
-    default_series: hd-primary
-    on_for_new_titles: true
-  - label: Remux
+version_defaults: # the Profile a new Title gets; one you leave out is off
+  movie: { hd: hd-primary, uhd: remux-4k }
+  series: { hd: hd-primary }
 
 plugin_instances: # known by name
   - name: SABnzbd
@@ -204,6 +192,8 @@ display: # optional; each key you name is read-only in Settings > General > Disp
     wanted_only: false
     hide_imported: false
 
+pause_grabs: false
+
 check_github_updates: true
 ```
 
@@ -226,7 +216,7 @@ services:
 
 Mount the file outside `/config`. The entrypoint takes ownership of `/config`, which fails on a read-only mount. The file must be readable by `PUID`.
 
-With every section declared, setup is complete at startup and the first page is the login. Setup completes as soon as nothing is left to do, from the file or from the UI. That takes an account, the language, an enabled download client, an enabled indexer, the root folders and, for every Slot that is on for new Titles, a default Profile for Movies and one for Series.
+With every section declared, setup is complete at startup and the first page is the login. Setup completes as soon as nothing is left to do, from the file or from the UI. That takes an account, the language, an enabled download client, an enabled indexer, the root folders and a Version default for Movies and one for Series.
 
 ### How it behaves
 
@@ -240,7 +230,7 @@ With every section declared, setup is complete at startup and the first page is 
 
 #### account
 
-Created when there is none. The username is set from the file, and the password from its variable on every start. A password that changes ends the admin's sessions and leaves the Requesters' alone.
+Created when there is none. The username is set from the file, and the password from its variable on every start. A password that changes ends every session.
 
 | Field          | Value                                             |
 | -------------- | ------------------------------------------------- |
@@ -267,45 +257,26 @@ Every folder must exist and be writable.
 
 #### profiles
 
-List every Profile you have, under a key of your choosing: lower-case letters and digits, with single hyphens between. The section is the whole set, so a Profile it leaves out is disabled and kept, and the Profile endpoints and Settings > Slots & Profiles are read-only. Any of the six builtin keys (`hd-primary`, `hd-original`, `any-primary`, `any-original`, `4k-primary` and `4k-original`) may appear, in any combination, and keeps its builtin recipe when it gives none. Any other key is a recipe Profile and gives its `name`, `release_family`, `resolution` and `language_rule`. Every Profile gives `enabled` and `original_language`, and startup fails if one is missing.
+List every Profile you have, by key: lower-case letters and digits, with single hyphens between. The section is the whole set, so a Profile it leaves out is disabled and kept, and Settings > Profiles can't change any. The six built-in keys are `hd-primary`, `hd-original`, `any-primary`, `any-original`, `4k-primary` and `4k-original`: they take only `enabled` and `original_language`. Any other key is a Profile of your own and also gives `name`, `release_family`, `resolution` and `language_rule`. Every Profile gives `enabled` and `original_language`.
 
-| Field               | Value                                                                                                                                                                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`           | `true` or `false`.                                                                                                                                                                                                                                                              |
-| `original_language` | What the Profile does with a Release that has the Title's Original Language but no Primary-Language audio: `reject`, `offer` it for approval in Needs attention, or `accept`. The older `original_fallback` still works in its place (`true` is `accept`, `false` is `reject`). |
-| `name`              | The Profile's name, at most 40 characters and unique. Required for a key that is not a builtin one; a builtin key keeps its own name when it leaves this out.                                                                                                                   |
-| `resolution`        | `hd` (720p to 1080p), `4k` (2160p) or `any` (SD to 1080p). Required for a key that is not a builtin one; a builtin key keeps its own when it leaves this out.                                                                                                                   |
-| `release_family`    | The Profile's Release Family: `bluray-web`, `remux-web`, `web` or `sqp`. Required for a key that is not a builtin one; a builtin key keeps its own (the six start as `bluray-web`) when it leaves this out. Any is only `bluray-web`.                                           |
-| `language_rule`     | `primary`, `original`, or one named language: `en`, `de` or `fr`. Required for a key that is not a builtin one; a builtin key keeps its own when it leaves this out. A named-language Profile takes `original_language` like a `primary` one, judged against its own language.  |
-| `default_movies`    | Ignored: the defaults for new Titles belong to the Slots (see `slots`). Kestrel logs a warning at startup naming each Profile that still sets it.                                                                                                                               |
-| `default_series`    | Ignored, like `default_movies`.                                                                                                                                                                                                                                                 |
+| Field               | Value                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`           | `true` or `false`.                                                                                                                                                                      |
+| `original_language` | What the Profile does with a Release that has the Title's Original Language but no Primary-Language audio: `reject`, `offer` it for approval in Needs attention, or `accept`.             |
+| `name`              | At most 40 characters and unique.                                                                                                                                                       |
+| `resolution`        | `hd` (720p to 1080p) or `uhd` (2160p).                                                                                                                                                  |
+| `any`               | Optional. `true` makes an `hd` Profile take SD too, as Any does. Only with `bluray-web`.                                                                                                |
+| `release_family`    | `bluray-web`, `remux-web`, `web` or `sqp`.                                                                                                                                              |
+| `language_rule`     | `primary`, `original`, or one named language: `en`, `de` or `fr`. An `original` Profile has `original_language: reject`.                                                                |
 
-The rules of Settings > Slots & Profiles hold across the set:
+- An enabled Profile's recipe needs a TRaSH profile for Movies or for Series in the language its rule names, and applies to the kinds that have one. Kestrel never falls back to another language, so German WEB is refused.
+- The resolution of a Profile that a Version uses can't change, and a new recipe must still cover the kinds that use it.
 
-- A Profile the file leaves out is disabled and kept, never deleted, and Kestrel logs one line at startup naming each. If a Version uses it or a Slot names it as its default (the file's Slots, else the saved ones), startup fails naming the Profile instead. Move the Versions or the default first, or keep the Profile in the file.
-- A file that declares `profiles` and `slots` must give every Slot that is on for new Titles a default for Movies and for Series, or startup fails naming the Slot and the kind. Setup then finishes with no further check of the Slots.
+#### version_defaults
 
-- An enabled Profile's recipe needs a TRaSH profile for at least one of Movies and Series in the language its rule names, under the Primary Language the file declares (else the saved one), and applies to the kinds that have one. Kestrel never falls back to another language, so German WEB is refused, and so is Any with anything but `bluray-web`. SQP and French Remux have Movies only: such a Profile cannot be a Slot's default for Series, and the file is refused if it is.
-- An Original-Language Profile (`language_rule: original`) always rejects.
-- A Profile that a Slot names as its default stays enabled: declare the new default in `slots` before switching the old one off.
+The Profile a new Movie (`movie`) and a new Series (`series`) get for their HD Version (`hd`) and their 4K Version (`uhd`). The section declares all four: one you leave out is off. Each Profile named must be enabled, of that resolution, and cover that kind.
 
-#### slots
-
-A list of the library's Slots, in order. Declared, it names every Slot at once, and the Slot endpoints answer `409` and report `from_config_file`. Each entry takes:
-
-| Field               | Value                                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`             | Required. 1 to 24 letters, digits, spaces, `-` or `+`, without a leading or trailing space, unique ignoring case. It names the files.               |
-| `id`                | Optional. The Slot's fixed id, such as `standard`. Left out, an entry is the Slot with the same label, or a new Slot whose id comes from the label. |
-| `default_movies`    | Optional. The key of the Profile a new Movie gets in this Slot. Left out, none.                                                                     |
-| `default_series`    | Optional. The same for a new Series.                                                                                                                |
-| `on_for_new_titles` | Optional, default `false`. Whether a new Title gets a Version in this Slot.                                                                         |
-
-The rules of the Slot endpoints hold ([Slot](concepts.md#slot) explains them): at most four Slots, at least one, at least one on for new Titles, and a default Profile that is enabled. Slots are applied before `profiles`, so one file can move a default to another Profile and switch the old one off.
-
-- **Renaming.** An entry with an `id` whose `label` changed renames the Slot, as Edit in Settings does: its files are renamed at startup, and the old label stays recognised as an alias. An entry with no `id` that matches no label is a new Slot.
-- **Dropping.** A Slot that is in the database but missing from the file is removed at startup if no Version uses it. If Versions do, startup fails with an error naming the Slot and how many Versions it holds, so Kestrel never deletes files because a line went missing. Empty the Slot first (Settings > Slots & Profiles > Slots > Delete), or keep it in the file.
-- **Leaving it out.** The Slots are then the UI's, and Settings > Slots & Profiles > Slots works as usual.
+A default that no longer fits, because the file disables its Profile or a new Primary Language leaves it without a TRaSH profile, is turned off and logged.
 
 #### plugin_instances
 
@@ -345,25 +316,9 @@ All three fields, checked as in Settings > Security & Access > Reverse proxy.
 
 Kestrel no longer believes `X-Forwarded-Proto` from an address outside `trusted_proxies`. If you upgrade, and a proxy that ends TLS sits in front of Kestrel with `trusted_proxies` empty, the session cookie used to get its `Secure` flag from that header and now silently doesn't. List the proxy in `trusted_proxies` (here or in Settings > Security & Access > Reverse proxy), with `enabled: false` if you want no header login.
 
-#### plex_sign_in
-
-Lets people who share your Plex server make Requests. [Requesters](#requesters-plex-sign-in) explains the feature. Applied after the plugin instances and the root folders. Checked with the rules of `PUT /settings/plex-sign-in`, against the instances and root folders the file declares.
-
-| Field               | Value                                                                                                                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`           | `true` or `false`.                                                                                                                           |
-| `instance`          | Needed when `enabled` is `true`: the name of a `plex` plugin instance, declared in the same file or made in the UI.                          |
-| `users`             | Optional. Plex usernames, unique ignoring case. Leave it out or empty for everyone with access.                                              |
-| `user_root_folders` | Optional. A map from a Plex user to `movies` and `series`, each optional and one of that kind's root folders. Keys are unique ignoring case. |
-| `watchlist`         | Optional, off until set. Requests from Plex Watchlists.                                                                                      |
-| `watch_ahead`       | Optional, off until set. A Requester's Series Request starts with season 1.                                                                  |
-| `labels`            | Optional, off until set. Labels and a collection for requested Titles in Plex.                                                               |
-| `poster_badge`      | Optional, off until set. A "Requested" badge on posters in Plex.                                                                             |
-| `poster_badge_days` | Optional whole number, at least 1. Default 30.                                                                                               |
-
 #### silo
 
-[Watch-ahead for Silo](#watch-ahead-for-silo) explains the feature. Applied after the plugin instances. Checked with the rules of `PUT /settings/silo`, against the instances the file declares.
+[Watch-ahead for Silo](#watch-ahead-for-silo) explains the feature. Applied after the plugin instances. Checked with the rules of `PATCH /settings/silo`, against the instances the file declares.
 
 | Field         | Value                                                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -382,6 +337,10 @@ The household-wide view defaults. Name any of the keys: each one you name is rea
 | `upcoming_display`   | `agenda` (default) or `month`: the display Upcoming opens with. A browser that picked its own display keeps it.                                                                                                               |
 | `upcoming_filters`   | `kind` (`all`, `movie` or `series`), `wanted_only` and `hide_imported`. Declared as a whole: a filter you leave out takes its default (`all`, `false`, `false`).                                                              |
 
+#### pause_grabs
+
+`true` stops automatic Grabs, as **Grab automatically** switched off does in Settings > Downloads.
+
 #### check_github_updates
 
 `true` or `false`. See [Updates](#updates).
@@ -398,48 +357,27 @@ These rules matter once you move between the UI and the file, or rename an insta
 - **An `enabled` the file sets is enforced.** Switching that instance off is a file change and a restart, and a toggle in the UI answers `409 conflict`.
 - **One download client may be enabled.** A file that would exceed a plugin contract's cap on enabled instances fails startup. Kestrel counts the enabled instances created in the UI and the stored `enabled` of declared instances whose `enabled` the file leaves out.
 
-## Requesters (Plex sign-in)
+## Silo requests
 
-People who share your Plex server can ask for Movies and Series in Kestrel, without an app like Seerr in front of it. Switch it on in Settings > Security & Access > Plex sign-in (or declare `plex_sign_in` in the Config File) and pick the Plex instance whose server and owner token decide who may sign in.
+Kestrel's Silo plugin (`kestrel-silo`) sends approved Silo Requests to Kestrel and reports progress back. Silo's `1080p` tier asks for the HD Version and its `2160p` tier, which is what `is_4k` means, for the 4K one.
 
-The login page then offers "Sign In With Plex". Kestrel sends the browser to plex.tv, plex.tv sends it back to Kestrel's login page with `?plex=1`, and Kestrel finishes the sign-in there. Only the browser that started a sign-in can finish it.
+The plugin's Kestrel connection takes Kestrel's address and an API key. Each of these can also be set per request route in Silo:
 
-- **Who may sign in:** the server's owner, members of the owner's Plex Home, and friends whose share includes this server, read with the owner's token from the Plex instance. A list of `users` narrows that to those Plex usernames (or names, for a Home user without one), ignoring case. The Requester's own Plex token is used once, to learn who they are, and never stored.
-- **What a Requester can do:** search Titles, make a Request and see their own Requests, and nothing else. Every other route answers `403 forbidden`. A Request names no Slot, so it gets every Slot that is on for new Titles, each under its default Profile, and goes in the kind's first root folder, unless `user_root_folders` names another for that user. It shows up in Requests and in the Log like any other, with the source `plex`.
-- **Switches:** Settings > Security & Access > Plex sign-in (or `plex_sign_in` in the Config File) also holds four switches for what Kestrel does with the Plex server. Each is off until set and works only while Plex sign-in is on.
-  - `watchlist` makes Requests from the Watchlists of the owner and of friends who may request.
-  - `watch_ahead` makes a Requester's Series Request start with season 1, and adds the next season once anyone has watched 2 episodes of the newest. It counts plays on the Plex server, and on Silo too (see below).
-  - `labels` marks requested Titles in Plex with labels and a collection.
-  - `poster_badge` stamps a "Requested" badge on their posters for `poster_badge_days` days (30 unless set).
-- **Sessions:** a Requester's session lasts 30 days from the last use, like the admin's. At most once an hour it is checked again against the owner's list. It ends when the account lost access, left `users`, or Plex sign-in was switched off. A plex.tv outage does not end sessions. Changing the admin password ends the other admin sessions only. "Log Out Everywhere" ends every session.
-- **Network:** Kestrel calls plex.tv (`https://plex.tv`) to create and read PINs, learn an account and read the owner's shared users. It identifies itself with a client identifier it generates once per instance. Kestrel needs outbound access to plex.tv, and the browser needs to reach `https://app.plex.tv`.
-- **Behind a TLS proxy:** the redirect back to Kestrel is built from the request: `https` when the request is secure, the `Host` header and the base URL. List the proxy in `trusted_proxies` (Settings > Security & Access > Reverse proxy, or `reverse_proxy` in the Config File), so Kestrel believes its `X-Forwarded-Proto` and `X-Forwarded-For` and the session and PIN cookies get `Secure`. The proxy must pass the `Host` header on unchanged.
+| Key             | What it does                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `1080p_profile` | The Profile of the HD Version. Left out, the Version default.                                                                                 |
+| `2160p_profile` | The Profile of the 4K Version. Left out, the Version default, and while new Titles have no 4K default, a `2160p` request asks for HD.          |
+| `root_folder`   | Where a Title Kestrel doesn't have yet is filed. Left out, the first root folder of its kind.                                                  |
+| `watch_ahead`   | Kestrel default, On or Off ([Watch-ahead](#watch-ahead-for-silo)).                                                                            |
 
-## Silo requests and Slots
-
-Silo asks for a Title in a resolution tier, and Kestrel files each tier in a Slot. The Silo plugin's instance settings, under "Slots, Profiles and folder", hold:
-
-| Key                              | What it does                                                                                                                                                                                               |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1080p_slot`                     | The Slot Silo's `1080p` tier fills. `standard` by default.                                                                                                                                                 |
-| `2160p_slot`                     | The Slot the `2160p` tier fills, and what Silo's `is_4k` means. Left out, the first Slot whose default Profile has the `4k` resolution, else the `1080p` tier's Slot.                                      |
-| `1080p_profile`                  | The Profile a `1080p` request gets. Left out, the Slot's default Profile for the kind.                                                                                                                     |
-| `2160p_profile`                  | The same for `2160p`.                                                                                                                                                                                      |
-| `standard_profile`, `4k_profile` | Aliases, kept so older setups work. Each sets the Profile of whichever tier maps to the `standard` or `4k` Slot. When that tier's own Profile is also set, the tier's wins, and the plugin logs a warning. |
-
-- **One Slot for both tiers** is fine: the Request gets that Slot once, and each tier still has its own status in Silo.
-- **A Slot no tier maps to** can't be requested from Silo and is never reported to it.
-- **A missing Slot** fails the plugin's validation on the field `1080p_slot` or `2160p_slot`.
-- **The 2160p default** is worked out when a Request arrives, in Slot order, so adding a 4K Slot later just works. A fresh install with only a Standard Slot sends `2160p` to it. The "Default" entry of the `2160p_slot` dropdown names the Slot it resolves to. A `2160p_slot` you set is kept as it is, including on an upgraded install.
-- **Kids and Mobile.** Silo's request routes and per-device caps are the recommended way to serve those audiences. Use a Slot only when you want a separate file.
+**Kids and Mobile.** Silo's request routes and per-device caps are the recommended way to serve those audiences.
 
 ## Watch-ahead for Silo
 
 A Series requested in Silo can come one season at a time too. Switch Watch-ahead on in Settings > Media servers > Silo (or declare `silo` in the Config File), and pick the Silo instance whose playback history Kestrel reads, with that media server's admin API key.
 
-A Silo Series Request that names no seasons then starts with season 1. Kestrel adds the next season once anyone, on any Silo account or profile, has watched 2 episodes of the newest one it holds. Plays on the Plex server (when `plex_sign_in` has `watch_ahead` on) and on Silo count together.
-
-- **Per request:** `watch_ahead` is the default. The Silo plugin's Watch-ahead option (Kestrel default, On or Off, also per Silo request route) sends `watch_ahead` with the Request and overrides it. The same field in `POST /requests` works for any source. Left out, every source but Silo asks for the whole Series.
+A Silo Series Request that names no seasons then starts with season 1. Kestrel adds the next season once anyone, on any Silo account or profile, has watched 2 episodes of the newest one it holds. 
+- **Per request:** `watch_ahead` is the default. The Silo plugin's Watch-ahead option (Kestrel default, On or Off, also per Silo request route) sends `watch_ahead` with the Request and overrides it. The same field in `POST /requests` works for a script too. Left out, a script's Request asks for the whole Series.
 - **Seasons asked for in Silo:** a Silo user who requests the remaining seasons themselves gets them at once.
 
 ## Replacing a file someone reports in Silo
@@ -451,7 +389,7 @@ Someone who hits a broken file in Silo can report it there ("Report an issue"). 
 
 For each Report Kestrel:
 
-- **Finds the file** that was played: the movie's, the episode's or every episode file of the season, in the Version whose file was played. With several Versions it goes by the resolution Silo reports. A report about a whole series, a Title Kestrel doesn't have or a file it can't tell apart stays in Silo, with the reason.
+- **Finds the file** that was played: the movie's, the episode's or every episode file of the season, in the Version whose file was played. With both Versions it goes by the resolution Silo reports. A report about a whole series, a Title Kestrel doesn't have or a file it can't tell apart stays in Silo, with the reason.
 - **Blocklists its Release** and searches for another one at once. The old file stays until the new one is imported, and while the Report is open any acceptable Release replaces it, whatever its Score or the Cutoff. If nothing is found, the regular searches keep looking.
 - **Reports back to Silo**: the issue's admin timeline says what Kestrel did, and the issue is resolved once the new file is in. The Title page shows an open Report on its Version.
 
