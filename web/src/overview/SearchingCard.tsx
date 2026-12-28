@@ -1,9 +1,8 @@
 // The Searching card on the Overview: the running search pass (or the one that has just finished) and, under it, what is
 // still Wanted: one quiet line with how many are Wanted and how many of those are Long Missing, which opens the Library on
 // them, then the Long Missing Versions first and the ones Wanted longest, each with a Search now button.
-import { Icon } from '@hyprsh/design'
 import { Progress } from '../components/Progress'
-import { X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { passResult, phaseOf, whereOf } from '../activity/SearchProgress'
 import { useSearchNow } from '../api/grabs'
 import type { SearchStatus } from '../api/search'
@@ -113,7 +112,7 @@ function FinishedRow({ pass, onDismiss, nav, index }: { pass: LastPass; onDismis
       current={index === nav.sel}
       onSelect={() => nav.select(index)}
       data-search-done
-      lead={<Icon name="search" />}
+      lead={<Search aria-hidden className="size-4" />}
       right={
         <Button svgOnly variant="tertiary" size="small" aria-label="Dismiss" onClick={onDismiss}>
           <X />
@@ -150,7 +149,7 @@ function WantedRow({ item, now, nav, index, onOpenTitle }: { item: WantedItem; n
             disabled={search.isPending}
             onClick={() => void report(search.mutateAsync({ versionId: item.versionId }), { started: `Search started for ${item.title}`, failed: `Could not search ${item.title}` })}
           >
-            <Icon name="search" />
+            <Search aria-hidden className="size-4" />
           </Button>
         </span>
       }

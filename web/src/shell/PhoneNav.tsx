@@ -1,6 +1,7 @@
 // The shell on a phone: a bottom tab bar in place of the icon rail, and the More sheet that holds
 // the rest of the rail (Settings, Log, the theme, signing out) and the version with its status dot.
-import { Entity, TabBar, ThemeSwitcher } from '@hyprsh/design'
+import { TabBar, ThemeSwitcher } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { Ellipsis, LogOut, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { THEME_KEY, type Theme } from '../theme'

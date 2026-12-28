@@ -1,4 +1,8 @@
-import { Entity, NavItem, NavList, Snippet, SettingRow, TitleBar, Code } from '@hyprsh/design'
+import { NavItem, NavList, TitleBar } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
+import { Snippet } from '../components/Snippet'
+import { SettingRow } from '../components/SettingRow'
+import { Code } from '../components/Code'
 import { Note } from '../components/Note'
 import { StatusDot } from '../components/StatusDot'
 import { ArrowDownToLine, BadgeCheck, ChevronRight, Folder, Info, Search, Shield, SlidersHorizontal, Tv, User } from 'lucide-react'
@@ -566,7 +570,7 @@ function ApiKeyRow() {
           {shown ? (
             <div className="flex flex-col gap-2">
               <p className="copy-13 text-gray-900">This is the only time the key is shown. Copy it now.</p>
-              <Snippet prompt={false} text={shown} />
+              <Snippet text={shown} />
               <Button size="small" variant="primary" onClick={() => setShown(null)} className="self-start">
                 Done
               </Button>

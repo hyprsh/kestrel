@@ -1,6 +1,6 @@
 // An opened event: its stored fields as a key/value grid, for an error whether it happened before, for a Grab where it stands
 // now, and the actions under them. One event is open at a time.
-import { Link } from '@hyprsh/design'
+import { Link } from '../components/Link'
 import { useGrabOfEvent, useSameKind, type LogEvent } from '../api/log'
 import { plural } from '../format'
 import { useOpenPlace } from '../place'

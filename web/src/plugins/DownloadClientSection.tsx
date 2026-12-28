@@ -1,4 +1,4 @@
-import { Description } from '@hyprsh/design'
+import { Description } from '../components/Description'
 import { Note } from '../components/Note'
 import { useState } from 'react'
 import { useDownloadsStatus, useTestInstance } from '../api/downloads'

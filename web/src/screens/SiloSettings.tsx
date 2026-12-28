@@ -1,4 +1,4 @@
-import { SettingRow } from '@hyprsh/design'
+import { SettingRow } from '../components/SettingRow'
 import { Note } from '../components/Note'
 import { Select } from '../components/Select'
 import { ApiError, usePluginInstances } from '../api/queries'

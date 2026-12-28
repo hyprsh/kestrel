@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // The Log's list: one card with a heading per day, each event one row (time, icon, one sentence), routine runs folded into a
 // gray row, and one row opened in place. A row's action and its open chevron show on hover or focus.
-import { Link } from '@hyprsh/design'
+import { Link } from '../components/Link'
 import {
   ArrowDownToLine,
   Ban,

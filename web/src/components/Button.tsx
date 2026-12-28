@@ -34,7 +34,7 @@ function content({ prefix, suffix, loading, svgOnly }: Own, children: ReactNode)
   if (svgOnly) return loading ? <Spinner /> : children
   return (
     <>
-      {loading ? <Spinner /> : prefix}
+      {loading ? <Spinner aria-hidden /> : prefix}
       {children}
       {suffix}
     </>

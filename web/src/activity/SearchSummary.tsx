@@ -1,5 +1,5 @@
 // The search pipeline in a few lines, in Activity's Searching stage.
-import { Description } from '@hyprsh/design'
+import { Description } from '../components/Description'
 import type { SearchStatus } from '../api/search'
 import { plural } from '../format'
 import { clockTime, span } from '../time'

@@ -1,7 +1,8 @@
 // The Requests screen, behind the Overview's "View all": every Request from outside Kestrel,
 // newest first, filtered by status:, requester: and source: (asked of the server) and free text
 // on the Title and who asked (over the rows loaded). Off the rail; its place is "/requests".
-import { LoadMoreButton, parseQuery, TitleBar } from '@hyprsh/design'
+import { parseQuery, TitleBar } from '@hyprsh/design'
+import { LoadMoreButton } from '../components/LoadMoreButton'
 import { EmptyState } from '../components/EmptyState'
 import { Note } from '../components/Note'
 import { RowList } from '../layout/RowList'

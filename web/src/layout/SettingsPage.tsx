@@ -41,7 +41,7 @@ export function SettingsSection({ id, title, count, action, children }: { id?: s
 /** The card of a Settings section: rows one under another, divided (the design `SettingRow` draws its own divider and has no right padding). */
 export function SettingsCard({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-md shadow-border [&>.hy-setting-row]:pr-3 [&>*:not(.hy-setting-row):not(:last-child)]:border-b [&>*:not(.hy-setting-row):not(:last-child)]:border-gray-alpha-200">
+    <div className="overflow-hidden rounded-md shadow-border [&>[data-setting-row]]:pr-3 [&>*:not([data-setting-row]):not(:last-child)]:border-b [&>*:not([data-setting-row]):not(:last-child)]:border-gray-alpha-200">
       {children}
     </div>
   )
@@ -59,7 +59,7 @@ export function SettingsBlock({ children }: { children: ReactNode }) {
  */
 export function StackedSetting({ label, help, children }: { label: string; help?: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid gap-y-3 py-3.5 px-3 [.hy-setting-row+&]:border-t [.hy-setting-row+&]:border-gray-alpha-200">
+    <div className="grid gap-y-3 py-3.5 px-3 [[data-setting-row]+&]:border-t [[data-setting-row]+&]:border-gray-alpha-200">
       <div className="min-w-0">
         <h4 className="label-14 font-medium">{label}</h4>
         {help && <div className="copy-13 text-gray-900">{help}</div>}

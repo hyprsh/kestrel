@@ -1,6 +1,6 @@
 // One Request as the Overview's Recent requests and the Requests screen draw it: the Title,
 // who asked through what and when, the seasons asked for, and where each Slot stands.
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { stackedRow, stackedRight } from '../layout/RowList'
 import type { Request } from '../api/requests'
 import type { RowNav } from '../keys'

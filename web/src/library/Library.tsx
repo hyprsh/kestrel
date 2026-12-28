@@ -1,4 +1,5 @@
-import { KeyboardInput, parseQuery, TitleBar } from '@hyprsh/design'
+import { parseQuery, TitleBar } from '@hyprsh/design'
+import { KeyboardInput } from '../components/KeyboardInput'
 import { EmptyState } from '../components/EmptyState'
 import { Note } from '../components/Note'
 import { Plus } from 'lucide-react'

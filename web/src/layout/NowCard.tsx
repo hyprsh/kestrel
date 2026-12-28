@@ -1,5 +1,5 @@
 // chrome: layout
-import { Icon } from '@hyprsh/design'
+import { ArrowRight, Clock, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PosterSkeleton } from '../poster'
 import { cx } from '../ui'
@@ -41,7 +41,7 @@ export function NowCard({
             className="label-13 -my-1 inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-1 text-gray-900 hover:text-gray-1000 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--focus-color)]"
           >
             {link.label}
-            <Icon name="arrow-right" size={14} />
+            <ArrowRight aria-hidden className="size-3.5" />
           </button>
         )}
       </div>
@@ -68,9 +68,9 @@ export function NowSub({ navIndex, current, onSelect, onOpen, children }: { navI
       className={cx('border-t border-gray-alpha-200', current ? 'bg-gray-alpha-100' : 'bg-background-200')}
     >
       <button type="button" onClick={onOpen} className="label-13 flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-gray-900 hover:text-gray-1000">
-        <Icon name="clock" size={14} />
+        <Clock aria-hidden className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate tabular-nums">{children}</span>
-        <Icon name="chevron-right" size={14} />
+        <ChevronRight aria-hidden className="size-3.5 shrink-0" />
       </button>
     </div>
   )

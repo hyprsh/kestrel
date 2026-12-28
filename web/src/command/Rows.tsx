@@ -1,4 +1,5 @@
-import { CommandMenuItem, KeyboardInput } from '@hyprsh/design'
+import { CommandMenuItem } from '@hyprsh/design'
+import { KeyboardInput } from '../components/KeyboardInput'
 import { Check, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Separator } from '../components/ui/separator'

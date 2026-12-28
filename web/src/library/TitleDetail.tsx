@@ -1,4 +1,4 @@
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { Note } from '../components/Note'
 import { forwardRef, type ReactNode } from 'react'
 import { useProfiles, useTitle, type EpisodeScope, type TitleDetail as Detail, type TitleRow } from '../api/queries'

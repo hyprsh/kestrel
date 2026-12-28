@@ -1,6 +1,6 @@
 // The Original Offer of a Version on the Title page: a Release with the Title's Original Language only is
 // waiting for the admin, who can accept it here or in Needs attention.
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { Languages } from 'lucide-react'
 import { offerUnits, useAcceptOffer, useDismissOffer, type OriginalOffer } from '../api/offers'
 import { useReport } from '../toasts'

@@ -1,4 +1,5 @@
-import { Fieldset, Link } from '@hyprsh/design'
+import { Fieldset } from '../components/Fieldset'
+import { Link } from '../components/Link'
 import { Note } from '../components/Note'
 import { Check } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'

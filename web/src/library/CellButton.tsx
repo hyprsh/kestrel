@@ -2,7 +2,7 @@
 // One cell of the season table (VersionTable.tsx): a check, or a dot and a count ("6", "40%"), that is always a button.
 // On a wide screen it opens a menu of that Version's actions for the season or episode; on a phone
 // the same actions open as a bottom sheet titled "Season 5 · 4K" with the state under it. Every cell has at least Manual Search.
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import type { LucideIcon } from 'lucide-react'

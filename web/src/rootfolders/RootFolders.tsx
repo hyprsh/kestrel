@@ -1,4 +1,4 @@
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { Note } from '../components/Note'
 import { MiddlePath } from '../layout/MiddlePath'
 import { SkeletonForm } from '../loading'

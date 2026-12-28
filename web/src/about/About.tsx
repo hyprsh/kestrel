@@ -2,7 +2,11 @@
 // the TRaSH commit scoring Releases now, third-party notices and keyboard shortcuts.
 import { useState, type ReactNode } from 'react'
 import { useAbout, useNotices } from '../api/about'
-import { Code, Description, Fieldset, KeyboardInput, Link } from '@hyprsh/design'
+import { Code } from '../components/Code'
+import { Description } from '../components/Description'
+import { Fieldset } from '../components/Fieldset'
+import { KeyboardInput } from '../components/KeyboardInput'
+import { Link } from '../components/Link'
 import { LoadingRegion } from '../loading'
 import { versionLabel } from './versionLabel'
 import tmdbLogo from '../assets/tmdb-blue-short.svg'

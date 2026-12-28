@@ -1,4 +1,5 @@
-import { Collapse, Entity } from '@hyprsh/design'
+import { Collapse } from '../components/Collapse'
+import { Entity } from '../components/Entity'
 import { useState } from 'react'
 import { useImportProfile, useProfileSuggestions, type ProfileSuggestion } from '../api/queries'
 import { useReport } from '../toasts'
@@ -67,7 +68,7 @@ export function Suggested({ declared = false, startOpen = false }: { declared?: 
   const other = only(groups, (s) => s.language_rule !== 'primary' && s.language_rule !== 'original')
   return (
     <div className="pt-2">
-      <Collapse title="Suggested" size="small" expanded={open} onChange={setOpen} headingLevel={3}>
+      <Collapse title="Suggested" expanded={open} onChange={setOpen} headingLevel={3}>
         <div className="flex flex-col gap-2.5">
           {common.map(list)}
           {other.length > 0 && (

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, useLogin } from '../api/queries'
-import { Code } from '@hyprsh/design'
+import { Code } from '../components/Code'
 import { Note } from '../components/Note'
 import { PageSurface } from '../layout/PageSurface'
 import { KestrelLogo } from '../ui'

@@ -172,10 +172,10 @@ async function app() {
         waitUntil: 'domcontentloaded',
       })
       await h.page
-        .locator('.hy-entity')
+        .locator('[data-entity]')
         .filter({ hasText: /Failed · the download failed/ })
         .first()
-        .locator('.hy-entity__cover')
+        .locator('[data-entity-cover]')
         .click()
       await h.page.getByRole('list', { name: 'What happened' }).waitFor()
       await save(h.page, '10-grab-steps', theme)

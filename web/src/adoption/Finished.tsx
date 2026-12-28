@@ -1,7 +1,8 @@
 // The Adoption summary after a commit: what was not adopted, grouped, each entry with its folder and reason.
 import { useAdoptionRows, type AdoptionOutcome, type AdoptionOutcomes } from '../api/adoption'
 import { useOpenCleanup } from '../cleanup/launch'
-import { Entity, LoadMoreButton } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
+import { LoadMoreButton } from '../components/LoadMoreButton'
 import { skipText } from './text'
 import { Button } from '../components/Button'
 import { Skeleton } from '../components/Skeleton'

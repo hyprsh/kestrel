@@ -1,6 +1,6 @@
 // The Originals available group of Needs attention: one row per Version whose Profile offers a
 // Release with the Title's Original Language only, with Accept and Dismiss and a link to the Title.
-import { Link } from '@hyprsh/design'
+import { Link } from '../components/Link'
 import { offerUnits, useAcceptOffer, useDismissOffer, type OriginalOffer, type OriginalsAvailable } from '../api/offers'
 import { NowLine, NowRow } from '../layout/NowCard'
 import { TitlePoster } from '../poster'

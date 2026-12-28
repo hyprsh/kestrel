@@ -1,7 +1,7 @@
 // The facts of a Release, a file in the library or a Grab, drawn the same way on every screen: label beside value, and why
 // it scores what it does. Wide puts the facts and the points table side by side; narrow is one column, the Score a number
 // followed by its Custom Formats as badges.
-import { Link } from '@hyprsh/design'
+import { Link } from '../components/Link'
 import { Fragment, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
 import { audioLine, qualityName, videoLine, type MediaFacts } from './media'

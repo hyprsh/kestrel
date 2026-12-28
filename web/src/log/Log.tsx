@@ -1,6 +1,9 @@
 // The Log: what Kestrel did, as a strip of the last days over one card of events as sentences, filtered by one field of
 // qualifiers (kind:, slot:, title:, routine:) and free text; and the Blocklist view, where an entry can be removed.
-import { Entity, NavItem, Pager, Table, parseQuery, withValue } from '@hyprsh/design'
+import { NavItem, parseQuery, withValue } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
+import { Pager } from '../components/Pager'
+import { Table } from '../components/Table'
 import { EmptyState } from '../components/EmptyState'
 import { Note } from '../components/Note'
 import { ArrowDownToLine, CircleAlert, FileCheck, FolderInput, List, Search, TriangleAlert } from 'lucide-react'

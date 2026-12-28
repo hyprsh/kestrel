@@ -1,4 +1,4 @@
-import { SettingRow } from '@hyprsh/design'
+import { SettingRow } from '../components/SettingRow'
 import { Note } from '../components/Note'
 import { ApiError } from '../api/queries'
 import { useApplySlotPreset, useSlotPresets, type SlotPreset } from '../api/slots'

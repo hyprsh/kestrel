@@ -174,7 +174,7 @@ function content({ prefix, suffix, description, checked, children }: MenuItemPro
   return (
     <>
       {checked !== undefined && (
-        <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">
+        <span data-check="" aria-hidden className="flex size-4 shrink-0 items-center justify-center">
           {checked && <Check className="size-4" />}
         </span>
       )}
