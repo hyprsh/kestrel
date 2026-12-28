@@ -54,7 +54,7 @@ CREATE TABLE untrusted_proxy_headers (
 -- Plugins -------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE plugin_instances (
-    id               INTEGER PRIMARY KEY,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT, -- never reused: budgets and Grab counts are kept by id
     contract         TEXT    NOT NULL,
     plugin_id        TEXT    NOT NULL,
     name             TEXT    NOT NULL,
@@ -94,36 +94,30 @@ CREATE TABLE indexer_grab_counts (
 -- NULL in an override column means "as TRaSH has it" (for the cutoff and the sizes: no limit). Sizes are bytes, per
 -- Movie or per episode.
 CREATE TABLE profiles (
-    key                  TEXT    PRIMARY KEY,
-    name                 TEXT    NOT NULL UNIQUE,
-    resolution           TEXT    NOT NULL CHECK (resolution IN ('hd', 'uhd')), -- which Version it can be used for
-    position             INTEGER NOT NULL,
-    is_any               INTEGER NOT NULL DEFAULT 0 CHECK (is_any IN (0, 1)),
-    custom               INTEGER NOT NULL DEFAULT 0 CHECK (custom IN (0, 1)),
-    enabled              INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    release_family       TEXT    NOT NULL DEFAULT 'bluray-web' CHECK (release_family IN ('bluray-web', 'remux-web', 'web', 'sqp')),
-    language_rule        TEXT    NOT NULL CHECK (language_rule IN ('primary', 'original', 'en', 'de', 'fr')),
+    key               TEXT    PRIMARY KEY,
+    name              TEXT    NOT NULL UNIQUE,
+    resolution        TEXT    NOT NULL CHECK (resolution IN ('hd', 'uhd')), -- which Version it can be used for
+    position          INTEGER NOT NULL,
+    is_any            INTEGER NOT NULL DEFAULT 0 CHECK (is_any IN (0, 1)),
+    custom            INTEGER NOT NULL DEFAULT 0 CHECK (custom IN (0, 1)),
+    enabled           INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    release_family    TEXT    NOT NULL DEFAULT 'bluray-web' CHECK (release_family IN ('bluray-web', 'remux-web', 'web', 'sqp')),
+    language_rule     TEXT    NOT NULL CHECK (language_rule IN ('primary', 'original', 'en', 'de', 'fr')),
     -- What to do with a Release that only has the Original Language. A new Primary-Language Profile starts at 'offer'.
-    original_language    TEXT    NOT NULL CHECK (original_language IN ('reject', 'offer', 'accept')),
-    original_fallback    INTEGER NOT NULL DEFAULT 0 CHECK (original_fallback IN (0, 1)),
-    min_height           INTEGER NOT NULL CHECK (min_height >= 0),
-    max_height           INTEGER NOT NULL CHECK (max_height <= 2160),
-    trash_profile_movies TEXT    NOT NULL,
-    trash_profile_series TEXT    NOT NULL,
-    movie_qualities      TEXT    CHECK (json_valid(movie_qualities)),
-    series_qualities     TEXT    CHECK (json_valid(series_qualities)),
-    movie_cutoff         TEXT,
-    series_cutoff        TEXT,
-    upgrade_until        INTEGER,
-    min_score            INTEGER,
-    movie_min_size       INTEGER,
-    movie_max_size       INTEGER,
-    episode_min_size     INTEGER,
-    episode_max_size     INTEGER,
-    CHECK (min_height <= max_height),
+    original_language TEXT    NOT NULL CHECK (original_language IN ('reject', 'offer', 'accept')),
+    movie_qualities   TEXT    CHECK (json_valid(movie_qualities)),
+    series_qualities  TEXT    CHECK (json_valid(series_qualities)),
+    movie_cutoff      TEXT,
+    series_cutoff     TEXT,
+    upgrade_until     INTEGER,
+    min_score         INTEGER,
+    movie_min_size    INTEGER,
+    movie_max_size    INTEGER,
+    episode_min_size  INTEGER,
+    episode_max_size  INTEGER,
     CHECK (is_any = 0 OR (release_family = 'bluray-web' AND resolution = 'hd')),
     UNIQUE (key, resolution), -- for the foreign keys that keep a Profile at its own resolution
-    CHECK (language_rule <> 'original' OR (original_language = 'reject' AND original_fallback = 0))
+    CHECK (language_rule <> 'original' OR original_language = 'reject')
 ) STRICT;
 
 -- The Profile a new Title gets for each of its two Versions. No row means that Version is off for new Titles.
@@ -138,7 +132,7 @@ CREATE TABLE version_defaults (
 -- Library ---------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE titles (
-    id                  INTEGER PRIMARY KEY,
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT, -- never given out again: posters are cached by it
     kind                TEXT    NOT NULL CHECK (kind IN ('movie', 'series')),
     tmdb_id             INTEGER,
     tvdb_id             INTEGER,
@@ -272,6 +266,7 @@ CREATE TABLE grab_episodes (
     episode_id INTEGER NOT NULL REFERENCES episodes (id) ON DELETE CASCADE,
     PRIMARY KEY (grab_id, episode_id)
 ) STRICT;
+CREATE INDEX grab_episodes_episode ON grab_episodes (episode_id);
 
 -- Releases never to grab again.
 CREATE TABLE blocklist (
@@ -313,6 +308,7 @@ CREATE TABLE file_episodes (
     PRIMARY KEY (file_id, episode_id),
     UNIQUE (version_id, episode_id)
 ) STRICT;
+CREATE INDEX file_episodes_episode ON file_episodes (episode_id);
 
 -- Searching -------------------------------------------------------------------------------------------------------------
 
@@ -343,6 +339,7 @@ CREATE TABLE searches (
     reasons    TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(reasons)),
     upgrade    INTEGER NOT NULL DEFAULT 0 CHECK (upgrade IN (0, 1))
 ) STRICT;
+CREATE INDEX searches_episode ON searches (episode_id);
 CREATE UNIQUE INDEX searches_unit ON searches (version_id, coalesce(episode_id, 0));
 
 -- The best Release with only Original Language audio found for a Movie Version or an episode.
@@ -364,6 +361,7 @@ CREATE TABLE original_offers (
     dismissed    INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
     found_at     INTEGER NOT NULL
 ) STRICT;
+CREATE INDEX original_offers_episode ON original_offers (episode_id);
 CREATE UNIQUE INDEX original_offers_unit ON original_offers (version_id, coalesce(episode_id, 0));
 
 -- Requests --------------------------------------------------------------------------------------------------------------
@@ -430,6 +428,7 @@ CREATE TABLE report_units (
     episode_id INTEGER REFERENCES episodes (id) ON DELETE CASCADE,
     file_id    INTEGER REFERENCES files (id) ON DELETE SET NULL
 ) STRICT;
+CREATE INDEX report_units_episode ON report_units (episode_id);
 CREATE UNIQUE INDEX report_units_unit ON report_units (report_id, coalesce(episode_id, 0));
 CREATE INDEX report_units_file ON report_units (file_id);
 
@@ -453,6 +452,7 @@ CREATE TABLE events (
     message       TEXT    NOT NULL DEFAULT '',
     data          TEXT    CHECK (json_valid(data)) -- shaped by kind
 ) STRICT;
+CREATE INDEX events_episode ON events (episode_id);
 CREATE INDEX events_routine_at ON events (routine, at);
 
 CREATE TABLE health_issues (

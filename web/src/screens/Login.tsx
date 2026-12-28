@@ -32,7 +32,7 @@ export function Login() {
         <div className="heading-16 flex items-center gap-2">
           <KestrelLogo className="size-6" /> Kestrel
         </div>
-        <Input label="Username" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
+        <Input label="Username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
         <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {login.isError && (
           <Note variant="error" size="small">

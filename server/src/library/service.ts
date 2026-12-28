@@ -1,0 +1,759 @@
+import type * as contract from '../api/contract/library.ts'
+import type { Infer } from '../api/contract/schema.ts'
+import { conflict, invalidFields, notFound } from '../api/problem.ts'
+import type { Store } from '../db/store.ts'
+import type { History } from '../history/history.ts'
+import { type Trigger, triggerNow } from '../history/trigger.ts'
+import { certificationFor, releasedOn } from '../metadata/release-dates.ts'
+import type { LocalisedEpisode, TvdbSeries } from '../metadata/tvdb.ts'
+import { type AudienceRating, type Kind, type MovieDetails, type ReleaseDate, releaseType, type SeriesDetails, titleIn } from '../metadata/types.ts'
+import type { Profiles, Resolution } from '../profiles/service.ts'
+import { type AiredEpisode, coverageOf, dayOf, dayStart, episodeTotals, isLongMissing, monitors, releasedOf, seriesState, type SeriesMonitor, stateAt, type Unit, type VersionState } from './rules.ts'
+
+export type TitleRow = Infer<typeof contract.titleRow>
+export type TitleDetail = Infer<typeof contract.titleDetail>
+export type EpisodeView = Infer<typeof contract.episode>
+export type VersionDetail = Infer<typeof contract.versionDetail>
+
+export const resolutions = ['hd', 'uhd'] as const
+
+/** What the household chose for a new Title: the Profile of each Version and where it goes. */
+export interface Choices {
+  versions: Partial<Record<Resolution, string | null>>
+  rootFolder: string
+}
+
+export interface MovieToAdd extends Choices {
+  details: MovieDetails
+}
+
+export interface SeriesToAdd extends Choices {
+  tmdb: SeriesDetails
+  tvdb: Omit<TvdbSeries, 'episodes'> & { episodes: LocalisedEpisode[] }
+  monitor: SeriesMonitor
+  /** When given, the seasons monitored now, and `monitor` only decides those not yet airing. */
+  seasons?: number[]
+}
+
+export interface Filter {
+  kind?: Kind
+  /** Matched against titles and aliases, ignoring case. */
+  text?: string
+  wanted?: boolean
+  longMissing?: boolean
+  /** Wanted longest first, those not Wanted last, instead of the newest added first. */
+  byWantedSince?: boolean
+}
+
+export interface TitlePatch {
+  monitored?: boolean
+  series_monitor?: SeriesMonitor
+  monitor_new_seasons?: boolean
+  monitor_specials?: boolean
+  metadata_frozen?: boolean
+}
+
+interface TitleRecord {
+  id: number
+  kind: Kind
+  tmdb_id: number | null
+  tvdb_id: number | null
+  imdb_id: string | null
+  title: string
+  original_title: string
+  primary_title: string
+  year: number | null
+  original_language: string | null
+  overview: string
+  runtime_minutes: number | null
+  poster_path: string | null
+  tmdb_vote_average: number | null
+  tmdb_vote_count: number | null
+  tvdb_status: string | null
+  air_time: string | null
+  air_timezone: string | null
+  monitored: number
+  series_monitor: SeriesMonitor | null
+  monitor_new_seasons: number
+  monitor_specials: number
+  metadata_frozen: number
+  root_folder: string
+  folder: string | null
+  release_seen_at: number | null
+  added_at: number
+  refreshed_at: number
+}
+
+interface VersionRecord {
+  id: number
+  title_id: number
+  resolution: Resolution
+  profile_key: string
+  added_at: number
+}
+
+interface EpisodeRecord extends AiredEpisode {
+  titleId: number
+  name: string
+  primaryName: string
+  monitored: number
+}
+
+const episodeColumns = 'id, title_id AS titleId, season, number, name, primary_name AS primaryName, air_date AS airDate, monitored, placeholder_at AS placeholderAt'
+
+const typeNames = Object.fromEntries(Object.entries(releaseType).map(([name, type]) => [type, name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)])) as Record<
+  number,
+  Infer<typeof contract.titleDetail>['release_dates'][number]['type']
+>
+
+export const tmdbPage = (kind: Kind, tmdbId: number) => `https://www.themoviedb.org/${kind === 'series' ? 'tv' : 'movie'}/${tmdbId}`
+
+/** TMDB's audience rating, when anyone has voted. */
+export function ratingsOf(kind: Kind, tmdbId: number | null, { average, votes }: AudienceRating) {
+  return votes > 0 && tmdbId ? [{ source: 'tmdb' as const, value: average, scale: 10, votes, url: tmdbPage(kind, tmdbId) }] : []
+}
+
+const iso = (at: number) => new Date(at).toISOString()
+const isoOrNull = (at: number | null | undefined) => (at == null ? null : iso(at))
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+const onOff = (on: boolean) => (on ? 'monitored' : 'unmonitored')
+const label = (kind: Kind, name: string) => `${kind === 'series' ? 'Series' : 'Movie'} "${name}"`
+
+/** Why a change happened, worded from who or what started it. */
+function why(what: string, trigger: Trigger | undefined = triggerNow()): string {
+  if (!trigger || trigger.kind === 'person' || trigger.kind === 'api_key') return `chosen by hand: ${what}`
+  return `${trigger.kind}: ${trigger.via ?? trigger.kind}, ${what}`
+}
+
+export interface LibraryDeps {
+  store: Store
+  history: History
+  profiles: Profiles
+  now?: () => number
+}
+
+/** The Titles Kestrel keeps: their metadata, their HD and UHD Versions, and what is monitored. */
+export function createLibrary({ store: { db }, history, profiles, now = Date.now }: LibraryDeps) {
+  const all = <T>(sql: string, ...args: (string | number | null)[]) => db.query<T, (string | number | null)[]>(sql).all(...args)
+  const one = <T>(sql: string, ...args: (string | number | null)[]) => db.query<T, (string | number | null)[]>(sql).get(...args)
+  const run = (sql: string, ...args: (string | number | null)[]) => db.query(sql).run(...args)
+
+  function title(id: number): TitleRecord {
+    const found = one<TitleRecord>('SELECT * FROM titles WHERE id = ?', id)
+    if (!found) throw notFound('no such Title')
+    return found
+  }
+
+  function series(id: number): TitleRecord {
+    const found = title(id)
+    if (found.kind !== 'series') throw invalidFields([{ field: 'title', code: 'invalid', message: 'Only a Series has seasons, episodes and a monitoring mode' }])
+    return found
+  }
+
+  const versionsOf = (id: number) => all<VersionRecord>("SELECT * FROM versions WHERE title_id = ? ORDER BY resolution = 'uhd'", id)
+  const episodesOf = (id: number) => all<EpisodeRecord>(`SELECT ${episodeColumns} FROM episodes WHERE title_id = ? ORDER BY season, number`, id)
+  const datesOf = (id: number) => all<ReleaseDate>('SELECT country, type, date, certification FROM title_release_dates WHERE title_id = ? ORDER BY date, country, type', id)
+
+  /** A Movie's release: its date in the household's country, else when a Release for it was first seen. */
+  function movieReleased(dates: ReleaseDate[], seen: number | null): number | null {
+    const day = releasedOn(dates, profiles.region().release_date_country)
+    return day ? dayStart(day) : seen
+  }
+
+  const movieUnit = (t: TitleRecord, v: VersionRecord, hasFile: boolean, released: number | null): Unit => ({ monitored: t.monitored === 1, hasFile, released, addedAt: v.added_at })
+
+  const episodeUnit = (e: EpisodeRecord, v: VersionRecord, released: Map<number, number>, held: Set<string>): Unit => ({
+    monitored: e.monitored === 1,
+    hasFile: held.has(`${v.id}:${e.id}`),
+    released: released.get(e.id) ?? null,
+    addedAt: v.added_at,
+    special: e.season === 0,
+  })
+
+  /** The episodes each Version holds a fitting file for, and each episode's earliest import: a misfit proves it is out too. */
+  function holdings(titleId?: number) {
+    const rows = all<{ version_id: number; episode_id: number; imported_at: number; misfit: number }>(
+      `SELECT fe.version_id, fe.episode_id, f.imported_at, f.misfit FROM file_episodes fe JOIN files f ON f.id = fe.file_id
+       ${titleId === undefined ? '' : 'JOIN versions v ON v.id = fe.version_id WHERE v.title_id = ?'}`,
+      ...(titleId === undefined ? [] : [titleId]),
+    )
+    const held = new Set<string>()
+    const filed = new Map<number, number>()
+    for (const r of rows) {
+      if (!r.misfit) held.add(`${r.version_id}:${r.episode_id}`)
+      filed.set(r.episode_id, Math.min(filed.get(r.episode_id) ?? r.imported_at, r.imported_at))
+    }
+    return { held, filed }
+  }
+
+  const clockOf = (t: TitleRecord) => ({ time: t.air_time, timezone: t.air_timezone })
+  const titleMonitored = (t: TitleRecord, anyMonitored: boolean) => (t.kind === 'series' ? t.series_monitor !== 'none' || anyMonitored : t.monitored === 1)
+
+  function group<T>(rows: T[], key: (row: T) => number): Map<number, T[]> {
+    const out = new Map<number, T[]>()
+    for (const row of rows) (out.get(key(row)) ?? out.set(key(row), []).get(key(row))!).push(row)
+    return out
+  }
+
+  /** The rows of GET /titles, read in one go rather than per Title. */
+  function rows(filter: Filter): TitleRow[] {
+    const at = now()
+    const text = filter.text?.toLowerCase()
+    let titles = all<TitleRecord>('SELECT * FROM titles ORDER BY added_at DESC, id DESC')
+    if (filter.kind) titles = titles.filter((t) => t.kind === filter.kind)
+    if (text) {
+      const aliased = new Set(all<{ title_id: number; alias: string }>('SELECT title_id, alias FROM title_aliases').flatMap((a) => (a.alias.toLowerCase().includes(text) ? [a.title_id] : [])))
+      titles = titles.filter((t) => aliased.has(t.id) || [t.title, t.primary_title, t.original_title].some((name) => name.toLowerCase().includes(text)))
+    }
+
+    const versions = group(all<VersionRecord>('SELECT * FROM versions'), (v) => v.title_id)
+    const episodes = group(all<EpisodeRecord>(`SELECT ${episodeColumns} FROM episodes ORDER BY title_id, season, number`), (e) => e.titleId)
+    const dates = group(all<ReleaseDate & { title_id: number }>('SELECT title_id, country, type, date, certification FROM title_release_dates'), (d) => d.title_id)
+    const files = all<{ version_id: number; size: number; misfit: number }>('SELECT version_id, size, misfit FROM files')
+    const sizes = new Map<number, number>()
+    const fitting = new Set<number>()
+    for (const f of files) {
+      sizes.set(f.version_id, (sizes.get(f.version_id) ?? 0) + f.size)
+      if (!f.misfit) fitting.add(f.version_id)
+    }
+    const searched = new Map(
+      all<{ version_id: number; at: number }>('SELECT version_id, max(max(coalesce(last_missing_at, 0), coalesce(last_upgrade_at, 0))) AS at FROM search_state GROUP BY version_id HAVING at > 0').map(
+        (r) => [r.version_id, r.at],
+      ),
+    )
+    const { held, filed } = holdings()
+
+    const out: (TitleRow & { since: number | null })[] = []
+    for (const t of titles) {
+      const eps = episodes.get(t.id) ?? []
+      const released = t.kind === 'series' ? releasedOf(eps, filed, clockOf(t)) : null
+      const out1: TitleRow['versions'] = { hd: null, uhd: null }
+      const wantedEpisodes = new Map<number, boolean>() // Long Missing in any Version
+      let size = 0
+      let searchedAt: number | null = null
+      let since: number | null = null
+      for (const v of versions.get(t.id) ?? []) {
+        size += sizes.get(v.id) ?? 0
+        const last = searched.get(v.id)
+        if (last !== undefined) searchedAt = Math.max(searchedAt ?? last, last)
+        let state: { state: VersionState; since: number | null }
+        let long: boolean
+        let totals: { have: number; aired: number } | null = null
+        if (released) {
+          const units = eps.map((e) => episodeUnit(e, v, released, held))
+          state = seriesState(units, at)
+          long = units.some((u) => isLongMissing(u, at))
+          totals = episodeTotals(units, at)
+          units.forEach((u, i) => {
+            if (stateAt(u, at).state === 'wanted') wantedEpisodes.set(eps[i]!.id, wantedEpisodes.get(eps[i]!.id) || isLongMissing(u, at))
+          })
+        } else {
+          const unit = movieUnit(t, v, fitting.has(v.id), movieReleased(dates.get(t.id) ?? [], t.release_seen_at))
+          state = stateAt(unit, at)
+          long = isLongMissing(unit, at)
+        }
+        if (state.since !== null) since = Math.min(since ?? state.since, state.since)
+        out1[v.resolution] = {
+          id: v.id,
+          profile_key: v.profile_key,
+          state: state.state,
+          long_missing: long,
+          wanted_since: isoOrNull(state.since),
+          episodes_have: totals?.have ?? null,
+          episodes_aired: totals?.aired ?? null,
+        }
+      }
+      const shown = [out1.hd, out1.uhd]
+      if (filter.wanted && !shown.some((v) => v?.state === 'wanted')) continue
+      if (filter.longMissing && !shown.some((v) => v?.long_missing)) continue
+      out.push({
+        id: t.id,
+        kind: t.kind,
+        title: t.title,
+        primary_title: t.primary_title,
+        year: t.year,
+        has_poster: !!t.poster_path,
+        monitored: titleMonitored(
+          t,
+          eps.some((e) => e.monitored === 1),
+        ),
+        added_at: iso(t.added_at),
+        size,
+        searched_at: isoOrNull(searchedAt),
+        wanted_since: isoOrNull(since),
+        wanted_episodes:
+          t.kind === 'series'
+            ? {
+                wanted: wantedEpisodes.size,
+                long_missing: [...wantedEpisodes.values()].filter(Boolean).length,
+                seasons: [...new Set(eps.filter((e) => wantedEpisodes.has(e.id)).map((e) => e.season))],
+              }
+            : null,
+        versions: out1,
+        since,
+      })
+    }
+    if (filter.byWantedSince) out.sort((a, b) => (a.since ?? Infinity) - (b.since ?? Infinity) || 0)
+    return out.map(({ since: _, ...row }) => row)
+  }
+
+  function detail(id: number): TitleDetail {
+    const at = now()
+    const t = title(id)
+    const dates = datesOf(id)
+    const versions = versionsOf(id)
+    const eps = t.kind === 'series' ? episodesOf(id) : []
+    const { held, filed } = holdings(id)
+    const released = releasedOf(eps, filed, clockOf(t))
+    const grabbing = new Set(
+      all<{ version_id: number; episode_id: number }>(
+        `SELECT g.version_id, ge.episode_id FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id
+         WHERE g.title_id = ? AND g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed')`,
+        id,
+      ).map((g) => `${g.version_id}:${g.episode_id}`),
+    )
+    const files = all<{ version_id: number; path: string; size: number; release_name: string; score: number | null; imported_at: number; misfit: number }>(
+      'SELECT f.version_id, f.path, f.size, f.release_name, f.score, f.imported_at, f.misfit FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id',
+      id,
+    )
+    const movieRelease = t.kind === 'movie' ? movieReleased(dates, t.release_seen_at) : null
+    const out: TitleDetail['versions'] = { hd: null, uhd: null }
+    for (const v of versions) {
+      const own = files.filter((f) => f.version_id === v.id)
+      let state: { state: VersionState; since: number | null }
+      let long: boolean
+      let coverage: VersionDetail['coverage'] = null
+      let file: VersionDetail['file'] = null
+      if (t.kind === 'series') {
+        const units = eps.map((e) => ({ ...episodeUnit(e, v, released, held), grabbing: grabbing.has(`${v.id}:${e.id}`) }))
+        state = seriesState(units, at)
+        long = units.some((u) => isLongMissing(u, at))
+        coverage = coverageOf(
+          units,
+          own.reduce((sum, f) => sum + f.size, 0),
+          at,
+        )
+      } else {
+        const last = own.at(-1)
+        const unit = movieUnit(t, v, !!last && !last.misfit, movieRelease)
+        state = stateAt(unit, at)
+        long = isLongMissing(unit, at)
+        if (last) file = { path: last.path, size: last.size, release_name: last.release_name, score: last.score, imported_at: iso(last.imported_at), misfit: last.misfit === 1 }
+      }
+      out[v.resolution] = {
+        id: v.id,
+        profile_key: v.profile_key,
+        state: state.state,
+        long_missing: long,
+        wanted_since: isoOrNull(state.since),
+        added_at: iso(v.added_at),
+        file,
+        coverage,
+      }
+    }
+    const isSeries = t.kind === 'series'
+    return {
+      id: t.id,
+      kind: t.kind,
+      tmdb_id: t.tmdb_id,
+      tvdb_id: t.tvdb_id,
+      imdb_id: t.imdb_id,
+      title: t.title,
+      original_title: t.original_title,
+      primary_title: t.primary_title,
+      year: t.year,
+      original_language: t.original_language,
+      overview: t.overview,
+      runtime_minutes: t.runtime_minutes,
+      has_poster: !!t.poster_path,
+      monitored: titleMonitored(
+        t,
+        eps.some((e) => e.monitored === 1),
+      ),
+      metadata_frozen: t.metadata_frozen === 1,
+      root_folder: t.root_folder,
+      folder: t.folder,
+      added_at: iso(t.added_at),
+      refreshed_at: iso(t.refreshed_at),
+      series_status: isSeries ? t.tvdb_status : null,
+      certification: certificationFor(dates, profiles.region().release_date_country)?.certification ?? null,
+      series_monitor: t.series_monitor,
+      monitor_new_seasons: isSeries ? t.monitor_new_seasons === 1 : null,
+      monitor_specials: isSeries ? t.monitor_specials === 1 : null,
+      seasons: all<{ number: number; monitored: number }>('SELECT number, monitored FROM seasons WHERE title_id = ? ORDER BY number', id).map((s) => ({
+        number: s.number,
+        monitored: s.monitored === 1,
+      })),
+      release_dates: dates.map((d) => ({ country: d.country, type: typeNames[d.type]!, date: d.date, certification: d.certification || null })),
+      ratings: ratingsOf(t.kind, t.tmdb_id, { average: t.tmdb_vote_average ?? 0, votes: t.tmdb_vote_count ?? 0 }),
+      versions: out,
+    }
+  }
+
+  function episodes(id: number): EpisodeView[] {
+    const t = title(id)
+    if (t.kind !== 'series') throw notFound('a Movie has no episodes')
+    const at = now()
+    const versions = versionsOf(id)
+    const eps = episodesOf(id)
+    const { held, filed } = holdings(id)
+    const released = releasedOf(eps, filed, clockOf(t))
+    const grabbing = new Set(
+      all<{ version_id: number; episode_id: number }>(
+        `SELECT g.version_id, ge.episode_id FROM grab_episodes ge JOIN grabs g ON g.id = ge.grab_id
+         WHERE g.title_id = ? AND g.version_id IS NOT NULL AND g.state NOT IN ('imported', 'failed')`,
+        id,
+      ).map((g) => `${g.version_id}:${g.episode_id}`),
+    )
+    // A file holding several episodes is shared by their cells.
+    const order = new Map(eps.map((e, i) => [e.id, i]))
+    const files = new Map<string, NonNullable<NonNullable<EpisodeView['versions']['hd']>['file']> & { score: number | null }>()
+    const shared = new Map<number, NonNullable<typeof files extends Map<string, infer F> ? F : never>>()
+    for (const r of all<{ version_id: number; episode_id: number; id: number; path: string; size: number; release_name: string; score: number | null; imported_at: number }>(
+      `SELECT fe.version_id, fe.episode_id, f.id, f.path, f.size, f.release_name, f.score, f.imported_at
+       FROM file_episodes fe JOIN files f ON f.id = fe.file_id JOIN versions v ON v.id = f.version_id WHERE v.title_id = ?`,
+      id,
+    )) {
+      let file = shared.get(r.id)
+      if (!file) {
+        file = { id: r.id, path: r.path, size: r.size, release_name: r.release_name, score: r.score, imported_at: iso(r.imported_at), episode_ids: [] }
+        shared.set(r.id, file)
+      }
+      file.episode_ids.push(r.episode_id)
+      files.set(`${r.version_id}:${r.episode_id}`, file)
+    }
+    for (const file of shared.values()) file.episode_ids.sort((a, b) => order.get(a)! - order.get(b)!)
+
+    return eps.map((e) => {
+      const cells: EpisodeView['versions'] = { hd: null, uhd: null }
+      for (const v of versions) {
+        const unit = episodeUnit(e, v, released, held)
+        let { state } = stateAt(unit, at)
+        const downloading = state === 'wanted' && grabbing.has(`${v.id}:${e.id}`)
+        if (downloading) state = 'downloading'
+        const found = files.get(`${v.id}:${e.id}`)
+        const file = found ? { id: found.id, path: found.path, size: found.size, release_name: found.release_name, imported_at: found.imported_at, episode_ids: found.episode_ids } : null
+        cells[v.resolution] = { state, score: unit.hasFile ? (found?.score ?? null) : null, long_missing: !downloading && isLongMissing(unit, at), file }
+      }
+      return {
+        id: e.id,
+        season: e.season,
+        number: e.number,
+        name: e.name,
+        primary_name: e.primaryName || e.name,
+        air_date: e.airDate,
+        monitored: e.monitored === 1,
+        placeholder: e.placeholderAt !== null,
+        versions: cells,
+      }
+    })
+  }
+
+  /** The Profiles asked for, each checked: a new Title keeps at least one Version. */
+  function checkVersions(kind: Kind, versions: Choices['versions']): [Resolution, string][] {
+    const chosen = resolutions.flatMap((r): [Resolution, string][] => (versions[r] ? [[r, versions[r]]] : []))
+    if (!chosen.length) throw invalidFields([{ field: 'versions', code: 'required', message: 'Keep it in HD, in UHD or both' }])
+    for (const [resolution, key] of chosen) profiles.pick(key, kind, resolution, `versions.${resolution}`)
+    return chosen
+  }
+
+  function addSearchState(versionId: number, season: number | null, at: number, fresh = true): void {
+    run('INSERT INTO search_state (version_id, season, next_missing_at, next_upgrade_at, fresh) VALUES (?, ?, ?, ?, ?)', versionId, season, at, at, fresh ? 1 : 0)
+  }
+
+  /** A Wanted Version, due a search now: a Series' for every season but Specials, which are never searched on their own. */
+  function insertVersion(titleId: number, kind: Kind, resolution: Resolution, profile: string): number {
+    const at = now()
+    const id = Number(run('INSERT INTO versions (title_id, resolution, profile_key, added_at) VALUES (?, ?, ?, ?)', titleId, resolution, profile, at).lastInsertRowid)
+    if (kind === 'movie') addSearchState(id, null, at)
+    else for (const s of all<{ number: number }>('SELECT number FROM seasons WHERE title_id = ? AND number > 0', titleId)) addSearchState(id, s.number, at)
+    return id
+  }
+
+  const rated = ({ average, votes }: AudienceRating) => (votes > 0 ? [average, votes] : [null, null])
+
+  function insertTitle(kind: Kind, d: MovieDetails | SeriesDetails, extra: { tvdbId: number | null; monitored: boolean; monitor: SeriesMonitor | null; rootFolder: string }): number {
+    const at = now()
+    const primary = titleIn(d, profiles.primaryLanguage()) ?? d.title
+    const [average, votes] = rated(d.rating)
+    const id = Number(
+      run(
+        `INSERT INTO titles (kind, tmdb_id, tvdb_id, imdb_id, title, original_title, primary_title, year, original_language, overview, runtime_minutes, poster_path,
+           monitored, series_monitor, root_folder, added_at, refreshed_at, tmdb_vote_average, tmdb_vote_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        kind,
+        d.tmdbId,
+        extra.tvdbId,
+        d.imdbId,
+        d.title,
+        d.originalTitle,
+        primary,
+        d.year,
+        d.originalLanguage,
+        d.overview,
+        d.runtime,
+        d.posterPath,
+        extra.monitored ? 1 : 0,
+        extra.monitor,
+        extra.rootFolder,
+        at,
+        at,
+        average!,
+        votes!,
+      ).lastInsertRowid,
+    )
+    const alias = (title: string, country: string | null, language: string | null) =>
+      run('INSERT INTO title_aliases (title_id, alias, country, language) VALUES (?, ?, ?, ?)', id, title, country, language)
+    for (const a of d.aliases) alias(a.title, a.country, null)
+    for (const t of d.translations) if (t.title) alias(t.title, t.country, t.language)
+    return id
+  }
+
+  function insertDates(titleId: number, dates: ReleaseDate[]): void {
+    for (const d of dates) run('INSERT INTO title_release_dates (title_id, country, type, date, certification) VALUES (?, ?, ?, ?, ?)', titleId, d.country, d.type, d.date, d.certification)
+  }
+
+  function refuseDuplicate(kind: Kind, tmdbId: number, tvdbId: number | null): void {
+    const found = one<{ id: number }>('SELECT id FROM titles WHERE kind = ? AND (tmdb_id = ? OR tvdb_id = ?)', kind, tmdbId, tvdbId)
+    if (found) throw conflict(`Already in the Library as title ${found.id}`)
+  }
+
+  function recordAdded(id: number, kind: Kind, name: string, versions: number): void {
+    history.record({
+      kind: 'title_added',
+      titleId: id,
+      message: `Added ${label(kind, name)} to the Library with ${plural(versions, 'Version')}`,
+      reason: why('added to the Library'),
+      data: { kind, title: name, versions },
+    })
+  }
+
+  const recordMonitoring = (id: number, scope: string, message: string, data: Record<string, unknown>) =>
+    history.record({ kind: 'monitoring', titleId: id, message, reason: why('monitoring was changed'), data: { ...data, scope } })
+
+  function addMovie({ details, versions, rootFolder }: MovieToAdd): number {
+    const chosen = checkVersions('movie', versions)
+    const id = db.transaction(() => {
+      refuseDuplicate('movie', details.tmdbId, null)
+      const id = insertTitle('movie', details, { tvdbId: null, monitored: true, monitor: null, rootFolder })
+      insertDates(id, details.releaseDates)
+      for (const [resolution, profile] of chosen) insertVersion(id, 'movie', resolution, profile)
+      return id
+    })()
+    recordAdded(id, 'movie', details.title, chosen.length)
+    return id
+  }
+
+  function addSeries({ tmdb, tvdb, monitor, seasons: wanted, versions, rootFolder }: SeriesToAdd): number {
+    const chosen = checkVersions('series', versions)
+    // Where TheTVDB lists two episodes at one place, the one with the lower id is kept, so every refresh keeps the same.
+    const places = new Map<string, LocalisedEpisode>()
+    for (const e of tvdb.episodes.toSorted((a, b) => a.id - b.id)) if (!places.has(`${e.season}:${e.number}`)) places.set(`${e.season}:${e.number}`, e)
+    const eps = [...places.values()].sort((a, b) => a.season - b.season || a.number - b.number)
+    const unknown = wanted?.find((n) => !eps.some((e) => e.season === n))
+    if (unknown !== undefined) throw invalidFields([{ field: 'seasons', code: 'invalid', message: `The Series has no season ${unknown}` }])
+
+    const at = now()
+    const started = new Set(eps.flatMap((e) => (e.aired && e.aired <= dayOf(at) ? [e.season] : [])))
+    const byMode = (e: LocalisedEpisode) => monitors(monitor, { newSeasons: true, specials: false }, e.season, e.aired, at)
+    const on = (e: LocalisedEpisode) => (wanted ? wanted.includes(e.season) || (!started.has(e.season) && byMode(e)) : byMode(e))
+
+    const id = db.transaction(() => {
+      refuseDuplicate('series', tmdb.tmdbId, tvdb.id)
+      const id = insertTitle('series', tmdb, { tvdbId: tvdb.id, monitored: true, monitor, rootFolder })
+      run('UPDATE titles SET network = ?, tvdb_status = ?, air_time = ?, air_timezone = ? WHERE id = ?', tmdb.network || tvdb.network, tvdb.status, tvdb.airTime, tvdb.airTimezone, id)
+      for (const alias of tvdb.aliases) run('INSERT INTO title_aliases (title_id, alias) VALUES (?, ?)', id, alias)
+      insertDates(id, tmdb.ratings)
+      for (const number of new Set(eps.map((e) => e.season))) {
+        run('INSERT INTO seasons (title_id, number, monitored) VALUES (?, ?, ?)', id, number, eps.some((e) => e.season === number && on(e)) ? 1 : 0)
+      }
+      for (const e of eps) {
+        run(
+          'INSERT INTO episodes (title_id, season, number, tvdb_id, name, primary_name, overview, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          id,
+          e.season,
+          e.number,
+          e.id || null,
+          e.name,
+          e.primaryName ?? '',
+          e.overview,
+          e.aired,
+          on(e) ? 1 : 0,
+        )
+      }
+      for (const [resolution, profile] of chosen) insertVersion(id, 'series', resolution, profile)
+      return id
+    })()
+    recordAdded(id, 'series', tmdb.title, chosen.length)
+    return id
+  }
+
+  /** Adds the Version, or moves it to another Profile and makes it due a missing and an upgrade search now. */
+  function putVersion(titleId: number, resolution: Resolution, profile: string): VersionDetail {
+    const t = title(titleId)
+    profiles.pick(profile, t.kind, resolution)
+    const current = versionsOf(titleId).find((v) => v.resolution === resolution)
+    if (!current) {
+      const id = db.transaction(() => insertVersion(titleId, t.kind, resolution, profile))()
+      history.record({
+        kind: 'version_added',
+        titleId,
+        versionId: id,
+        message: `Added a ${resolution.toUpperCase()} Version under ${profile} to ${label(t.kind, t.title)}`,
+        reason: why('a Version was added to the Title'),
+        data: { resolution, profile },
+      })
+    } else if (current.profile_key !== profile) {
+      db.transaction(() => {
+        run('UPDATE versions SET profile_key = ? WHERE id = ?', profile, current.id)
+        run('UPDATE search_state SET next_missing_at = ?1, next_upgrade_at = ?1 WHERE version_id = ?2', now(), current.id)
+      })()
+      history.record({
+        kind: 'version_changed',
+        titleId,
+        versionId: current.id,
+        message: `${label(t.kind, t.title)}: the ${resolution.toUpperCase()} Version is now under ${profile}`,
+        reason: why('its Profile was switched'),
+        data: { resolution, profile, from: current.profile_key },
+      })
+    }
+    return detail(titleId).versions[resolution]!
+  }
+
+  const filesOf = (versionId: number) => one<{ n: number }>('SELECT count(*) AS n FROM files WHERE version_id = ?', versionId)!.n
+
+  function removeVersion(titleId: number, resolution: Resolution): void {
+    const t = title(titleId)
+    const v = versionsOf(titleId).find((v) => v.resolution === resolution)
+    if (!v) throw notFound('no such Version')
+    const files = filesOf(v.id)
+    run('DELETE FROM versions WHERE id = ?', v.id)
+    // The Version's row is gone, so the entry names it in data only.
+    history.record({
+      kind: 'version_removed',
+      titleId,
+      message: `Removed the ${resolution.toUpperCase()} Version under ${v.profile_key} from ${label(t.kind, t.title)}, with ${plural(files, 'file')}`,
+      reason: why('the Version was removed from the Title'),
+      data: { version_id: v.id, resolution, profile: v.profile_key, files },
+    })
+  }
+
+  function removeTitle(id: number): void {
+    const t = title(id)
+    const versions = versionsOf(id)
+    const files = versions.reduce((n, v) => n + filesOf(v.id), 0)
+    run('DELETE FROM titles WHERE id = ?', id)
+    history.record({
+      kind: 'title_removed',
+      message: `Removed ${label(t.kind, t.title)} from the Library, with ${plural(versions.length, 'Version')} and ${plural(files, 'file')}`,
+      reason: why('removed from the Library'),
+      data: { title_id: id, kind: t.kind, title: t.title, versions: versions.length, files },
+    })
+  }
+
+  const refreshSeasons = (titleId: number) =>
+    run('UPDATE seasons SET monitored = EXISTS (SELECT 1 FROM episodes e WHERE e.title_id = seasons.title_id AND e.season = seasons.number AND e.monitored = 1) WHERE title_id = ?', titleId)
+
+  /** Applies the Series' mode and switches to its episodes: whether that changed any, and whether it turned any on. */
+  function applyMode(t: TitleRecord, only?: (season: number) => boolean): { changed: boolean; turnedOn: boolean } {
+    const options = { newSeasons: t.monitor_new_seasons === 1, specials: t.monitor_specials === 1 }
+    let changed = false
+    let turnedOn = false
+    for (const e of episodesOf(t.id)) {
+      if (only && !only(e.season)) continue
+      const on = monitors(t.series_monitor!, options, e.season, e.airDate, now()) ? 1 : 0
+      if (on === e.monitored) continue
+      changed = true
+      turnedOn ||= on === 1
+      run('UPDATE episodes SET monitored = ? WHERE id = ?', on, e.id)
+    }
+    refreshSeasons(t.id)
+    return { changed, turnedOn }
+  }
+
+  const searchNow = (titleId: number) => run('UPDATE search_state SET next_missing_at = ?1, next_upgrade_at = ?1 WHERE version_id IN (SELECT id FROM versions WHERE title_id = ?2)', now(), titleId)
+
+  /** Changes what is named. true when something became monitored, so it is due a search. */
+  function patch(id: number, change: TitlePatch): boolean {
+    const before = title(id)
+    const isSeries = before.kind === 'series'
+    if (change.monitored !== undefined && isSeries) throw invalidFields([{ field: 'monitored', code: 'invalid', message: 'A Series is monitored through series_monitor' }])
+    for (const field of ['series_monitor', 'monitor_new_seasons', 'monitor_specials'] as const) {
+      if (change[field] !== undefined && !isSeries) throw invalidFields([{ field, code: 'invalid', message: 'Only a Series has seasons, episodes and a monitoring mode' }])
+    }
+    const log: (() => void)[] = []
+    let due = false
+    db.transaction(() => {
+      if (change.metadata_frozen !== undefined) run('UPDATE titles SET metadata_frozen = ? WHERE id = ?', change.metadata_frozen ? 1 : 0, id)
+      if (change.monitored !== undefined && change.monitored !== (before.monitored === 1)) {
+        run('UPDATE titles SET monitored = ? WHERE id = ?', change.monitored ? 1 : 0, id)
+        due = change.monitored
+        log.push(() => recordMonitoring(id, 'title', `${label('movie', before.title)} ${onOff(change.monitored!)}`, { monitored: change.monitored }))
+      }
+      if (change.series_monitor !== undefined) {
+        run('UPDATE titles SET series_monitor = ? WHERE id = ?', change.series_monitor, id)
+        const applied = applyMode(title(id))
+        due ||= applied.turnedOn
+        if (applied.changed || change.series_monitor !== before.series_monitor) {
+          const monitored = change.series_monitor !== 'none'
+          log.push(() =>
+            recordMonitoring(id, 'title', `${label('series', before.title)} ${onOff(monitored)}, monitoring ${change.series_monitor}`, { monitored, series_monitor: change.series_monitor }),
+          )
+        }
+      }
+      const newSeasons = change.monitor_new_seasons ?? before.monitor_new_seasons === 1
+      const specials = change.monitor_specials ?? before.monitor_specials === 1
+      const parts = [
+        ...(newSeasons !== (before.monitor_new_seasons === 1) ? [`new seasons ${onOff(newSeasons)}`] : []),
+        ...(specials !== (before.monitor_specials === 1) ? [`Specials ${onOff(specials)}`] : []),
+      ]
+      if (parts.length) {
+        run('UPDATE titles SET monitor_new_seasons = ?, monitor_specials = ? WHERE id = ?', newSeasons ? 1 : 0, specials ? 1 : 0, id)
+        // The other seasons already follow the mode, or what was chosen for them by hand.
+        if (specials !== (before.monitor_specials === 1)) due ||= applyMode(title(id), (season) => season === 0).turnedOn
+        log.push(() => recordMonitoring(id, 'options', `${label('series', before.title)}: ${parts.join(', ')}`, { monitor_new_seasons: newSeasons, monitor_specials: specials }))
+      }
+      if (due) searchNow(id)
+    })()
+    for (const entry of log) entry()
+    return due
+  }
+
+  function monitorSeason(id: number, season: number, monitored: boolean): void {
+    const t = series(id)
+    if (!one('SELECT 1 FROM seasons WHERE title_id = ? AND number = ?', id, season)) throw notFound('no such season')
+    db.transaction(() => {
+      run('UPDATE episodes SET monitored = ? WHERE title_id = ? AND season = ?', monitored ? 1 : 0, id, season)
+      run('UPDATE seasons SET monitored = ? WHERE title_id = ? AND number = ?', monitored ? 1 : 0, id, season)
+    })()
+    recordMonitoring(id, 'season', `${label('series', t.title)} season ${season} ${onOff(monitored)}`, { season, monitored })
+  }
+
+  /** An id that is not one of the Series' episodes changes nothing. */
+  function monitorEpisodes(id: number, episodeIds: number[], monitored: boolean): void {
+    const t = series(id)
+    const own = new Set(episodesOf(id).map((e) => e.id))
+    if (!episodeIds.every((e) => own.has(e))) throw notFound('no such episode')
+    db.transaction(() => {
+      for (const episode of episodeIds) run('UPDATE episodes SET monitored = ? WHERE id = ?', monitored ? 1 : 0, episode)
+      refreshSeasons(id)
+    })()
+    recordMonitoring(id, 'episodes', `${label('series', t.title)}: ${plural(episodeIds.length, 'episode')} ${onOff(monitored)}`, { episode_ids: episodeIds, monitored })
+  }
+
+  /** The Title ids of those TMDB ids that are in the Library. */
+  function inLibrary(kind: Kind, tmdbIds: number[]): Map<number, number> {
+    const found = all<{ tmdb_id: number; id: number }>(`SELECT tmdb_id, id FROM titles WHERE kind = ? AND tmdb_id IN (SELECT value FROM json_each(?))`, kind, JSON.stringify(tmdbIds))
+    return new Map(found.map((r) => [r.tmdb_id, r.id]))
+  }
+
+  /** What the poster cache needs. */
+  function poster(id: number): { kind: Kind; tmdbId: number; posterPath: string | null } {
+    const t = title(id)
+    return { kind: t.kind, tmdbId: t.tmdb_id ?? 0, posterPath: t.poster_path }
+  }
+
+  return { checkVersions, rows, detail, episodes, addMovie, addSeries, putVersion, removeVersion, removeTitle, patch, monitorSeason, monitorEpisodes, inLibrary, poster }
+}
+
+export type Library = ReturnType<typeof createLibrary>

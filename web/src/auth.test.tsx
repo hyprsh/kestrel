@@ -58,6 +58,15 @@ function fakeServer(initial: 'fresh' | 'logged-out' | 'logged-in') {
   return calls
 }
 
+describe('the login form', () => {
+  it('has the phone keyboard leave the username as typed', async () => {
+    fakeServer('logged-out')
+    renderApp()
+
+    expect(await screen.findByLabelText('Username')).toHaveAttribute('autocapitalize', 'none')
+  })
+})
+
 describe('the wizard Account step', () => {
   it('is what a fresh instance shows, and creating the account logs the admin in and carries on to the next section', async () => {
     const calls = fakeServer('fresh')
@@ -65,6 +74,7 @@ describe('the wizard Account step', () => {
 
     expect(await screen.findByRole('heading', { name: /account/i })).toBeInTheDocument()
     expect(screen.getByLabelText('Username')).toHaveValue('admin')
+    expect(screen.getByLabelText('Username')).toHaveAttribute('autocapitalize', 'none')
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument() // no shell until there is an account
 
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse')

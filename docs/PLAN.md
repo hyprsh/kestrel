@@ -20,6 +20,8 @@ The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path an
 - **Version defaults.** `/settings/version-defaults` holds the Profile a new Movie or Series gets for HD and for UHD, or off.
 - **Requests and Reports** name `resolutions` instead of Slots.
 - **Settings** are one document per section: `GET` and `PATCH /settings/{section}`. The download client's live status moves to `GET /downloads`.
+- **Profiles** say `resolution` (`hd` or `uhd`) and `any`, and have no Slot fields, height range or TRaSH file names. A new one that has an Original-Language choice starts at `offer`.
+- **TRaSH** has its own section, `/settings/trash`, with the daily switch and the commit in use.
 - **File names** carry no label, so renaming a Slot's files goes.
 
 ## Port order
@@ -28,10 +30,8 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 
 | # | Piece | Folders | From Go | Needs |
 |---|---|---|---|---|
-| 2 | Accounts and settings: setup, login, API key, proxy login, settings, Config File, backups | `auth/`, `settings/` | `api/auth.go`, `settings`, `configfile` | 1 |
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
-| 4 | Plugins: contracts, instances, SABnzbd, Newznab, Plex, Jellyfin and Silo adapters, indexer budgets | `plugins/`, `indexers/`, `downloads/` | `plugin`, `indexers`, `downloads` | 1 |
-| 6 | Library: lookup, add, Titles, Versions, episodes, monitoring, refresh, upcoming | `library/` | `library` | 1, 3 |
+| 6 | Library, what is left: metadata refresh with the poster sweep, upcoming, Placeholder Episodes | `library/` | `library` | 1, 3 |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
 | 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
 | 9 | Adoption | `adoption/` | `imports/adopt*` | 6, 8 |
@@ -39,8 +39,19 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Piece 1, the HTTP core and API contract, is built (`server/README.md` says how to add a route).
-- After 1: 2 and 4 run in parallel.
+- Pieces 1 to 4 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, and the plugins with indexers and downloads. `server/README.md` says how to add a route and a Config File section.
+- A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
+- The health warning for a login header from an untrusted address is part of 11.
+- Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
+- Left by 6 for the pieces that own them:
+  - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, and a Movie Version showing `downloading`, and cancelling the active downloads of a removed Title or Version.
+  - Import (8): moving a Title to another Root folder, deleting files with a Title or Version, re-scoring files when a Profile is switched, and a file's quality, languages and Custom Formats.
+  - Requests and Reports (10): who asked for a Title and which files are reported.
+- Left by 3 for the pieces that own them:
+  - Import (8): re-score stored files when the TRaSH data, a Profile or the Primary Language changes, and say so in the TRaSH update's Log entry. Count the files below their cutoff in `/profiles/details`.
+  - Adoption (9): file an SD file under the Any Profile.
+  - Health (11): the "TRaSH update rejected" Warning. The Log already has the entry.
+  - Update check (11): "Check GitHub for updates" also stops the daily TRaSH check.
 - After 3, 4: 6. After 6: 7 and 8 in parallel, and 11 at any time after 4.
 - After 7 and 8: 9 and 10 in parallel.
 - The web app moves to the new API area by area. Docker releases wait.

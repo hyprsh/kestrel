@@ -1,0 +1,218 @@
+// internal/scoring/trashsync and jobs/trash.go: keeps Kestrel on TRaSH's latest Custom Formats and profiles. A daily
+// check, or "Update from TRaSH", downloads the newest set and takes it whole or not at all.
+//
+// Stored files are not re-scored here: Import, which writes them, has to do that too (docs/PLAN.md).
+import type { Store } from '../db/store.ts'
+import type { History } from '../history/history.ts'
+import { type Trigger, triggerNow } from '../history/trigger.ts'
+import type { Loop, Pass } from '../jobs/runner.ts'
+import { recordChange } from '../settings/changes.ts'
+import type { Kind } from '../release/types.ts'
+import { diffSnapshots, type TrashDiff, type UsedProfile } from './diff.ts'
+import { compareUrl, type Commit, type Ref, type TrashFiles, type TrashSource } from './github.ts'
+import { resolveProfile } from './profile.ts'
+import { embeddedSnapshot, loadSnapshot, type Snapshot } from './snapshot.ts'
+import { trashFiles } from './trash.gen.ts'
+
+const CONFIG = 'trash'
+const KEPT = 'trash_snapshot'
+const hour = 3_600_000
+
+interface Config {
+  auto_update?: boolean
+  checked_at?: number
+}
+
+/** the set last in use, kept so a restart has it and the next one can say what changed */
+interface Kept {
+  commit: string
+  committed_at: string
+  files: TrashFiles
+}
+
+export interface UpdatesDeps {
+  store: Store
+  history: History
+  source: TrashSource
+  /** The Profiles in use, for the Log and for refusing a set that would leave one without its TRaSH profile. */
+  used: () => (UsedProfile & { inUse: Kind[] })[]
+  /** Wakes the loop. */
+  kick: () => void
+  /** The set compiled into the binary. */
+  bundled?: { snapshot: Snapshot; files: () => TrashFiles }
+  now?: () => number
+}
+
+const short = (commit: string) => commit.slice(0, 7)
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+function load(files: TrashFiles, { commit, committedAt }: Ref): Snapshot {
+  const parsed = Object.entries(files).map(([path, text]) => {
+    try {
+      return [path, JSON.parse(text) as unknown]
+    } catch (error) {
+      throw new Error(`${path}: ${messageOf(error)}`, { cause: error })
+    }
+  })
+  return loadSnapshot(Object.fromEntries(parsed), commit, committedAt)
+}
+
+const embeddedFiles = () => Object.fromEntries(Object.entries(trashFiles).map(([path, json]) => [path, JSON.stringify(json)]))
+
+function summary(diff: TrashDiff | undefined): string {
+  if (!diff) return "what changed isn't known"
+  const formats = (op: string) => diff.changes.filter((c) => c.what === 'custom_format' && c.op === op).length
+  const added = formats('added')
+  const removed = formats('removed')
+  const changed = diff.changes.length - added - removed
+  const count = (n: number) => `${n} Custom Format${n === 1 ? '' : 's'}`
+  const parts = [added && `${count(added)} added`, removed && `${count(removed)} removed`, changed && `${changed} changed`].filter(Boolean)
+  return parts.join(', ') || 'nothing you use changed'
+}
+
+export function createUpdates({ store: { db }, history, source, used, kick, bundled, now = Date.now }: UpdatesDeps) {
+  const read = <T>(key: string): T | undefined => {
+    const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key)
+    return row ? (JSON.parse(row.value) as T) : undefined
+  }
+  const write = (key: string, value: unknown) => db.query('INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2').run(key, JSON.stringify(value))
+  const config = () => read<Config>(CONFIG) ?? {}
+  const autoUpdate = () => config().auto_update ?? true
+  const keep = (ref: Ref, files: TrashFiles) => write(KEPT, { commit: ref.commit, committed_at: ref.committedAt, files } satisfies Kept)
+
+  const embedded = bundled?.snapshot ?? embeddedSnapshot()
+  let current = embedded
+  /** set when this binary brought a newer set than the one last in use; the first pass says so in the Log */
+  let brought: { from: Ref; old?: Snapshot } | undefined
+
+  const kept = read<Kept>(KEPT)
+  let old: Snapshot | undefined
+  if (kept && kept.commit !== embedded.commit) {
+    try {
+      old = load(kept.files, { commit: kept.commit, committedAt: kept.committed_at })
+    } catch (error) {
+      console.warn(`the kept TRaSH set does not load, so the bundled one is used: ${messageOf(error)}`)
+    }
+  }
+  if (old && Date.parse(old.committedAt) > Date.parse(embedded.committedAt)) current = old
+  else {
+    if (kept && kept.commit !== embedded.commit && Date.parse(kept.committed_at) <= Date.parse(embedded.committedAt)) {
+      brought = { from: { commit: kept.commit, committedAt: kept.committed_at }, old }
+    }
+    if (kept?.commit !== embedded.commit) keep(embedded, (bundled?.files ?? embeddedFiles)())
+  }
+
+  let requested: Trigger | undefined
+  let updating = false
+
+  async function recordUpdated(from: Ref, previous: Snapshot | undefined, trigger: Trigger, reason: string, signal: AbortSignal): Promise<void> {
+    const to = current.commit
+    const diff = previous && diffSnapshots(previous, current, used())
+    let commits: Commit[] | undefined
+    try {
+      commits = await source.commits(from, to, signal)
+    } catch (error) {
+      console.warn(`asking TRaSH why it changed failed: ${messageOf(error)}`)
+    }
+    // the commits behind a change: the only one, or else those whose message names what changed
+    for (const change of diff?.changes ?? []) {
+      const behind = commits?.filter((c) => commits.length === 1 || (change.subject && c.message.toLowerCase().includes(change.subject.toLowerCase())))
+      if (behind?.length) change.commits = behind.map((c) => c.sha)
+    }
+    history.record({
+      kind: 'trash_updated',
+      message: `TRaSH update ${short(from.commit)} → ${short(to)}: ${summary(diff)}`,
+      reason,
+      trigger,
+      data: {
+        from: from.commit,
+        to,
+        compare_url: compareUrl(from.commit, to),
+        changes: diff?.changes ?? [],
+        unused: diff?.unused ?? 0,
+        ...(!diff && { previous_unknown: true }),
+        ...(commits ? { commits } : { reasons_unavailable: true }),
+      },
+    })
+  }
+
+  // Only what this set would take away: a Profile already without its TRaSH profile does not hold updates back.
+  function check(next: Snapshot): void {
+    for (const { name, spec, inUse } of used()) {
+      if (inUse.length && resolveProfile(current, spec) && !resolveProfile(next, spec)) throw new Error(`the TRaSH profile behind ${name} is gone`)
+    }
+  }
+
+  async function update(pass: Pass, trigger: Trigger, reason: string): Promise<void> {
+    const before = current
+    let ref: Ref
+    let files: TrashFiles | undefined
+    try {
+      ref = await source.latest(pass.signal)
+      if (ref.commit !== before.commit) files = await source.download(ref, pass.signal)
+      // only now, so that a failed download is tried again at the next pass
+      write(CONFIG, { ...config(), checked_at: now() })
+    } catch (error) {
+      pass.outcome('unreachable', 'Could not reach TRaSH. Try again later.')
+      throw new Error(`TRaSH is unreachable: ${messageOf(error)}`, { cause: error })
+    }
+    if (!files) return pass.outcome('up_to_date', 'Already up to date with TRaSH')
+    try {
+      const next = load(files, ref)
+      check(next)
+      current = next
+    } catch (error) {
+      pass.outcome('rejected', 'TRaSH’s newest set was rejected. The previous one stays in use.')
+      history.record({
+        kind: 'trash_rejected',
+        message: `TRaSH update ${short(ref.commit)} rejected: ${messageOf(error)}`,
+        reason: 'the set could not be used, so the previous one stays',
+        trigger,
+        data: { commit: ref.commit, cause: messageOf(error), compare_url: compareUrl(before.commit, ref.commit) },
+      })
+      throw error
+    }
+    keep(ref, files)
+    pass.outcome('updated', `Updated to TRaSH commit ${short(ref.commit)}`)
+    await recordUpdated(before, before, trigger, reason, pass.signal)
+  }
+
+  async function run(pass: Pass): Promise<void> {
+    const job: Trigger = { kind: 'job', actor: null, via: 'trash' }
+    if (brought) {
+      const { from, old } = brought
+      brought = undefined
+      await recordUpdated(from, old, { kind: 'startup', actor: null, via: null }, 'this Kestrel version bundles a newer TRaSH set', pass.signal)
+    }
+    const asked = requested
+    requested = undefined
+    const due = autoUpdate() && now() - (config().checked_at ?? 0) >= 24 * hour
+    if (!asked && !due) return
+    updating = true
+    try {
+      await update(pass, asked ?? job, asked ? 'Update from TRaSH found a newer set' : 'the daily TRaSH check found a newer set')
+    } finally {
+      updating = false
+    }
+  }
+
+  return {
+    /** The active set. Take it once for a whole decision: an update swaps it. */
+    current: () => current,
+    status: () => ({ commit: current.commit, committedAt: current.committedAt, checkedAt: config().checked_at ?? null, autoUpdate: autoUpdate() }),
+    setAutoUpdate(on: boolean): void {
+      if (on === autoUpdate()) return
+      write(CONFIG, { ...config(), auto_update: on })
+      recordChange(history, ['trash.auto_update'])
+    },
+    /** "Update from TRaSH": returns at once, whatever the daily check's switch says. */
+    requestUpdate(): void {
+      if (requested || updating) return
+      requested = triggerNow() ?? { kind: 'job', actor: null, via: 'trash' }
+      kick()
+    },
+    loop: { name: 'trash', run, everyMs: hour, runsEveryMs: hour, disabledBy: () => (autoUpdate() ? null : ('trash_auto_update' as const)) } satisfies Loop,
+  }
+}
+
+export type Updates = ReturnType<typeof createUpdates>

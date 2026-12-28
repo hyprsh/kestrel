@@ -47,6 +47,18 @@ func (l *lockedBuffer) String() string {
 	return l.b.String()
 }
 
+// socketDir is a directory short enough to hold a unix socket: macOS caps the
+// path near 100 bytes, and t.TempDir is already longer than that there.
+func socketDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
 func TestSiloHostRunsThePlugin(t *testing.T) {
 	binary, err := filepath.Abs(os.Getenv("PLUGIN_BINARY"))
 	if err != nil || os.Getenv("PLUGIN_BINARY") == "" {
@@ -68,7 +80,7 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 	}
 
 	var log lockedBuffer
-	sockets := t.TempDir()
+	sockets := socketDir(t)
 	command := exec.Command(binary)
 	// Silo passes almost none of its environment on. TMPDIR is set only so the
 	// test can see the socket go.
@@ -132,8 +144,9 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 		t.Fatalf("health: %v", err)
 	}
 
-	// Answers well past HTTP/2's flow-control window, very many at once: Bun
-	// refuses calls under this load unless its session memory cap is raised.
+	// 25 MB of answers at once, past Bun's default session memory cap of 10 MB,
+	// which the plugin raises. Silo itself asks far less: see the README, also
+	// for why this is not heavier.
 	big := strings.Repeat("k", 256<<10)
 	kestrel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1/system" && r.Header.Get("X-Api-Key") == "key" {
@@ -143,11 +156,11 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	defer kestrel.Close()
-	// One burst can slip through, so three.
-	for range 3 {
+	// A burst can slip through, so forty.
+	for range 40 {
 		var calls sync.WaitGroup
 		var failed atomic.Pointer[string]
-		for range 1000 {
+		for range 100 {
 			calls.Go(func() {
 				answer, err := client.RequestRouter().TestConnection(ctx, &pluginv1.TestConnectionRequest{
 					Connection: &pluginv1.RouterConnection{BaseUrl: kestrel.URL, ApiKey: "key"},
@@ -164,9 +177,11 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 		}
 	}
 
-	// And a request as large.
-	changes, err := client.ScanSource().PollChanges(ctx, &pluginv1.PollChangesRequest{Marker: big})
-	if err != nil || changes.GetNextMarker() != big || len(changes.GetChanges()) != 1 ||
+	// A request and an answer past the largest Silo sees from this plugin, the
+	// folder changes of one poll: 10,000 paths, about 2 MB.
+	huge := strings.Repeat("m", 4<<20)
+	changes, err := client.ScanSource().PollChanges(ctx, &pluginv1.PollChangesRequest{Marker: huge})
+	if err != nil || changes.GetNextMarker() != huge || len(changes.GetChanges()) != 1 ||
 		changes.GetChanges()[0].GetScope() != pluginv1.ScanSourceChangeScope_SCAN_SOURCE_CHANGE_SCOPE_SUBTREE {
 		t.Fatalf("ScanSource.PollChanges: %v", err)
 	}
@@ -204,7 +219,7 @@ func TestSiloStopLeavesNoSocket(t *testing.T) {
 	if err != nil || os.Getenv("PLUGIN_BINARY") == "" {
 		t.Fatal("PLUGIN_BINARY must name the compiled plugin")
 	}
-	sockets := t.TempDir()
+	sockets := socketDir(t)
 	command := exec.Command(binary)
 	command.Env = []string{"TMPDIR=" + sockets}
 	process := plugin.NewClient(&plugin.ClientConfig{
