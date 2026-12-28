@@ -1,6 +1,6 @@
 // The SPA at a phone's width (below 640px): matchMedia answers for the phone breakpoint, as in responsive.ts.
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
@@ -268,6 +268,30 @@ describe("the Library on a phone", () => {
     expect(
       screen.queryByRole("heading", { name: "Paddington" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("takes the phone's Back button away when the phone turns to landscape", async () => {
+    let narrow = true;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return narrow && query.includes("max-width: 639");
+      },
+      media: query,
+      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+    }));
+    fakeLibrary(rows());
+    history.replaceState(null, "", "/library/2");
+    renderApp();
+    await screen.findByRole("button", { name: "Back" });
+    // With its Title there, the page and Back are both drawn for it.
+    await screen.findByRole("button", { name: "Monitored" });
+
+    narrow = false;
+    act(() => listeners.forEach((fn) => fn()));
+
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
   it("opens a Title from its address", async () => {

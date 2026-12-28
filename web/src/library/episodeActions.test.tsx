@@ -622,7 +622,10 @@ describe("searching from the episode list", () => {
     row.focus();
     await userEvent.keyboard("{Shift>}{F10}{/Shift}");
     const menu = screen.getByRole("menu", { name: "S01E01 Actions" });
-    expect(within(menu).getAllByRole("menuitem")[0]).toHaveFocus();
+    // The menu takes focus a moment after it opens.
+    await waitFor(() =>
+      expect(within(menu).getAllByRole("menuitem")[0]).toHaveFocus(),
+    );
     await userEvent.keyboard("{Escape}");
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
