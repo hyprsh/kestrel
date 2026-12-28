@@ -18,9 +18,14 @@ import { trashHandlers } from './scoring/api.ts'
 import type { TrashSource } from './scoring/github.ts'
 import { createUpdates } from './scoring/updates.ts'
 import { createHistory, type History, type NewEvent } from './history/history.ts'
+import { libraryHandlers } from './library/routes.ts'
+import { createLibrary } from './library/service.ts'
 import { withTrigger } from './history/trigger.ts'
 import { createRunner, type Runner } from './jobs/runner.ts'
 import { embeddedKeys, type KeyOverrides, Keys, metadataSettingsKey } from './metadata/keys.ts'
+import { Posters } from './metadata/posters.ts'
+import { Tmdb } from './metadata/tmdb.ts'
+import { Tvdb } from './metadata/tvdb.ts'
 import { pluginSection, testDeclared } from './plugins/config-section.ts'
 import { createInstances } from './plugins/instances.ts'
 import { builtins } from './plugins/registry.ts'
@@ -95,6 +100,11 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   const updates = createUpdates({ store, history, source: trash, used: () => profiles.used(), kick: () => jobs.kick('trash') })
   const profiles = createProfiles({ store, history, snapshot: updates.current })
 
+  const tmdb = new Tmdb({ key: () => keys.key('tmdb'), baseUrl: config.tmdbApiUrl || undefined, imageBase: config.tmdbImageUrl || undefined })
+  const tvdb = new Tvdb({ key: () => keys.key('tvdb'), baseUrl: config.tvdbApiUrl || undefined })
+  const posters = new Posters({ configDir: config.configDir ?? dataDir, imageBase: config.tmdbImageUrl || undefined })
+  const library = createLibrary({ store, history, profiles })
+
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
     configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances)], env)
@@ -128,6 +138,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
+    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard

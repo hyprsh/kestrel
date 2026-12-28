@@ -144,6 +144,9 @@ describe('the contract', () => {
       '/jobs',
       '/jobs/{name}/run',
       '/late',
+      '/lookup',
+      '/lookup/series/{tmdb_id}/overview',
+      '/lookup/{kind}/{tmdb_id}',
       '/plugin-instances',
       '/plugin-instances/test',
       '/plugin-instances/{id}',
@@ -166,6 +169,13 @@ describe('the contract', () => {
       '/setup/complete',
       '/stream',
       '/system',
+      '/titles',
+      '/titles/{id}',
+      '/titles/{id}/episodes',
+      '/titles/{id}/episodes/monitor',
+      '/titles/{id}/poster',
+      '/titles/{id}/seasons/{season}',
+      '/titles/{id}/versions/{resolution}',
       '/trash/update',
     ])
     expect(body.paths['/echo/{id}'].post.parameters).toContainEqual({ name: 'id', in: 'path', required: true, schema: { type: 'integer' } })
