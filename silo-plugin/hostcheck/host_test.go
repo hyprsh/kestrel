@@ -146,14 +146,28 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 
 	// 25 MB of answers at once, past Bun's default session memory cap of 10 MB,
 	// which the plugin raises. Silo itself asks far less: see the README, also
-	// for why this is not heavier.
+	// for why this is not heavier. The message names Kestrel's version, so a
+	// long version makes a large answer.
 	big := strings.Repeat("k", 256<<10)
+	// The folder changes of one poll, past the largest answer Silo sees from
+	// this plugin (10,000 paths, about 2 MB).
+	var feed []string
+	for i := range 20000 {
+		feed = append(feed, fmt.Sprintf(`{"path":"/media/movies/%0200d","kind":"created","at":"2026-01-01T00:00:00Z"}`, i))
+	}
 	kestrel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v1/system" && r.Header.Get("X-Api-Key") == "key" {
-			_, _ = w.Write([]byte(big))
+		if r.Header.Get("X-Api-Key") != "key" {
+			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		w.WriteHeader(http.StatusNotFound)
+		switch r.URL.Path {
+		case "/api/v2/system":
+			_, _ = fmt.Fprintf(w, `{"version":%q,"api_major":2}`, big)
+		case "/api/v2/folder-changes":
+			_, _ = fmt.Fprintf(w, `{"changes":[%s],"next_marker":"next","expired":false,"more":false}`, strings.Join(feed, ","))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
 	}))
 	defer kestrel.Close()
 	// A burst can slip through, so forty.
@@ -165,7 +179,7 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 				answer, err := client.RequestRouter().TestConnection(ctx, &pluginv1.TestConnectionRequest{
 					Connection: &pluginv1.RouterConnection{BaseUrl: kestrel.URL, ApiKey: "key"},
 				})
-				if err != nil || !answer.GetOk() || answer.GetMessage() != big {
+				if err != nil || !answer.GetOk() || answer.GetMessage() != "Connected to Kestrel "+big {
 					why := fmt.Sprintf("ok=%v len=%d err=%v", answer.GetOk(), len(answer.GetMessage()), err)
 					failed.Store(&why)
 				}
@@ -177,23 +191,27 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 		}
 	}
 
-	// A request and an answer past the largest Silo sees from this plugin, the
-	// folder changes of one poll: 10,000 paths, about 2 MB.
-	huge := strings.Repeat("m", 4<<20)
-	changes, err := client.ScanSource().PollChanges(ctx, &pluginv1.PollChangesRequest{Marker: huge})
-	if err != nil || changes.GetNextMarker() != huge || len(changes.GetChanges()) != 1 ||
+	// A large request, too.
+	changes, err := client.ScanSource().PollChanges(ctx, &pluginv1.PollChangesRequest{
+		Connection:   &pluginv1.ResolvedConnection{BaseUrl: kestrel.URL, ApiKey: "key"},
+		SourceConfig: map[string]string{"pad": strings.Repeat("m", 4<<20)},
+	})
+	if err != nil || changes.GetNextMarker() != "next" || len(changes.GetChanges()) != len(feed) ||
 		changes.GetChanges()[0].GetScope() != pluginv1.ScanSourceChangeScope_SCAN_SOURCE_CHANGE_SCOPE_SUBTREE {
 		t.Fatalf("ScanSource.PollChanges: %v", err)
 	}
 
 	// Errors keep their code and text.
-	_, err = client.IssueTracker().TestConnection(ctx, &pluginv1.TestTrackerConnectionRequest{})
-	if status.Code(err) != codes.Unavailable || status.Convert(err).Message() != "not ported yet" {
-		t.Fatalf("IssueTracker.TestConnection: %v", err)
+	_, err = client.IssueTracker().GetIssues(ctx, &pluginv1.GetTrackerIssuesRequest{
+		Connection: &pluginv1.TrackerConnection{},
+	})
+	if status.Code(err) != codes.Unknown || status.Convert(err).Message() != "base URL is required" {
+		t.Fatalf("IssueTracker.GetIssues: %v", err)
 	}
 	// A method the plugin leaves out, which Silo tells apart from a failure.
-	if _, err := client.RequestRouter().Fulfill(ctx, &pluginv1.FulfillRequest{}); status.Code(err) != codes.Unimplemented {
-		t.Fatalf("RequestRouter.Fulfill: %v", err)
+	_, err = pluginv1.NewIssueTrackerMessagesClient(client.Conn()).PostMessage(ctx, &pluginv1.PostTrackerMessageRequest{})
+	if status.Code(err) != codes.Unimplemented {
+		t.Fatalf("IssueTrackerMessages.PostMessage: %v", err)
 	}
 
 	// Silo's idle stop: Kill asks the plugin to leave and waits two seconds.
