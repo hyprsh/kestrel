@@ -27,6 +27,8 @@ export interface Choices {
 
 export interface MovieToAdd extends Choices {
   details: MovieDetails
+  /** Set for a Movie taken over with its files, which the Log records as an Adoption. */
+  adopted?: { monitored: boolean }
 }
 
 export interface SeriesToAdd extends Choices {
@@ -35,7 +37,12 @@ export interface SeriesToAdd extends Choices {
   monitor: SeriesMonitor
   /** When given, the seasons monitored now, and `monitor` only decides those not yet airing. */
   seasons?: number[]
+  /** As for a Movie. */
+  adopted?: boolean
 }
+
+/** How long an adopted Version waits for its first Upgrade search: adopted files are the baseline. */
+const upgradeAfterAdoptionMs = 30 * 24 * 3_600_000
 
 export interface Filter {
   kind?: Kind
@@ -438,16 +445,19 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     return chosen
   }
 
-  function addSearchState(versionId: number, season: number | null, at: number, fresh = true): void {
-    run('INSERT INTO search_state (version_id, season, next_missing_at, next_upgrade_at, fresh) VALUES (?, ?, ?, ?, ?)', versionId, season, at, at, fresh ? 1 : 0)
+  function addSearchState(versionId: number, season: number | null, at: number, fresh = true, upgradeAt = at): void {
+    run('INSERT INTO search_state (version_id, season, next_missing_at, next_upgrade_at, fresh) VALUES (?, ?, ?, ?, ?)', versionId, season, at, upgradeAt, fresh ? 1 : 0)
   }
 
-  /** A Wanted Version, due a search now: a Series' for every season but Specials, which are never searched on their own. */
-  function insertVersion(titleId: number, kind: Kind, resolution: Resolution, profile: string): number {
+  /**
+   * A Wanted Version, due a search now: a Series' for every season but Specials, which are never searched on their own.
+   * An adopted one joins the rolling sweep instead of a search on add.
+   */
+  function insertVersion(titleId: number, kind: Kind, resolution: Resolution, profile: string, adopted = false): number {
     const at = now()
     const id = Number(run('INSERT INTO versions (title_id, resolution, profile_key, added_at) VALUES (?, ?, ?, ?)', titleId, resolution, profile, at).lastInsertRowid)
-    if (kind === 'movie') addSearchState(id, null, at)
-    else for (const s of all<{ number: number }>('SELECT number FROM seasons WHERE title_id = ? AND number > 0', titleId)) addSearchState(id, s.number, at)
+    const seasons = kind === 'movie' ? [null] : all<{ number: number }>('SELECT number FROM seasons WHERE title_id = ? AND number > 0', titleId).map((s) => s.number)
+    for (const season of seasons) addSearchState(id, season, at, !adopted, adopted ? at + upgradeAfterAdoptionMs : at)
     return id
   }
 
@@ -518,20 +528,20 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
   const recordMonitoring = (id: number, scope: string, message: string, data: Record<string, unknown>) =>
     history.record({ kind: 'monitoring', titleId: id, message, reason: why('monitoring was changed'), data: { ...data, scope } })
 
-  function addMovie({ details, versions, rootFolder }: MovieToAdd): number {
+  function addMovie({ details, versions, rootFolder, adopted }: MovieToAdd): number {
     const chosen = checkVersions('movie', versions)
     const id = db.transaction(() => {
       refuseDuplicate('movie', details.tmdbId, null)
-      const id = insertTitle('movie', details, { tvdbId: null, monitored: true, monitor: null, rootFolder })
+      const id = insertTitle('movie', details, { tvdbId: null, monitored: adopted?.monitored ?? true, monitor: null, rootFolder })
       insertDates(id, details.releaseDates)
-      for (const [resolution, profile] of chosen) insertVersion(id, 'movie', resolution, profile)
+      for (const [resolution, profile] of chosen) insertVersion(id, 'movie', resolution, profile, !!adopted)
       return id
     })()
-    recordAdded(id, 'movie', details.title, chosen.length)
+    if (!adopted) recordAdded(id, 'movie', details.title, chosen.length)
     return id
   }
 
-  function addSeries({ tmdb, tvdb, monitor, seasons: wanted, versions, rootFolder }: SeriesToAdd): number {
+  function addSeries({ tmdb, tvdb, monitor, seasons: wanted, versions, rootFolder, adopted }: SeriesToAdd): number {
     const chosen = checkVersions('series', versions)
     const eps = oncePerPlace(tvdb.episodes)
     const unknown = wanted?.find((n) => !eps.some((e) => e.season === n))
@@ -552,10 +562,10 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
         run('INSERT INTO seasons (title_id, number, monitored) VALUES (?, ?, ?)', id, number, eps.some((e) => e.season === number && on(e)) ? 1 : 0)
       }
       for (const e of eps) insertEpisode(id, e, on(e))
-      for (const [resolution, profile] of chosen) insertVersion(id, 'series', resolution, profile)
+      for (const [resolution, profile] of chosen) insertVersion(id, 'series', resolution, profile, adopted)
       return id
     })()
-    recordAdded(id, 'series', tmdb.title, chosen.length)
+    if (!adopted) recordAdded(id, 'series', tmdb.title, chosen.length)
     return id
   }
 
@@ -605,6 +615,15 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
       switched?.(titleId, current.id, profile)
     }
     return detail(titleId).versions[resolution]!
+  }
+
+  /** The Version a tracked Title takes an adopted file into, added when it has none at that resolution. */
+  function adoptVersion(titleId: number, resolution: Resolution, profile: string): number {
+    const t = title(titleId)
+    const current = versionsOf(titleId).find((v) => v.resolution === resolution)
+    if (current) return current.id
+    profiles.pick(profile, t.kind, resolution)
+    return insertVersion(titleId, t.kind, resolution, profile, true)
   }
 
   const filesOf = (versionId: number) => one<{ n: number }>('SELECT count(*) AS n FROM files WHERE version_id = ?', versionId)!.n
@@ -909,6 +928,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     episodes,
     addMovie,
     addSeries,
+    adoptVersion,
     putVersion,
     removeVersion,
     removeTitle,

@@ -29,7 +29,8 @@ export interface EpisodeOf {
 
 export interface NewFile {
   versionId: number
-  grabId: number
+  /** null for an adopted file. */
+  grabId: number | null
   path: string
   size: number
   releaseName: string

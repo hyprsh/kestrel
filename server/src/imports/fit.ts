@@ -22,7 +22,7 @@ export interface Probed {
   inconclusive: boolean
 }
 
-export function score(title: TitleRecord, profile: Profile, parsed: ParsedRelease, info: Info, filename: string, episodeTitles?: string[]): Probed {
+export function score(title: Pick<TitleRecord, 'title' | 'year' | 'original_language'>, profile: Profile, parsed: ParsedRelease, info: Info, filename: string, episodeTitles?: string[]): Probed {
   const { languages, inconclusive } = resolveLanguages(parsedCodes(parsed, originalCode(title)), info.audio)
   const verdict = evaluate(
     // An inconclusive probe leaves the parsed languages to stand.
