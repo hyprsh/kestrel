@@ -61,7 +61,8 @@ binary in its database. Measured with Bun 1.5.0 on linux-x64:
 
 [`--aot`](https://bun.com/docs/compiler/aot) is experimental and makes built-in
 objects read-only, so run `hostcheck` after adding a dependency or a method. It
-only builds for the platform it runs on: a release needs a linux-x64, a
-linux-arm64 and a darwin-arm64 machine. Only linux-x64 has been run. The binary
+only builds for the platform it runs on, so the release workflow builds and
+host-checks each binary on a linux-x64, a linux-arm64 and a darwin-arm64
+runner. The binary
 also needs glibc, unlike the static Go one: Silo's Debian image has it, a
 musl system such as Alpine does not.

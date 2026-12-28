@@ -4,10 +4,9 @@ What is left before the TypeScript Kestrel replaces the Go one on `main`, what c
 
 ## Left of the switch
 
-- The image (Docker releases wait), with the release and edge workflows.
+- The first release: no image or plugin binary has been published from this branch.
 - Parser and scoring test data can't be recorded again: the recorders were Go (`scripts/portfixtures` and `scripts/regen-*-golden.sh` on `main`). Port them before moving to a newer TRaSH snapshot or upstream parser.
 - `KESTREL_LOG_LEVEL` is not read, until there are log levels.
-- Releasing the Silo plugin's binaries (one build machine per platform) with `silo-repository.json`.
 - Not ported from the Go version, if still wanted:
   - `next_search_at` on a Version, so the time of the next search.
   - One Log entry for a bulk change (each Title writes its own), a Log entry of its own for pausing and resuming

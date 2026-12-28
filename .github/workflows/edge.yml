@@ -1,0 +1,30 @@
+name: Edge image
+
+# Every push to main publishes ghcr.io/hyprsh/kestrel:edge. Edge builds report
+# their version as "edge" and skip the update comparison.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge
+  cancel-in-progress: true
+
+jobs:
+  image:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/image.yml
+    with:
+      version: edge
+      commit: ${{ github.sha }}
+      tags: edge
+    secrets:
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      TVDB_API_KEY: ${{ secrets.TVDB_API_KEY }}

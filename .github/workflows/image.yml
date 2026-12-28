@@ -1,0 +1,118 @@
+name: Image
+
+# Builds ghcr.io/hyprsh/kestrel for amd64 and arm64, each on its own runner because `--aot` only compiles for the
+# platform it runs on. Both must answer /ping before the tags are put on them. Called by the release and edge workflows.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: What the build calls itself
+        type: string
+        required: true
+      commit:
+        type: string
+        default: ""
+      tags:
+        description: Image tags without the name, separated by spaces
+        type: string
+        required: true
+    secrets:
+      TMDB_API_KEY:
+      TVDB_API_KEY:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/hyprsh/kestrel
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        env:
+          # The record holds the whole build log, and anyone can download it from a public repository.
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            VERSION=${{ inputs.version }}
+            COMMIT=${{ inputs.commit }}
+          secrets: |
+            TMDB_API_KEY=${{ secrets.TMDB_API_KEY }}
+            TVDB_API_KEY=${{ secrets.TVDB_API_KEY }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/hyprsh/kestrel
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=GPL-3.0-only
+      - name: It starts and answers
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run -d --name smoke -p 7676:7676 "$IMAGE@$DIGEST"
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7676/ping || { docker logs smoke; exit 1; }
+          mkdir digests && touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests
+
+  tag:
+    name: Tag
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: One tag for both architectures
+        id: image
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: |
+          args=()
+          for tag in $TAGS; do args+=(-t "$IMAGE:$tag"); first="${first:-$tag}"; done
+          for file in digests/*; do args+=("$IMAGE@sha256:${file##*/}"); done
+          docker buildx imagetools create "${args[@]}"
+          echo "digest=$(docker buildx imagetools inspect "$IMAGE:$first" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true

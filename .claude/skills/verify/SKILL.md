@@ -31,4 +31,6 @@ The Silo plugin's host test needs Go, and the demo needs python3.
 
    The sweep must report every screen `ok`. Look at the phone shots, and click through what you changed.
 
+6. After a change to the `Dockerfile`, `.dockerignore`, `docker/` or the workspace's packages: `docker build -t kestrel:verify .`, then `docker run` it and see the container turn healthy.
+
 What only real TMDB, TheTVDB, indexers, download clients and media servers can show stays unchecked. Say what you could not check.

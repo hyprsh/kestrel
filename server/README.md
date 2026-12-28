@@ -61,8 +61,8 @@ scores them against TRaSH's Custom Formats. Tests replay the data under `test/re
 `test/scoring/testdata`, taken from the two programs.
 
 `src/scoring/trash.gen.ts`, which compiles the TRaSH snapshot in `trash/` in, is written by `bun scripts/gen-trash.ts`.
-`THIRD_PARTY_NOTICES.md`, which About shows, is written by `bun scripts/gen-notices.ts`; `bun test` fails when the web
-app's dependencies or the TRaSH snapshot have moved on.
+`THIRD_PARTY_NOTICES.md`, which About shows, is written by `bun scripts/gen-notices.ts`; `bun test` fails when the dependencies of the web app or the Silo plugin,
+or the TRaSH snapshot, have moved on.
 
 A name over 512 characters is not read at all, and the few
 patterns that backtrack for seconds in `RegExp` run on `src/release/engine.ts`, which has a deadline.
@@ -223,7 +223,7 @@ know what comes with it:
 - It only builds for the platform it runs on: an arm64 and an x64 image each need a builder of their own.
 - Built-in objects are read-only, which some packages do not survive. CI runs the tests compiled to catch that early.
 - A type error fails the build.
-- On Alpine the executable needs `libstdc++` and `libgcc`, which the base image lacks.
+- On Alpine the executable needs `libstdc++` and `libgcc`, which the base image lacks. The `Dockerfile` adds them.
 
 A build from source calls itself `dev`, which is never offered an update or warned about an advisory. A release names
 itself, and an edge build its commit too:

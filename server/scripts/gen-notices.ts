@@ -1,6 +1,6 @@
 // Writes THIRD_PARTY_NOTICES.md, which About shows: the ported Radarr/Sonarr code, the bundled TRaSH data and logos, the
-// Bun runtime inside the executable, and the licence texts of what the web app ships. Run after web/'s dependencies or
-// the TRaSH snapshot change: bun scripts/gen-notices.ts
+// Bun runtime inside the executables, and the licence texts of what the web app and the Silo plugin ship. Run after their
+// dependencies or the TRaSH snapshot change: bun scripts/gen-notices.ts
 import { readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { trashDir } from "./gen-trash.ts";
@@ -108,6 +108,13 @@ export async function generate(): Promise<string> {
   const packages = [...(await shipped(web)), ...css].sort(([a], [b]) =>
     a < b ? -1 : 1,
   );
+  const plugin = await shipped(join(root, "silo-plugin"));
+  const sections = (found: [string, string][]) =>
+    Promise.all(
+      found.map(
+        async ([name, dir]) => `### ${name}\n\n${indent(await licences(dir))}`,
+      ),
+    );
   // Bun's own page of what it links, without its front matter.
   const bunTypes = await locate(
     "bun-types",
@@ -140,12 +147,13 @@ export async function generate(): Promise<string> {
       `${packageManager.replace("bun@", "Bun ")}, https://github.com/oven-sh/bun. Its licence page:`,
       indent(bunPage),
       "## npm packages (the web app)",
-      ...(await Promise.all(
-        packages.map(
-          async ([name, dir]) =>
-            `### ${name}\n\n${indent(await licences(dir))}`,
-        ),
-      )),
+      ...(await sections(packages)),
+      "## npm packages (the Silo plugin)",
+      "Its protocol files under `silo-plugin/proto/silo` are copied from Silo's plugin SDK, https://github.com/Silo-Server/silo-plugin-sdk (Apache-2.0):",
+      indent(
+        await Bun.file(join(root, "silo-plugin/proto/silo/LICENSE")).text(),
+      ),
+      ...(await sections(plugin)),
     ].join("\n\n") + "\n"
   );
 }
