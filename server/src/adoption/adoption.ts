@@ -354,6 +354,7 @@ export function createAdoption(deps: AdoptionDeps) {
       const chosen: Partial<Record<Resolution, string>> = {}
       for (const file of files) chosen[file.resolution] ??= file.profileKey!
       let titleId = tracked
+      const had = new Set(tracked === undefined ? [] : records.versionsOf(tracked).map((v) => v.resolution))
       if (titleId === undefined) {
         const choices = { versions: chosen, rootFolder: root }
         if (row.kind === 'movie') titleId = library.addMovie({ ...choices, details: movie!, adopted: { monitored: monitor !== 'none' } })
@@ -392,8 +393,40 @@ export function createAdoption(deps: AdoptionDeps) {
         written.add(id)
         records.applyRescore([{ fileId: id, score: file.score, misfit: file.misfit, original: false }])
       }
+      if (row.kind === 'series') keptInUhd(row, titleId, files, had)
       return { titleId, versions, replaced }
     })()
+  }
+
+  /**
+   * A Series partly in UHD must not fetch the rest of it: decided as Adoption adds its UHD Version, and again as it
+   * adds the HD one to a UHD Version that was taken for the whole Series. `had` are the Versions before this row.
+   */
+  function keptInUhd(row: Row, titleId: number, adopting: PlanFile[], had: Set<Resolution>): void {
+    const versions = records.versionsOf(titleId)
+    const uhd = versions.find((v) => v.resolution === 'uhd')
+    if (!uhd) return
+    const hd = versions.find((v) => v.resolution === 'hd')
+    const episodes = records.episodesOf(titleId)
+    const others = rows().filter((r) => r.id !== row.id && r.kind === 'series' && r.match?.tmdbId === row.match!.tmdbId)
+    const places = (resolution: Resolution, files: PlanFile[]) => new Set(files.filter((f) => f.resolution === resolution).flatMap((f) => f.episodes.map((p) => `${p.season}:${p.number}`)))
+    const inPlaces = (set: Set<string>) => episodes.filter((e) => set.has(`${e.season}:${e.number}`)).map((e) => e.id)
+    const inLibrary = (versionId: number) => episodes.filter((e) => records.cell(versionId, e.id)).map((e) => e.id)
+
+    const files = records.filesOfVersion(uhd.id)
+    const untouched = files.length > 0 && files.every((f) => f.grab_id === null) && episodes.every((e) => e.uhd === 1)
+    if (had.has('uhd') && !(hd && !had.has('hd') && untouched)) return library.adoptUhd(titleId, inPlaces(places('uhd', adopting)))
+
+    // Only what will be adopted counts as kept in UHD, while every HD file on disk counts as there.
+    const coming = others.filter((r) => r.outcome === 'adopted' || willAdopt(r)).flatMap((r) => r.files.filter(adopts))
+    const kept = new Set([...inLibrary(uhd.id), ...inPlaces(places('uhd', coming))])
+    const onHd = [...inPlaces(places('hd', [...row.files, ...others.flatMap((r) => r.files)])), ...(hd ? inLibrary(hd.id) : [])]
+    const regular = new Set(episodes.filter((e) => e.season > 0).map((e) => e.id))
+    library.adoptUhd(
+      titleId,
+      inLibrary(uhd.id),
+      onHd.some((id) => regular.has(id) && !kept.has(id)),
+    )
   }
 
   const titleOf = (row: Row) => (row.match!.year ? `${row.match!.title} (${row.match!.year})` : row.match!.title)

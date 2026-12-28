@@ -41,6 +41,11 @@ export interface SeriesToAdd extends Choices {
   adopted?: boolean
 }
 
+export interface EpisodeChange {
+  monitored?: boolean
+  uhd?: boolean
+}
+
 /** How long an adopted Version waits for its first Upgrade search: adopted files are the baseline. */
 const upgradeAfterAdoptionMs = 30 * 24 * 3_600_000
 
@@ -59,6 +64,7 @@ export interface TitlePatch {
   series_monitor?: SeriesMonitor
   monitor_new_seasons?: boolean
   monitor_specials?: boolean
+  uhd_new_episodes?: boolean
   metadata_frozen?: boolean
 }
 
@@ -358,9 +364,11 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
       series_monitor: t.series_monitor,
       monitor_new_seasons: isSeries ? t.monitor_new_seasons === 1 : null,
       monitor_specials: isSeries ? t.monitor_specials === 1 : null,
+      uhd_new_episodes: isSeries ? t.uhd_new_episodes === 1 : null,
       seasons: all<{ number: number; monitored: number }>('SELECT number, monitored FROM seasons WHERE title_id = ? ORDER BY number', id).map((s) => ({
         number: s.number,
         monitored: s.monitored === 1,
+        uhd: eps.some((e) => e.season === s.number && e.uhd === 1),
       })),
       release_dates: dates.map((d) => ({ country: d.country, type: typeNames[d.type]!, date: d.date, certification: d.certification || null })),
       ratings: ratingsOf(t.kind, t.tmdb_id, { average: t.tmdb_vote_average ?? 0, votes: t.tmdb_vote_count ?? 0 }),
@@ -437,6 +445,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
         primary_name: e.primaryName || e.name,
         air_date: e.airDate,
         monitored: e.monitored === 1,
+        uhd: e.uhd === 1,
         placeholder: e.placeholderAt !== null,
         versions: cells,
       }
@@ -464,6 +473,11 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     const id = Number(run('INSERT INTO versions (title_id, resolution, profile_key, added_at) VALUES (?, ?, ?, ?)', titleId, resolution, profile, at).lastInsertRowid)
     const seasons = kind === 'movie' ? [null] : all<{ number: number }>('SELECT number FROM seasons WHERE title_id = ? AND number > 0', titleId).map((s) => s.number)
     for (const season of seasons) addSearchState(id, season, at, !adopted, adopted ? at + upgradeAfterAdoptionMs : at)
+    // A UHD Version that is asked for wants everything monitored; Adoption decides from the files.
+    if (resolution === 'uhd' && !adopted && kind === 'series') {
+      run('UPDATE titles SET uhd_new_episodes = 1 WHERE id = ?', titleId)
+      run('UPDATE episodes SET uhd = 1 WHERE title_id = ?', titleId)
+    }
     return id
   }
 
@@ -577,7 +591,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
 
   function insertEpisode(titleId: number, e: LocalisedEpisode, monitored: boolean): void {
     run(
-      'INSERT INTO episodes (title_id, season, number, tvdb_id, name, primary_name, overview, air_date, monitored) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO episodes (title_id, season, number, tvdb_id, name, primary_name, overview, air_date, monitored, uhd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT uhd_new_episodes FROM titles WHERE id = ?))',
       titleId,
       e.season,
       e.number,
@@ -587,6 +601,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
       e.overview,
       e.aired,
       monitored ? 1 : 0,
+      titleId,
     )
   }
 
@@ -690,13 +705,18 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     const before = title(id)
     const isSeries = before.kind === 'series'
     if (change.monitored !== undefined && isSeries) throw invalidFields([{ field: 'monitored', code: 'invalid', message: 'A Series is monitored through series_monitor' }])
-    for (const field of ['series_monitor', 'monitor_new_seasons', 'monitor_specials'] as const) {
+    for (const field of ['series_monitor', 'monitor_new_seasons', 'monitor_specials', 'uhd_new_episodes'] as const) {
       if (change[field] !== undefined && !isSeries) throw invalidFields([{ field, code: 'invalid', message: 'Only a Series has seasons, episodes and a monitoring mode' }])
     }
     const log: (() => void)[] = []
     let due = false
     db.transaction(() => {
       if (change.metadata_frozen !== undefined) run('UPDATE titles SET metadata_frozen = ? WHERE id = ?', change.metadata_frozen ? 1 : 0, id)
+      if (change.uhd_new_episodes !== undefined && change.uhd_new_episodes !== (before.uhd_new_episodes === 1)) {
+        const on = change.uhd_new_episodes
+        run('UPDATE titles SET uhd_new_episodes = ? WHERE id = ?', on ? 1 : 0, id)
+        log.push(() => recordMonitoring(id, 'options', `${label('series', before.title)}: new episodes in 4K ${on ? 'on' : 'off'}`, { uhd_new_episodes: on }))
+      }
       if (change.monitored !== undefined && change.monitored !== (before.monitored === 1)) {
         run('UPDATE titles SET monitored = ? WHERE id = ?', change.monitored ? 1 : 0, id)
         due = change.monitored
@@ -731,26 +751,46 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     return due
   }
 
-  function monitorSeason(id: number, season: number, monitored: boolean): void {
+  /** `monitored` for every Version, `uhd` for whether the UHD Version wants what is monitored. What is left out stays. */
+  function setEpisodes(where: string, args: number[], { monitored, uhd }: EpisodeChange): void {
+    const sets = [...(monitored === undefined ? [] : [`monitored = ${monitored ? 1 : 0}`]), ...(uhd === undefined ? [] : [`uhd = ${uhd ? 1 : 0}`])]
+    run(`UPDATE episodes SET ${sets.join(', ')} WHERE ${where}`, ...args)
+  }
+
+  const changed = ({ monitored, uhd }: EpisodeChange) => [...(monitored === undefined ? [] : [onOff(monitored)]), ...(uhd === undefined ? [] : [`${uhd ? 'wanted' : 'left out'} in 4K`])].join(', ')
+
+  function monitorSeason(id: number, season: number, change: EpisodeChange): void {
     const t = series(id)
     if (!one('SELECT 1 FROM seasons WHERE title_id = ? AND number = ?', id, season)) throw notFound('no such season')
     db.transaction(() => {
-      run('UPDATE episodes SET monitored = ? WHERE title_id = ? AND season = ?', monitored ? 1 : 0, id, season)
-      run('UPDATE seasons SET monitored = ? WHERE title_id = ? AND number = ?', monitored ? 1 : 0, id, season)
+      setEpisodes('title_id = ? AND season = ?', [id, season], change)
+      if (change.monitored !== undefined) run('UPDATE seasons SET monitored = ? WHERE title_id = ? AND number = ?', change.monitored ? 1 : 0, id, season)
     })()
-    recordMonitoring(id, 'season', `${label('series', t.title)} season ${season} ${onOff(monitored)}`, { season, monitored })
+    recordMonitoring(id, 'season', `${label('series', t.title)} season ${season} ${changed(change)}`, { season, ...change })
   }
 
   /** An id that is not one of the Series' episodes changes nothing. */
-  function monitorEpisodes(id: number, episodeIds: number[], monitored: boolean): void {
+  function monitorEpisodes(id: number, episodeIds: number[], change: EpisodeChange): void {
     const t = series(id)
     const own = new Set(episodesOf(id).map((e) => e.id))
     if (!episodeIds.every((e) => own.has(e))) throw notFound('no such episode')
     db.transaction(() => {
-      for (const episode of episodeIds) run('UPDATE episodes SET monitored = ? WHERE id = ?', monitored ? 1 : 0, episode)
+      for (const episode of episodeIds) setEpisodes('id = ?', [episode], change)
       refreshSeasons(id)
     })()
-    recordMonitoring(id, 'episodes', `${label('series', t.title)}: ${plural(episodeIds.length, 'episode')} ${onOff(monitored)}`, { episode_ids: episodeIds, monitored })
+    recordMonitoring(id, 'episodes', `${label('series', t.title)}: ${plural(episodeIds.length, 'episode')} ${changed(change)}`, { episode_ids: episodeIds, ...change })
+  }
+
+  /**
+   * What Adoption decides of a Series' UHD Version from the files: turns `on` to the episodes. With `partly` it also
+   * sets the rest and what new episodes take: off for a Series partly in UHD, on for one wholly in it.
+   */
+  function adoptUhd(titleId: number, on: number[], partly?: boolean): void {
+    if (partly !== undefined) {
+      run('UPDATE titles SET uhd_new_episodes = ? WHERE id = ?', partly ? 0 : 1, titleId)
+      run('UPDATE episodes SET uhd = ? WHERE title_id = ?', partly ? 0 : 1, titleId)
+    }
+    run('UPDATE episodes SET uhd = 1 WHERE title_id = ? AND id IN (SELECT value FROM json_each(?))', titleId, JSON.stringify(on))
   }
 
   /** What a refresh needs to know of the Titles it may touch: those whose metadata is not frozen. */
@@ -904,7 +944,14 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     db.transaction(() => {
       for (const { season, number } of places) {
         if (!one('SELECT 1 FROM seasons WHERE title_id = ? AND number = ?', titleId, season)) throw notFound(`the Series has no season ${season}`)
-        run('INSERT INTO episodes (title_id, season, number, monitored, placeholder_at) VALUES (?, ?, ?, 1, ?) ON CONFLICT (title_id, season, number) DO NOTHING', titleId, season, number, now())
+        run(
+          `INSERT INTO episodes (title_id, season, number, monitored, uhd, placeholder_at)
+           VALUES (?1, ?2, ?3, 1, (SELECT uhd_new_episodes FROM titles WHERE id = ?1), ?4) ON CONFLICT (title_id, season, number) DO NOTHING`,
+          titleId,
+          season,
+          number,
+          now(),
+        )
       }
       refreshSeasons(titleId)
     })()
@@ -955,6 +1002,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     patch,
     monitorSeason,
     monitorEpisodes,
+    adoptUhd,
     inLibrary,
     has,
     poster,

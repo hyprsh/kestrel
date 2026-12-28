@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { EpisodeOutcome, ImportJob, ImportOutcome } from '../acquire/importing.ts'
-import { unlistedOf } from '../library/rules.ts'
+import { unlistedOf, wants } from '../library/rules.ts'
 import type { TitleRecord, VersionRecord } from '../library/records.ts'
 import { durationPlausible, episodeFloorMs, type Info, movieFloorMs, NotInstalled } from '../probe/probe.ts'
 import { parse } from '../release/index.ts'
@@ -307,8 +307,8 @@ export function createImporter(context: Context) {
       if (episode) named.push(episode)
       else add({ id: null, season, number }, 'rejected', 'unknown_episode')
     }
-    const wanted = named.filter((e) => e.monitored === 1)
-    for (const e of named) if (e.monitored !== 1) add(e, 'rejected', 'unmonitored')
+    const wanted = named.filter((e) => wants(e, version.resolution))
+    for (const e of named) if (!wants(e, version.resolution)) add(e, 'rejected', 'unmonitored')
     if (!wanted.length) return
     const rejectAll = (reason: RejectReason) => wanted.forEach((e) => add(e, 'rejected', reason))
     if ((job.parsed.part ?? 0) > 0) return rejectAll('invalid')

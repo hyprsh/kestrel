@@ -11,6 +11,7 @@ import { namedEpisodes } from './named.ts'
 import { type Cache, type Entry, entryKey, type Group } from './releases.ts'
 import type { HeldFile, Subject, SubjectVersion } from './subject.ts'
 import { type Placeholders, planUnlisted, unlistedReasons } from './unlisted.ts'
+import { wants } from '../library/rules.ts'
 
 /** A Grab refused for the Release's rejections. */
 export class Rejected extends Error {
@@ -27,6 +28,8 @@ export interface SearchDeps {
   send: Send
   cache: Cache
   placeholders: Placeholders
+  /** Turns UHD on for these episodes. */
+  takeInUhd: (titleId: number, episodeIds: number[]) => void
   subjectOf: (titleId: number) => Subject | null
   /** Keeps the Original Offers among what a search saw. */
   noteOffers: (subject: Subject, input: Input, entries: Entry[]) => void
@@ -83,7 +86,7 @@ function leftover(versions: Version[], plans: Pick<Plan, 'resolution' | 'covers'
   })
 }
 
-export function createSearch({ store: { db }, indexers, gather, send, cache, placeholders, subjectOf, noteOffers, recordFacts, blocked, grabsPaused, now }: SearchDeps) {
+export function createSearch({ store: { db }, indexers, gather, send, cache, placeholders, takeInUhd, subjectOf, noteOffers, recordFacts, blocked, grabsPaused, now }: SearchDeps) {
   const activeGrabs = (titleId: number) =>
     db
       .query<{ version_id: number; episode_id: number | null }, [number]>(
@@ -114,7 +117,7 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
         const covered = new Set(own.map((g) => g.episode_id))
         units = subject.episodes.flatMap((e) => {
           const cell = e.cells[v.resolution]!
-          if (cell.state !== want || covered.has(e.id) || (upgrade && !e.monitored) || !inScope(scope, e)) return []
+          if (cell.state !== want || covered.has(e.id) || (upgrade && !wants(e, v.resolution)) || !inScope(scope, e)) return []
           const held = upgrade && cell.file ? heldOf(cell.file, v, 'series') : null
           return held?.done ? [] : [{ season: e.season, episode: e.number, held }]
         })
@@ -301,6 +304,9 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
     const covered = episodesOf(p, subject.episodes)
     const upgrade = subject.title.kind === 'series' ? covered.some((e) => e.cells[resolution]?.state === 'filled') : !!version.file
     const sent = await send({ subject, resolution, entry, episodes: covered.map((e) => e.id), upgrade, overridden: reasons.length > 0, by: 'by_hand' }, signal)
+    // Someone who grabs an episode for UHD wants it there: without this its Import would turn it down.
+    const leftOut = resolution === 'uhd' ? covered.filter((e) => !e.uhd).map((e) => e.id) : []
+    if (leftOut.length) takeInUhd(titleId, leftOut)
     return sent!
   }
 

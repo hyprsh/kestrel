@@ -24,6 +24,7 @@ export interface EpisodeOf {
   name: string
   airDate: string | null
   monitored: number
+  uhd: number
   placeholder: number
 }
 
@@ -92,7 +93,10 @@ export function createRecords({ db }: Store, now: () => number) {
     versionsOf: (titleId: number) => all<VersionRecord>('SELECT * FROM versions WHERE title_id = ?', titleId),
     seasonsOf: (titleId: number) => all<{ number: number; monitored: number }>('SELECT number, monitored FROM seasons WHERE title_id = ?', titleId),
     episodesOf: (titleId: number) =>
-      all<EpisodeOf>('SELECT id, season, number, name, air_date AS airDate, monitored, placeholder_at IS NOT NULL AS placeholder FROM episodes WHERE title_id = ? ORDER BY season, number', titleId),
+      all<EpisodeOf>(
+        'SELECT id, season, number, name, air_date AS airDate, monitored, uhd, placeholder_at IS NOT NULL AS placeholder FROM episodes WHERE title_id = ? ORDER BY season, number',
+        titleId,
+      ),
     file,
     filesOfVersion,
     filesOfTitle: (titleId: number) => all<FileRecord>('SELECT f.* FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id', titleId),

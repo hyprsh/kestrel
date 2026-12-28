@@ -331,7 +331,14 @@ export function createRequests({ store: { db }, history, library, profiles, docu
     const from = sourceName(body.source)
     // The Log's entries for what the Request adds and monitors name the Request, not whoever sent it.
     const titleId = withTrigger({ kind: 'request', actor: null, via: from }, () => {
-      if (existing) return extend(existing, chosen, seasons)
+      // Only UHD asked for by name turns on what a UHD Version left out, not the household's default.
+      if (existing)
+        return extend(
+          existing,
+          chosen,
+          seasons,
+          given.some((a) => a.resolution === 'uhd'),
+        )
       const folder = pickRootFolder(rootFolders(documents, dataDir), kind, body.root_folder ?? undefined)
       if (!folder) throw invalidFields([{ field: 'root_folder', code: 'invalid', message: `That is not one of the ${kind === 'movie' ? 'Movie' : 'Series'} Root folders` }])
       const choices = { versions: Object.fromEntries(chosen), rootFolder: folder }
@@ -349,22 +356,22 @@ export function createRequests({ store: { db }, history, library, profiles, docu
     return store({ body, name: detail.title, titleId, rejected: null, versions, seasons: seasons ?? [], watchAhead: ahead })
   }
 
-  /** The seasons of a Series with an episode that is not monitored. */
-  const partlyOff = (titleId: number) =>
+  /** The seasons of a Series with an episode that is not monitored, or with `uhd` not wanted in UHD. */
+  const partlyOff = (titleId: number, uhd: boolean) =>
     db
-      .query<{ season: number }, [number]>('SELECT DISTINCT season FROM episodes WHERE title_id = ? AND monitored = 0')
-      .all(titleId)
+      .query<{ season: number }, [number, number]>('SELECT DISTINCT season FROM episodes WHERE title_id = ? AND (monitored = 0 OR (? AND uhd = 0))')
+      .all(titleId, uhd ? 1 : 0)
       .map((e) => e.season)
 
   /** Adds what a Title already here lacks: Versions, and monitoring for what is asked for. */
-  function extend(before: TitleDetail, chosen: Map<Resolution, string>, seasons: number[] | undefined): number {
+  function extend(before: TitleDetail, chosen: Map<Resolution, string>, seasons: number[] | undefined, uhd: boolean): number {
     const id = before.id
     for (const [resolution, profile] of chosen) library.putVersion(id, resolution, profile)
     if (before.kind !== 'series') {
       if (!before.monitored) library.patch(id, { monitored: true })
       return id
     }
-    const off = partlyOff(id)
+    const off = partlyOff(id, uhd)
     const added = seasons ? seasons.filter((n) => off.includes(n)) : off.filter((n) => n !== 0)
     if (!seasons && before.series_monitor !== 'all') {
       // The mode is applied to every episode, so Specials asked for earlier are turned on again.
@@ -373,9 +380,11 @@ export function createRequests({ store: { db }, history, library, profiles, docu
         .all(id)
         .map((e) => e.id)
       library.patch(id, { series_monitor: 'all' })
-      if (specials.length) library.monitorEpisodes(id, specials, true)
+      if (specials.length) library.monitorEpisodes(id, specials, { monitored: true })
     }
-    for (const season of added) library.monitorSeason(id, season, true)
+    // The whole Series in UHD takes its new episodes too.
+    if (uhd && !seasons) library.patch(id, { uhd_new_episodes: true })
+    for (const season of added) library.monitorSeason(id, season, { monitored: true, uhd: uhd || undefined })
     if (added.length) for (const v of Object.values(library.detail(id).versions)) if (v) library.requestSeasonSearch(v.id, added)
     return id
   }
@@ -479,8 +488,15 @@ export function createRequests({ store: { db }, history, library, profiles, docu
 
     /** Adds a season to a Watch-ahead Request. Monitoring comes first, so that a pass cut short is redone. */
     addSeason(requestId: number, titleId: number, season: number): void {
-      if (partlyOff(titleId).includes(season)) {
-        library.monitorSeason(titleId, season, true)
+      // UHD carries on into the next season where the Request's earlier ones are all kept in it.
+      const uhd = !!db
+        .query(
+          `SELECT 1 FROM request_versions v WHERE v.request_id = ?1 AND v.resolution = 'uhd'
+             AND NOT EXISTS (SELECT 1 FROM request_seasons s JOIN episodes e ON e.title_id = ?2 AND e.season = s.season WHERE s.request_id = ?1 AND e.uhd = 0)`,
+        )
+        .get(requestId, titleId)
+      if (partlyOff(titleId, uhd).includes(season)) {
+        library.monitorSeason(titleId, season, { monitored: true, uhd: uhd || undefined })
         for (const v of Object.values(library.detail(titleId).versions)) if (v) library.requestSeasonSearch(v.id, [season])
       }
       db.query('INSERT OR IGNORE INTO request_seasons (request_id, season) VALUES (?, ?)').run(requestId, season)

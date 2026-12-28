@@ -40,6 +40,12 @@ export interface LibraryRoutesDeps {
   kickSearch: () => void
 }
 
+/** A change to episodes: at least one of the two. */
+function episodeChange({ monitored, uhd }: { monitored?: boolean; uhd?: boolean }) {
+  if (monitored === undefined && uhd === undefined) throw invalidFields([{ field: 'monitored', code: 'required', message: 'Say monitored, uhd or both' }])
+  return { monitored, uhd }
+}
+
 /** How many of a search's first results are described further, and how long that may hold the search up. */
 const briefedHits = 8
 const briefDeadlineMs = 2000
@@ -232,8 +238,8 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
     handle(contract.listUpcoming, ({ query }) => upcoming.agenda(query)),
     handle(contract.listRecentlyAdded, () => upcoming.recent()),
     handle(contract.listEpisodes, ({ params }) => ({ items: library.episodes(params.id) })),
-    handle(contract.monitorEpisodes, ({ params, body }) => library.monitorEpisodes(params.id, body.episode_ids, body.monitored), ['title']),
-    handle(contract.patchSeason, ({ params, body }) => library.monitorSeason(params.id, params.season, body.monitored), ['title']),
+    handle(contract.monitorEpisodes, ({ params, body }) => library.monitorEpisodes(params.id, body.episode_ids, episodeChange(body)), ['title']),
+    handle(contract.patchSeason, ({ params, body }) => library.monitorSeason(params.id, params.season, episodeChange(body)), ['title']),
     handle(contract.getPoster, async ({ params }) => {
       const { kind, tmdbId, posterPath } = library.poster(params.id)
       const file = await provider(posters.ensure(kind, tmdbId, posterPath))

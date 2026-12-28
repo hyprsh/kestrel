@@ -5,7 +5,7 @@ import { releasedOn } from '../metadata/release-dates.ts'
 import type { ReleaseDate } from '../metadata/types.ts'
 import type { Profiles } from '../profiles/service.ts'
 import { clockOf, episodeColumns, type EpisodeRecord, holdings, movieReleased, type TitleRecord, type VersionRecord } from './records.ts'
-import { longMissingMs, releasedOf, stateAt, type Unit } from './rules.ts'
+import { longMissingMs, releasedOf, stateAt, type Unit, wants } from './rules.ts'
 
 const day = 24 * 60 * 60 * 1000
 /** How long a Filled Version waits between Upgrade searches. */
@@ -91,7 +91,7 @@ export function createDue({ store: { db }, profiles, now = Date.now }: { store: 
         }
         const units: (Unit & { season: number })[] = episodes.map((e) => ({
           season: e.season,
-          monitored: e.monitored === 1,
+          monitored: wants(e, version.resolution),
           hasFile: held.has(`${version.id}:${e.id}`),
           released: released.get(e.id) ?? null,
           addedAt: version.added_at,

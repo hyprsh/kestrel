@@ -11,6 +11,7 @@ import { heldOf, type Search } from './search.ts'
 import type { Subject } from './subject.ts'
 import { planUnlisted } from './unlisted.ts'
 import { titlesOf } from './wrongshow.ts'
+import { wants } from '../library/rules.ts'
 
 export interface RssDeps {
   store: Store
@@ -94,7 +95,7 @@ export function createRss({ store: { db }, indexers, searches, cache, subjectOf,
         const covered = new Set(own.map((g) => g.episode_id))
         units = subject.episodes.flatMap((e) => {
           const cell = e.cells[v.resolution]!
-          if (!e.monitored || covered.has(e.id)) return []
+          if (!wants(e, v.resolution) || covered.has(e.id)) return []
           return [{ season: e.season, episode: e.number, held: cell.state === 'filled' && cell.file ? heldOf(cell.file, v, 'series') : null }]
         })
       }
