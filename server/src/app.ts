@@ -370,7 +370,7 @@ export function createApp({
       settled: (titleId) => issues.clear(gone(titleId)),
       kickSearch: () => jobs.kick('search'),
     }),
-    ...acquireHandlers({ store, acquire, pause, history, configFile, kickSearch: () => jobs.kick('search'), stream }),
+    ...acquireHandlers({ store, acquire, pause, history, configFile, kickSearch: () => jobs.kick('search'), kickImport: () => jobs.kick('import'), stream }),
     ...healthHandlers({
       version,
       startedAt: Date.now(),

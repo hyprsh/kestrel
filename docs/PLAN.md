@@ -45,7 +45,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Left by 11 for the pieces that own them:
   - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
 - Left by 7:
-  - Switch over (12), if the web app still wants them: `next_search_at` on a Version, the summary of the Grabs,
+  - Switch over (12), if the web app still wants them: `next_search_at` on a Version,
     one Log entry for a bulk change (each Title writes its own now), a Log entry of its own for pausing and resuming Grabs (it reads "Settings changed"),
     naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
   - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).

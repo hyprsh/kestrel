@@ -120,6 +120,8 @@ const grab = s.object({
   score_delta: s.nullable(s.int()),
   grabbed_at: s.instant(),
   updated_at: s.instant(),
+  /** Why its Release is on the Blocklist, while it is. */
+  blocklist_reason: s.nullable(s.string()),
 })
 
 const queued = s.object({
@@ -145,13 +147,37 @@ export const listQueue = route({
   }),
 })
 
+/** What narrows the Grab history: each given field must match, any of its values. */
+const grabFilter = {
+  /** Words, each found in the Title, the Release name or the indexer. */
+  q: s.optional(s.string()),
+  state: s.optional(s.array(state, { max: 6 })),
+  kind: s.optional(s.array(kind, { max: 2 })),
+  resolution: s.optional(s.array(resolution, { max: 2 })),
+  grab: s.optional(s.array(s.int(), { max: 500 })),
+  indexer: s.optional(s.array(s.int(), { max: 100 })),
+  /** UTC days of the last state change (`2026-03-04`); `from` and `to` are inclusive. */
+  day: s.optional(s.array(s.date(), { max: 400 })),
+  from: s.optional(s.date()),
+  to: s.optional(s.date()),
+}
+
 export const listGrabs = route({
   method: 'GET',
   path: '/grabs',
   operationId: 'listGrabs',
   summary: 'Grabs, newest first, with how they ended',
-  query: s.object({ title_id: s.optional(s.int()), limit: s.optional(s.int({ min: 1, max: 500 })), cursor: s.optional(s.string()) }),
+  query: s.object({ ...grabFilter, title_id: s.optional(s.int()), limit: s.optional(s.int({ min: 1, max: 500 })), cursor: s.optional(s.string()) }),
   response: s.object({ items: s.array(grab), next_cursor: s.nullable(s.string()) }),
+})
+
+export const getGrabsSummary = route({
+  method: 'GET',
+  path: '/grabs/summary',
+  operationId: 'getGrabsSummary',
+  summary: 'How many imported and failed Grabs pass the filter over all the history, and when the oldest ended',
+  query: s.object(grabFilter),
+  response: s.object({ imported: s.int(), failed: s.int(), oldest: s.nullable(s.instant()) }),
 })
 
 export const getGrab = route({ method: 'GET', path: '/grabs/:id', operationId: 'getGrab', summary: 'One Grab', params: id, response: grab })

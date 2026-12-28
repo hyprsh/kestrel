@@ -1,4 +1,5 @@
 import * as contract from '../api/contract/acquire.ts'
+import type { Query } from '../api/contract/route.ts'
 import { pauseGrabs } from '../api/contract/settings.ts'
 import type { SearchFinished } from '../api/contract/stream.ts'
 import { cursorOf, readCursor } from '../api/cursor.ts'
@@ -31,10 +32,13 @@ export interface AcquireRoutesDeps {
   configFile: ConfigFile
   /** Wakes the sweep. */
   kickSearch: () => void
+  /** Wakes the Import loop. */
+  kickImport: () => void
   stream: Pick<Stream, 'send'>
 }
 
 interface GrabRow extends Tracked {
+  blocklist_reason: string | null
   indexer_name: string
   score: number
   failure: string | null
@@ -74,15 +78,43 @@ export function offerView(o: ReturnType<Acquire['offers']['list']>[number]) {
   }
 }
 
-export function acquireHandlers({ store, acquire, pause, history, configFile, kickSearch, stream }: AcquireRoutesDeps): Handler[] {
+export function acquireHandlers({ store, acquire, pause, history, configFile, kickSearch, kickImport, stream }: AcquireRoutesDeps): Handler[] {
   const { db } = store
-  const grabs = (where: string, ...args: (number | null)[]) =>
+  const grabs = (where: string, ...args: (number | string | null)[]) =>
     db
-      .query<GrabRow, (number | null)[]>(
-        `SELECT g.*, t.title, t.kind, t.year, t.poster_path, v.resolution FROM grabs g
+      .query<GrabRow, (number | string | null)[]>(
+        `SELECT g.*, t.title, t.kind, t.year, t.poster_path, v.resolution,
+           (SELECT b.reason FROM blocklist b WHERE b.grab_id = g.id ORDER BY b.id DESC LIMIT 1) AS blocklist_reason
+         FROM grabs g
          LEFT JOIN titles t ON t.id = g.title_id LEFT JOIN versions v ON v.id = g.version_id ${where}`,
       )
       .all(...args)
+
+  /** The Grabs that pass `f`, newest first, those before `before`, at most `limit`. */
+  function grabHistory(f: Query<typeof contract.listGrabs>, before = Number.MAX_SAFE_INTEGER, limit = Infinity): GrabRow[] {
+    const set = (values: readonly unknown[] | undefined) => (values ? JSON.stringify(values) : null)
+    const day = "date(g.updated_at / 1000, 'unixepoch')"
+    const any = (column: string, param: number) => `(?${param} IS NULL OR ${column} IN (SELECT value FROM json_each(?${param})))`
+    const rows = grabs(
+      `WHERE g.id < ?1 AND (?2 IS NULL OR g.title_id = ?2) AND ${any('g.state', 3)} AND ${any('t.kind', 4)} AND ${any('v.resolution', 5)}
+       AND ${any('g.id', 6)} AND ${any('g.indexer_id', 7)} AND ${any(day, 8)} AND (?9 IS NULL OR ${day} >= ?9) AND (?10 IS NULL OR ${day} <= ?10)
+       ORDER BY g.id DESC`,
+      before,
+      f.title_id ?? null,
+      set(f.state),
+      set(f.kind),
+      set(f.resolution),
+      set(f.grab),
+      set(f.indexer),
+      set(f.day),
+      f.from ?? null,
+      f.to ?? null,
+    )
+    // Words are matched here: SQLite's lower() only knows ASCII.
+    const words = f.q?.toLowerCase().split(/\s+/).filter(Boolean) ?? []
+    const texts = (g: GrabRow) => [g.title ?? '', g.release_name, g.indexer_name].map((text) => text.toLowerCase())
+    return rows.filter((g) => words.every((word) => texts(g).some((text) => text.includes(word)))).slice(0, limit)
+  }
 
   const view = (g: GrabRow) => ({
     id: g.id,
@@ -110,6 +142,7 @@ export function acquireHandlers({ store, acquire, pause, history, configFile, ki
     score_delta: g.replaces_files ? g.score_delta : null,
     grabbed_at: iso(g.created_at),
     updated_at: iso(g.updated_at),
+    blocklist_reason: g.blocklist_reason,
   })
 
   const one = (id: number) => {
@@ -261,8 +294,14 @@ export function acquireHandlers({ store, acquire, pause, history, configFile, ki
     handle(contract.listGrabs, ({ query }) => {
       const before = readCursor(query.cursor) || Number.MAX_SAFE_INTEGER
       const limit = query.limit ?? 100
-      const rows = grabs('WHERE g.id < ?1 AND (?2 IS NULL OR g.title_id = ?2) ORDER BY g.id DESC LIMIT ?3', before, query.title_id ?? null, limit + 1)
+      const rows = grabHistory(query, before, limit + 1)
       return { items: rows.slice(0, limit).map(view), next_cursor: rows.length > limit ? cursorOf(rows[limit - 1]!.id) : null }
+    }),
+    handle(contract.getGrabsSummary, ({ query }) => {
+      const ended = grabHistory(query).filter((g) => g.state === 'imported' || g.state === 'failed')
+      const imported = ended.filter((g) => g.state === 'imported').length
+      const oldest = ended.reduce((first, g) => Math.min(first, g.updated_at), Infinity)
+      return { imported, failed: ended.length - imported, oldest: ended.length ? iso(oldest) : null }
     }),
     handle(contract.getGrab, ({ params }) => view(one(params.id))),
     handle(contract.getGrabSteps, ({ params }) => {
@@ -281,6 +320,7 @@ export function acquireHandlers({ store, acquire, pause, history, configFile, ki
       contract.retryImport,
       ({ params }) => {
         if (!acquire.retryImport(params.id)) throw notFound('no such stalled Import')
+        kickImport()
       },
       ['queue', 'attention'],
     ),
@@ -296,6 +336,7 @@ export function acquireHandlers({ store, acquire, pause, history, configFile, ki
       contract.retryStalled,
       ({ body }) => {
         for (const g of acquire.stalled()) if (body.reason === undefined || g.stalled_reason === body.reason) acquire.retryImport(g.id)
+        kickImport()
       },
       ['queue', 'attention'],
     ),

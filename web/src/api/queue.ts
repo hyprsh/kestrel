@@ -23,19 +23,38 @@ export type QueueItem = Omit<Raw, 'grab' | 'eta'> &
 
 const runsOf = (codes: string[]) => (codes.length ? codeRuns(codes).replaceAll('\u2013', '-').split(', ') : [])
 
-const flat = ({ grab, eta, ...item }: Raw): QueueItem => {
-  const { id, resolution, episodes, title_id, version_id, title, year, kind, has_poster, release_name, indexer, size, score, grabbed_at, is_upgrade, score_delta } = grab
-  return {
-    ...item,
-    ...{ title_id, version_id, title, year, kind, has_poster, release_name, indexer, size, score, grabbed_at, is_upgrade, score_delta },
-    grab_id: id,
-    slot: resolution,
-    // Runs read as one: a season pack is "S05E01-E13", not thirteen codes.
-    episodes: runsOf(episodes.map((e) => episodeCode({ season: e.season, number: e.episode }))),
-    episode_ids: episodes.map((e) => e.id),
-    eta: eta === null ? null : Math.max(0, Math.round((Date.parse(eta) - Date.now()) / 1000)),
-  }
-}
+/** A Grab's fields as the screens read them, with its episodes as codes. */
+export const grabFields = ({
+  id,
+  resolution,
+  episodes,
+  title_id,
+  version_id,
+  title,
+  year,
+  kind,
+  has_poster,
+  release_name,
+  indexer,
+  size,
+  score,
+  grabbed_at,
+  is_upgrade,
+  score_delta,
+}: Raw['grab']) => ({
+  ...{ title_id, version_id, title, year, kind, has_poster, release_name, indexer, size, score, grabbed_at, is_upgrade, score_delta },
+  grab_id: id,
+  slot: resolution,
+  // Runs read as one: a season pack is "S05E01-E13", not thirteen codes.
+  episodes: runsOf(episodes.map((e) => episodeCode({ season: e.season, number: e.episode }))),
+  episode_ids: episodes.map((e) => e.id),
+})
+
+const flat = ({ grab, eta, ...item }: Raw): QueueItem => ({
+  ...item,
+  ...grabFields(grab),
+  eta: eta === null ? null : Math.max(0, Math.round((Date.parse(eta) - Date.now()) / 1000)),
+})
 
 /** Kept live by the stream's `queue` hints; while something downloads it is also asked again, for its progress. */
 export function useQueue() {

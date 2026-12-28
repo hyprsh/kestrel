@@ -47,6 +47,12 @@ export const instant = () =>
     typeof v === 'string' && rfc3339.test(v) && !Number.isNaN(Date.parse(v)) ? v : invalid(issues, f, 'must be an RFC 3339 time in UTC'),
   )
 
+/** A day, `2026-03-04`. */
+export const date = () =>
+  schema<string>({ type: 'string', format: 'date' }, (v, f, issues) =>
+    typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : invalid(issues, f, 'must be a date as YYYY-MM-DD'),
+  )
+
 export function oneOf<const V extends string>(...values: V[]): Schema<V> {
   return schema({ type: 'string', enum: values }, (v, f, issues) => (values.includes(v as V) ? (v as V) : invalid(issues, f, `must be one of ${values.join(', ')}`)))
 }

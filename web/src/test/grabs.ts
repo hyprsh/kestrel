@@ -1,12 +1,11 @@
-import { getGrabSteps, listBlocklist, listReleases, unblock } from '@contract/acquire.ts'
+import { discardGrab, getGrabsSummary, getGrabSteps, listBlocklist, listGrabs, listReleases, retryImport, unblock } from '@contract/acquire.ts'
 import type { Reply } from '@contract/route.ts'
 import type { Release } from '../api/grabs'
-import type { components } from '../api/schema.gen'
-import { http } from './handlers'
+import type { GrabEntry } from '../api/activity'
+import { queueServed, rawGrab, serveQueue } from './queue'
 import { server } from './server'
 import { on } from './v2'
 
-type GrabEntry = components['schemas']['GrabEntry']
 type Blocked = Reply<typeof listBlocklist>['items'][number]
 type GrabSteps = Reply<typeof getGrabSteps>
 
@@ -27,6 +26,7 @@ export const grabEntry = (over: Partial<GrabEntry> = {}): GrabEntry => ({
   size: 8 * 1024 ** 3,
   score: 1450,
   is_upgrade: false,
+  score_delta: null,
   state: 'imported',
   failure: null,
   failure_message: null,
@@ -52,11 +52,11 @@ export const blockedEntry = (over: Partial<Blocked> = {}): Blocked => ({
   ...over,
 })
 
-/** Whether a Grab passes the server's `q`, `kind`, `slot`, `grab`, `day`, `from` and `to` filters (`indexer` is not checked: a Grab has no indexer id). */
+/** Whether a Grab passes the server's `q`, `kind`, `resolution`, `grab`, `day`, `from` and `to` filters (`indexer` is not checked: a Grab has no indexer id). */
 function passes(g: GrabEntry, q: URLSearchParams): boolean {
   const words = (q.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
   const kinds = q.getAll('kind')
-  const slots = q.getAll('slot')
+  const slots = q.getAll('resolution')
   const ids = q.getAll('grab')
   const days = q.getAll('day')
   const day = g.updated_at.slice(0, 10)
@@ -71,31 +71,41 @@ function passes(g: GrabEntry, q: URLSearchParams): boolean {
   )
 }
 
+/** The server's shape of a fixture Grab. */
+const rawEntry = ({ state, failure, failure_message, blocklist_reason, updated_at, stalled: _, ...grab }: GrabEntry) => ({
+  ...rawGrab(grab),
+  ...{ state, failure, failure_message, blocklist_reason, updated_at },
+})
+
 /**
- * GET /grabs answering the Activity screen's reads (finished Grabs a page at a time, stalled Imports) from
- * `grabs` by state, filter and `limit`/`cursor` (the cursor is the offset); GET /grabs/summary counting the
- * finished ones; and GET /blocklist serving `blocked`. Returns the queries the screen sent.
+ * GET /grabs answering the Activity screen's reads (finished Grabs a page at a time) from `grabs` by state, filter and
+ * `limit`/`cursor` (the cursor is the offset); GET /grabs/summary counting the finished ones; GET /queue's stalled Imports
+ * beside `fakeQueue`'s downloads; and GET /blocklist serving `blocked`.
+ * Returns the queries the screen sent and the Imports it retried or discarded.
  */
 export function fakeGrabs(grabs: GrabEntry[], blocked: Blocked[] = []) {
-  const state = { grabs, queries: [] as URLSearchParams[] }
+  const state = { grabs, queries: [] as URLSearchParams[], sent: [] as string[] }
   const finished = (q: URLSearchParams) => state.grabs.filter((g) => (g.state === 'imported' || g.state === 'failed') && passes(g, q))
+  queueServed.stalled = () => state.grabs.flatMap((g) => (g.stalled ? [{ grab: rawEntry(g), ...g.stalled }] : []))
   server.use(
-    http.get('/grabs/summary', ({ request, response }) => {
+    on(getGrabsSummary, ({ request, response }) => {
       const list = finished(new URL(request.url).searchParams)
       const times = list.map((g) => g.updated_at).sort()
       return response(200).json({ imported: list.filter((g) => g.state === 'imported').length, failed: list.filter((g) => g.state === 'failed').length, oldest: times[0] ?? null })
     }),
-    http.get('/grabs', ({ request, response }) => {
+    on(listGrabs, ({ request, response }) => {
       const q = new URL(request.url).searchParams
       state.queries.push(q)
       const states = q.getAll('state')
-      const stalled = q.get('stalled')
-      const all = state.grabs.filter((g) => (states.length === 0 || states.includes(g.state)) && (stalled === null || (g.stalled !== null) === (stalled === 'true')) && passes(g, q))
+      const all = state.grabs.filter((g) => (states.length === 0 || states.includes(g.state)) && passes(g, q))
       const from = Number(q.get('cursor') ?? 0)
       const limit = Number(q.get('limit') ?? 100)
-      const items = all.slice(from, from + limit)
+      const items = all.slice(from, from + limit).map(rawEntry)
       return response(200).json({ items, next_cursor: from + limit < all.length ? String(from + limit) : null })
     }),
+    serveQueue(),
+    on(retryImport, ({ params, response }) => (state.sent.push(`retry ${params.id}`), response(204).empty())),
+    on(discardGrab, ({ params, response }) => (state.sent.push(`discard ${params.id}`), response(204).empty())),
     on(listBlocklist, ({ response }) => response(200).json({ items: blocked })),
   )
   return state
