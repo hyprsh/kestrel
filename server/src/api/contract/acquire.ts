@@ -195,3 +195,53 @@ export const listBlocklist = route({
 })
 
 export const unblock = route({ method: 'DELETE', path: '/blocklist/:id', operationId: 'unblock', summary: 'Take a Release off the Blocklist', params: id })
+
+const offer = s.object({
+  version_id: s.int(),
+  title_id: s.int(),
+  title: s.string(),
+  resolution,
+  profile_key: s.string(),
+  /** Every unit was dismissed: waiting for a Release in the Profile's language. */
+  dismissed: s.boolean(),
+  found_at: s.instant(),
+  releases: s.array(
+    s.object({
+      name: s.string(),
+      indexer: s.string(),
+      score: s.int(),
+      size: s.int(),
+      published_at: s.nullable(s.instant()),
+      /** A Series Release's season; null for a Movie. */
+      season: s.nullable(s.int()),
+      pack: s.boolean(),
+      episodes: s.array(s.object({ id: s.int(), number: s.int() })),
+    }),
+  ),
+})
+
+export const listOffers = route({
+  method: 'GET',
+  path: '/original-offers',
+  operationId: 'listOriginalOffers',
+  summary: 'Releases with only the Original Language, waiting to be accepted or dismissed, newest first',
+  query: s.object({ title_id: s.optional(s.int()) }),
+  response: s.object({ items: s.array(offer) }),
+})
+
+export const acceptOffer = route({
+  method: 'POST',
+  path: '/versions/:id/original-offer/accept',
+  operationId: 'acceptOriginalOffer',
+  summary: "Grab the Releases of a Version's Original Offer",
+  params: version,
+  response: s.object({ grab_ids: s.array(s.int()), failed: s.int() }),
+})
+
+export const dismissOffer = route({
+  method: 'POST',
+  path: '/versions/:id/original-offer/dismiss',
+  operationId: 'dismissOriginalOffer',
+  summary: "Dismiss a Version's Original Offer until a better Release is found",
+  params: version,
+})

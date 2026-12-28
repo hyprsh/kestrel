@@ -250,6 +250,43 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
       },
       ['queue', 'attention'],
     ),
+    handle(contract.listOffers, ({ query }) => ({
+      items: acquire.offers.list(query.title_id).map((o) => ({
+        version_id: o.versionId,
+        title_id: o.titleId,
+        title: o.title,
+        resolution: o.resolution,
+        profile_key: o.profileKey,
+        dismissed: o.dismissed,
+        found_at: iso(o.foundAt),
+        releases: o.releases.map(({ row, season, episodes }) => ({
+          name: row.release_name,
+          indexer: row.indexer_name,
+          score: row.score,
+          size: row.size,
+          published_at: at(row.published_at),
+          season,
+          pack: row.pack === 1,
+          episodes,
+        })),
+      })),
+    })),
+    handle(
+      contract.acceptOffer,
+      async ({ params }) => {
+        const accepted = await answered(acquire.offers.accept(params.id))
+        if (!accepted) throw notFound('the Version has no Original Offer')
+        return { grab_ids: accepted.grabbed, failed: accepted.failed }
+      },
+      ['queue', 'attention'],
+    ),
+    handle(
+      contract.dismissOffer,
+      ({ params }) => {
+        if (!acquire.offers.dismiss(params.id)) throw notFound('the Version has no Original Offer')
+      },
+      ['attention'],
+    ),
     handle(contract.listBlocklist, ({ query }) => ({
       items: acquire.blocklist.list(query.title_id).map((b) => ({ ...b, published_at: at(b.published_at), created_at: iso(b.created_at) })),
     })),

@@ -9,11 +9,14 @@ import { createDue } from '../library/due.ts'
 import type { Profiles, Resolution } from '../profiles/service.ts'
 import { createBlocklist } from './blocklist.ts'
 import { createCooldown } from './cooldown.ts'
+import { createFacts } from './facts.ts'
 import { createGather } from './gather.ts'
 import { createSender, ReleaseExpired } from './grab.ts'
 import type { Scope } from './episodes.ts'
 import { createImporting, type Retry } from './importing.ts'
+import { createOffers } from './offers.ts'
 import { createBlocked, createCache } from './releases.ts'
+import { createRss } from './rss.ts'
 import { createSearch } from './search.ts'
 import { createSubjects } from './subject.ts'
 import { createSweep } from './sweep.ts'
@@ -38,11 +41,15 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
   const cache = createCache(now)
   const blocked = createBlocked(store)
   const subjectOf = createSubjects({ store, profiles, now })
+  const send = createSender({ store, history, indexers, downloads, cache, blocked, now })
+  const offers = createOffers({ store, history, profiles, subjectOf, send, blocked, now })
   const searches = createSearch({
     store,
     indexers,
     gather: createGather({ indexers, cache, blocked, markReleaseSeen: library.markReleaseSeen, now }),
-    send: createSender({ store, history, indexers, downloads, cache, blocked, now }),
+    send,
+    noteOffers: offers.note,
+    recordFacts: createFacts({ store, enabledIndexers: indexers.enabledCount, now }),
     cache,
     placeholders: createPlaceholders({ library, history }),
     subjectOf,
@@ -112,6 +119,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     now,
   })
 
+  const syncRss = createRss({ store, indexers, searches, cache, subjectOf, noteOffers: offers.note, blocked, markReleaseSeen: library.markReleaseSeen, grabsPaused, now })
   const schedule = createDue({ store, profiles, now })
   const sweep = createSweep({ schedule, search: searches.search, indexers, history, now })
 
@@ -122,6 +130,17 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       everyMs: 5 * 60_000,
       busyEveryMs: 10_000,
       busy: tracking.downloading,
+    },
+    {
+      name: 'rss',
+      async run(pass) {
+        const out = await syncRss(pass.signal)
+        for (const f of out.failures) console.warn(`acquire: the RSS feed of ${f.indexerName} could not be read: ${f.message}`)
+        if (out.errors.length) throw new AggregateError(out.errors, out.errors.map(String).join('; '))
+      },
+      everyMs: 15 * 60_000,
+      runnable: true,
+      trigger: { kind: 'rss', actor: null, via: 'rss' },
     },
     { name: 'search', run: (pass) => sweep(pass.signal), everyMs: 5 * 60_000, runnable: true, trigger: { kind: 'sweep', actor: null, via: 'search' } },
   ]
@@ -186,6 +205,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     discard: tracking.discard,
     versionOf,
     searchNow,
+    offers,
     blockRelease,
     searchWanted: schedule.searchWanted,
     searchedSince: schedule.searchedSince,

@@ -6,7 +6,7 @@ import { atCutoff } from '../scoring/profile.ts'
 import { type Candidate, decide, type EpisodeRef, fitsResolution, type Held, type Input, type Plan, overridable, type Rejection, rejections, type Unit, type Version } from './decide.ts'
 import { airedSeasons, episodesOf, inScope, isNarrow, type Scope, seasonsFinished } from './episodes.ts'
 import type { Gather, Gathered } from './gather.ts'
-import { ReleaseExpired, type Send, type Sent } from './grab.ts'
+import { type By, ReleaseExpired, type Send, type Sent } from './grab.ts'
 import { namedEpisodes } from './named.ts'
 import { type Cache, type Entry, entryKey, type Group } from './releases.ts'
 import type { HeldFile, Subject, SubjectVersion } from './subject.ts'
@@ -28,6 +28,9 @@ export interface SearchDeps {
   cache: Cache
   placeholders: Placeholders
   subjectOf: (titleId: number) => Subject | null
+  /** Keeps the Original Offers among what a search saw. */
+  noteOffers: (subject: Subject, input: Input, entries: Entry[]) => void
+  recordFacts: (subject: Subject, out: Outcome, scope: Scope, upgrade: boolean) => void
   blocked: (release: Entry['release']) => boolean
   /** The Pause Grabs switch: nothing is grabbed automatically while it is on. */
   grabsPaused: () => boolean
@@ -78,7 +81,7 @@ function leftover(versions: Version[], plans: Pick<Plan, 'resolution' | 'covers'
   })
 }
 
-export function createSearch({ store: { db }, indexers, gather, send, cache, placeholders, subjectOf, blocked, grabsPaused, now }: SearchDeps) {
+export function createSearch({ store: { db }, indexers, gather, send, cache, placeholders, subjectOf, noteOffers, recordFacts, blocked, grabsPaused, now }: SearchDeps) {
   const activeGrabs = (titleId: number) =>
     db
       .query<{ version_id: number; episode_id: number | null }, [number]>(
@@ -160,6 +163,36 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
   const unpaused = (input: Input): Input => ({ ...input, candidates: input.candidates.map((c): Candidate => ({ ...c, indexerGrabsPaused: indexers.grabsPaused(c.indexerId) })) })
 
   /**
+   * Grabs what `decide` planned from the entries, giving unlisted episodes their Placeholders first. A plan whose
+   * Release an active Grab already has counts as sent.
+   */
+  async function grabPlans(titleId: number, plans: Plan[], entries: Map<string, Entry>, by: By, why: string | undefined, signal?: AbortSignal) {
+    const grabbed: Sent[] = []
+    const sent: Plan[] = []
+    const failed: { plan: Plan; error: unknown }[] = []
+    let subject = subjectOf(titleId)
+    for (const plan of plans) {
+      if (!subject) break
+      const entry = [...entries.values()].find((e) => e.candidate === plan.candidate || (e.release.guid === plan.candidate.guid && e.release.indexerId === plan.candidate.indexerId))!
+      try {
+        const places = subject.title.kind === 'series' ? plan.covers.map((r) => ({ season: r.season, number: r.episode })) : []
+        if (placeholders(subject, entry.release.title, places)) subject = subjectOf(titleId)!
+        const covers = new Set(plan.covers.map(refKey))
+        const episodes = episodesOf(entry.candidate.parsed, subject.episodes)
+          .filter((e) => covers.has(`${e.season}:${e.number}`))
+          .map((e) => e.id)
+        const grab = await send({ subject, resolution: plan.resolution, entry, copies: [...entries.values()], episodes, upgrade: plan.upgrade, by, why }, signal)
+        if (grab) grabbed.push(grab)
+        sent.push(plan)
+      } catch (error) {
+        signal?.throwIfAborted()
+        failed.push({ plan, error })
+      }
+    }
+    return { grabbed, sent, failed }
+  }
+
+  /**
    * The automatic search for some of a Title's Versions: each group of indexers is asked only while the earlier ones
    * left something with nothing to grab, and what `decide` plans from each is grabbed at once.
    */
@@ -203,42 +236,34 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
       // While Grabs are paused nothing is sent, and what would be grabbed still counts as covered.
       if (paused) sent.push(...plans)
       else {
-        for (const plan of plans) {
-          const entry = [...seen.values()].find((e) => e.candidate === plan.candidate || (e.release.guid === plan.candidate.guid && e.release.indexerId === plan.candidate.indexerId))!
-          try {
-            const places = isSeries ? plan.covers.map((r) => ({ season: r.season, number: r.episode })) : []
-            if (placeholders(subject, entry.release.title, places)) subject = subjectOf(titleId)!
-            const covers = new Set(plan.covers.map(refKey))
-            const episodes = episodesOf(entry.candidate.parsed, subject.episodes)
-              .filter((e) => covers.has(`${e.season}:${e.number}`))
-              .map((e) => e.id)
-            const grab = await send({ subject, resolution: plan.resolution, entry, copies: [...seen.values()], episodes, upgrade: plan.upgrade, by: 'by_search', why }, how.signal)
-            if (grab) out.grabbed.push(grab)
-            sent.push(plan)
-          } catch (error) {
-            how.signal?.throwIfAborted()
-            failed.push({ plan, error })
-          }
-        }
+        const done = await grabPlans(titleId, plans, seen, 'by_search', why, how.signal)
+        out.grabbed.push(...done.grabbed)
+        sent.push(...done.sent)
+        failed.push(...done.failed)
+        if (done.grabbed.length) subject = subjectOf(titleId)!
       }
       left = leftover(left, sent)
       if (!left.length) break
     }
     out.entries = [...seen.values()]
+    const after = subjectOf(titleId)
+    if (!after) return out
+    noteOffers(after, { versions, candidates: out.entries.map((e) => e.candidate), seasonsFinished: finished }, out.entries)
+    recordFacts(after, out, scope, upgrade)
     out.errors = failed.filter(({ plan }) => leftover([{ resolution: plan.resolution, units: plan.covers.map((r) => ({ ...r, held: null })) }], sent).length).map((f) => f.error)
     return out
   }
 
   /** One search of a Title at a time: the next one plans from what the earlier one left. */
   const busy = new Map<number, Promise<unknown>>()
-  function search(titleId: number, versionIds: number[], options?: SearchOptions): Promise<Outcome> {
-    const start = () => run(titleId, versionIds, options)
-    const next = (busy.get(titleId) ?? Promise.resolve()).then(start, start)
+  function queued<T>(titleId: number, work: () => Promise<T>): Promise<T> {
+    const next = (busy.get(titleId) ?? Promise.resolve()).then(work, work)
     const settled = next.catch(() => {})
     busy.set(titleId, settled)
     void settled.then(() => busy.get(titleId) === settled && busy.delete(titleId))
     return next
   }
+  const search = (titleId: number, versionIds: number[], options?: SearchOptions) => queued(titleId, () => run(titleId, versionIds, options))
 
   /**
    * A Grab by hand of a Release a search listed. Its rejections refuse it unless `override` is set; a blocklisted one,
@@ -295,7 +320,7 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
     return { items, failures, subject }
   }
 
-  return { search, releases, grab, wantedOf }
+  return { search, releases, grab, grabPlans, unpaused, queued, decide }
 }
 
 export type Search = ReturnType<typeof createSearch>

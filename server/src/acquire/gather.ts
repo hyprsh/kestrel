@@ -1,5 +1,5 @@
 // Asking the indexers for a Title, keeping the Releases that are about it and scoring them.
-import type { Failure, How, Indexers, Query, Result } from '../indexers/indexers.ts'
+import type { Failure, Found, How, Indexers, Query, Result } from '../indexers/indexers.ts'
 import type { Title as ScoringTitle } from '../scoring/evaluate.ts'
 import { episodesOf, resolveDaily, type Scope, scopeWants } from './episodes.ts'
 import { normalize } from './names.ts'
@@ -28,6 +28,34 @@ function scopeQuery(scope: Scope, subject: Subject): Pick<Query, 'season' | 'epi
   return { season: String(scope.season), episode: only && String(only.number) }
 }
 
+/**
+ * One Release as the Title sees it: parsed, scored under every Version's Profile and, for a Series, checked for being
+ * another show. Null for a name that cannot be read or, for a Series, a daily episode nothing answers to.
+ */
+export function scoreRelease(subject: Subject, release: Found, blocked: boolean, at: number, orig = parsed(release.title, subject.title.kind)): Entry | null {
+  const { title, episodes } = subject
+  if (!orig) return null
+  const scoring: ScoringTitle = { name: title.title, year: title.year ?? 0, originalLanguage: subject.originalLanguage }
+  if (title.kind === 'movie') return entryFor(subject, release, orig, scoring, blocked, at)
+  const p = resolveDaily(orig, episodes)
+  if (!p) return null
+  const s = p.series
+  const held = episodesOf(p, episodes)
+  const entry = entryFor(
+    subject,
+    release,
+    p,
+    { ...scoring, episodeTitles: s && !s.fullSeason ? held.map((e) => e.name).filter(Boolean) : [], seasonEpisodes: s?.fullSeason && !s.multiSeason ? held.length : 0 },
+    blocked,
+    at,
+  )
+  const why = wrongShow(subject, release.byId, orig, p, at)
+  if (why.length) {
+    for (const verdict of Object.values(entry.candidate.verdicts)) Object.assign(verdict, { accepted: false, rejections: [...verdict.rejections, ...why] })
+  }
+  return entry
+}
+
 export function createGather({ indexers, cache, blocked, markReleaseSeen, now }: GatherDeps) {
   return async function gather(subject: Subject, scope: Scope, group: Group, how: How = {}): Promise<Gathered> {
     const { title, episodes } = subject
@@ -42,38 +70,16 @@ export function createGather({ indexers, cache, blocked, markReleaseSeen, now }:
 
     const found: Entry[] = []
     const at = now()
-    const scoring: ScoringTitle = { name: title.title, year: title.year ?? 0, originalLanguage: subject.originalLanguage }
     const named = (names: string[]) => names.some((t) => subject.names.has(normalize(t)))
     for (const release of result.releases) {
       const orig = parsed(release.title, title.kind)
       if (!orig) continue
-      if (!isSeries) {
-        // A text hit may be some other Title; the year may be off by one.
-        if (!release.byId && ((orig.year && title.year && Math.abs(orig.year - title.year) > 1) || !named(orig.titles))) continue
-        found.push(entryFor(subject, release, orig, scoring, blocked(release), at))
-        continue
+      // A text hit may be some other Title; a Movie's year may be off by one.
+      if (!release.byId) {
+        if (isSeries ? !named(titlesOf(orig)) : !named(orig.titles) || (orig.year && title.year && Math.abs(orig.year - title.year) > 1)) continue
       }
-      if (!release.byId && !named(titlesOf(orig))) continue
-      const p = resolveDaily(orig, episodes)
-      if (!p || !scopeWants(scope, p, episodes)) continue
-      const s = p.series
-      const held = episodesOf(p, episodes)
-      const entry = entryFor(
-        subject,
-        release,
-        p,
-        {
-          ...scoring,
-          episodeTitles: s && !s.fullSeason ? held.map((e) => e.name).filter(Boolean) : [],
-          seasonEpisodes: s?.fullSeason && !s.multiSeason ? held.length : 0,
-        },
-        blocked(release),
-        at,
-      )
-      const why = wrongShow(subject, release.byId, orig, p, at)
-      if (why.length) {
-        for (const verdict of Object.values(entry.candidate.verdicts)) Object.assign(verdict, { accepted: false, rejections: [...verdict.rejections, ...why] })
-      }
+      const entry = scoreRelease(subject, release, blocked(release), at, orig)
+      if (!entry || (isSeries && !scopeWants(scope, entry.candidate.parsed, episodes))) continue
       found.push(entry)
     }
 
