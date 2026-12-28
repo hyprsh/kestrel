@@ -1,7 +1,7 @@
 # Kestrel server (TypeScript)
 
-The new server, on Bun 1.5. So far it opens the database, migrates it and answers `{base}/ping`; the Go server is still
-Kestrel.
+The new server, on Bun 1.5. So far it opens the database, migrates it and answers `{base}/ping`, and it can parse release
+names and score them, which nothing calls yet. The Go server is still Kestrel.
 
 ```sh
 bun install
@@ -13,6 +13,26 @@ bun run build      # dist/kestrel, one executable
 ```
 
 It reads `KESTREL_PORT`, `KESTREL_BASE_URL` and `KESTREL_CONFIG_DIR`.
+
+## Release names and scoring
+
+`src/release` reads names as Radarr (Movies) and Sonarr (series) do, and `src/scoring` scores them against TRaSH's
+Custom Formats as `internal/scoring` does. Tests replay the data under `internal/*/testdata`, and CI diffs every answer
+against the Go code:
+
+```sh
+go run server/test/parity/dump.go > /tmp/go.json   # both from the repository root
+bun server/test/parity/compare.ts /tmp/go.json
+```
+
+The patterns in `src/release/patterns.gen.ts` are written from the Go parser by `go run server/test/parity/extract.go`,
+and `src/scoring/trash.gen.ts`, which compiles TRaSH's files in, by `bun scripts/gen-trash.ts`.
+
+Matching differs from Go in two ways:
+
+- A JavaScript regular expression cannot be timed out, so a name over 512 characters is not parsed. After heavy
+  backtracking it answers "no match" without saying so.
+- Names with the letter `İ` or characters outside the Basic Multilingual Plane (emoji) can read differently.
 
 ## Database
 
