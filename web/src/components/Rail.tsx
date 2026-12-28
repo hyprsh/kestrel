@@ -21,7 +21,7 @@ function Item({ value, current, label, icon, badge, badgeTone, badgeLabel, onCli
   const nav = useContext(Ctx)
   const selected = current ?? (value !== undefined && value === nav.value)
   return (
-    <Tooltip text={label} position="right">
+    <Tooltip text={label} position="right" describe={false}>
       <button
         type="button"
         data-nav-item=""

@@ -5,8 +5,9 @@ import { cn } from '@/lib/utils'
 import { backdrop, keepKeys } from './Modal'
 
 export function Sheet({ open, onOpenChange, children }: { open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }) {
+  // A stray click on the page must not throw away what was typed: it closes by its buttons or Escape.
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={onOpenChange} disablePointerDismissal>
       {children}
     </Dialog.Root>
   )

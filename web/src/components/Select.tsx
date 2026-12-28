@@ -13,7 +13,7 @@ type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & {
   wrapperClassName?: string
 }
 
-export function Select({ size, label, hint, error, options, className, wrapperClassName, id, children, ...rest }: Props) {
+export function Select({ size, label, hint, error, options, className, wrapperClassName, id, children, 'aria-describedby': describedBy, ...rest }: Props) {
   const auto = useId()
   const fieldId = id ?? auto
   const noteId = `${fieldId}-note`
@@ -28,11 +28,11 @@ export function Select({ size, label, hint, error, options, className, wrapperCl
         <select
           id={fieldId}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error || hint ? noteId : undefined}
+          aria-describedby={cn(describedBy, (error || hint) && noteId) || undefined}
           className={cn(
             'h-9 w-full appearance-none rounded-3xl border border-transparent bg-input/50 py-1 pr-9 pl-3 text-sm outline-none',
             'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50',
-            'aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 pointer-coarse:h-11 pointer-coarse:text-base [&_option]:bg-popover [&_option]:text-popover-foreground',
+            'aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 touch:h-11 pointer-coarse:text-base [&_option]:bg-popover [&_option]:text-popover-foreground',
             size === 'small' && 'h-8',
           )}
           {...rest}

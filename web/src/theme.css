@@ -3,6 +3,12 @@
 @import '@fontsource-variable/inter';
 
 @custom-variant dark (&:is(.dark *));
+/* A finger or a phone's width: controls are drawn, or hit, at 44px. */
+@custom-variant touch {
+  @media (pointer: coarse), (max-width: 639px) {
+    @slot;
+  }
+}
 
 @theme inline {
   --font-heading: var(--font-sans);

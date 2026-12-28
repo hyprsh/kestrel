@@ -33,7 +33,7 @@ const InSub = createContext(false)
 
 const surface =
   'max-h-(--available-height) max-w-[min(320px,calc(100vw-16px))] min-w-48 overflow-y-auto rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95'
-const row = 'flex w-full cursor-default items-center gap-2 rounded-2xl px-3 py-2 text-left text-sm select-none outline-none data-highlighted:bg-accent data-disabled:opacity-50'
+const row = 'flex w-full cursor-default items-center gap-2 rounded-2xl px-3 py-2 text-left text-sm select-none touch:min-h-11 outline-none data-highlighted:bg-accent data-disabled:opacity-50'
 
 /** Keys an open list handles itself; they never reach the page's own handlers. */
 const KEYS = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab']
@@ -48,7 +48,7 @@ function Container({ position = 'bottom-start', className, onOpenChange, childre
   const back = useMemo(
     () => ({
       get trigger() {
-        return { current: trigger.current?.querySelector<HTMLElement>(':scope > button') ?? null }
+        return { current: trigger.current?.querySelector<HTMLElement>(':scope > [data-menu-trigger]') ?? null }
       },
       chosen,
     }),
@@ -102,7 +102,7 @@ const MenuButton = forwardRef(function MenuButton({ unstyled, showChevron, badge
   if (unstyled) {
     const { children, typeName: _, ...rest } = props
     return (
-      <Base.Trigger ref={ref} {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)} {...pointer}>
+      <Base.Trigger ref={ref} data-menu-trigger="" {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)} {...pointer}>
         {children}
       </Base.Trigger>
     )
@@ -112,6 +112,7 @@ const MenuButton = forwardRef(function MenuButton({ unstyled, showChevron, badge
   return (
     <Base.Trigger
       ref={ref}
+      data-menu-trigger=""
       disabled={props.disabled}
       {...pointer}
       render={

@@ -27,6 +27,7 @@ export function Progress({ value = 0, max = 100, type = 'default', height = 10, 
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={now}
+      aria-valuetext={`${Math.round((now / max) * 100)}%`}
       className={cn('w-full min-w-0 overflow-hidden rounded-full bg-muted', className)}
       style={{ height }}
     >

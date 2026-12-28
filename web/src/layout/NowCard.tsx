@@ -33,7 +33,7 @@ export function NowCard({
         <span className="flex-1" />
         {aside}
         {link && (
-          // Quiet, in grey like the meta: the design's Link is an inline link in the link colour, and this is the card's way on.
+          // Quiet, in grey like the meta: a Link is an inline link in the link colour, and this is the card's way on.
           <button
             type="button"
             aria-label={`Open ${link.label}`}

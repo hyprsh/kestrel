@@ -16,7 +16,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'prefix'> & {
   className?: string
 }
 
-export const Input = forwardRef(function Input({ size, label, hint, error, prefix, mono, className, id, ...rest }: Props, ref: Ref<HTMLInputElement>) {
+export const Input = forwardRef(function Input({ size, label, hint, error, prefix, mono, className, id, 'aria-describedby': describedBy, ...rest }: Props, ref: Ref<HTMLInputElement>) {
   const auto = useId()
   const inputId = id ?? auto
   const noteId = `${inputId}-note`
@@ -33,8 +33,8 @@ export const Input = forwardRef(function Input({ size, label, hint, error, prefi
           ref={ref}
           id={inputId}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error || hint ? noteId : undefined}
-          className={cn(size === 'small' && 'h-8', prefix && 'pl-9', mono && 'font-mono')}
+          aria-describedby={cn(describedBy, (error || hint) && noteId) || undefined}
+          className={cn(size === 'small' && 'h-8 touch:h-11', prefix && 'pl-9', mono && 'font-mono')}
           {...rest}
         />
       </div>

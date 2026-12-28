@@ -26,7 +26,7 @@ export type ChipData = {
   wrap?: (trigger: ReactElement) => ReactElement
 }
 
-/** The design's status for each of the Slot's seven states: Upgrade wanted is a Have; Not out yet and Not monitored are both gray, told apart by `pillVariant`. */
+/** The dot's state for each of the Slot's seven states: Upgrade wanted is a Have; Not out yet and Not monitored are both gray, told apart by `pillVariant`. */
 const pillStatus: Record<SlotDotState, DotState> = {
   filled: 'success',
   downloading: 'info',

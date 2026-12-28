@@ -4,8 +4,8 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { themeScript } from './src/components/themeScript'
 
-// The pre-paint theme script comes from the design system, so it applies the stored choice exactly as
-// the ThemeSwitcher does. index.html is static, so it is injected here, ahead of everything else.
+// The pre-paint theme script comes from the module the ThemeSwitcher uses, so it applies the stored choice
+// exactly as that does. index.html is static, so it is injected here, ahead of everything else.
 const prePaintTheme = (): Plugin => ({
   name: 'kestrel-pre-paint-theme',
   transformIndexHtml: () => [

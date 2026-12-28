@@ -1,4 +1,4 @@
-// A row's tick box: the design's Checkbox, wired to a useSelection. Shift-click ticks a range, and
+// A row's tick box: a Checkbox, wired to a useSelection. Shift-click ticks a range, and
 // clicking it never moves the list's cursor or opens the row. `cell`, `tabIndex` and `onFocus` make it a
 // cell of a grid with a roving focus (the episode table's first column).
 import type { Selection } from '../selection'

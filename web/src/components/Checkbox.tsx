@@ -42,9 +42,9 @@ export function Checkbox({ checked, onChange, disabled, description, children, .
         {children}
       </label>
       {description && (
-        <div id={`${id}-desc`} className="col-start-2 text-muted-foreground">
+        <label htmlFor={id} id={`${id}-desc`} className="col-start-2 text-muted-foreground">
           {description}
-        </div>
+        </label>
       )}
     </div>
   )
