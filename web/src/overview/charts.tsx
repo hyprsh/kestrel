@@ -1,13 +1,13 @@
 // chrome: domain-visual
-// The Overview's chart parts the design system lacks, in plain React: the legend, swatch and screen-reader table. Grabs per day, the
-// download client's speed, Indexers and the release groups use the design's ColumnChart and BarList. They follow the dataviz rules: thin marks, a 2px gap
+// The Overview's chart parts the screens share, in plain React: the legend, swatch and screen-reader table. Grabs per day, the
+// download client's speed, Indexers and the release groups use ColumnChart and BarList. They follow the dataviz rules: thin marks, a 2px gap
 // between touching marks, a 4px rounded data end on a square baseline, a legend for two or more series, status colours only
 // for status, text in text tokens, and a tooltip on every mark that shows on hover and on keyboard focus. Every chart also
 // has a text alternative: a summary in its label and a table for screen readers, so nothing is only in a tooltip.
 import type { ReactNode } from 'react'
 
 /**
- * The colour classes of the marks, as the design's chart tokens: imported and failed take the success and error tones (as ColumnChart
+ * The colour classes of the marks: imported and failed take the success and error tones (as ColumnChart
  * does), one series takes `chart-series`, and Library quality takes the `chart-seq` ramp from its darkest (best) step.
  */
 export const mark = {
