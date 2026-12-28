@@ -32,7 +32,9 @@ import {
   type EpisodeFilter,
 } from "./episodes";
 import { grabsByEpisode } from "./cellDetail";
+import { SeasonPicker } from "./SeasonPicker";
 import { SeasonRows } from "./SeasonRows";
+import { usePhone } from "../responsive";
 import { useNow } from "../time";
 import { VersionTable } from "./VersionTable";
 import { cellOf, slotsOf } from "./slots";
@@ -105,7 +107,7 @@ export function SeriesSection({
     );
     return defaultSeasons(seasons, wanted, display.seasons_open);
   }, [seasons, grouped, slots, display.seasons_open]);
-  const open = useMemo(() => {
+  const expandedSeasons = useMemo(() => {
     const named = view.open ?? (view.season !== null ? [view.season] : own);
     const set = new Set(named.filter((n) => grouped.has(n)));
     if (
@@ -116,8 +118,6 @@ export function SeriesSection({
       set.add(view.season);
     return set;
   }, [view.open, view.season, view.episode, own, grouped]);
-  const toggle = (n: number) =>
-    view.setOpen(seasons.filter((s) => (s === n ? !open.has(n) : open.has(s))));
 
   // The filter above the Seasons (kept in the address, "?show=wanted") and the fold of the episodes not aired yet in each open season.
   const [shownParam, setShownParam] = useUrlParam("show");
@@ -174,6 +174,34 @@ export function SeriesSection({
           ),
     [seasons, grouped, slots, filter],
   );
+  // A phone shows one season at a time, picked above the table: the found episode's, else the one the address names, else the
+  // newest numbered season with something aired.
+  const phone = usePhone();
+  const picked = useMemo(() => {
+    if (!phone) return null;
+    const named = [
+      view.episode !== null ? view.season : null,
+      view.open?.[0],
+      view.season,
+    ];
+    const numbered = listed.filter((n) => n > 0).sort((a, b) => b - a);
+    const aired = numbered.find((n) =>
+      (grouped.get(n) ?? noEpisodes).some((e) => !isUnaired(e, slots)),
+    );
+    return (
+      named.find((n) => n != null && listed.includes(n)) ??
+      aired ??
+      numbered[0] ??
+      listed[0] ??
+      null
+    );
+  }, [phone, view.episode, view.season, view.open, listed, grouped, slots]);
+  const open = useMemo(
+    () => (phone ? new Set(picked === null ? [] : [picked]) : expandedSeasons),
+    [phone, picked, expandedSeasons],
+  );
+  const toggle = (n: number) =>
+    view.setOpen(seasons.filter((s) => (s === n ? !open.has(n) : open.has(s))));
   const shown = useMemo(
     () => listed.filter((n) => open.has(n)).flatMap((n) => shownOf(n).shown),
     [listed, open, shownOf],
@@ -189,8 +217,9 @@ export function SeriesSection({
   // A cell's "Show the N Wanted Episodes": the table is filtered to what is Wanted, and the season opens.
   const showWanted = (n: number) => {
     setFilter("missing");
-    if (!open.has(n))
-      view.setOpen(seasons.filter((s) => s === n || open.has(s)));
+    if (open.has(n)) return;
+    if (phone) view.only(n);
+    else view.setOpen(seasons.filter((s) => s === n || open.has(s)));
   };
 
   // A season's "Select All": a closed season opens first (only the open seasons' episodes can be ticked), then its episodes are ticked.
@@ -282,7 +311,7 @@ export function SeriesSection({
   else
     rows = (
       <SeasonRows
-        seasons={listed}
+        seasons={picked === null ? listed : [picked]}
         episodes={grouped}
         slots={slotList}
         open={open}
@@ -309,12 +338,21 @@ export function SeriesSection({
           marked={view.slot}
           filter={
             ok && (
-              <Tabs
-                aria-label="Show episodes"
-                tabs={filterTabs}
-                selected={filter}
-                onChange={(v) => setFilter(v as EpisodeFilter)}
-              />
+              <>
+                <Tabs
+                  aria-label="Show episodes"
+                  tabs={filterTabs}
+                  selected={filter}
+                  onChange={(v) => setFilter(v as EpisodeFilter)}
+                />
+                {picked !== null && listed.length > 1 && (
+                  <SeasonPicker
+                    seasons={listed}
+                    picked={picked}
+                    onPick={view.only}
+                  />
+                )}
+              </>
             )
           }
         >

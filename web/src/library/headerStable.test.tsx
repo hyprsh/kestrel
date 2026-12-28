@@ -3,7 +3,7 @@ import { getTitle } from "@contract/library.ts";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { App } from "../App";
 import { detail } from "../test/library";
 import { cell, episode, fakeSeries, seriesRow } from "../test/series";
@@ -42,7 +42,7 @@ async function closedAndOpen(scope: ReturnType<typeof within>, name: RegExp) {
   return { closed, open: header(row) };
 }
 
-function stableTests() {
+describe("a season row header open and closed", () => {
   it("a Season", async () => {
     const state = fakeSeries();
     state.get().episodes = [
@@ -70,19 +70,4 @@ function stableTests() {
     expect(s.open).toBe(s.closed);
     expect(s.closed).toContain("Season 1");
   });
-}
-
-describe("a season row header open and closed", stableTests);
-
-describe("a season row header open and closed, on a phone", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  beforeEach(() =>
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.includes("max-width: 639"),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })),
-  );
-  stableTests();
 });
