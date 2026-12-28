@@ -57,6 +57,14 @@ export type RxCache = Map<string, Rx>
 
 export function compileCondition(raw: RawSpec, kind: Kind, cache: RxCache): Condition {
   const { implementation: impl, fields = {} } = raw
+  for (const [key, type, value] of [
+    ['negate', 'boolean', raw.negate],
+    ['required', 'boolean', raw.required],
+    ['min', 'number', fields.min],
+    ['max', 'number', fields.max],
+  ] as const) {
+    if (value !== undefined && typeof value !== type) throw new Error(`${impl} needs a ${type} as ${key}, got ${JSON.stringify(value)}`)
+  }
   const unknown = () => new Error(`unknown condition type "${impl}" for ${kind}`)
   const only = (k: Kind) => {
     if (kind !== k) throw unknown()

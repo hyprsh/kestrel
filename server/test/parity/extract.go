@@ -1,6 +1,6 @@
 //go:build ignore
 
-// Writes src/patterns.gen.ts: every regex of internal/release, read from the Go
+// Writes server/src/release/patterns.gen.ts: every regex of internal/release, read from the Go
 // syntax tree so none is retyped. Run from the repository root:
 //
 //	go run server/test/parity/extract.go

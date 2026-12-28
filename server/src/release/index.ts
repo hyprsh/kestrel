@@ -2,23 +2,31 @@
 // parsers, GPL-3.0). Movie names go through Radarr v5.28.0.10274, Series names
 // through Sonarr v4.0.20.3014. Custom Formats are written against what those two
 // report, so match them rather than improve on them.
-import { parseMedia } from './media.ts'
-import { parseMovie, parseMoviePath, releaseGroup, tooLong } from './movie.ts'
+import { parseLanguages as languagesOf, parseLanguagesSeries as seriesLanguagesOf, UNKNOWN } from './language.ts'
+import { parseMedia as mediaOf } from './media.ts'
+import { parseMovie, parseMoviePath, releaseGroup as movieGroup, tooLong } from './movie.ts'
 import { re } from './patterns.ts'
-import { parseQuality } from './quality.ts'
-import { parseSeries, parseSeriesPath } from './series.ts'
+import { parseQuality as qualityOf } from './quality.ts'
+import { parseSeries, parseSeriesPath, releaseGroupSeries as seriesGroup } from './series.ts'
 import type { Kind, ParsedRelease, SeriesInfo } from './types.ts'
 
-export * from './language.ts'
+export { byName, distinct, ENGLISH, FRENCH, GERMAN, isoOf, lang, languageByIso, languageByName, ORIGINAL, UNKNOWN } from './language.ts'
 export { MAX_NAME_LENGTH } from './movie.ts'
-export { parseMedia } from './media.ts'
-export { releaseGroupSeries } from './series.ts'
 export * from './titles.ts'
-export { isMovieExt, isSeriesExt, parseQualityName, pathExtension, qualities, qualityNames } from './quality.ts'
+export { isMovieExt, isSeriesExt, pathExtension, qualities } from './quality.ts'
 export type * from './types.ts'
-export { parseQuality, releaseGroup }
 
-const withMedia = (p: ParsedRelease | null, name: string) => p && Object.assign(p, parseMedia(name.trim()))
+// Names come from outside and a running RegExp cannot be stopped, so every way in
+// from here reads nothing from a name over MAX_NAME_LENGTH.
+const capped = (name: string) => (tooLong(name) ? '' : name)
+export const parseQuality = (kind: Kind, name: string) => qualityOf(kind, capped(name))
+export const parseMedia = (name: string) => mediaOf(capped(name))
+export const parseLanguages = (name: string) => (tooLong(name) ? [UNKNOWN] : languagesOf(name))
+export const parseLanguagesSeries = (name: string) => (tooLong(name) ? [UNKNOWN] : seriesLanguagesOf(name))
+export const releaseGroup = (name: string) => movieGroup(capped(name))
+export const releaseGroupSeries = (name: string) => seriesGroup(capped(name))
+
+const withMedia = (p: ParsedRelease | null, name: string) => p && Object.assign(p, mediaOf(name.trim()))
 
 /** null when the name is not a release of that kind */
 export const parse = (name: string, kind: Kind) => withMedia(kind === 'movie' ? parseMovie(name, false) : parseSeries(name), name)

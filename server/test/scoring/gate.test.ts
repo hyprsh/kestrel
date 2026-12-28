@@ -143,3 +143,11 @@ test('qualities against TRaSH’s own profiles', () => {
   unknown.parsed.quality.quality = { id: 0, name: 'Unknown', source: 'unknown', resolution: 0, modifier: 'none' }
   expect(rejected(englishHD, unknown)).toBeTrue()
 })
+
+test('a parse read back from JSON scores as the fresh one', () => {
+  const fresh = release('Show.S01E01.The.German.One.1080p.WEB-DL.DD5.1.H.264-GRP', 'series')
+  const stored = JSON.parse(JSON.stringify(fresh)) as typeof fresh
+  const show = { name: 'Show', year: 2020, originalLanguage: lang('English'), episodeTitles: ['The German One'] }
+  expect(judge(snap, englishHD, { parsed: stored }, show)).toEqual(judge(snap, englishHD, { parsed: fresh }, show))
+  expect(judge(snap, englishHD, { parsed: stored }, show).rejections).toEqual([])
+})

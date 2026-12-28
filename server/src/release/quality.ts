@@ -108,9 +108,8 @@ const lastDotExtension = (p: string) => {
   return i === -1 || i === p.length - 1 ? '' : p.slice(i)
 }
 
-export const qualityNames = (kind: Kind) => Object.keys(kind === 'movie' ? M : S)
-/** the qualities a kind knows, without Unknown */
-export const qualities = (kind: Kind) => Object.values(kind === 'movie' ? M : S).filter((x) => x.name !== 'Unknown')
+/** the qualities a kind knows, without Unknown and the ones from a cinema */
+export const qualities = (kind: Kind) => Object.values(kind === 'movie' ? M : S).filter((x) => x.name !== 'Unknown' && !['cam', 'telesync', 'telecine', 'workprint'].includes(x.source))
 
 const fresh = (quality: Quality): QualityModel => ({
   quality,

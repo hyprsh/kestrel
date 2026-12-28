@@ -36,7 +36,6 @@ function simplify(input: string): string {
 }
 
 export function releaseGroupSeries(input: string): string {
-  if (tooLong(input)) return ''
   let title = removeExtension(input.trim())
   const pre = res.preSubstitutions.find((r) => r.isMatch(title))
   if (pre) title = pre.replace(title, pre.pattern.repl!)

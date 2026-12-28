@@ -2,6 +2,7 @@
 // Radarr and Sonarr would score it with TRaSH's Custom Formats. Pure.
 import { distinct, ORIGINAL, UNKNOWN } from '../release/language.ts'
 import { seriesReleaseType } from '../release/index.ts'
+import { tooLong } from '../release/movie.ts'
 import { withoutTitleLanguages } from '../release/titles.ts'
 import type { Kind, Language, ParsedRelease } from '../release/types.ts'
 import { type Input, matches } from './conditions.ts'
@@ -77,7 +78,7 @@ function inputOf(rel: Release, title: Title, languages: Language[]): Input {
   return {
     // Radarr matches conditions against the simplified title, Sonarr against the release title
     releaseTitle: p.kind === 'movie' ? p.simpleReleaseTitle : p.releaseTitle,
-    filename: rel.filename ?? '',
+    filename: tooLong(rel.filename ?? '') ? '' : (rel.filename ?? ''),
     group: p.releaseGroup ?? '',
     edition: p.edition ?? '',
     source: p.quality.quality.source,

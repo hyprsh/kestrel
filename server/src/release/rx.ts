@@ -44,6 +44,9 @@ export class Rx {
   private unicode?: Js
   private own_?: (s: string, from: number) => Found | null
 
+  /** match on engine.ts, which has a deadline */
+  bounded = false
+
   constructor(readonly pattern: Pattern) {}
 
   get ast(): Ast {
@@ -146,6 +149,10 @@ export class Rx {
   }
 
   private exec(s: string, from: number): Match | null {
+    if (this.bounded) {
+      const f = this.own(s, from)
+      return f && this.ownMatch(s, f)
+    }
     const js = this.js(s)
     js.re.lastIndex = from
     const m = js.re.exec(s)
@@ -168,6 +175,7 @@ export class Rx {
   }
 
   isMatch(s: string): boolean {
+    if (this.bounded) return this.exec(s, 0) !== null
     const { re } = this.js(s)
     re.lastIndex = 0
     return re.test(s)

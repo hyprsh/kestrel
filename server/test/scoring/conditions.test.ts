@@ -128,3 +128,14 @@ describe('bad data rejects the whole snapshot', () => {
 
   test('an app with nothing in it', () => expect(() => loadSnapshot({})).toThrow('is empty'))
 })
+
+test('wrongly typed data rejects the snapshot', () => {
+  const one = () => new Fake().cf('radarr', 'x', 'X', { default: 1 }, titleSpec('a'))
+  expect(() => new Fake().cf('radarr', 'x', 'X', { default: '100' as unknown as number }, titleSpec('a')).load()).toThrow('whole number')
+  expect(() => new Fake().cf('radarr', 'x', 'X', {}, { ...titleSpec('a'), negate: 'false' }).load()).toThrow('boolean')
+  const bad = one().profile('radarr', 'hd-bluray-web', 'p1')
+  Object.assign(bad.files['radarr/quality-profiles/hd-bluray-web.json'] as object, { minFormatScore: 'abc' })
+  expect(() => bad.load()).toThrow('minFormatScore')
+  Object.assign(bad.files['radarr/quality-profiles/hd-bluray-web.json'] as object, { minFormatScore: 0, items: {} })
+  expect(() => bad.load()).toThrow('items')
+})

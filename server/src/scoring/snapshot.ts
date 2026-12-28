@@ -57,6 +57,14 @@ const object = (v: unknown): Json => (typeof v === 'object' && v !== null && !Ar
 const array = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 // TRaSH writes flags as booleans in some files and as strings in others
+const list = (v: unknown, what: string): unknown[] => {
+  if (v !== undefined && !Array.isArray(v)) throw new Error(`${what} is not a list`)
+  return array(v)
+}
+const integer = (v: unknown, what: string): number => {
+  if (!Number.isInteger(v)) throw new Error(`${what} is not a whole number: ${JSON.stringify(v)}`)
+  return v as number
+}
 const truthy = (v: unknown) => String(v).toLowerCase() === 'true'
 
 function loadFormat(raw: Json, kind: Kind, cache: RxCache): CustomFormat {
@@ -66,6 +74,7 @@ function loadFormat(raw: Json, kind: Kind, cache: RxCache): CustomFormat {
   if (!id) throw new Error('custom format has no trash_id')
   if (!name) throw new Error('custom format has no name')
   if (!specs.length) throw new Error(`custom format "${name}" has no specifications`)
+  const scores = Object.fromEntries(Object.entries(object(raw.trash_scores)).map(([set, score]) => [set, integer(score, `score "${set}"`)]))
   const conditions = specs.map((s, i) => {
     try {
       return compileCondition(s, kind, cache)
@@ -73,7 +82,7 @@ function loadFormat(raw: Json, kind: Kind, cache: RxCache): CustomFormat {
       throw new Error(`custom format "${name}", specification ${i + 1}: ${(e as Error).message}`, { cause: e })
     }
   })
-  return { id, name, scores: object(raw.trash_scores) as Record<string, number>, groups: groupConditions(conditions), raw: specs }
+  return { id, name, scores, groups: groupConditions(conditions), raw: specs }
 }
 
 function loadProfile(raw: Json, formats: Map<string, CustomFormat>): BackingProfile {
@@ -83,11 +92,11 @@ function loadProfile(raw: Json, formats: Map<string, CustomFormat>): BackingProf
     if (!formats.has(text(ref))) throw new Error(`formatItems "${name}" refers to unknown trash_id ${text(ref)}`)
     return text(ref)
   })
-  const qualities = array(raw.items)
+  const qualities = list(raw.items, 'items')
     .map(object)
     .filter((i) => i.allowed === true)
     .flatMap((i) => (array(i.items).length ? array(i.items).map(text) : [text(i.name)]))
-  return { id, scoreSet: text(raw.trash_score_set), minScore: Number(raw.minFormatScore ?? 0), formatItems: formatItems.sort(), qualities }
+  return { id, scoreSet: text(raw.trash_score_set), minScore: integer(raw.minFormatScore ?? 0, 'minFormatScore'), formatItems: formatItems.sort(), qualities }
 }
 
 function loadGroup(raw: Json, formats: Map<string, CustomFormat>): FormatGroup {

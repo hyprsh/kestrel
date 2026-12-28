@@ -280,3 +280,45 @@ describe('the rows upstream writes by hand', () => {
     expect(path('C:\\Test\\Doctor.Series.2005.s01e01.internal.bdrip.x264-archivist.mkv')?.releaseGroup).toBe('archivist')
   })
 })
+
+await fixture('sonarr', 'HashedReleaseFixture', {
+  should_properly_parse_hashed_releases: ({ args }) => {
+    const p = path(args[0])
+    return [
+      ['title', p?.titles[0], args[1]],
+      ['quality', p?.quality.quality.name, ident(args[2])],
+      ['group', p?.releaseGroup ?? '', args[3] ?? ''],
+    ]
+  },
+})
+
+const crap: Check = ({ args }) => unparseable(args[0])
+const CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+await fixture('sonarr', 'CrapParserFixture', {
+  should_not_parse_crap: crap,
+  should_not_parse_file_name_without_proper_spacing: crap,
+  should_not_parse_invalid_release_name: crap,
+  should_not_parse_special_with_part_number: crap,
+  should_not_parse_random: ({ args }) =>
+    Array.from({ length: 500 }, (_, n) => {
+      // fixed bytes, so a failure repeats
+      const name = Array.from({ length: args[0] }, (_, i) => CHARS[Bun.hash.crc32(`${n}:${i}`) % CHARS.length]).join('')
+      return [name, parseSeries(name)?.titles ?? null, null]
+    }),
+  should_parse_unknown_formats_without_error: ({ args }) => [['parsed', !!parseSeries(args[0]), true]],
+})
+
+test('an md5 is no release', () => {
+  let hash = 'CRAPPY TEST SEED'
+  for (let i = 0; i < 100; i++) {
+    hash = new Bun.CryptoHasher('md5').update(hash).digest('hex').toUpperCase()
+    expect(parseSeries(hash)).toBeNull()
+  }
+})
+
+test('the year of a series title', () => {
+  const plain = parseSeries('Series.Title.S01E01.pilot.720p.hdtv')!
+  expect([plain.year ?? 0, plain.series!.titleWithoutYear]).toEqual([0, plain.titles[0]!])
+  const dated = parseSeries('Series.Title.2004.S01E01.pilot.720p.hdtv')!
+  expect([dated.year, dated.titles[0], dated.series!.titleWithoutYear]).toEqual([2004, 'Series Title 2004', 'Series Title'])
+})

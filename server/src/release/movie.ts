@@ -27,7 +27,6 @@ const removeExtension = (t: string) => stripExtension(t, isMovieExt)
 export const lastGroup = (ms: Match[], name: string) => ms.at(-1)?.group(name) ?? ''
 
 export function releaseGroup(input: string): string {
-  if (tooLong(input)) return ''
   let title = removeExtension(input.trim())
   title = re.websitePrefixRegex.replace(title, '')
   title = re.cleanTorrentSuffixRegex.replace(title, '')

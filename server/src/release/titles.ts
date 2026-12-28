@@ -15,14 +15,14 @@ const UMLAUTS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae'
 
 /** lower case, no accents, no punctuation and no articles in the middle */
 export function cleanMovieTitle(title: string): string {
-  if (title.trim() === '' || onlyDigits(title)) return title
+  if (tooLong(title) || title.trim() === '' || onlyDigits(title)) return title
   const bare = re.normalizeRegex.replace(title, '').toLowerCase()
   return removeAccents(bare.replace(/[äöüÄÖÜß]/g, (c) => UMLAUTS[c]!))
 }
 
 /** cleanMovieTitle for a Series: "3%" becomes "3percent" */
 export function cleanSeriesTitle(title: string): string {
-  if (title.trim() === '' || onlyDigits(title)) return title
+  if (tooLong(title) || title.trim() === '' || onlyDigits(title)) return title
   const spelled = re.percentRegex.replace(title, 'percent')
   return removeAccents(re.normalizeSeriesRegex.replace(spelled, '').toLowerCase())
 }
@@ -33,6 +33,7 @@ const normalizeMovieTitle = (title: string) => squeeze(re.specialEpisodeWordRege
 
 /** an episode title reduced for comparison with a release's own */
 export function normalizeEpisodeTitle(input: string): string {
+  if (tooLong(input)) return input
   let title = input
   for (const r of res.specialEpisodeTitleRegex) {
     const m = r.match(title)
@@ -52,7 +53,7 @@ export function normalizeEpisodeTitle(input: string): string {
  */
 export function withoutTitleLanguages(p: ParsedRelease, titleName: string, episodeTitles: string[]): Language[] {
   const own = distinct(p.languages)
-  if (p.languages.length === 0 || (p.languages.length === 1 && p.languages[0] === UNKNOWN)) return own
+  if (p.languages.length === 0 || (p.languages.length === 1 && p.languages[0]!.id === UNKNOWN.id)) return own
   const series = p.kind === 'series'
   if (series ? episodeTitles.length === 0 : titleName === '') return own
   let tokens = series ? p.series?.releaseTokens || p.releaseTitle : p.simpleReleaseTitle || p.releaseTitle
@@ -74,6 +75,8 @@ export function withoutTitleLanguages(p: ParsedRelease, titleName: string, episo
   }
   if (remove.length === 0) return own
   const remaining = read(tokens)
-  const gone = remove.filter((l) => !remaining.includes(l))
-  return gone.length === 0 ? own : distinct(p.languages.filter((l) => !gone.includes(l)))
+  // by id: a parse read back from JSON holds other objects
+  const has = (list: Language[], l: Language) => list.some((x) => x.id === l.id)
+  const gone = remove.filter((l) => !has(remaining, l))
+  return gone.length === 0 ? own : distinct(p.languages.filter((l) => !has(gone, l)))
 }

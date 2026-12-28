@@ -28,11 +28,16 @@ bun server/test/parity/compare.ts /tmp/go.json
 The patterns in `src/release/patterns.gen.ts` are written from the Go parser by `go run server/test/parity/extract.go`,
 and `src/scoring/trash.gen.ts`, which compiles TRaSH's files in, by `bun scripts/gen-trash.ts`.
 
-Matching differs from Go in two ways:
+Run `bun fmt` on `patterns.gen.ts` after writing it. A name over 512 characters is not read at all, and the few
+patterns that backtrack for seconds in `RegExp` run on `src/release/engine.ts`, which has a deadline.
 
-- A JavaScript regular expression cannot be timed out, so a name over 512 characters is not parsed. After heavy
-  backtracking it answers "no match" without saying so.
-- Names with the letter `İ` or characters outside the Basic Multilingual Plane (emoji) can read differently.
+Matching differs from Go:
+
+- After heavy backtracking `RegExp` answers "no match" without saying so. A negated condition then holds, where Go skips
+  a condition that timed out. None of TRaSH's patterns is known to get there.
+- Names with the letter `İ`, full-width digits or characters outside the Basic Multilingual Plane (emoji) can read
+  differently.
+- A .NET-only construct that TRaSH does not use today (`\p{L}`, `(?s)`, `\z`) rejects the snapshot.
 
 ## Database
 
