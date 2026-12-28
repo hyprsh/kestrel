@@ -89,6 +89,20 @@ describe('the acquire API', () => {
     expect((await call('POST', '/wanted/search', undefined)).status).toBe(202)
   })
 
+  test('says on the stream what a Search now came to, under the id it answered with', async () => {
+    const { app, call } = await start()
+    const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
+    const { key } = (await call('POST', '/api-key', {})).body
+    const stream = await fetch(new URL('/api/v2/stream', app.server.url), { headers: { 'X-Api-Key': key } })
+    const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader()
+    let seen = (await reader.read()).value!
+    const { search_id } = (await call('POST', `/titles/${movie.id}/versions/hd/search`, {})).body
+    while (!/event: search_finished\ndata: .*\n\n/.test(seen)) seen += (await reader.read()).value
+    await reader.cancel()
+    const frame = JSON.parse(/event: search_finished\ndata: (.*)\n/.exec(seen)![1]!)
+    expect(frame).toEqual({ search_id, title_id: movie.id, version_id: movie.versions.hd.id, title: 'Paddington', upgrade: false, outcome: 'grabbed', grabbed: [bluray], error: null })
+  })
+
   test('counts Search now as the Version’s search', async () => {
     const { call, store } = await start()
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body

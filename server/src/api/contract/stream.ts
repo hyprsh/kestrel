@@ -10,4 +10,18 @@ export interface ChangedHint {
   id: number | null
 }
 
+/** The `search_finished` frame: the end of a Search now. */
+export interface SearchFinished {
+  search_id: string
+  title_id: number
+  version_id: number
+  title: string
+  upgrade: boolean
+  outcome: 'grabbed' | 'none' | 'failed'
+  /** The names of the Releases grabbed for the Version. */
+  grabbed: string[]
+  /** Why it failed. */
+  error: string | null
+}
+
 export const getStream = route({ method: 'GET', path: '/stream', operationId: 'stream', summary: 'Live state as Server-Sent Events', contentType: 'text/event-stream' })

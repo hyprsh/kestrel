@@ -79,6 +79,8 @@ export const searchVersion = route({
   summary: 'Search now: grab the best Release for what the Version is missing, or with `upgrade` for a better one; runs in the background and says in the Log what came of it',
   params: version,
   body: s.object({ ...scopeFields, upgrade: s.optional(s.boolean()) }),
+  /** Names the `search_finished` frame of the stream that says what the search came to. */
+  response: s.object({ search_id: s.string() }),
   status: 202,
 })
 
