@@ -6,7 +6,8 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 ## The rewrite
 
-- New server code is TypeScript on Bun 1.5. Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
+- Bun 1.5 is the package manager and the runtime, everywhere. No npm, npx or Node commands.
+- New server code is TypeScript. Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
 - It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
 - The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
 - The docs move to Starlight and stay in this repo.
@@ -15,7 +16,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 ## Commands
 
-- Install: `npm --prefix web ci`
+- `web` and the `Makefile` still call npm. Move them to Bun rather than add to that; until then, install with `npm --prefix web ci`
 - Run: `make dev-api` and `make dev-web` in two terminals
 - Check: `make check` (commit generated output first: the drift check fails on uncommitted changes). `make help` lists the narrower targets
 - One Go test: `go test ./internal/<module> -run <name>`
