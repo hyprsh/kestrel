@@ -9,16 +9,16 @@ Keep every binary, scenario and screenshot in your scratchpad (`$S` below). Run 
 
 ## Steps
 
-1. **Set up.** `npm ci --prefix scripts/demo`. The browser is an installed Google Chrome, `$DEMO_CHROME`, or Playwright's Chromium after `npx --prefix scripts/demo playwright-core install chromium`. Done when `scripts/demo/node_modules/playwright-core` exists.
+1. **Set up.** `bun install --cwd scripts/demo`. The browser is an installed Google Chrome, `$DEMO_CHROME`, or Playwright's Chromium after `bun run --cwd scripts/demo playwright-core install chromium`. Done when `scripts/demo/node_modules/playwright-core` exists.
 
-2. **Build the pair of binaries.** `scripts/demo/demo.sh build origin/main $S/kestrel-before`, then `scripts/demo/demo.sh build . $S/kestrel-after` for the working tree as it is (or name the PR's ref). A ref without the provider URLs (`git grep -q KESTREL_TMDB_API_URL <ref> -- internal/config` fails) reaches the real TMDB and shows an empty Library. `build .` reuses `web/node_modules` and runs `npm ci` there only when it is missing or older than `package-lock.json` (so it does not break a dev server or tests that are using it); a ref is built from a temporary copy with its own `npm ci`. Done when both binaries exist.
+2. **Build the pair of binaries.** `scripts/demo/demo.sh build origin/main $S/kestrel-before`, then `scripts/demo/demo.sh build . $S/kestrel-after` for the working tree as it is (or name the PR's ref). A ref without the provider URLs (`git grep -q KESTREL_TMDB_API_URL <ref> -- internal/config` fails) reaches the real TMDB and shows an empty Library. `build .` reuses `web/node_modules` and runs `bun install` there, which leaves an up-to-date install alone (so it does not break a dev server or tests that are using it); a ref is built from a temporary copy with its own install. Done when both binaries exist.
 
 3. **Plan the shots.** List every user-visible change of the PR and the screen that shows it. Each change gets a before/after pair, named `NN-<what>-before.png` and `NN-<what>-after.png`; new UI with nothing to compare gets an after shot alone. Done when every change has a named shot and you know which seeded data shows it (see [Demo data](#demo-data)).
 
 4. **Write the scenario.** One script in `$S`, run once per label, that opens the screens and saves the shots:
 
    ```js
-   // node $S/scenario.mjs <before|after> <out dir>
+   // bun $S/scenario.mjs <before|after> <out dir>
    import { open, wait } from '<repo>/scripts/demo/lib.mjs'
    const [label, out] = process.argv.slice(2)
    const h = await open()                       // 1440x900, light theme, logged in
@@ -31,9 +31,9 @@ Keep every binary, scenario and screenshot in your scratchpad (`$S` below). Run 
    await h.close()
    ```
 
-   `h.page` is a Playwright page for everything the helpers in `lib.mjs` don't cover. To find what to click, `node scripts/demo/shot.mjs $S/look.png [title]` saves one screenshot and prints the page's text. Done when the scenario saves every planned shot.
+   `h.page` is a Playwright page for everything the helpers in `lib.mjs` don't cover. To find what to click, `bun scripts/demo/shot.mjs $S/look.png [title]` saves one screenshot and prints the page's text. Done when the scenario saves every planned shot.
 
-5. **Shoot.** For each label: `scripts/demo/demo.sh start $S/kestrel-<label>`, then `node $S/scenario.mjs <label> $S/shots`. `start` wipes and reseeds, so both runs see the same data. Open every PNG and look at it. Done when each shot shows the change it was planned for, with no error toast, spinner or half-loaded list in it.
+5. **Shoot.** For each label: `scripts/demo/demo.sh start $S/kestrel-<label>`, then `bun $S/scenario.mjs <label> $S/shots`. `start` wipes and reseeds, so both runs see the same data. Open every PNG and look at it. Done when each shot shows the change it was planned for, with no error toast, spinner or half-loaded list in it.
 
 6. **Stop.** `scripts/demo/demo.sh stop`. Done when nothing listens on the demo ports.
 
@@ -55,7 +55,7 @@ Keep every binary, scenario and screenshot in your scratchpad (`$S` below). Run 
 
 ## Sweep
 
-`node scripts/demo/sweep.mjs <out dir> [screen…] [--dark]` shoots every screen of a running demo at 390x844 and 1440x900 (`<screen>-390.png`, `<screen>-1440.png`, `-dark` variants with `--dark`) and prints one line per screen: Overview, Library, a Movie and a Series Title page, Upcoming, Requests, Activity, Health, Log, every Settings section, About, and the phone More sheet (390 only). A page whose `scrollWidth` exceeds the viewport is reported as OVERFLOW and the exit code is 1. `--list` names the screens.
+`bun scripts/demo/sweep.mjs <out dir> [screen…] [--dark]` shoots every screen of a running demo at 390x844 and 1440x900 (`<screen>-390.png`, `<screen>-1440.png`, `-dark` variants with `--dark`) and prints one line per screen: Overview, Library, a Movie and a Series Title page, Upcoming, Requests, Activity, Health, Log, every Settings section, About, and the phone More sheet (390 only). A page whose `scrollWidth` exceeds the viewport is reported as OVERFLOW and the exit code is 1. `--list` names the screens.
 
 When a change touches `web/src`, start the demo on the working tree (steps 1, 2 and 5), run the sweep for the touched screens (all of them for a shared piece such as `layout/` or `shell/`) with the shots in `$S`, and look at every 390 shot before reporting done. Done when no screen overflows and no 390 shot has clipped text, a cut-off control or a control hidden behind the tab bar.
 

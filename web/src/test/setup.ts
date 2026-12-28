@@ -1,8 +1,10 @@
-import '@testing-library/jest-dom/vitest'
+import * as matchers from '@testing-library/jest-dom/matchers'
 import { Toast } from '@hyprsh/design'
 import { cleanup, configure } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect } from 'bun:test'
 import { server } from './server'
+
+expect.extend(matchers)
 
 // Lazy-loaded screens can take >1 s on their first dynamic import under full parallel load.
 configure({ asyncUtilTimeout: 5000 })

@@ -1,4 +1,4 @@
-// Package web embeds the built SPA (web/dist, produced by `npm run build`).
+// Package web embeds the built SPA (web/dist, produced by `bun run build`).
 // The directory always exists in the repo, holding only .keep until the SPA
 // is built, so Go builds and tests never need Node.
 package web
