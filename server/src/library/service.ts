@@ -99,13 +99,16 @@ export interface LibraryDeps {
   profiles: Profiles
   /** Told when a Version moved to another Profile, so that its files are re-scored. */
   switched?: (titleId: number, versionId: number, profile: string) => void
+  /** Who asked for a Title, and the open Reports on its files: what the Requests and Reports modules hold. */
+  requestsOf?: (titleId: number) => TitleDetail['requests']
+  reportsOf?: (titleId: number) => VersionDetail['reports']
   /** The Custom Formats a Title's files match, by file id. */
   formats?: (titleId: number) => Map<number, { name: string; score: number }[]>
   now?: () => number
 }
 
 /** The Titles Kestrel keeps: their metadata, their HD and UHD Versions, and what is monitored. */
-export function createLibrary({ store: { db }, history, profiles, switched, formats, now = Date.now }: LibraryDeps) {
+export function createLibrary({ store: { db }, history, profiles, switched, formats, requestsOf, reportsOf, now = Date.now }: LibraryDeps) {
   const all = <T>(sql: string, ...args: (string | number | null)[]) => db.query<T, (string | number | null)[]>(sql).all(...args)
   const one = <T>(sql: string, ...args: (string | number | null)[]) => db.query<T, (string | number | null)[]>(sql).get(...args)
   const run = (sql: string, ...args: (string | number | null)[]) => db.query(sql).run(...args)
@@ -281,6 +284,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
       id,
     )
     const movieRelease = t.kind === 'movie' ? movieReleased(dates, profiles.region().release_date_country, t.release_seen_at) : null
+    const reports = reportsOf?.(id) ?? []
     const out: TitleDetail['versions'] = { hd: null, uhd: null }
     for (const v of versions) {
       const own = files.filter((f) => f.version_id === v.id)
@@ -313,6 +317,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
       }
       out[v.resolution] = {
         id: v.id,
+        reports: reports.filter((r) => r.version_id === v.id),
         profile_key: v.profile_key,
         state: state.state,
         long_missing: long,
@@ -326,6 +331,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     const isSeries = t.kind === 'series'
     return {
       id: t.id,
+      requests: requestsOf?.(id) ?? [],
       kind: t.kind,
       tmdb_id: t.tmdb_id,
       tvdb_id: t.tvdb_id,
@@ -921,7 +927,19 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     return { kind: t.kind, tmdbId: t.tmdb_id ?? 0, posterPath: t.poster_path }
   }
 
+  /** The Title with either provider id, or null. */
+  function find(kind: Kind, tmdbId?: number | null, tvdbId?: number | null): number | null {
+    return one<{ id: number }>('SELECT id FROM titles WHERE kind = ? AND (tmdb_id = ? OR tvdb_id = ?) ORDER BY tmdb_id IS ? DESC', kind, tmdbId || null, tvdbId || null, tmdbId || null)?.id ?? null
+  }
+
+  /** Makes these seasons of a Series Version due a search now. */
+  function requestSeasonSearch(versionId: number, seasons: number[]): void {
+    run('UPDATE search_state SET next_missing_at = ? WHERE version_id = ? AND season IN (SELECT value FROM json_each(?))', now(), versionId, JSON.stringify(seasons))
+  }
+
   return {
+    find,
+    requestSeasonSearch,
     checkVersions,
     rows,
     detail,

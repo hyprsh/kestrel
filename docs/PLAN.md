@@ -34,25 +34,19 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 |---|---|---|---|---|
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
-| 9 | Adoption | `adoption/` | `imports/adopt*` | 6, 8 |
-| 10 | Requests, Reports and Watch-ahead | `requests/`, `reports/` | `requests`, `reports`, `watchahead` | 6, 7 |
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Pieces 1 to 4, 6 to 9 and 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, Import, Adoption, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
+- Pieces 1 to 4 and 6 to 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, Import, Adoption, Requests with Reports and Watch-ahead, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
-- Left by 6 for the pieces that own them:
-  - Requests and Reports (10): who asked for a Title and which files are reported.
 - Left by 11 for the pieces that own them:
-  - Requests (10): the "Silo stopped asking" rows.
   - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
 - Left by 7:
   - Switch over (12), if the web app still wants them: `next_search_at` on a Version, the summary and steps of a Grab,
     a `search_finished` stream frame for Search now, one Log entry for a bulk change (each Title writes its own now),
     naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
   - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
-- 10 is free to start.
 - The web app moves to the new API area by area. Docker releases wait.
 
 ## Wanted, not built yet
