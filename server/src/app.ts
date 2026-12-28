@@ -136,6 +136,14 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     },
     everyMs: 3_600_000,
   })
+  for (const loop of acquire.loops) jobs.add(loop)
+  // What makes something due, or gives the download client work, is followed at once.
+  history.onRecord((event) => {
+    if (['title_added', 'version_added', 'monitoring'].includes(event.kind)) jobs.kick('search')
+    if (event.kind === 'grab') jobs.kick('downloads')
+    if (event.kind === 'grab_completed') jobs.kick('import')
+    if (event.kind.startsWith('trash')) acquire.rescored()
+  })
   jobs.add(updates.loop)
   jobs.add(refresher.loop)
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
