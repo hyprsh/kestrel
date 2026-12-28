@@ -87,6 +87,20 @@ export function CommandMenu({
     }
   }, [popup])
 
+  // With the keyboard up, iOS scrolls the page behind on a swipe over the rows, not the rows. So the first swipe closes
+  // the keyboard, and the list then scrolls as usual.
+  useEffect(() => {
+    if (!popup) return
+    const swipe = (e: TouchEvent) => {
+      const covered = parseFloat(popup.style.getPropertyValue('--covered-bottom')) > 0
+      if (!covered || e.target === inputRef.current) return
+      e.preventDefault()
+      inputRef.current?.blur()
+    }
+    popup.addEventListener('touchmove', swipe, { passive: false })
+    return () => popup.removeEventListener('touchmove', swipe)
+  }, [popup, inputRef])
+
   const options = () => Array.from(list?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? [])
 
   // After every render: keep the count current, and start again from the first row when the rows changed.
@@ -138,7 +152,7 @@ export function CommandMenu({
       <Dialog.Root open onOpenChange={(open, details) => !open && details.reason !== 'escape-key' && onClose()}>
         <Dialog.Portal>
           <Dialog.Backdrop className={backdrop} />
-          {/* A full-screen sheet on a phone; a page or list keeps one height on a desktop, where there is room for more rows. */}
+          {/* A full-screen sheet on a phone, upright or on its side (`sheet` in theme.css); a page or list keeps one height on a desktop, where there is room for more rows. */}
           <Dialog.Popup
             ref={setPopup}
             aria-label={label}
@@ -146,7 +160,7 @@ export function CommandMenu({
             initialFocus={inputRef}
             finalFocus={false}
             onKeyDown={keys}
-            className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 max-sm:inset-0 max-sm:pt-(--covered-top) max-sm:pb-(--covered-bottom) max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none sm:max-h-[min(680px,calc(100dvh-8rem))] sm:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
+            className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 sheet:inset-0 sheet:pt-(--covered-top) sheet:pb-(--covered-bottom) sheet:w-auto sheet:max-w-none sheet:px-[env(safe-area-inset-left)] sheet:translate-x-0 sheet:rounded-none dialog:max-h-[min(680px,calc(100dvh-8rem))] dialog:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
           >
             {children}
             <div className="sr-only" aria-live="polite" aria-atomic="true">
