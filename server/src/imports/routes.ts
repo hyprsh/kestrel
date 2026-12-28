@@ -29,7 +29,7 @@ export function importsHandlers({ library, organiser, cleanup, feed }: ImportsRo
       ['title'],
     ),
     handle(contract.previewCleanup, ({ body }) => {
-      const { id, categories } = cleanup.preview(body.title_ids)
+      const { id, categories } = cleanup.preview(body?.title_ids)
       return {
         preview_id: id,
         categories: categories.map((c) => ({

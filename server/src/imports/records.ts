@@ -145,6 +145,11 @@ export function createRecords({ db }: Store, now: () => number) {
         }
         const id = insert(f)
         for (const episodeId of episodeIds) run('INSERT INTO file_episodes (file_id, version_id, episode_id) VALUES (?, ?, ?)', id, f.versionId, episodeId)
+        // A file at the same path is overwritten, so the new one holds its other episodes too: one row to a path.
+        for (const same of all<{ id: number }>('SELECT id FROM files WHERE version_id = ? AND path = ? AND id <> ?', f.versionId, f.path, id)) {
+          run('UPDATE file_episodes SET file_id = ? WHERE file_id = ?', id, same.id)
+          touched.add(same.id)
+        }
         const replaced: FileRecord[] = []
         for (const old of touched) {
           if (episodesHeld(old)) continue

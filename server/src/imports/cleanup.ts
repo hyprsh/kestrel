@@ -40,8 +40,17 @@ export interface CleanupCategory {
 function scan(root: string, held: Set<string>, wanted: string[]): [Category, string][] {
   const files: string[] = []
   const dirs: string[] = []
+  const unread: string[] = []
   const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch (error) {
+      console.warn(`Clean up cannot read ${dir}:`, error instanceof Error ? error.message : error)
+      unread.push(dir)
+      return
+    }
+    for (const entry of entries) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) {
         dirs.push(path)
@@ -73,7 +82,8 @@ function scan(root: string, held: Set<string>, wanted: string[]): [Category, str
     } else if (imageExts.has(ext) && artworkRx.test(stem)) out.push(['artwork', path])
   }
   // Empty folders: no file anywhere below.
-  for (const dir of dirs) if (!files.some((f) => isInside(f, dir))) out.push(['empty_folders', dir])
+  // One that could not be read may hold something.
+  for (const dir of dirs) if (!files.some((f) => isInside(f, dir)) && !unread.some((u) => u === dir || isInside(u, dir))) out.push(['empty_folders', dir])
   return out
 }
 
@@ -113,7 +123,12 @@ export function createCleanup(context: Context) {
       }
       folders.set(t.id, folder)
       for (const [category, path] of scan(folder, held, [primary, codeOfIso(t.originalLanguage)])) {
-        const size = category === 'empty_folders' ? 0 : lstatSync(path).size
+        let size = 0
+        try {
+          if (category !== 'empty_folders') size = lstatSync(path).size
+        } catch {
+          continue // gone since the walk
+        }
         const group = groups.find((g) => g.key === category)!
         group.files.push({ path, size, titleId: t.id })
         group.size += size

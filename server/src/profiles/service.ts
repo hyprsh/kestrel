@@ -1,8 +1,8 @@
 // The household's Profiles, their Version defaults and the Primary Language they are resolved under. internal/scoring/
 // profiles without its Slots: a Profile belongs to HD or UHD, and a new Title gets a default Profile per kind for each.
 //
-// Nothing branches on a Profile's key: behaviour comes from the fields. Changing one does not re-score stored files;
-// Import, which writes them, has to (docs/PLAN.md).
+// Nothing branches on a Profile's key: behaviour comes from the fields. A change that can alter what stored files score
+// is told to `changed`.
 import type { FieldError } from '../api/problem.ts'
 import { conflict, invalidFields, notFound } from '../api/problem.ts'
 import type { Store } from '../db/store.ts'

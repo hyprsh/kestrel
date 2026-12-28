@@ -105,13 +105,11 @@ export function createUpdates({ store: { db }, history, source, used, rescore, k
       console.warn(`the kept TRaSH set does not load, so the bundled one is used: ${messageOf(error)}`)
     }
   }
+  const keepEmbedded = () => keep(embedded, (bundled?.files ?? embeddedFiles)())
   if (old && Date.parse(old.committedAt) > Date.parse(embedded.committedAt)) current = old
-  else {
-    if (kept && kept.commit !== embedded.commit && Date.parse(kept.committed_at) <= Date.parse(embedded.committedAt)) {
-      brought = { from: { commit: kept.commit, committedAt: kept.committed_at }, old }
-    }
-    if (kept?.commit !== embedded.commit) keep(embedded, (bundled?.files ?? embeddedFiles)())
-  }
+  else if (!kept) keepEmbedded()
+  // Kept only once start() has re-scored under it, so that a start that fails does it next time.
+  else if (kept.commit !== embedded.commit) brought = { from: { commit: kept.commit, committedAt: kept.committed_at }, old }
 
   let requested: Trigger | undefined
   let updating = false
@@ -221,7 +219,16 @@ export function createUpdates({ store: { db }, history, source, used, rescore, k
   return {
     /** Re-scores under a set this binary brought, before anything decides on the files. Call it once, at startup. */
     start(): void {
-      if (brought) brought.library = rescore?.('the active TRaSH snapshot had not scored the files yet')
+      if (!brought) return
+      try {
+        db.transaction(() => {
+          brought!.library = rescore?.('the active TRaSH snapshot had not scored the files yet')
+          keepEmbedded()
+        })()
+      } catch (error) {
+        console.warn(`re-scoring under the bundled TRaSH set failed, and is tried again at the next start: ${messageOf(error)}`)
+        brought = undefined
+      }
     },
     /** The active set. Take it once for a whole decision: an update swaps it. */
     current: () => current,

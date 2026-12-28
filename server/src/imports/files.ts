@@ -1,6 +1,6 @@
 // What an Import takes from a finished download and how files reach the library and leave it.
 import { constants, existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { copyFile, link, stat, unlink } from 'node:fs/promises'
+import { chmod, copyFile, link, stat, unlink } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, sep } from 'node:path'
 import { languageToken } from './languages.ts'
 import { subtitleFileName } from './naming.ts'
@@ -95,6 +95,8 @@ export const codeOfError = (error: unknown) => (error as NodeJS.ErrnoException |
 export async function copyVerified(from: string, to: string): Promise<void> {
   try {
     await copyFile(from, to, constants.COPYFILE_EXCL)
+    // The copy carries the source's mode, which a media server may not be able to read.
+    await chmod(to, 0o666 & ~process.umask())
     if ((await stat(from)).size !== (await stat(to)).size) throw new Error('copy is shorter than the source')
   } catch (error) {
     if (codeOfError(error) !== 'EEXIST') await unlink(to).catch(() => {})
@@ -124,8 +126,20 @@ export function sidecarsOf(video: string): string[] {
     .map((name) => join(dir, name))
 }
 
+/** A subtitle that cannot go is left: it must not stop the delete its video is part of. */
 export function removeSidecars(video: string): void {
-  for (const sub of sidecarsOf(video)) rmSync(sub, { force: true })
+  const warn = (path: string, error: unknown) => console.warn(`deleting ${path} failed:`, error instanceof Error ? error.message : error)
+  try {
+    for (const sub of sidecarsOf(video)) {
+      try {
+        rmSync(sub, { force: true })
+      } catch (error) {
+        warn(sub, error)
+      }
+    }
+  } catch (error) {
+    warn(`the subtitles of ${video}`, error)
+  }
 }
 
 export function removeWithSidecars(video: string): void {

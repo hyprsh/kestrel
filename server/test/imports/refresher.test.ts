@@ -14,15 +14,17 @@ afterEach(async () => {
 })
 
 /** A media server in memory; `answer` may throw. */
-function rig(answer: (changes: Change[], call: number) => void = () => {}) {
+function rig(answer: (changes: Change[], call: number) => void | Promise<void> = () => {}) {
   const store = testStore()
   const calls: Change[][] = []
+  let aborted = false
   const plugin: MediaServer = {
     manifest: { id: 'server', name: 'Server', contract: 'media_server.v1', version: '1', fields: [] },
     test: async () => ({ message: 'ok' }),
-    refresh: async (_, changes) => {
+    refresh: async (_, changes, signal) => {
       calls.push(changes)
-      answer(changes, calls.length)
+      await answer(changes, calls.length)
+      aborted ||= !!signal?.aborted
     },
   }
   const instances = createInstances(store, createRegistry<Plugin>([plugin]))
@@ -31,7 +33,7 @@ function rig(answer: (changes: Change[], call: number) => void = () => {}) {
   const issues = new Set<string>()
   const refresher = createMediaRefresher({ instances, feed, health: { raise: (i) => void issues.add(i.key), clear: (k) => void issues.delete(k) }, delayMs: 5, retryBaseMs: 1 })
   running.push(refresher)
-  return { refresher, calls, feed, issues }
+  return { refresher, calls, feed, issues, cut: () => aborted }
 }
 
 test('changes to one folder within the delay are told once, and recorded in the feed', async () => {
@@ -63,6 +65,17 @@ test('many folders go in batches, and a rate limited server hears every one', as
   expect(calls.length).toBe(4)
   expect(Math.max(...calls.map((c) => c.length))).toBe(50)
   expect(new Set(calls.flat().map((c) => c.path)).size).toBe(120)
+})
+
+test('what changed just before a shutdown is still told', async () => {
+  let told = 0
+  const { refresher, cut } = rig(async () => {
+    await Bun.sleep(5)
+    told++
+  })
+  refresher.changed('/x/a')
+  await refresher.stop()
+  expect([told, cut()]).toEqual([1, false])
 })
 
 test('a failing server is a warning until it takes a change', async () => {

@@ -29,7 +29,7 @@ export const previewCleanup = route({
   operationId: 'previewCleanup',
   summary: 'What Clean up would delete from the Titles’ folders',
   /** Every Title when left out. */
-  body: s.object({ title_ids: s.optional(s.array(s.int(), { max: 100000 })) }),
+  body: s.optional(s.object({ title_ids: s.optional(s.array(s.int(), { max: 100000 })) })),
   response: s.object({
     preview_id: s.string(),
     categories: s.array(

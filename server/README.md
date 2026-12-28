@@ -127,7 +127,8 @@ something counts as released, what state a Version is in and what a monitoring m
 
 `refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
-left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. Nothing searches yet, so nothing adds a Placeholder Episode.
+left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. An Import adds a Placeholder Episode for one a
+file names and TheTVDB does not list.
 
 ## Acquire
 
@@ -161,7 +162,8 @@ cannot be reached stops. Nothing searches or grabs.
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,
 and `instances.ts`, which stores what a household set up. A secret goes in and never comes back out of the API.
 `src/indexers/` searches and Grabs within each indexer's budget, and `src/downloads/` hands jobs to the download client.
-Nothing calls them on its own yet: search, import and health are later pieces. The Config File declares instances as
+Import calls the download clients and media servers;
+nothing searches yet. The Config File declares instances as
 `plugin_instances`, a list of `name`, `plugin_id`, `enabled`, `priority` and `config`, with each secret as `<field>_env`.
 
 ## Build

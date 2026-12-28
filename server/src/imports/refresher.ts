@@ -12,6 +12,8 @@ const batchSize = 50
 const inFlight = 2
 const retryBaseMs = 1000
 const retryMaxMs = 60_000
+/** How long a shutdown waits for the media servers to hear the last changes. */
+const stopWaitMs = 5000
 
 export interface RefresherDeps {
   instances: Instances
@@ -136,11 +138,12 @@ export function createMediaRefresher({ instances, feed, health, delayMs: delay =
       timer ??= setTimeout(() => void flush(), delay)
     },
     flush,
-    /** Records what is pending in the feed and cuts off what is being sent. */
+    /** Sends what is pending, and cuts off what no server has taken in time. */
     async stop(): Promise<void> {
-      const last = flush()
+      const cut = setTimeout(() => stopping.abort(), stopWaitMs)
+      await flush()
+      clearTimeout(cut)
       stopping.abort()
-      await last
     },
   }
 }

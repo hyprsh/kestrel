@@ -47,6 +47,7 @@ test('a Title’s file says what it is, and follows the Title to another Root fo
 
 test('Clean up and deleting files', async () => {
   const { call, movie, path, one, folder } = await start()
+  expect((await call('POST', '/cleanup/preview')).status).toBe(200)
   const preview = (await call('POST', '/cleanup/preview', {})).body
   expect(preview.categories.find((c: { key: string }) => c.key === 'junk')).toMatchObject({ count: 1, default_ticked: true })
   expect((await call('POST', '/cleanup/run', { preview_id: preview.preview_id, categories: ['junk'] })).body).toEqual({ deleted: 1, bytes: 1, failed: 0 })

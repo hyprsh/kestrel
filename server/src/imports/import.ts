@@ -14,6 +14,7 @@ import type { Profile } from '../scoring/profile.ts'
 import type { Context } from './context.ts'
 import { codeOfError, copySubtitles, exists, extension, place, removeWithSidecars, type Selection, selectFiles, stemOf } from './files.ts'
 import { fitOf, originalCode, replacesOriginal, score, takesClass } from './fit.ts'
+import { createRescorer } from './rescore.ts'
 import { episodeFileName, type FileFacts, movieFileName, movieFolder, type NamedTitle, seasonFolder, seriesFolder } from './naming.ts'
 import type { EpisodeOf, FileRecord, NewFile } from './records.ts'
 
@@ -101,6 +102,7 @@ interface Target {
 
 export function createImporter(context: Context) {
   const { records, history } = context
+  const rescorer = createRescorer(context)
   const step = (name: 'partial' | 'committed') => context.step?.(name)
 
   async function stage(target: Target, video: string, to: string): Promise<void> {
@@ -393,7 +395,9 @@ export function createImporter(context: Context) {
       if (codeOfError(error) !== 'ENOENT') throw error
       return recorded[0] ? result('imported', { paths: recorded.map((f) => f.path) }) : stalled('download folder not found')
     }
-    if (!selection.videos.length) return selection.archives ? rejected('incomplete_archive') : stalled(stallReasons.noVideo)
+    // An earlier run may have taken every video away before its outcome was recorded.
+    const earlier = recorded.map((f) => f.path)
+    if (!selection.videos.length) return earlier.length ? result('imported', { paths: earlier }) : selection.archives ? rejected('incomplete_archive') : stalled(stallReasons.noVideo)
     target.run.checking?.(selection.videos.length)
 
     const pack: Pack = {
@@ -407,7 +411,9 @@ export function createImporter(context: Context) {
     }
     for (const video of selection.videos) await importEpisodeFile(pack, video)
     noteCrossDevice(title.root_folder, target.cross)
-    return summarize(pack.out)
+    const out = summarize(pack.out)
+    // What is left of a download an earlier run took files from is not why the Release should be rejected.
+    return out.status === 'rejected' && earlier.length ? { ...out, status: 'imported', reason: '', paths: earlier } : out
   }
 
   // Both ----------------------------------------------------------------------------------------------------------------
@@ -425,6 +431,9 @@ export function createImporter(context: Context) {
       const wanted = [context.primaryCode(), named.originalLanguage].filter(Boolean)
       const target: Target = { job, run, title, version, profile, named, folder, wanted, cross: false }
       const done = await (title.kind === 'movie' ? importMovie(target) : importSeries(target))
+      // The probe and the copy take a while: what changed under them judges the new files too.
+      const held = records.version(version.id)
+      if (held && !Bun.deepEquals(context.profile(held.profile_key), profile)) rescorer.version(title.id, version.id, 'the Profile changed while the Import ran')
       if (done.status === 'imported') context.folderChanged?.(join(title.root_folder, folder))
       return done
     } catch (error) {
