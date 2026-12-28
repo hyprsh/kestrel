@@ -182,7 +182,7 @@ function WeekLine() {
 }
 
 /**
- * The Log's side panel, shared by its two pages: the name with the "…" menu, the filter, Filter and Sort, the chips, the
+ * The Log's header, shared by its two pages: the name with the "…" menu, the filter, Filter and Sort, the chips, the
  * Views and the footer with the Follow live switch. The Blocklist shows only the name, the menu and the Views, since its list is not filtered.
  * On a phone the Views are in the filter menu with the filter's own sections, and the sort and Follow live in the "…" menu,
  * since the panel is only a header there.
@@ -363,7 +363,7 @@ function LogPanel({
       }
       footer={
         follow || foot ? (
-          <div className="flex w-full flex-col gap-2">
+          <div className="flex items-center gap-3">
             {follow && (
               <Toggle
                 size="small"
@@ -615,9 +615,7 @@ function Events({
     </div>
   );
   return (
-    <div
-      className={phone ? "flex min-h-0 flex-1 flex-col" : "flex min-h-0 flex-1"}
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       {panel}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
@@ -716,9 +714,7 @@ function Blocklist({
   );
 
   return (
-    <div
-      className={phone ? "flex min-h-0 flex-1 flex-col" : "flex min-h-0 flex-1"}
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       <LogPanel
         query={query}
         onQuery={onQuery}

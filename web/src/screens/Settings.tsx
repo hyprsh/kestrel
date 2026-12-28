@@ -605,6 +605,7 @@ function DesktopSettings({
   return (
     <div className="flex min-h-0 flex-1">
       <SidePanel
+        column
         title="Settings"
         filter={
           <FindField

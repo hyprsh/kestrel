@@ -1,5 +1,5 @@
 // Upcoming: the agenda, week by week around today, or the month. The agenda opens on the months from 14 days back to 60 ahead and loads a month more
-// when the reader nears either end; the side panel's calendar, the week header and the agenda follow each other. Every entry says
+// when the reader nears either end; the month calendar, the week header and the agenda follow each other. Every entry says
 // where it stands: waiting for its release, downloading, Imported, out and not found, or not monitored. j/k and Enter move and open,
 // and `t` goes back to today.
 import { NavItem } from "../components/NavList";
@@ -679,9 +679,7 @@ export function Upcoming({
     );
   };
   return (
-    <div
-      className={phone ? "flex min-h-0 flex-1 flex-col" : "flex min-h-0 flex-1"}
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       <SidePanel
         title="Upcoming"
         actions={
@@ -753,244 +751,250 @@ export function Upcoming({
           </>
         }
         views={
-          <>
-            <SidePanelViews>
-              {views.map((v) => (
-                <NavItem
-                  key={v.key}
-                  icon={viewIcons[v.key]}
-                  current={view === v.key ? "true" : false}
-                  trailing={counts[v.key]}
-                  onClick={() => setView(v.key)}
-                >
-                  {v.label}
-                </NavItem>
-              ))}
-            </SidePanelViews>
-            {agenda && (
-              <MonthCalendar
-                month={month}
-                today={today}
-                week={week}
-                releases={releases}
-                onMonth={showMonth}
-                onPick={goToDay}
-              />
-            )}
-          </>
+          <SidePanelViews>
+            {views.map((v) => (
+              <NavItem
+                key={v.key}
+                icon={viewIcons[v.key]}
+                current={view === v.key ? "true" : false}
+                trailing={counts[v.key]}
+                onClick={() => setView(v.key)}
+              >
+                {v.label}
+              </NavItem>
+            ))}
+          </SidePanelViews>
         }
       />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {display === "month" && (
-          <MonthDisplay
-            month={month}
-            items={items}
-            statusOf={statusOf}
-            onMonth={showMonth}
-            onDay={agendaAt}
-            onOpenTitle={onOpenTitle}
-          />
-        )}
+      <div className="flex min-h-0 flex-1">
+        {/* The month, to jump from: beside the agenda where there is room. Drawn after it (`order-last`), but before it for Tab. */}
         {agenda && !phone && (
-          <WeekHeader
-            title={weekTitle(today, week)}
-            range={weekRange(week)}
-            stats={stats}
-            onPrev={() => goToDay(addDays(week, -7))}
-            onToday={jumpToday}
-            onNext={() => goToDay(addDays(week, 7))}
-          />
-        )}
-        {agenda && (
-          <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 overflow-auto dock-clear"
-          >
-            <div className="flex flex-col gap-5 p-4 sm:px-8 sm:py-3">
-              {timeline.failed && (
-                <Note variant="error">Upcoming could not be loaded.</Note>
-              )}
-              {settled && loadsUp && !nothing && (
-                <AgendaEdge
-                  edgeRef={topEdge}
-                  loading={timeline.pending[0]}
-                  end={topEnd}
-                  loadingText="Loading earlier days…"
-                  endText="Nothing earlier"
-                />
-              )}
-              {nothing && (
-                <div className="my-4">
-                  {query.trim() === "" && view === "all" ? (
-                    <EmptyState description="Nothing is due in this window." />
-                  ) : (
-                    <EmptyState
-                      description={
-                        view === "all"
-                          ? "Nothing matches the filter."
-                          : "Nothing in this view."
-                      }
-                    >
-                      <Button
-                        variant="secondary"
-                        size="small"
-                        onClick={() => {
-                          onQuery("");
-                          setView("all");
-                        }}
-                      >
-                        Show Everything
-                      </Button>
-                    </EmptyState>
-                  )}
-                </div>
-              )}
-              {!settled && <TimelineSkeleton />}
-              {settled && (
-                <AgendaTimeline
-                  compact={phone}
-                  listRef={listRef}
-                  style={padding}
-                  spaced={false}
-                >
-                  {drawn.map((i) => {
-                    const { seg, items: part, part: which, key } = units[i];
-                    const head = which === "only" || which === "first";
-                    // A day's parts carry its date once (`data-day`); the others only say which unit they are.
-                    const mark = {
-                      ...(head
-                        ? { "data-day": seg.from, "data-week": seg.week }
-                        : {}),
-                      "data-index": String(i),
-                    };
-                    if (seg.type === "quiet")
-                      return (
-                        <QuietLine
-                          key={key}
-                          text={seg.text}
-                          compact={phone}
-                          padded
-                          {...mark}
-                        />
-                      );
-                    const away = daysAway(today, seg.from);
-                    const label = headingDate(seg.from);
-                    const padded = which === "only" || which === "last";
-                    return phone ? (
-                      <PhoneDay
-                        key={key}
-                        heading={label}
-                        away={away}
-                        continued={!head}
-                        {...mark}
-                      >
-                        <ul aria-label={label}>{part.map(row)}</ul>
-                      </PhoneDay>
-                    ) : (
-                      <DayBlock
-                        key={key}
-                        day={seg.from}
-                        num={Number(seg.from.slice(8))}
-                        away={away}
-                        isToday={seg.from === today}
-                        continued={!head}
-                        padded={padded}
-                        {...mark}
-                      >
-                        <DayCard label={label} part={which}>
-                          {part.map(row)}
-                        </DayCard>
-                      </DayBlock>
-                    );
-                  })}
-                </AgendaTimeline>
-              )}
-              {settled && loadsDown && !nothing && (
-                <AgendaEdge
-                  edgeRef={bottomEdge}
-                  loading={timeline.pending[timeline.pending.length - 1]}
-                  end={bottomEnd}
-                  loadingText="Loading later days…"
-                  endText="Nothing later"
-                />
-              )}
-
-              {undated.length > 0 && (
-                <section
-                  aria-labelledby="no-date-yet"
-                  className="flex flex-col gap-2"
-                >
-                  <h2
-                    id="no-date-yet"
-                    className="text-base font-semibold tracking-tight"
-                  >
-                    {`No date yet · ${undated.length}`}
-                  </h2>
-                  <UndatedList>
-                    {undated
-                      .slice(0, Math.max(undatedShown, sel - items.length + 1))
-                      .map((u) => {
-                        const i = indexOf.get(undatedKey(u)) ?? 0;
-                        return (
-                          <UndatedRow
-                            key={undatedKey(u)}
-                            index={i}
-                            sel={sel}
-                            onSelect={() => (select(i), openRow(i))}
-                            left={
-                              <TitlePoster
-                                id={u.title_id}
-                                hasPoster={u.has_poster}
-                                size="sm"
-                              />
-                            }
-                            right={
-                              <Standings
-                                title={{
-                                  kind: u.kind,
-                                  title_id: u.title_id,
-                                  season: null,
-                                  episode: null,
-                                }}
-                                slots={u.slots}
-                                queue={queue}
-                              />
-                            }
-                          >
-                            <Entity.Content
-                              fill
-                              title={
-                                <>
-                                  {u.title}
-                                  {u.year ? (
-                                    <span className="font-normal text-muted-foreground">
-                                      {" "}
-                                      {u.year}
-                                    </span>
-                                  ) : null}
-                                </>
-                              }
-                              description={`${u.network ? `${u.network} · ` : ""}${reasonText[u.reason](u)}`}
-                            />
-                          </UndatedRow>
-                        );
-                      })}
-                  </UndatedList>
-                  {undated.length >
-                    Math.max(undatedShown, sel - items.length + 1) && (
-                    <Button
-                      variant="tertiary"
-                      size="small"
-                      onClick={() => setUndatedShown((n) => n + UNDATED_MORE)}
-                    >
-                      {`Show ${Math.min(UNDATED_MORE, undated.length - undatedShown)} More`}
-                    </Button>
-                  )}
-                </section>
-              )}
-            </div>
+          <div className="order-last w-64 shrink-0 overflow-y-auto px-2 py-3 max-lg:hidden">
+            <MonthCalendar
+              month={month}
+              today={today}
+              week={week}
+              releases={releases}
+              onMonth={showMonth}
+              onPick={goToDay}
+            />
           </div>
         )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {display === "month" && (
+            <MonthDisplay
+              month={month}
+              items={items}
+              statusOf={statusOf}
+              onMonth={showMonth}
+              onDay={agendaAt}
+              onOpenTitle={onOpenTitle}
+            />
+          )}
+          {agenda && !phone && (
+            <WeekHeader
+              title={weekTitle(today, week)}
+              range={weekRange(week)}
+              stats={stats}
+              onPrev={() => goToDay(addDays(week, -7))}
+              onToday={jumpToday}
+              onNext={() => goToDay(addDays(week, 7))}
+            />
+          )}
+          {agenda && (
+            <div
+              ref={scrollRef}
+              className="min-h-0 flex-1 overflow-auto dock-clear"
+            >
+              <div className="flex flex-col gap-5 p-4 sm:px-8 sm:py-3">
+                {timeline.failed && (
+                  <Note variant="error">Upcoming could not be loaded.</Note>
+                )}
+                {settled && loadsUp && !nothing && (
+                  <AgendaEdge
+                    edgeRef={topEdge}
+                    loading={timeline.pending[0]}
+                    end={topEnd}
+                    loadingText="Loading earlier days…"
+                    endText="Nothing earlier"
+                  />
+                )}
+                {nothing && (
+                  <div className="my-4">
+                    {query.trim() === "" && view === "all" ? (
+                      <EmptyState description="Nothing is due in this window." />
+                    ) : (
+                      <EmptyState
+                        description={
+                          view === "all"
+                            ? "Nothing matches the filter."
+                            : "Nothing in this view."
+                        }
+                      >
+                        <Button
+                          variant="secondary"
+                          size="small"
+                          onClick={() => {
+                            onQuery("");
+                            setView("all");
+                          }}
+                        >
+                          Show Everything
+                        </Button>
+                      </EmptyState>
+                    )}
+                  </div>
+                )}
+                {!settled && <TimelineSkeleton />}
+                {settled && (
+                  <AgendaTimeline
+                    compact={phone}
+                    listRef={listRef}
+                    style={padding}
+                    spaced={false}
+                  >
+                    {drawn.map((i) => {
+                      const { seg, items: part, part: which, key } = units[i];
+                      const head = which === "only" || which === "first";
+                      // A day's parts carry its date once (`data-day`); the others only say which unit they are.
+                      const mark = {
+                        ...(head
+                          ? { "data-day": seg.from, "data-week": seg.week }
+                          : {}),
+                        "data-index": String(i),
+                      };
+                      if (seg.type === "quiet")
+                        return (
+                          <QuietLine
+                            key={key}
+                            text={seg.text}
+                            compact={phone}
+                            padded
+                            {...mark}
+                          />
+                        );
+                      const away = daysAway(today, seg.from);
+                      const label = headingDate(seg.from);
+                      const padded = which === "only" || which === "last";
+                      return phone ? (
+                        <PhoneDay
+                          key={key}
+                          heading={label}
+                          away={away}
+                          continued={!head}
+                          {...mark}
+                        >
+                          <ul aria-label={label}>{part.map(row)}</ul>
+                        </PhoneDay>
+                      ) : (
+                        <DayBlock
+                          key={key}
+                          day={seg.from}
+                          num={Number(seg.from.slice(8))}
+                          away={away}
+                          isToday={seg.from === today}
+                          continued={!head}
+                          padded={padded}
+                          {...mark}
+                        >
+                          <DayCard label={label} part={which}>
+                            {part.map(row)}
+                          </DayCard>
+                        </DayBlock>
+                      );
+                    })}
+                  </AgendaTimeline>
+                )}
+                {settled && loadsDown && !nothing && (
+                  <AgendaEdge
+                    edgeRef={bottomEdge}
+                    loading={timeline.pending[timeline.pending.length - 1]}
+                    end={bottomEnd}
+                    loadingText="Loading later days…"
+                    endText="Nothing later"
+                  />
+                )}
+
+                {undated.length > 0 && (
+                  <section
+                    aria-labelledby="no-date-yet"
+                    className="flex flex-col gap-2"
+                  >
+                    <h2
+                      id="no-date-yet"
+                      className="text-base font-semibold tracking-tight"
+                    >
+                      {`No date yet · ${undated.length}`}
+                    </h2>
+                    <UndatedList>
+                      {undated
+                        .slice(
+                          0,
+                          Math.max(undatedShown, sel - items.length + 1),
+                        )
+                        .map((u) => {
+                          const i = indexOf.get(undatedKey(u)) ?? 0;
+                          return (
+                            <UndatedRow
+                              key={undatedKey(u)}
+                              index={i}
+                              sel={sel}
+                              onSelect={() => (select(i), openRow(i))}
+                              left={
+                                <TitlePoster
+                                  id={u.title_id}
+                                  hasPoster={u.has_poster}
+                                  size="sm"
+                                />
+                              }
+                              right={
+                                <Standings
+                                  title={{
+                                    kind: u.kind,
+                                    title_id: u.title_id,
+                                    season: null,
+                                    episode: null,
+                                  }}
+                                  slots={u.slots}
+                                  queue={queue}
+                                />
+                              }
+                            >
+                              <Entity.Content
+                                fill
+                                title={
+                                  <>
+                                    {u.title}
+                                    {u.year ? (
+                                      <span className="font-normal text-muted-foreground">
+                                        {" "}
+                                        {u.year}
+                                      </span>
+                                    ) : null}
+                                  </>
+                                }
+                                description={`${u.network ? `${u.network} · ` : ""}${reasonText[u.reason](u)}`}
+                              />
+                            </UndatedRow>
+                          );
+                        })}
+                    </UndatedList>
+                    {undated.length >
+                      Math.max(undatedShown, sel - items.length + 1) && (
+                      <Button
+                        variant="tertiary"
+                        size="small"
+                        onClick={() => setUndatedShown((n) => n + UNDATED_MORE)}
+                      >
+                        {`Show ${Math.min(UNDATED_MORE, undated.length - undatedShown)} More`}
+                      </Button>
+                    )}
+                  </section>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

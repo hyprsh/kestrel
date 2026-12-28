@@ -471,7 +471,7 @@ export function navRows(
 
 export const undatedKey = (u: UndatedItem) => `undated-${u.kind}-${u.title_id}`;
 
-/** The side panel's Views: all the entries, and the ones in a state of interest. */
+/** The screen's Views: all the entries, and the ones in a state of interest. */
 export const views = [
   { key: "all", label: "Everything" },
   { key: "wanted", label: "Wanted when out" },

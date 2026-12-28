@@ -13,7 +13,6 @@ import { useRequest, useRequestList } from "../api/requests";
 import { matchText } from "../fuzzy";
 import { FilterBar } from "../filter/FilterBar";
 import { FacetFilterButton } from "../layout/FilterButton";
-import { FilterStrip } from "../layout/FilterStrip";
 import { SidePanel } from "../layout/SidePanel";
 import { useKey, useListNav } from "../keys";
 import { SkeletonRows } from "../loading";
@@ -174,29 +173,16 @@ export function Requests({
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {phone ? (
-        <SidePanel
-          title="Requests"
-          filter={filter}
-          controls={
-            <>
-              {menu}
-              {total}
-            </>
-          }
-        />
-      ) : (
-        <>
-          <h1 className="text-xl font-semibold tracking-tight px-4 pt-6 pb-2">
-            Requests
-          </h1>
-          <FilterStrip>
-            {filter}
+      <SidePanel
+        title="Requests"
+        filter={filter}
+        controls={
+          <>
             {menu}
             {total}
-          </FilterStrip>
-        </>
-      )}
+          </>
+        }
+      />
       <div className="min-h-0 flex-1 overflow-auto dock-clear">
         {detail}
         {list.isError && (
