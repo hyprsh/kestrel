@@ -1,7 +1,8 @@
 # Kestrel server (TypeScript)
 
-The new server, on Bun 1.5. So far it opens the database, migrates it and answers `{base}/ping`; the Go server is still
-Kestrel.
+The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
+stream, and release parsing and scoring, which nothing calls yet. Nothing can log in yet, so only `{base}/ping`,
+`{base}/api/v2/system` and `{base}/api/v2/openapi.json` answer; the Go server is still Kestrel.
 
 ```sh
 bun install
@@ -13,6 +14,52 @@ bun run build      # dist/kestrel, one executable
 ```
 
 It reads `KESTREL_PORT`, `KESTREL_BASE_URL` and `KESTREL_CONFIG_DIR`.
+
+## API
+
+The contract is TypeScript: `src/api/contract/`, one file per area, imported by the server, the web app and the Silo
+plugin. There is no spec to edit and nothing to generate; `{base}/api/v2/openapi.json` is built from it for outside
+scripts. To add a route:
+
+1. Declare it in your area's contract file with `route()` and the schemas in `schema.ts`.
+2. Answer it with `handle()` (`src/api/router.ts`), which types the parameters, query, body and reply from the route.
+   Throw a `Problem` to refuse. The third argument names what open tabs refetch afterwards.
+3. Return the handlers from the `handlers` function `createApp` (`src/app.ts`) takes; it is given `history`, `jobs` and
+   `stream`.
+
+For a reply that is not JSON, give the route a `contentType` and return a `Response`. For a second success status, set
+`status` in the context.
+
+The router asks a `Guard` who is calling, refuses everything but the public routes without a login, and checks `Origin`
+on writes. Until accounts are ported the guard is nobody.
+
+`history.record()` writes the Log and tells the open streams; a request or a loop's pass supplies the trigger.
+`jobs.add()` registers a loop, `jobs.kick()` wakes it. `stream.snapshot()` adds a live state to `/stream`.
+
+## Release names and scoring
+
+`src/release` reads names as Radarr (Movies) and Sonarr (series) do, and `src/scoring` scores them against TRaSH's
+Custom Formats as `internal/scoring` does. Tests replay the data under `internal/*/testdata`, and CI diffs every answer
+against the Go code:
+
+```sh
+go run server/test/parity/dump.go > /tmp/go.json   # both from the repository root
+bun server/test/parity/compare.ts /tmp/go.json
+```
+
+The patterns in `src/release/patterns.gen.ts` are written from the Go parser by `go run server/test/parity/extract.go`,
+and `src/scoring/trash.gen.ts`, which compiles TRaSH's files in, by `bun scripts/gen-trash.ts`.
+
+Run `bun fmt` on `patterns.gen.ts` after writing it. A name over 512 characters is not read at all, and the few
+patterns that backtrack for seconds in `RegExp` run on `src/release/engine.ts`, which has a deadline.
+
+Matching differs from Go:
+
+- After heavy backtracking `RegExp` answers "no match" without saying so. A negated condition then holds, where Go skips
+  a condition that timed out. None of TRaSH's patterns is known to get there.
+- Names with the letter `İ`, full-width digits or characters outside the Basic Multilingual Plane (emoji) can read
+  differently.
+- A .NET-only construct that TRaSH does not use today (`\p{L}`, `(?s)`, `\z`) rejects the snapshot.
 
 ## Database
 

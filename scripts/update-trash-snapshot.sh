@@ -24,3 +24,4 @@ done
 cp "$src/LICENSE" "$dest/LICENSE"
 git -C "$src" rev-parse HEAD > "$dest/COMMIT"
 echo "snapshot at $(cat "$dest/COMMIT")"
+echo "now run: cd server && bun scripts/gen-trash.ts"

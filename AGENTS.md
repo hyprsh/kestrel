@@ -8,7 +8,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 - Bun 1.5 is the package manager and the runtime, everywhere. No npm, npx or Node commands.
 - New server code is TypeScript. Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
-- It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
+- It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. Existing installs start fresh and Adopt the files on disk; there is no database import.
 - The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change. Moved parts are in `web/src/components`; the rest still uses `@hyprsh/design`.
 - The docs move to Starlight and stay in this repo.
 - CI is one job: the Go build and tests, the web tests and build, the type check and tests in `server/`, and the Silo plugin's type check and host test. `make check` runs the rest.
@@ -36,7 +36,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 ## Good to know
 
-- Spec first: change `api/openapi.yaml`, run `make generate`, then implement. Never edit generated code.
+- In `server/` the API contract is TypeScript (see its README). In the Go server, spec first: change `api/openapi.yaml`, run `make generate`, then implement. Never edit generated code.
 - Go packages call only downwards, and only `jobs` strings modules together.
 - Shipped database migrations are never edited, only added to.
 - Commit headers and PR titles are Conventional Commits, checked by `printf '%s\n' "<title>" | make commit-check`.

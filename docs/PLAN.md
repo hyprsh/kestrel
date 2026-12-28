@@ -28,7 +28,6 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 
 | # | Piece | Folders | From Go | Needs |
 |---|---|---|---|---|
-| 1 | HTTP core and API contract: routing, validation, problems, events log, job runner, event stream | `api/`, `jobs/`, `history/` | `api`, `jobs`, `history`, `api/openapi.yaml` | server skeleton |
 | 2 | Accounts and settings: setup, login, API key, proxy login, settings, Config File, backups | `auth/`, `settings/` | `api/auth.go`, `settings`, `configfile` | 1 |
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
 | 4 | Plugins: contracts, instances, SABnzbd, Newznab, Plex, Jellyfin and Silo adapters, indexer budgets | `plugins/`, `indexers/`, `downloads/` | `plugin`, `indexers`, `downloads` | 1 |
@@ -40,11 +39,11 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- 1 goes first. 3 can run beside it.
+- Piece 1, the HTTP core and API contract, is built (`server/README.md` says how to add a route).
 - After 1: 2 and 4 run in parallel.
 - After 3, 4: 6. After 6: 7 and 8 in parallel, and 11 at any time after 4.
 - After 7 and 8: 9 and 10 in parallel.
-- The web app moves to the new API area by area once 1 has merged. Docker releases wait.
+- The web app moves to the new API area by area. Docker releases wait.
 
 ## Wanted, not built yet
 
