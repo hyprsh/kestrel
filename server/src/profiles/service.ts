@@ -268,9 +268,13 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     const json = (q?: QualityPref[]) => (q?.length ? JSON.stringify(q.map(({ name, accepted }) => ({ name, accepted }))) : null)
     const size = (s: SizeLimit | undefined, end: 'min' | 'max') => s?.[end] || null
     db.query(
-      `UPDATE profiles SET name = ?, enabled = ?, original_language = ?, movie_qualities = ?, series_qualities = ?, movie_cutoff = ?, series_cutoff = ?,
+      `UPDATE profiles SET resolution = ?, is_any = ?, release_family = ?, language_rule = ?, name = ?, enabled = ?, original_language = ?, movie_qualities = ?, series_qualities = ?, movie_cutoff = ?, series_cutoff = ?,
        upgrade_until = ?, min_score = ?, movie_min_size = ?, movie_max_size = ?, episode_min_size = ?, episode_max_size = ? WHERE key = ?`,
     ).run(
+      p.resolution,
+      p.any,
+      p.releaseFamily,
+      p.languageRule,
       p.name,
       p.enabled,
       p.originalLanguage,
@@ -327,56 +331,104 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     return p!
   }
 
-  /** Turns off what new Titles would have got from a Profile that is now disabled. */
-  function dropDefaults(key: string): void {
-    const rows = db.query<{ kind: Kind; resolution: Resolution }, [string]>('DELETE FROM version_defaults WHERE profile_key = ? RETURNING kind, resolution').all(key)
+  const inVersions = (key: string): Kind[] =>
+    db
+      .query<{ kind: Kind }, [string]>('SELECT DISTINCT t.kind FROM versions v JOIN titles t ON t.id = v.title_id WHERE v.profile_key = ?')
+      .all(key)
+      .map((r) => r.kind)
+
+  // The Config File can change a Profile or the Language under a Version default. Rather than end the start on what the
+  // file's own `version_defaults` may be about to replace, a default that no longer fits is turned off, and logged.
+  function dropDefaults(unfit: (p: Profile, kind: Kind, resolution: Resolution) => boolean): void {
+    const rows = db.query<{ kind: Kind; resolution: Resolution; profile_key: string }, []>('SELECT * FROM version_defaults').all()
+    const dropped = rows.filter((r) => unfit(get(r.profile_key), r.kind, r.resolution))
+    for (const r of dropped) db.query('DELETE FROM version_defaults WHERE kind = ? AND resolution = ?').run(r.kind, r.resolution)
     recordChange(
       history,
-      rows.map((r) => `version_defaults.${r.kind}.${r.resolution}`),
+      dropped.map((r) => `version_defaults.${r.kind}.${r.resolution}`),
       DECLARED,
     )
   }
+  const dropUnfitDefaults = () => dropDefaults((p, kind, resolution) => !p.enabled || p.resolution !== resolution || !resolve(p)?.sets[kind])
 
   function declareOne(key: string, d: Declared): void {
     const fail = (message: string) => new Error(`profiles.${key}: ${message}`)
     const found = list().find((p) => p.key === key)
     let next: Profile
+    let newRecipe = !found
     if (found && !found.custom) {
       const given = (['name', 'release_family', 'resolution', 'any', 'language_rule'] as const).find((field) => d[field] !== undefined)
       if (given) throw fail(`${given} cannot be set on a builtin Profile`)
       next = found
     } else {
       if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key)) throw fail('a key is lower-case letters and digits, with single hyphens between')
-      const { name, release_family: releaseFamily, resolution, language_rule: languageRule, any = false } = d
-      if (!name?.trim() || !releaseFamily || !resolution || !languageRule) throw fail('a Profile of your own needs name, release_family, resolution and language_rule')
+      const { release_family: releaseFamily, resolution, language_rule: languageRule, any = false } = d
+      const name = d.name?.trim()
+      if (!name || !releaseFamily || !resolution || !languageRule) throw fail('a Profile of your own needs name, release_family, resolution and language_rule')
+      if ([...name].length > MAX_NAME) throw fail(`a name is at most ${MAX_NAME} characters`)
       if (any && (resolution !== 'hd' || releaseFamily !== 'bluray-web')) throw fail('any is only Bluray + WEB in HD')
-      if (found && found.resolution !== resolution && (isDefault(key) || db.query('SELECT 1 FROM versions WHERE profile_key = ?').get(key))) {
-        throw fail('its resolution cannot change while it is in use')
-      }
-      checkName(name.trim(), key)
-      next = { ...(found ?? { key, custom: true, enabled: true, originalLanguage: 'reject', overlay: {} }), name: name.trim(), releaseFamily, resolution, any, languageRule }
+      next = { ...(found ?? { key, custom: true, enabled: true, originalLanguage: 'reject', overlay: {} }), name, releaseFamily, resolution, any, languageRule }
+      newRecipe ||= (['releaseFamily', 'resolution', 'any', 'languageRule'] as const).some((field) => found![field] !== next[field])
     }
     next = { ...next, enabled: d.enabled, originalLanguage: d.original_language }
     if (next.languageRule === 'original' && next.originalLanguage !== 'reject') throw fail('an Original-Language Profile has original_language reject')
-    if (next.enabled && !resolve(next)) throw fail(`no TRaSH profile backs it under the Primary Language ${LANGUAGES[primaryLanguage()]}`)
+    if (found && newRecipe) {
+      const versions = inVersions(key)
+      if (versions.length && found.resolution !== next.resolution) throw fail('its resolution cannot change while a Version uses it')
+      const lost = versions.find((kind) => !resolve(next)?.sets[kind])
+      if (lost) throw fail(`a ${lost === 'movie' ? 'Movie' : 'Series'} Version uses it and the new recipe does not apply to that kind`)
+    }
+    if (next.enabled && !resolve(next)) {
+      const missing = `no TRaSH profile backs it under the Primary Language ${LANGUAGES[primaryLanguage()]}`
+      if (newRecipe) throw fail(missing)
+      // Nothing in the file changed: TRaSH or the Language did, which must not keep Kestrel from starting.
+      console.warn(`profiles.${key} stays disabled: ${missing}`)
+      next.enabled = false
+    }
     if (found && JSON.stringify(found) === JSON.stringify(next)) return
+    // the database holds a default to its Profile's resolution
+    if (found && found.resolution !== next.resolution) dropDefaults((p) => p.key === key)
     if (!found) insert(next, key)
-    else db.query('UPDATE profiles SET resolution = ?, is_any = ?, release_family = ?, language_rule = ? WHERE key = ?').run(next.resolution, next.any, next.releaseFamily, next.languageRule, key)
     save(next)
     recordChange(history, [`profiles.${key}`], DECLARED)
+  }
+
+  // Frees the names the file is about to give out, so that Profiles can swap them or take one from a Profile left out.
+  function freeNames(declared: Record<string, Declared>): void {
+    const wanted = new Map<string, string>()
+    const all = list()
+    for (const [key, d] of Object.entries(declared)) {
+      const name = (d.name?.trim() || all.find((p) => p.key === key)?.name)?.toLowerCase()
+      if (!name) continue
+      const other = wanted.get(name)
+      if (other) throw new Error(`profiles.${key}: profiles.${other} has that name too`)
+      wanted.set(name, key)
+    }
+    const rename = (key: string, name: string) => db.query('UPDATE profiles SET name = ? WHERE key = ?').run(name, key)
+    for (const p of all) {
+      const d = declared[p.key]
+      if (d) {
+        // for the length of the transaction only: declareOne gives it its own
+        if (p.custom && d.name && d.name.trim() !== p.name) rename(p.key, `\n${p.key}`)
+      } else if (wanted.has(p.name.toLowerCase())) {
+        rename(p.key, `${p.name} (${p.key})`)
+        recordChange(history, [`profiles.${p.key}`], DECLARED)
+      }
+    }
   }
 
   return {
     /** The Config File's `profiles`: every Profile the household has. One it leaves out is disabled and kept. */
     declare(declared: Record<string, Declared>): void {
+      freeNames(declared)
       for (const [key, d] of Object.entries(declared)) declareOne(key, d)
       for (const p of list()) {
         if (!Object.hasOwn(declared, p.key) && p.enabled) {
           save({ ...p, enabled: false })
           recordChange(history, [`profiles.${p.key}`], DECLARED)
         }
-        if (!get(p.key).enabled) dropDefaults(p.key)
       }
+      dropUnfitDefaults()
     },
     list,
     get,
@@ -408,7 +460,7 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
         enabled: next.enabled !== current.enabled,
         name: next.name !== current.name,
         original_language: next.originalLanguage !== current.originalLanguage,
-        overlay: patch.overlay !== undefined && !Bun.deepEquals(next.overlay, checkOverlay(current, current.overlay), true),
+        overlay: !Bun.deepEquals(next.overlay, current.overlay),
       }).flatMap(([field, changed]) => (changed ? [field] : []))
       if (!fields.length) return current
       save(next)
@@ -509,7 +561,7 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
      * Saves the language settings. A new Primary Language is refused while a Profile that is a default or has a Version
      * would lose its TRaSH profile for that kind; an unused one that loses every backing profile is disabled.
      */
-    setRegion(patch: Partial<Region>): Region {
+    setRegion(patch: Partial<Region>, { keepDefaults = true } = {}): Region {
       const before = region()
       const primary = patch.primary_language ?? before.primary_language
       const moved = primary !== before.primary_language
@@ -517,7 +569,7 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
       if (!/^[A-Z]{2}$/.test(country)) throw invalid('release_date_country', 'Use a two-letter uppercase country code such as US, DE or FR')
       const all = list()
       if (moved) {
-        const used = usedKinds()
+        const used = keepDefaults ? usedKinds() : new Map(all.map((p) => [p.key, new Set(inVersions(p.key))]))
         for (const p of all) {
           const lost = [...(used.get(p.key) ?? [])].find((kind) => !kindsOf(p, primary).includes(kind))
           if (lost) throw invalid('primary_language', `${p.name} has no TRaSH profile for ${lost === 'movie' ? 'Movies' : 'Series'} in ${LANGUAGES[primary]}: stop using it first`)
@@ -534,7 +586,8 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     /** The Config File's `language_region`. */
     declareRegion(declared: Region): void {
       const before = savedRegion() === undefined ? {} : region()
-      recordChange(history, changedKeys('language_region', before, this.setRegion(declared)), DECLARED)
+      recordChange(history, changedKeys('language_region', before, this.setRegion(declared, { keepDefaults: false })), DECLARED)
+      dropUnfitDefaults()
     },
 
     /** Titles with a Version under each Profile. */

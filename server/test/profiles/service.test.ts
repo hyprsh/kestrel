@@ -97,6 +97,14 @@ describe('what the household sets on top of TRaSH', () => {
     expect(saved.overlay.movie).toEqual({})
   })
 
+  test('can still be taken off once the Language has made it invalid', () => {
+    const { profiles } = setup()
+    asPerson(() => profiles.setRegion({ primary_language: 'de' }))
+    asPerson(() => profiles.patch('hd-primary', { overlay: { series: { cutoff: 'Bluray-1080p' } } }))
+    asPerson(() => profiles.setRegion({ primary_language: 'en' }))
+    expect(asPerson(() => profiles.patch('hd-primary', { overlay: {} })).overlay.series).toEqual({})
+  })
+
   test('is refused when it contradicts itself', () => {
     const { profiles } = setup()
     const no = (overlay: Overlay) => refusal(() => profiles.patch('hd-primary', { overlay })).field

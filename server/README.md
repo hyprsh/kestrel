@@ -83,8 +83,12 @@ SD too.
 
 The Config File declares them as `language_region`, `profiles` and `version_defaults`. `profiles` names every Profile the
 household has, by key, each with `enabled` and `original_language`; one that is not builtin also gives `name`,
-`release_family`, `resolution`, `any` if it takes SD, and `language_rule`. A Profile left out is disabled, and a disabled
-one stops being a Version default. `version_defaults` declares all four: one left out is off.
+`release_family`, `resolution`, `any` if it takes SD, and `language_rule`. A Profile left out is disabled, and renamed
+after its key if the file gives its name to another. `version_defaults` declares all four: one left out is off.
+
+A Version default that the file's Profiles or Language leave without a fit (disabled, the other resolution, no TRaSH
+profile for the kind) is turned off and logged. An unchanged Profile whose TRaSH profile has gone stays disabled rather
+than stop the start; a new or changed one without a TRaSH profile ends it.
 
 ```yaml
 profiles:
