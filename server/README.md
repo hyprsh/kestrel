@@ -61,8 +61,8 @@ scores them against TRaSH's Custom Formats. Tests replay the data under `test/re
 `test/scoring/testdata`, taken from the two programs.
 
 `src/scoring/trash.gen.ts`, which compiles the TRaSH snapshot in `trash/` in, is written by `bun scripts/gen-trash.ts`.
-`THIRD_PARTY_NOTICES.md`, which About shows, is written by `bun scripts/gen-notices.ts`; `bun test` fails when the web
-app's dependencies or the TRaSH snapshot have moved on.
+`THIRD_PARTY_NOTICES.md`, which About shows, is written by `bun scripts/gen-notices.ts`; `bun test` fails when the dependencies of the web app or the Silo plugin,
+or the TRaSH snapshot, have moved on.
 
 A name over 512 characters is not read at all, and the few
 patterns that backtrack for seconds in `RegExp` run on `src/release/engine.ts`, which has a deadline.

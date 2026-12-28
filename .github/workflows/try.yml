@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           load: true
@@ -28,19 +30,19 @@ jobs:
       - run: |
           docker image ls kestrel:try
           mkdir -p "$PWD/cfg" "$PWD/data"
-          docker run -d --name k -p 7676:7676 -e PUID=1234 -e PGID=1234 -e KESTREL_BASE_URL=/kes -v "$PWD/cfg:/config" -v "$PWD/data:/data" kestrel:try
-          for i in $(seq 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' k)" = healthy ] && break; sleep 2; done
-          docker inspect -f '{{.State.Health.Status}}' k
+          docker run -d --name kes -p 7676:7676 -e PUID=1234 -e PGID=1234 -e KESTREL_BASE_URL=/kes -v "$PWD/cfg:/config" -v "$PWD/data:/data" kestrel:try
+          for i in $(seq 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' kes)" = healthy ] && break; sleep 2; done
+          docker inspect -f '{{.State.Health.Status}}' kes
           curl -fsS http://127.0.0.1:7676/kes/ping; echo
           curl -fsS http://127.0.0.1:7676/kes/api/v2/system; echo
           curl -fsS http://127.0.0.1:7676/kes/ | grep '<base href="/kes/"'
-          docker exec k ps -o user,pid,args
+          docker exec kes ps -o user,pid,args
           ls -ln cfg
-          docker exec k ffprobe -version | head -1
-          echo 'a-long-enough-password-123' | docker exec -i -u 1234 k kestrel reset-password --password-stdin || true
-          docker logs k
-          time docker stop k
-          test "$(docker inspect -f '{{.State.ExitCode}}' k)" = 0
+          docker exec kes ffprobe -version | head -1
+          echo 'a-long-enough-password-123' | docker exec -i -u 1234 kes kestrel reset-password --password-stdin || true
+          docker logs kes
+          time docker stop kes
+          test "$(docker inspect -f '{{.State.ExitCode}}' kes)" = 0
           [ "$(docker image inspect -f '{{.Architecture}}' kestrel:try)" ]
   plugin:
     strategy:
