@@ -43,11 +43,11 @@ export function AgendaRow({ item, queue, status, today, now, current, index, onO
   const at = airTime(item)
   const name = (
     <>
-      <b className="font-semibold">{item.title}</b> <span className="text-gray-900">{what}</span>
+      <b className="font-semibold">{item.title}</b> <span className="text-muted-foreground">{what}</span>
     </>
   )
-  const base = 'relative border-b border-gray-alpha-200 last:border-b-0'
-  const open = cx('absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-700', current && 'bg-gray-alpha-100')
+  const base = 'relative border-b border-border last:border-b-0'
+  const open = cx('absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring', current && 'bg-foreground/5')
   const openButton = <button type="button" data-nav={`up-${index}`} aria-current={current ? 'true' : undefined} aria-label={`${item.title} ${what}`.trim()} onClick={onOpen} className={open} />
   if (compact) {
     return (
@@ -55,10 +55,10 @@ export function AgendaRow({ item, queue, status, today, now, current, index, onO
         {openButton}
         <TitlePoster id={item.title_id} hasPoster={item.has_poster} size="xs" />
         <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="label-14 truncate">{name}</span>
+          <span className="text-sm truncate">{name}</span>
           <span className="pointer-events-auto relative">{chips}</span>
         </div>
-        {at && <span className="label-12 pointer-events-none tabular-nums text-gray-900">{at}</span>}
+        {at && <span className="text-xs pointer-events-none tabular-nums text-muted-foreground">{at}</span>}
       </li>
     )
   }
@@ -67,8 +67,8 @@ export function AgendaRow({ item, queue, status, today, now, current, index, onO
       {openButton}
       <TitlePoster id={item.title_id} hasPoster={item.has_poster} size="sm" />
       <div className="pointer-events-none flex min-w-0 flex-col gap-1">
-        <span className="label-14 truncate">{name}</span>
-        <span className="label-12 flex flex-wrap items-center gap-1.5 text-gray-900">
+        <span className="text-sm truncate">{name}</span>
+        <span className="text-xs flex flex-wrap items-center gap-1.5 text-muted-foreground">
           {when && <span>{when}</span>}
           <Markers markers={item.markers} />
         </span>

@@ -138,7 +138,7 @@ export function SeriesSection({
   const body = (n: number) => {
     const { unaired, folds, expanded, shown: rows } = shownOf(n)
     return rows.length === 0 && !folds ? (
-      <p className="copy-13 border-t border-gray-alpha-200 px-3.5 py-3 text-gray-900">No episodes match.</p>
+      <p className="text-[13px]/4.5 border-t border-border px-3.5 py-3 text-muted-foreground">No episodes match.</p>
     ) : (
       <EpisodeRows
         season={n}
@@ -161,8 +161,8 @@ export function SeriesSection({
       </div>
     )
   } else if (!loaded || !ready) rows = <EpisodesSkeleton />
-  else if (episodes.length === 0) rows = <p className="copy-13 px-3.5 py-3 text-gray-900">TheTVDB lists no episodes yet.</p>
-  else if (listed.length === 0) rows = <p className="copy-13 border-t border-gray-alpha-200 px-3.5 py-3 text-gray-900">No episodes match.</p>
+  else if (episodes.length === 0) rows = <p className="text-[13px]/4.5 px-3.5 py-3 text-muted-foreground">TheTVDB lists no episodes yet.</p>
+  else if (listed.length === 0) rows = <p className="text-[13px]/4.5 border-t border-border px-3.5 py-3 text-muted-foreground">No episodes match.</p>
   else
     rows = (
       <SeasonRows seasons={listed} episodes={grouped} slots={slotList} open={open} onToggle={toggle} actions={actions} onSelectAll={selectSeason} onShowWanted={showWanted} now={now} body={body} />

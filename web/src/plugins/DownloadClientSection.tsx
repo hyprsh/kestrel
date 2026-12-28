@@ -123,7 +123,7 @@ export function DownloadClientSection() {
     <SettingsBlock>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-          <span className="label-16 font-semibold">{current.name}</span>
+          <span className="text-base/5 font-semibold">{current.name}</span>
           {line}
         </div>
         <div className="flex gap-2">
@@ -147,7 +147,7 @@ export function DownloadClientSection() {
         </div>
       </div>
       <DescriptionGrid>
-        <Description title="Address" ellipsis content={<span className="label-13-mono">{address || 'Not set'}</span>} />
+        <Description title="Address" ellipsis content={<span className="font-mono text-[13px]/5">{address || 'Not set'}</span>} />
         <Description title="Category" ellipsis content={category.length > 0 ? category.join(' · ') : 'Not set'} />
         <Description title="Queue" ellipsis content={status?.state === 'ok' && status.downloading !== null && status.queued !== null ? queueText(status.downloading, status.queued) : 'Unknown'} />
         <Description title="Free space" ellipsis content={status?.state === 'ok' && status.free_bytes !== null ? bytesText(Math.max(0, status.free_bytes)) : 'Unknown'} />

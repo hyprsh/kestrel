@@ -157,7 +157,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
   const planned = p && state === 'planned'
   const planFilters = planned && (
     <>
-      <div role="status" className="copy-14 text-gray-900">
+      <div role="status" className="text-sm text-muted-foreground">
         {p.summary.matched} matched, {p.summary.needs_choice} need a choice, {p.summary.skipped} skipped
       </div>
       <Select aria-label="Show" size="small" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} options={filters.map((f) => ({ value: f.key, label: f.label }))} />
@@ -189,7 +189,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
   )
 
   const body = !p ? (
-    <div className="copy-14 text-gray-900">
+    <div className="text-sm text-muted-foreground">
       {plan.isError ? (
         'Could not read the Adoption state.'
       ) : (
@@ -200,7 +200,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
     </div>
   ) : (
     <div className="flex flex-col gap-4">
-      <p className="copy-14 text-gray-900">
+      <p className="text-sm text-muted-foreground">
         Kestrel scans your Movie and Series Root folders and plans how to manage the files already there without downloading them again. Nothing changes until you adopt the plan.
       </p>
       {failed instanceof ApiError && (
@@ -226,7 +226,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
           <div>
             {state === 'scanning' ? 'Scanning' : 'Adopting'}… {p.progress.done} of {p.progress.total}
           </div>
-          {p.progress.current && <div className="copy-13 break-all text-gray-900">{currentText(p.progress.current)}</div>}
+          {p.progress.current && <div className="text-[13px]/4.5 break-all text-muted-foreground">{currentText(p.progress.current)}</div>}
         </Note>
       )}
 
@@ -367,7 +367,7 @@ function Plan({ filter, summary, monitor }: { filter: Filter; summary: AdoptionP
               </Entity>
             ))}
           </Entity.List>
-          <div className="copy-13 mt-3 flex items-center gap-3 text-gray-900">
+          <div className="text-[13px]/4.5 mt-3 flex items-center gap-3 text-muted-foreground">
             <span>
               Showing {rows.length} of {total}
             </span>
@@ -408,8 +408,8 @@ function Row({ row, planMonitor }: { row: AdoptionRow; planMonitor: AdoptionMoni
   if (row.status === 'needs_choice') return <NeedsChoice row={row} />
   return (
     <div>
-      <div className="label-14">{baseName(row.entry)}</div>
-      <div className="label-12 mt-0.5 flex items-center gap-2 text-gray-900">
+      <div className="text-sm">{baseName(row.entry)}</div>
+      <div className="text-xs mt-0.5 flex items-center gap-2 text-muted-foreground">
         <Badge variant="gray" contrast="low" size="sm">
           Skipped
         </Badge>
@@ -428,16 +428,16 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
     <div>
       <div className="flex flex-wrap items-center gap-x-2 max-sm:gap-y-1">
         <Checkbox checked={row.ticked} onChange={(ticked) => patch.mutate({ id: row.id, patch: { ticked } })} aria-label={`Adopt ${title}`}>
-          <span className="label-14">{title}</span>
+          <span className="text-sm">{title}</span>
         </Checkbox>
         {m.title_id !== null && (
           <Badge variant="blue" contrast="low" size="sm">
             In library
           </Badge>
         )}
-        <span className="copy-13 min-w-0 break-all text-gray-900">{baseName(row.entry)}</span>
+        <span className="text-[13px]/4.5 min-w-0 break-all text-muted-foreground">{baseName(row.entry)}</span>
         {m.title_id !== null ? (
-          <span className="copy-13 text-gray-900">Keeps its own monitoring</span>
+          <span className="text-[13px]/4.5 text-muted-foreground">Keeps its own monitoring</span>
         ) : (
           <Select
             aria-label={`Monitoring of ${title}`}
@@ -449,10 +449,10 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
           />
         )}
       </div>
-      {row.kind === 'series' && <div className="label-12 mt-1 pl-6 text-gray-900 max-sm:pl-0">{versionsSummary(row, slots)}</div>}
+      {row.kind === 'series' && <div className="text-xs mt-1 pl-6 text-muted-foreground max-sm:pl-0">{versionsSummary(row, slots)}</div>}
       <ul className="mt-2 flex flex-col gap-1.5 pl-6 max-sm:pl-0">
         {row.files.map((f) => (
-          <li key={f.path} className="copy-13 flex flex-wrap items-center gap-2">
+          <li key={f.path} className="text-[13px]/4.5 flex flex-wrap items-center gap-2">
             <Checkbox
               checked={f.ticked && !f.left}
               disabled={!!f.left}
@@ -467,14 +467,14 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
                 {episodeLabel(f)}
               </Badge>
             )}
-            <span className="copy-13-mono min-w-0 break-all text-gray-900">{baseName(f.path)}</span>
+            <span className="font-mono text-[13px]/4.5 min-w-0 break-all text-muted-foreground">{baseName(f.path)}</span>
             <span aria-hidden>→</span>
-            <span className="copy-13-mono min-w-0 break-all">{baseName(f.to)}</span>
-            <span className="text-gray-900">
+            <span className="font-mono text-[13px]/4.5 min-w-0 break-all">{baseName(f.to)}</span>
+            <span className="text-muted-foreground">
               {f.profile}, Score {f.score}
             </span>
             {f.subtitles.length > 0 && (
-              <span className="text-gray-900">
+              <span className="text-muted-foreground">
                 + {f.subtitles.length} subtitle{f.subtitles.length === 1 ? '' : 's'}
               </span>
             )}
@@ -518,7 +518,7 @@ function NeedsChoice({ row }: { row: AdoptionRow }) {
   const found = (search.data?.items ?? []).filter((r) => r.kind === row.kind)
   return (
     <div>
-      <div className="label-14 flex flex-wrap items-center gap-2 break-all">
+      <div className="text-sm flex flex-wrap items-center gap-2 break-all">
         {baseName(row.entry)}{' '}
         <Badge variant="amber" contrast="low" size="sm">
           Needs choice

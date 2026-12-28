@@ -53,9 +53,9 @@ export function SidePanel({
   const extras = useContext(SidePanelPhoneContext)
   if (phone)
     return (
-      <header className="sticky top-0 z-10 flex shrink-0 flex-col gap-2.5 border-b border-gray-alpha-200 bg-background-200 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2.5">
+      <header className="sticky top-0 z-10 flex shrink-0 flex-col gap-2.5 border-b border-border bg-background px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2.5">
         <div className="flex h-8 items-center gap-2">
-          <h1 className="heading-20 min-w-fit flex-1">{title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight min-w-fit flex-1">{title}</h1>
           {extras}
           {actions}
         </div>
@@ -69,10 +69,10 @@ export function SidePanel({
       </header>
     )
   return (
-    <aside aria-label={title} className={`flex min-h-0 shrink-0 flex-col border-r border-gray-alpha-200 bg-background-200 ${widthClass[width]}`}>
+    <aside aria-label={title} className={`flex min-h-0 shrink-0 flex-col border-r border-border bg-background ${widthClass[width]}`}>
       <div className="flex shrink-0 flex-col gap-2.5 pt-3.5 pr-3 pb-2.5 pl-4">
         <div className="flex h-8 items-center gap-2">
-          <h1 className="heading-20 min-w-0 flex-1 truncate">{title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight min-w-0 flex-1 truncate">{title}</h1>
           {actions}
         </div>
         {filter}
@@ -80,8 +80,8 @@ export function SidePanel({
         {chips}
       </div>
       {views && <div className="min-h-0 shrink overflow-y-auto px-2 pb-3">{views}</div>}
-      {children ? <div className="relative flex min-h-0 flex-1 flex-col border-t border-gray-alpha-200 bg-background-100">{children}</div> : <div className="flex-1" />}
-      {footer && <footer className="label-12 flex shrink-0 items-center justify-between gap-3 border-t border-gray-alpha-200 px-4 py-2 text-gray-900">{footer}</footer>}
+      {children ? <div className="relative flex min-h-0 flex-1 flex-col border-t border-border bg-card">{children}</div> : <div className="flex-1" />}
+      {footer && <footer className="text-xs flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground">{footer}</footer>}
     </aside>
   )
 }

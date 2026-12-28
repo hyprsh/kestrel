@@ -14,7 +14,7 @@ export function externalIdItems(title: Parameters<typeof titleLinks>[0]) {
       target="_blank"
       rel="noopener noreferrer"
       prefix={<ExternalLink aria-hidden className="size-4" />}
-      suffix={<span className="label-12-mono text-gray-900">{l.label}</span>}
+      suffix={<span className="font-mono text-xs text-muted-foreground">{l.label}</span>}
     >
       {`Open in ${site(l.label)}`}
     </MenuItem>

@@ -131,7 +131,7 @@ export function SlotsSection({ embedded = false }: { embedded?: boolean }) {
           {problemText(patch.error)}
         </Note>
       )}
-      <span className="label-12 text-gray-900">
+      <span className="text-xs text-muted-foreground">
         {declared
           ? 'The Config File sets the Slots, so they cannot be changed here. Change the file and restart Kestrel instead.'
           : 'A Slot is a named place in every Title that holds at most one Version: its label names the files. Drag to change the order.'}

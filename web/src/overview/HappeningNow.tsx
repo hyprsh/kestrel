@@ -211,7 +211,7 @@ function Line({ index, nav, icon, children, actions, ...data }: { index: number;
   )
 }
 
-const message = (text: string) => <span className="label-14 min-w-0 whitespace-normal">{text}</span>
+const message = (text: string) => <span className="text-sm min-w-0 whitespace-normal">{text}</span>
 
 const adoptionMessage = (a: Adoption) =>
   a.state === 'scanning'
@@ -322,7 +322,7 @@ function Row({ row, onOpen, nav, index }: { row: AttentionRow; onOpen: (path: st
 
 /** A failure is an error Note; an answer without a verdict (`ok` null) is just its message. A pass is a toast, so it never gets here. */
 function Result({ label, ok, message }: ActionResult & { label: string }) {
-  if (ok === null) return message ? <p className="label-12 m-0 text-gray-900">{message}</p> : null
+  if (ok === null) return message ? <p className="text-xs m-0 text-muted-foreground">{message}</p> : null
   return (
     <Note variant="error" size="small">
       {label} failed{message ? `: ${message}` : ''}

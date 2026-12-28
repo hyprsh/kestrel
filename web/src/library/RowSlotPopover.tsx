@@ -31,7 +31,7 @@ function RowSlotFile({ titleId, versionId }: RowSlotFileOf) {
   const f = title.data?.versions.find((v) => v.id === versionId)?.file
   if (!f) return null
   const audio = [f.audio_codec, f.audio_channels].filter(Boolean).join(' ')
-  return <p className="label-12 break-words text-gray-900">{[f.quality, f.video_codec, f.hdr, audio, size(f.size)].filter(Boolean).join(' · ')}</p>
+  return <p className="text-xs break-words text-muted-foreground">{[f.quality, f.video_codec, f.hdr, audio, size(f.size)].filter(Boolean).join(' · ')}</p>
 }
 
 export function RowSlotPopover({ info, trigger, onOpen, file }: { info: RowSlotInfo; trigger: ReactElement; onOpen: () => void; file?: RowSlotFileOf }) {
@@ -47,7 +47,14 @@ export function RowSlotPopover({ info, trigger, onOpen, file }: { info: RowSlotI
       setOpen(to)
     }, ms)
   }
-  const tone = info.state === 'wanted' || info.state === 'upgrade' ? 'text-amber-900' : info.state === 'long_missing' ? 'text-red-900' : info.state === 'downloading' ? 'text-blue-900' : ''
+  const tone =
+    info.state === 'wanted' || info.state === 'upgrade'
+      ? 'text-amber-700 dark:text-amber-400'
+      : info.state === 'long_missing'
+        ? 'text-destructive'
+        : info.state === 'downloading'
+          ? 'text-blue-700 dark:text-blue-400'
+          : ''
   return (
     // The wrapper hears the pointer and the click, so a click on the chip opens the Title rather than the popover when a pointer can hover.
     <span
@@ -89,11 +96,11 @@ export function RowSlotPopover({ info, trigger, onOpen, file }: { info: RowSlotI
           >
             <div className="flex items-center gap-2">
               <StateDot state={info.state} />
-              <p className="label-14-strong min-w-0 truncate">{info.heading}</p>
+              <p className="text-sm font-medium min-w-0 truncate">{info.heading}</p>
             </div>
-            <p className={`label-13 ${tone}`}>{info.text}</p>
+            <p className={`text-[13px]/4 ${tone}`}>{info.text}</p>
             {info.lines.map((l) => (
-              <p key={l} className="label-12 break-words text-gray-900">
+              <p key={l} className="text-xs break-words text-muted-foreground">
                 {l}
               </p>
             ))}

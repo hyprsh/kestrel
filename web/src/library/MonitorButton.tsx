@@ -15,8 +15,12 @@ import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
 import { Menu, MenuDivider, MenuItem } from '../components/Menu'
 
-const on = { background: 'var(--green-100)', color: 'var(--green-900)', boxShadow: 'inset 0 0 0 1px var(--green-400)' }
-const off = { background: 'var(--background-100)', color: 'var(--gray-900)', boxShadow: 'inset 0 0 0 1px var(--gray-alpha-400)' }
+const on = {
+  background: 'color-mix(in oklch, var(--color-green-500) 12%, transparent)',
+  color: 'light-dark(var(--color-green-700), var(--color-green-300))',
+  boxShadow: 'inset 0 0 0 1px color-mix(in oklch, var(--color-green-500) 45%, transparent)',
+}
+const off = { background: 'var(--card)', color: 'var(--muted-foreground)', boxShadow: 'inset 0 0 0 1px var(--border)' }
 
 /** A switch item says its state with its Toggle: the menu's own check mark (still the item's `checked` for a screen reader) is hidden (kept as a gap, so the labels line up with the modes above). */
 const noCheck = '[&_[data-check]]:invisible!'
@@ -35,7 +39,7 @@ const seriesModes: { value: SeriesMonitor; label: string; description: string; t
  */
 export const isMonitored = (title: Pick<TitleDetail, 'monitored'>) => title.monitored
 
-// chrome-ok: the monitored/unmonitored bookmark glyph, not the design Icon wrapper
+// chrome-ok: the monitored/unmonitored bookmark glyph, not an icon wrapper
 function Icon({ monitored }: { monitored: boolean }) {
   const I = monitored ? BookmarkCheck : Bookmark
   return <I aria-hidden className="size-4" />

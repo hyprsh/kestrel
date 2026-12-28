@@ -6,14 +6,14 @@
 export type SlotDotState = 'filled' | 'downloading' | 'wanted' | 'long_missing' | 'unreleased' | 'upgrade' | 'unmonitored'
 
 const dots: Record<SlotDotState | 'none', string> = {
-  filled: 'bg-green-700',
-  downloading: 'bg-blue-700',
-  wanted: 'shadow-[inset_0_0_0_2px_var(--amber-700)]',
-  long_missing: 'shadow-[inset_0_0_0_2px_var(--red-700)]',
-  unreleased: 'shadow-[inset_0_0_0_2px_var(--gray-800)]', // the design's neutral outline: a ring
-  upgrade: 'bg-green-700 shadow-[0_0_0_2px_var(--gray-100),0_0_0_3px_var(--amber-700)]',
-  unmonitored: 'bg-gray-800', // the design's neutral filled dot, 3.7:1 on the chip's gray-100
-  none: 'opacity-40 shadow-[inset_0_0_0_1px_var(--gray-alpha-500)]',
+  filled: 'bg-green-600',
+  downloading: 'bg-blue-600',
+  wanted: 'shadow-[inset_0_0_0_2px_var(--color-amber-500)]',
+  long_missing: 'shadow-[inset_0_0_0_2px_var(--destructive)]',
+  unreleased: 'shadow-[inset_0_0_0_2px_var(--muted-foreground)]', // a neutral ring
+  upgrade: 'bg-green-600 shadow-[0_0_0_2px_var(--muted),0_0_0_3px_var(--color-amber-500)]',
+  unmonitored: 'bg-muted-foreground', // a neutral filled dot
+  none: 'opacity-40 shadow-[inset_0_0_0_1px_var(--border)]',
 }
 
 /** The state a Version is drawn in: Long Missing is a Wanted one that has been so for long. */
@@ -54,7 +54,7 @@ const legendOrder: SlotDotState[] = ['filled', 'downloading', 'wanted', 'long_mi
 /** The legend: the seven states with their dots. */
 export function SlotLegend({ states = legendOrder, className = '' }: { states?: SlotDotState[]; className?: string }) {
   return (
-    <ul aria-label="Legend" className={`label-12 flex flex-wrap gap-x-4 gap-y-1 text-gray-900 ${className}`}>
+    <ul aria-label="Legend" className={`text-xs flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground ${className}`}>
       {states.map((s) => (
         <li key={s} className="inline-flex items-center gap-1.5">
           <StateDot state={s} />

@@ -227,7 +227,7 @@ export function Library({
 
   const status = <StatusSection selected={tabOf(parsed)} counts={counts} onSelect={(tab) => onQuery(withTab(query, tab, qualifiers))} />
   const menu = <LibraryMenu onAdopt={onAdopt} onCleanup={() => openCleanup()} onTick={phone ? () => selection.setActive(true) : undefined} />
-  const count = <span className="label-12 shrink-0 text-gray-900 tabular-nums">{counted ? counted.filter(Boolean).join(' · ') : <Skeleton width={48} height={14} />}</span>
+  const count = <span className="text-xs shrink-0 text-muted-foreground tabular-nums">{counted ? counted.filter(Boolean).join(' · ') : <Skeleton width={48} height={14} />}</span>
 
   const bulk =
     selection.count > 0 ? <BulkActions rows={rows.filter((r) => selection.has(r.id))} shown={rows.length} onSelectAll={selection.checkAll} onClear={selection.clear} compact={phone} /> : null
@@ -369,7 +369,7 @@ export function Library({
     )
 
   const hints = (
-    <span className="label-12 flex items-center gap-1 text-gray-900 pointer-coarse:hidden">
+    <span className="text-xs flex items-center gap-1 text-muted-foreground pointer-coarse:hidden">
       <KeyboardInput small>j</KeyboardInput>
       <KeyboardInput small>k</KeyboardInput> move
     </span>

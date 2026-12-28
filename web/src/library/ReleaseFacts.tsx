@@ -25,7 +25,7 @@ export type Facts = MediaFacts & {
 
 export type Row = [label: string, value: ReactNode]
 
-const tone = (n: number) => (n < 0 ? 'text-red-900' : 'text-green-900')
+const tone = (n: number) => (n < 0 ? 'text-destructive' : 'text-green-700 dark:text-green-400')
 
 /** The rows of the facts list, in order: Quality, Video, Audio, Size, Published, Indexer, Group, the info link. */
 function rowsOf(f: Facts): Row[] {
@@ -98,31 +98,31 @@ export function ReleaseFacts({
   const hasPoints = total !== null || points.length > 0
 
   const list = (
-    <dl className={`label-13 grid ${narrow ? 'grid-cols-[4.5rem_minmax(0,1fr)] gap-y-1' : 'grid-cols-[6rem_minmax(0,1fr)] content-start gap-x-3 gap-y-1.5'}`}>
+    <dl className={`text-[13px]/4 grid ${narrow ? 'grid-cols-[4.5rem_minmax(0,1fr)] gap-y-1' : 'grid-cols-[6rem_minmax(0,1fr)] content-start gap-x-3 gap-y-1.5'}`}>
       {rows.map(([k, v]) => (
         <Fragment key={k}>
-          <dt className="text-gray-900">{k}</dt>
+          <dt className="text-muted-foreground">{k}</dt>
           <dd className="m-0 min-w-0 break-words">{v}</dd>
         </Fragment>
       ))}
       {narrow && total !== null && (
         <>
-          <dt className="text-gray-900">Score</dt>
+          <dt className="text-muted-foreground">Score</dt>
           <dd className="m-0 min-w-0">
-            <span className="hy-num">{score(total)}</span>
+            <span className="tabular-nums text-right">{score(total)}</span>
             <Formats rows={points} rest={remainder} />
           </dd>
           {held && (
             <>
-              <dt className="text-gray-900">Held file</dt>
-              <dd className="hy-num m-0">{delta ? `${held} · ${delta}` : held}</dd>
+              <dt className="text-muted-foreground">Held file</dt>
+              <dd className="tabular-nums text-right m-0">{delta ? `${held} · ${delta}` : held}</dd>
             </>
           )}
         </>
       )}
       {narrow && total === null && points.length > 0 && (
         <>
-          <dt className="text-gray-900">Custom Formats</dt>
+          <dt className="text-muted-foreground">Custom Formats</dt>
           <dd className="m-0 min-w-0">
             <Formats rows={points} rest={0} />
           </dd>
@@ -134,7 +134,7 @@ export function ReleaseFacts({
     return (
       <div className="flex min-w-0 flex-col gap-2">
         {list}
-        {note && <span className="label-12 text-gray-900">{note}</span>}
+        {note && <span className="text-xs text-muted-foreground">{note}</span>}
       </div>
     )
   }
@@ -142,40 +142,40 @@ export function ReleaseFacts({
     <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
       {list}
       <div className="flex min-w-0 flex-col gap-2">
-        <span className="label-13 font-semibold">{total !== null ? `Why it scores ${score(total)}` : 'Custom Formats'}</span>
-        <dl className="label-13 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5">
+        <span className="text-[13px]/4 font-semibold">{total !== null ? `Why it scores ${score(total)}` : 'Custom Formats'}</span>
+        <dl className="text-[13px]/4 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5">
           {points.map((f) => (
             <div key={f.name} className="contents">
               <dt className="min-w-0 break-words">{f.name}</dt>
-              <dd className={`hy-num m-0 text-right ${tone(f.points)}`}>{signed(f.points)}</dd>
+              <dd className={`tabular-nums text-right m-0 text-right ${tone(f.points)}`}>{signed(f.points)}</dd>
             </div>
           ))}
           {remainder !== 0 && (
             <div className="contents">
               <dt>Profile and quality</dt>
-              <dd className={`hy-num m-0 text-right ${tone(remainder)}`}>{signed(remainder)}</dd>
+              <dd className={`tabular-nums text-right m-0 text-right ${tone(remainder)}`}>{signed(remainder)}</dd>
             </div>
           )}
           {total !== null && (
             <>
               <dt className="font-semibold">Score</dt>
-              <dd className="hy-num m-0 text-right font-semibold">{score(total)}</dd>
+              <dd className="tabular-nums text-right m-0 text-right font-semibold">{score(total)}</dd>
             </>
           )}
           {held && (
             <>
               <dt>Held file</dt>
-              <dd className="hy-num m-0 text-right">{held}</dd>
+              <dd className="tabular-nums text-right m-0 text-right">{held}</dd>
             </>
           )}
           {held && delta && (
             <>
               <dt>Difference</dt>
-              <dd className="hy-num m-0 text-right">{delta}</dd>
+              <dd className="tabular-nums text-right m-0 text-right">{delta}</dd>
             </>
           )}
         </dl>
-        {note && <span className="label-12 text-gray-900">{note}</span>}
+        {note && <span className="text-xs text-muted-foreground">{note}</span>}
       </div>
     </div>
   )

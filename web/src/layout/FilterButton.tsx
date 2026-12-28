@@ -122,11 +122,11 @@ export function FacetFilterButton({
                     <MenuItem
                       className="group"
                       checked={included.has(v)}
-                      prefix={isExcluded ? <Minus className="size-4 text-red-900" aria-hidden /> : undefined}
+                      prefix={isExcluded ? <Minus className="size-4 text-destructive" aria-hidden /> : undefined}
                       description={f.options?.[v]?.description}
                       suffix={
                         <>
-                          {isExcluded ? <span className="text-red-900">Excluded</span> : suffix?.(f.name, v)}
+                          {isExcluded ? <span className="text-destructive">Excluded</span> : suffix?.(f.name, v)}
                           {f.excludable && !isExcluded && (
                             // The exclude action shows on hover or focus; Shift+click and Shift+Enter on the row do the same.
                             <Button
@@ -178,7 +178,7 @@ export function FacetFilterButton({
       {facets.some((f) => f.excludable) && (
         <>
           <MenuDivider />
-          <li role="none" className="label-12 px-3 py-2 text-gray-900">
+          <li role="none" className="text-xs px-3 py-2 text-muted-foreground">
             Shift-click to exclude
           </li>
         </>

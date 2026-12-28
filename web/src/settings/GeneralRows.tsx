@@ -272,8 +272,8 @@ export function SetupRow({ onRunSetup }: { onRunSetup: () => void }) {
     <SettingsBlock>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-56">
-          <h4 className="label-14 font-medium">Setup wizard</h4>
-          <p className="copy-13 text-gray-900">Walk through the setup steps again. Your account stays as it is.</p>
+          <h4 className="text-sm font-medium">Setup wizard</h4>
+          <p className="text-[13px]/4.5 text-muted-foreground">Walk through the setup steps again. Your account stays as it is.</p>
         </div>
         <Button size="small" variant="secondary" onClick={onRunSetup}>
           Run Setup Again…

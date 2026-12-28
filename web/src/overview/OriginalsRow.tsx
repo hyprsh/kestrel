@@ -52,13 +52,13 @@ function Offer({ offer: o, slotProfile, onOpenTitle }: { offer: OriginalOffer; s
         </span>
       }
     >
-      <span className="label-14 min-w-0 truncate">
+      <span className="text-sm min-w-0 truncate">
         <Link as="button" title="Open the Title" onClick={() => onOpenTitle(o.title_id)}>
           {o.title}
         </Link>{' '}
         · {slotProfile}
       </span>
-      <span className="label-12-mono min-w-0 truncate text-gray-900" title={o.release}>
+      <span className="font-mono text-xs min-w-0 truncate text-muted-foreground" title={o.release}>
         {o.release} · Score {o.score}
       </span>
       {units && <NowLine>{units}</NowLine>}

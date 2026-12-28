@@ -1,4 +1,4 @@
-// Activity's History section: Imported and Failed Grabs newest first, a card of design Entity rows under each day header.
+// Activity's History section: Imported and Failed Grabs newest first, a card of Entity rows under each day header.
 // A row is the Entity's disclosure row: it opens in place (click or ↵) onto its steps, files and next actions, one at a time.
 // On a phone a row is two lines.
 // chrome: domain-visual
@@ -89,11 +89,11 @@ export function HistoryRow({
   )
   const what = (
     <>
-      <b>{s.title}</b> <span className="font-normal text-gray-900">{s.what}</span>
+      <b>{s.title}</b> <span className="font-normal text-muted-foreground">{s.what}</span>
       {slot}
     </>
   )
-  // The design's row is the disclosure button of a Grab; a blocklisted Release has nothing to open, so it is a plain row.
+  // The row is the disclosure button of a Grab; a blocklisted Release has nothing to open, so it is a plain row.
   // Its right side holds the chevron's width, so the columns line up under the head.
   const shared = {
     'data-nav': `${nav.scope}-${nav.index}`,
@@ -104,7 +104,7 @@ export function HistoryRow({
       fill
       title={what}
       description={
-        <span className={cx('label-12 inline-flex max-w-full items-center gap-1.5', r.failed && 'text-red-900')} title={r.why}>
+        <span className={cx('text-xs inline-flex max-w-full items-center gap-1.5', r.failed && 'text-destructive')} title={r.why}>
           {dot}
           <span className="truncate">{e.type === 'grab' && !r.failed ? `Imported · ${size(s.size)}` : r.text}</span>
         </span>
@@ -114,15 +114,15 @@ export function HistoryRow({
     <EntityContent fill>
       <span className={cx(columns, 'text-[13px]')}>
         <span className="truncate">{what}</span>
-        <span className="label-12-mono truncate text-gray-900" title={s.release}>
+        <span className="font-mono text-xs truncate text-muted-foreground" title={s.release}>
           {s.release}
         </span>
-        <span className={cx('flex min-w-0 items-center gap-1.5', r.failed && 'text-red-900')} title={r.why}>
+        <span className={cx('flex min-w-0 items-center gap-1.5', r.failed && 'text-destructive')} title={r.why}>
           {dot}
           <span className="truncate">{r.text}</span>
         </span>
         <span className="text-right tabular-nums">{size(s.size)}</span>
-        <span className="text-right tabular-nums text-gray-900">{s.score === null ? '' : s.score.toLocaleString()}</span>
+        <span className="text-right tabular-nums text-muted-foreground">{s.score === null ? '' : s.score.toLocaleString()}</span>
       </span>
     </EntityContent>
   )
@@ -130,11 +130,11 @@ export function HistoryRow({
     poster
   ) : (
     <>
-      <span className="label-12-mono w-[52px] text-gray-900">{time}</span>
+      <span className="font-mono text-xs w-[52px] text-muted-foreground">{time}</span>
       {poster}
     </>
   )
-  const right = phone ? <span className="label-12-mono text-gray-900">{time}</span> : undefined
+  const right = phone ? <span className="font-mono text-xs text-muted-foreground">{time}</span> : undefined
   if (e.type !== 'grab') {
     return (
       <Entity {...shared} left={left} right={right ?? <span aria-hidden className="w-4" />} onClickCapture={nav.onSelect}>
@@ -160,7 +160,7 @@ export function HistoryRow({
 /** The table header row, wide screens only. */
 export function HistoryHead() {
   return (
-    <div aria-hidden className={cx(headColumns, 'label-12 px-4 text-gray-900 max-sm:hidden')}>
+    <div aria-hidden className={cx(headColumns, 'text-xs px-4 text-muted-foreground max-sm:hidden')}>
       <span>Time</span>
       <span />
       <span>Title</span>
@@ -174,5 +174,5 @@ export function HistoryHead() {
 }
 
 export function DayHeader({ day }: { day: string }) {
-  return <h3 className="label-12 m-0 px-4 font-semibold text-gray-900">{day}</h3>
+  return <h3 className="text-xs m-0 px-4 font-semibold text-muted-foreground">{day}</h3>
 }

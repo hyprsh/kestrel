@@ -28,7 +28,7 @@ export function SlotPopover({
   actions?: SlotAction[]
   trigger: ReactElement
 }) {
-  const tone = state === 'wanted' ? 'text-amber-900' : state === 'downloading' ? 'text-blue-900' : ''
+  const tone = state === 'wanted' ? 'text-amber-700 dark:text-amber-400' : state === 'downloading' ? 'text-blue-700 dark:text-blue-400' : ''
   return (
     <Popover trigger={trigger} label={label} position="bottom-end" width={320}>
       {({ close }) => (
@@ -39,11 +39,11 @@ export function SlotPopover({
         >
           <div className="flex items-center gap-2">
             <StateDot state={state} />
-            <p className="label-14-strong">{heading}</p>
+            <p className="text-sm font-medium">{heading}</p>
           </div>
-          <p className={`label-13 ${tone}`}>{text}</p>
+          <p className={`text-[13px]/4 ${tone}`}>{text}</p>
           {lines.map((l) => (
-            <p key={l} className="label-12 break-all text-gray-900">
+            <p key={l} className="text-xs break-all text-muted-foreground">
               {l}
             </p>
           ))}

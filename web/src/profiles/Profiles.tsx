@@ -43,7 +43,7 @@ export function DefaultsPerSlot() {
       <div className="grid max-w-md grid-cols-[4rem_1fr_1fr] items-center gap-x-3 gap-y-2">
         <span />
         {kinds.map((k) => (
-          <span key={k.kind} className="label-13 text-gray-900">
+          <span key={k.kind} className="text-[13px]/4 text-muted-foreground">
             {k.kind}
           </span>
         ))}
@@ -83,7 +83,7 @@ export function DefaultsPerSlot() {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <span className="label-14">{label}</span>
+      <span className="text-sm">{label}</span>
       {children}
     </>
   )

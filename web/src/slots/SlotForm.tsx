@@ -121,8 +121,8 @@ export function SlotForm({ slot, profiles, titles, onClose }: { slot?: Slot; pro
         </ModalHeader>
         <div role="group" aria-label={title} className="flex flex-col gap-3">
           <Input size="small" label="Label" value={label} maxLength={24} error={labelError} onChange={(e) => setLabel(e.target.value)} />
-          <p className="label-12-mono text-gray-900">{previewName(label, sampleResolution(profiles.find((p) => p.key === (movies || series))))}</p>
-          {renames !== undefined && <p className="label-12 text-gray-900">Renames {plural(renames, 'file')}</p>}
+          <p className="font-mono text-xs text-muted-foreground">{previewName(label, sampleResolution(profiles.find((p) => p.key === (movies || series))))}</p>
+          {renames !== undefined && <p className="text-xs text-muted-foreground">Renames {plural(renames, 'file')}</p>}
           <Select size="small" label="Default for Movies" value={movies} error={fieldOf(problem, 'default_movies')} onChange={(e) => setMovies(e.target.value)}>
             {profileOptions}
           </Select>

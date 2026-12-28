@@ -148,7 +148,7 @@ export function IndexerSection() {
                   aria-label={i.name}
                   reorderLabel={i.name}
                   // chrome-ok: Entity has no tone for a failing row; the red tint is Kestrel's
-                  className={i.enabled && failing !== null ? 'bg-red-100' : undefined}
+                  className={i.enabled && failing !== null ? 'bg-destructive/5' : undefined}
                   right={
                     <>
                       <Toggle
@@ -179,17 +179,17 @@ export function IndexerSection() {
                     </>
                   }
                 >
-                  <Entity.Content fill title={i.name} description={<span className="label-12-mono">{address}</span>}>
+                  <Entity.Content fill title={i.name} description={<span className="font-mono text-xs">{address}</span>}>
                     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[13px]">
                       <IndexerStatus instance={i} failing={failing} latency={health.get(i.id)?.median_ms ?? i.last_check?.latency_ms ?? null} />
-                      {n !== undefined && <span className="text-gray-900">{plural(n, 'Grab')}</span>}
+                      {n !== undefined && <span className="text-muted-foreground">{plural(n, 'Grab')}</span>}
                     </div>
                   </Entity.Content>
                 </Entity>
               )
             })}
           </Entity.List>
-          <span className="label-12 text-gray-900">{orderNote}</span>
+          <span className="text-xs text-muted-foreground">{orderNote}</span>
         </>
       )}
 

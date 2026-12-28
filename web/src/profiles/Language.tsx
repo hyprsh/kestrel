@@ -64,7 +64,7 @@ function Form({ saved, declared }: { saved: Settings['language_region']; declare
 
   return (
     <form onSubmit={submit} className="flex max-w-md flex-col gap-3">
-      <p className="copy-13 text-gray-900">
+      <p className="text-[13px]/4.5 text-muted-foreground">
         The Primary Language sets the required audio of your Profiles, what DL and MULTi mean in release names, and the language of title search. Changing it later re-scores every file you already
         have under the new Profiles, without renaming or searching.
       </p>
@@ -77,7 +77,7 @@ function Form({ saved, declared }: { saved: Settings['language_region']; declare
         options={languages.map((l) => ({ value: l.value, label: l.label }))}
       />
       <Input size="small" label="Release-date country" maxLength={2} value={country} disabled={declared || !!pending} onChange={(e) => setCountry(e.target.value.toUpperCase())} className="w-24" />
-      <p className="copy-13 text-gray-900">The country decides when a Title counts as released. It follows the language until you edit it.</p>
+      <p className="text-[13px]/4.5 text-muted-foreground">The country decides when a Title counts as released. It follows the language until you edit it.</p>
       {save.isError && (
         <Note variant="error" size="small">
           {save.error instanceof ApiError && save.error.status === 422 ? save.error.message : 'Could not save. Try again.'}

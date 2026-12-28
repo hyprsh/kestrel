@@ -120,7 +120,7 @@ export function TitleRows({
   return (
     <div ref={listRef} className="min-h-0 flex-1 overflow-auto p-1.5 tab-clear">
       <Entity.List
-        // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no design component is one, Select and Combobox are pickers
+        // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no component is one, Select and Combobox are pickers
         role="listbox"
         aria-label="Library"
         aria-busy={loading || undefined}
@@ -166,7 +166,7 @@ export function TitleRows({
               current={i === index && !phone}
               data-nav={`lib-${i + navOffset}`}
               data-monitored={monitored ? 'on' : 'off'}
-              className={`${phone ? 'min-h-16' : ''} ${monitored ? '' : 'bg-background-200'}`}
+              className={`${phone ? 'min-h-16' : ''} ${monitored ? '' : 'bg-background'}`}
               left={
                 <>
                   {ticks && <TickBox selection={selection} id={r.id} name={r.title} tabIndex={-1} />}
@@ -178,12 +178,12 @@ export function TitleRows({
               right={
                 <span className="flex flex-col items-end gap-1.5">
                   <span className="flex items-center gap-2">
-                    <KindIcon kind={r.kind} className="shrink-0 text-gray-900" />
+                    <KindIcon kind={r.kind} className="shrink-0 text-muted-foreground" />
                     <span title={monitored ? 'Monitored' : 'Not monitored'} data-monitor-mark={monitored ? 'on' : 'off'}>
                       <MonitorMark monitored={monitored} />
                     </span>
                   </span>
-                  {!phone && <span className="label-12 text-gray-900 tabular-nums">{r.size > 0 ? size(r.size) : '—'}</span>}
+                  {!phone && <span className="text-xs text-muted-foreground tabular-nums">{r.size > 0 ? size(r.size) : '—'}</span>}
                 </span>
               }
             >
@@ -192,10 +192,10 @@ export function TitleRows({
                 title={
                   // The name gives way before the year, which is always shown.
                   <span className="flex min-w-0">
-                    <span data-title className={`min-w-0 truncate ${monitored ? '' : 'text-gray-900'}`}>
+                    <span data-title className={`min-w-0 truncate ${monitored ? '' : 'text-muted-foreground'}`}>
                       {r.title}
                     </span>
-                    {r.year ? <span className="ml-1.5 shrink-0 font-normal text-gray-900">{r.year}</span> : null}
+                    {r.year ? <span className="ml-1.5 shrink-0 font-normal text-muted-foreground">{r.year}</span> : null}
                   </span>
                 }
                 description={

@@ -6,7 +6,7 @@ import { versionLabel } from '../about/versionLabel'
 export function ServerStatus() {
   const { data, isError } = useSystem()
   return (
-    <span className="label-13 shrink-0 text-gray-900">
+    <span className="text-[13px]/4 shrink-0 text-muted-foreground">
       <StatusDot state={isError ? 'error' : data ? 'success' : 'pending'} label={isError ? 'Offline' : data ? `Kestrel ${versionLabel(data.version, data.commit)}` : 'Connecting…'} />
     </span>
   )

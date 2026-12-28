@@ -134,8 +134,8 @@ export function Pipeline({ data, onOpenTitle, onManualSearch }: { data: Pipeline
       )}
       {inProgress > 0 && (
         <section aria-label="In progress" className="flex flex-col gap-2">
-          <h2 className="heading-16">
-            In progress <span className="label-14 font-normal text-gray-900">{inProgress}</span>
+          <h2 className="text-base font-semibold tracking-tight">
+            In progress <span className="text-sm font-normal text-muted-foreground">{inProgress}</span>
           </h2>
           <EntityList>
             {pass && <SearchPassRow pass={pass} indexers={data.search?.indexers} />}
@@ -151,7 +151,7 @@ export function Pipeline({ data, onOpenTitle, onManualSearch }: { data: Pipeline
       )}
       {ended.length > 0 && (
         <section aria-label="History" className="flex flex-col gap-2">
-          <h2 className="heading-16">History</h2>
+          <h2 className="text-base font-semibold tracking-tight">History</h2>
           <HistoryHead />
           {days.map((d) => (
             <div key={d.day} className="flex flex-col gap-1.5">
@@ -188,7 +188,7 @@ function HistoryEnd({ history }: { history: NonNullable<PipelineData['history']>
     return () => seen.disconnect()
   }, [watching, hasMore, loading, loadMore])
   return (
-    <div ref={end} className="label-12 px-4 py-3 text-gray-900">
+    <div ref={end} className="text-xs px-4 py-3 text-muted-foreground">
       {hasMore ? (
         <Button variant="secondary" size="small" disabled={loading} onClick={loadMore}>
           {loading ? 'Loading Older Grabs…' : 'Load Older Grabs'}

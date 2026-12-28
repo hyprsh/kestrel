@@ -73,7 +73,7 @@ export function ProfilesSection() {
       >
         {slots.data.map((slot) => (
           <span key={slot.id}>
-            {slot.label} <b>{defaultsText(slot)}</b>
+            {slot.label} <b className="font-medium">{defaultsText(slot)}</b>
           </span>
         ))}
       </DefaultsLine>
@@ -165,7 +165,7 @@ function NewProfile({ profiles, onCancel, onMade }: { profiles: Profile[]; onCan
               </option>
             ))}
           </Select>
-          <p className="label-12 text-gray-900">A copy of that Profile’s audio, qualities, cutoff and sizes. You change the copy in its sheet.</p>
+          <p className="text-xs text-muted-foreground">A copy of that Profile’s audio, qualities, cutoff and sizes. You change the copy in its sheet.</p>
         </div>
       </ModalBody>
       <ModalActions>

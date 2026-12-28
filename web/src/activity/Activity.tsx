@@ -71,7 +71,7 @@ function ActivityViews({ query, onQuery, pipeline }: { query: string; onQuery: (
           <NavItem
             key={v.key}
             icon={v.icon}
-            trailing={v.tone === 'red' && n > 0 ? <span className="label-12 tabular-nums text-red-900">{n}</span> : n}
+            trailing={v.tone === 'red' && n > 0 ? <span className="text-xs tabular-nums text-destructive">{n}</span> : n}
             trailingLabel={v.tone === 'red' && n > 0 ? String(n) : undefined}
             current={current === v.key ? 'true' : false}
             onClick={() => onQuery(withStages(query, v.stages))}

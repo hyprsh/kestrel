@@ -19,7 +19,7 @@ type Props = {
 }
 
 // The hues of the Overview's legend.
-const tones = { success: 'bg-green-700', error: 'bg-red-800' }
+const tones = { success: 'bg-green-600', error: 'bg-destructive' }
 const colour = (s: Series) => (s.tone ? tones[s.tone] : 'bg-primary')
 const amount = (d: Column, s: Series) => Math.max(0, d.values[s.key] || 0)
 

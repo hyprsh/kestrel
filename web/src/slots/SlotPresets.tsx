@@ -22,7 +22,7 @@ export function SlotPresets() {
   if (!presets.data?.available) return null
   return (
     <div className="flex flex-col gap-2.5">
-      <h3 className="heading-16">Start from a preset</h3>
+      <h3 className="text-base font-semibold tracking-tight">Start from a preset</h3>
       <SettingsCard>
         {presets.data.items.map((p) => (
           <SettingRow key={p.id} label={p.name} help={describe(p)}>
@@ -37,7 +37,7 @@ export function SlotPresets() {
           {problemText(apply.error)}
         </Note>
       )}
-      <span className="label-12 text-gray-900">A preset replaces the Slots below and enables the Profiles it uses. Change them after, or skip the presets and set them up yourself.</span>
+      <span className="text-xs text-muted-foreground">A preset replaces the Slots below and enables the Profiles it uses. Change them after, or skip the presets and set them up yourself.</span>
     </div>
   )
 }

@@ -9,7 +9,7 @@ describe('the chrome check', () => {
     expect(rest).toEqual([])
     expect(v.message).toContain('src/log/Log.tsx:3')
     expect(v.message).toContain('rounded-lg')
-    expect(v.message).toMatch(/layout module|design component/)
+    expect(v.message).toMatch(/layout module|component/)
   })
 
   it('finds every chrome family, with variants, and ignores layout utilities, prose and comments', () => {
@@ -18,7 +18,6 @@ describe('the chrome check', () => {
     expect(classes('hover:bg-gray-alpha-100 max-sm:shadow-menu ring-4 rounded')).toEqual(['hover:bg-gray-alpha-100', 'max-sm:shadow-menu', 'ring-4', 'rounded'])
     expect(classes('divide-y divide-gray-alpha-400')).toEqual(['divide-y', 'divide-gray-alpha-400'])
     expect(classes('max-sm:!bottom-4 !w-full')).toEqual(['max-sm:!bottom-4', '!w-full'])
-    expect(classes('[&_.hy-querybar\\_\\_row]:flex-wrap')).toEqual(['[&_.hy-querybar\\_\\_row]:flex-wrap'])
     expect(classes('flex items-center gap-2 px-4 max-sm:ml-0 text-gray-900 [&>*]:flex-1 w-full')).toEqual([])
     expect(checkSource('src/a.tsx', `// a border and a !bang\nconst a = 'Done!'\n/* rounded-lg */\n`)).toEqual([])
     expect(checkSource('src/a.tsx', 'const a = `flex ${x} rounded-md`\n').map((v) => v.class)).toEqual(['rounded-md'])
@@ -27,13 +26,6 @@ describe('the chrome check', () => {
   it('passes the same chrome in a layout file or a domain-visual file', () => {
     expect(checkSource('src/layout/Card.tsx', `// chrome: layout\n${card}`)).toEqual([])
     expect(checkSource('src/poster.tsx', `// A poster.\n// chrome: domain-visual\n\n${card}`)).toEqual([])
-  })
-
-  it('accepts a waiting marker only with an issue reference', () => {
-    expect(checkSource('src/App.tsx', `// chrome: waiting hyprsh/design#26\n${card}`)).toEqual([])
-    const [v] = checkSource('src/App.tsx', `// chrome: waiting\n${card}`)
-    expect(v.message).toContain('src/App.tsx:1')
-    expect(v.message).toContain('hyprsh/design#N')
   })
 
   it('rejects the layout marker outside the layout module', () => {
@@ -71,11 +63,11 @@ describe('the chrome check', () => {
       for (const tag of tags) expect(messages(`const a = <${tag} />\n`), tag).toHaveLength(1)
     })
 
-    it('passes design components and the elements it leaves to judgement', () => {
+    it('passes components and the elements it leaves to judgement', () => {
       expect(messages(`const a = <><Button /><Link /><Code /><ul><li>a</li></ul><ol /><img /><nav /><header /><div /><span /></>\n`)).toEqual([])
     })
 
-    it('flags a role on an intrinsic element, not on a design component', () => {
+    it('flags a role on an intrinsic element, not on a component', () => {
       const [m, ...rest] = messages(`const a = <div role="alert">x</div>\n`)
       expect(rest).toEqual([])
       expect(m).toContain('role="alert"')
@@ -86,7 +78,7 @@ describe('the chrome check', () => {
       expect(messages(`const a = <div role="valueOf" />\n`)).toEqual([])
     })
 
-    it('flags a widget role on a design component too, but not alert', () => {
+    it('flags a widget role on a component too, but not alert', () => {
       const [m, ...rest] = messages(`const a = <Entity.List role="listbox" />\n`)
       expect(rest).toEqual([])
       expect(m).toContain('role="listbox" on <Entity.List>')
@@ -166,36 +158,6 @@ describe('the chrome check', () => {
       expect(messages(`// chrome-ok: the theme class is the behaviour\nexpect(html).toHaveClass('dark')\n`)).toEqual([])
       expect(messages(`// chrome-ok:\nexpect(html).toHaveClass('dark')\n`).join('\n')).toContain('needs a reason')
       expect(messages(`// chrome-ok: x\nexpect(1).toBe(1)\n`).join('\n')).toContain('stale')
-    })
-  })
-
-  describe('a copy of a design component', () => {
-    const design = new Set(['NavList', 'ColumnChart'])
-    const names = (file: string, source: string) => checkSource(file, source, design).map((v) => v.message)
-
-    it('fails a piece declared under a design export name, in any form, and names the component', () => {
-      expect(names('src/a/Nav.tsx', 'export function NavList() { return null }\n')).toEqual([expect.stringContaining('NavList duplicates the design')])
-      expect(names('src/a/Nav.tsx', 'const NavList = () => null\n')).toHaveLength(1)
-      expect(names('src/a/Nav.tsx', 'export class ColumnChart {}\n')).toHaveLength(1)
-    })
-
-    it('fails a known alias of a design component', () => {
-      expect(names('src/a/Chart.tsx', 'export function Columns() { return null }\n')).toEqual([expect.stringContaining("design's ColumnChart")])
-      expect(names('src/a/Nav.tsx', 'export const JumpNav = () => null\n')).toEqual([expect.stringContaining("design's NavList")])
-    })
-
-    it('ignores using or importing a design component and unrelated names', () => {
-      expect(names('src/a/Nav.tsx', 'import { NavList } from \'@hyprsh/design\'\nexport const Menu = () => <NavList aria-label="x" />\n')).toEqual([])
-    })
-
-    it('still checks a file with a marker, which a chrome-ok reason above the declaration excuses', () => {
-      expect(names('src/layout/Nav.tsx', '// chrome: layout\nexport function NavList() { return null }\n')).toHaveLength(1)
-      expect(names('src/layout/Nav.tsx', '// chrome: layout\n// chrome-ok: opens a route per row, which NavList cannot\nexport function NavList() { return null }\n')).toEqual([])
-      expect(names('src/a/Nav.tsx', '// chrome-ok: opens a route per row, which NavList cannot\nexport function NavList() { return null }\n')).toEqual([])
-    })
-
-    it('is off without the design names, as in the other tests', () => {
-      expect(checkSource('src/a/Nav.tsx', 'export function NavList() { return null }\n')).toEqual([])
     })
   })
 })

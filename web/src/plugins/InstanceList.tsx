@@ -65,7 +65,7 @@ export function InstanceList({
 
   return (
     <>
-      {help && <p className="copy-13 text-gray-900">{help}</p>}
+      {help && <p className="text-[13px]/4.5 text-muted-foreground">{help}</p>}
       <div className="flex flex-col gap-3">
         {rows.length === 0 && editing !== 'new' && <Note size="small">{empty}</Note>}
         {rows.length > 0 && (
@@ -168,5 +168,5 @@ function Row({ instance: i, manifest, showPriority, onEdit }: { instance: Plugin
 function LastCheck({ check }: { check: NonNullable<PluginInstance['last_check']> }) {
   const when = ago(check.at, useNow())
   const text = check.ok ? `Checked ${when}: OK` : `Check failed ${when}: ${check.message || check.code || 'unknown error'}`
-  return <div className={`label-12 min-w-0 whitespace-normal break-words ${check.ok ? 'text-gray-900' : 'text-red-900'}`}>{text}</div>
+  return <div className={`text-xs min-w-0 whitespace-normal break-words ${check.ok ? 'text-muted-foreground' : 'text-destructive'}`}>{text}</div>
 }

@@ -57,7 +57,7 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
       <div className="flex max-w-xl flex-col gap-4">
         {kinds.map(({ key, label }) => (
           <section key={key} aria-label={label} className="flex flex-col gap-1">
-            <h4 className="label-13 text-gray-900">{label}</h4>
+            <h4 className="text-[13px]/4 text-muted-foreground">{label}</h4>
             <Entity.List aria-label={`${label} folders`}>
               {saved[key].map((path, i) => (
                 <Entity
@@ -87,7 +87,7 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-5">
       {kinds.map(({ key, label }) => (
         <fieldset key={key} disabled={declared} className="flex flex-col gap-2">
-          <legend className="label-13 mb-1 text-gray-900">{label}</legend>
+          <legend className="text-[13px]/4 mb-1 text-muted-foreground">{label}</legend>
           {folders[key].map((path, i) => {
             const name = `${label} folder ${i + 1}`
             const problem = fields.find((f) => f.field === `root_folders.${key}[${i}]`)
@@ -108,7 +108,7 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
                   }
                 />
                 {i === 0 ? (
-                  <span className="label-13 flex h-8 w-[5.5rem] shrink-0 items-center justify-center text-gray-900">Default</span>
+                  <span className="text-[13px]/4 flex h-8 w-[5.5rem] shrink-0 items-center justify-center text-muted-foreground">Default</span>
                 ) : (
                   <Button size="small" aria-label={`Make ${name} the default`} className="shrink-0" onClick={() => set(key, [path, ...folders[key].filter((_, j) => j !== i)])}>
                     Make Default
@@ -142,7 +142,7 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
             ))}
         </fieldset>
       ))}
-      <p className="copy-13 text-gray-900">Each folder must exist and be writable by Kestrel. Keep them on the same mount as your downloads so Imports can hardlink.</p>
+      <p className="text-[13px]/4.5 text-muted-foreground">Each folder must exist and be writable by Kestrel. Keep them on the same mount as your downloads so Imports can hardlink.</p>
       {otherError && (
         <Note variant="error" size="small">
           Could not save. Try again.

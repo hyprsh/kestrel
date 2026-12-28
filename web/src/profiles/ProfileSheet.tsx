@@ -126,7 +126,7 @@ export function ProfileSheet({ profile: p, detail, declared, onClose }: { profil
           <SheetForm profile={p} detail={detail} declared={declared} onClose={onClose} />
         ) : (
           <div className="flex-1 px-5 py-4">
-            <p className="copy-13 text-gray-900">Loading the Profile…</p>
+            <p className="text-[13px]/4.5 text-muted-foreground">Loading the Profile…</p>
           </div>
         )}
       </Sheet.Content>
@@ -151,7 +151,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
   const cutoff = effectiveCutoff(draft, kind)
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }))
   const setLadder = (next: ProfileQuality[]) => setDraft((d) => ({ ...d, ladder: { ...d.ladder, [kind]: next } }))
-  // The design list announces each move itself.
+  // The list announces each move itself.
   const move = (from: number, to: number) => setLadder(moved(ladder, from, to))
   const toggle = (name: string) => setLadder(ladder.map((q) => (q.name === name ? { ...q, accepted: !q.accepted } : q)))
   const reset = () => {
@@ -201,7 +201,7 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
         )}
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
-            <h4 className="label-14 min-w-0 flex-1 font-semibold">Qualities, best first</h4>
+            <h4 className="text-sm min-w-0 flex-1 font-semibold">Qualities, best first</h4>
             <Button size="tiny" variant="tertiary" disabled={declared || atTrash} onClick={reset}>
               Reset to TRaSH
             </Button>
@@ -217,25 +217,27 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
                     key={q.name}
                     reorderLabel={label}
                     // chrome-ok: Entity has no marker for the cutoff row; the tint is Kestrel's
-                    className={isCutoff ? 'bg-gray-100' : undefined}
+                    className={isCutoff ? 'bg-muted' : undefined}
                     left={<Checkbox checked={q.accepted} aria-label={`Accept ${label}`} disabled={declared} onChange={() => toggle(q.name)} />}
-                    right={!phone && state && <span className="label-12 text-gray-900">{state}</span>}
+                    right={!phone && state && <span className="text-xs text-muted-foreground">{state}</span>}
                   >
                     {/* On a phone the word goes under the name: beside it, it would cut the name. */}
-                    <Entity.Content fill title={<span className={q.accepted ? '' : 'text-gray-700'}>{label}</span>} description={phone && state ? state : undefined} />
+                    <Entity.Content fill title={<span className={q.accepted ? '' : 'text-muted-foreground'}>{label}</span>} description={phone && state ? state : undefined} />
                   </Entity>
                 )
               })}
             </Entity.List>
           ) : (
-            <p className="copy-13 text-gray-900">{noSnapshot ? 'No TRaSH snapshot is active yet, so there are no qualities to show.' : 'This Profile has no qualities for that kind.'}</p>
+            <p className="text-[13px]/4.5 text-muted-foreground">
+              {noSnapshot ? 'No TRaSH snapshot is active yet, so there are no qualities to show.' : 'This Profile has no qualities for that kind.'}
+            </p>
           )}
           <span className="sr-only" role="status" aria-live="polite">
             {live}
           </span>
-          <span className="label-12 text-gray-900">Kestrel stops upgrading once a file reaches the cutoff and its Score.</span>
+          <span className="text-xs text-muted-foreground">Kestrel stops upgrading once a file reaches the cutoff and its Score.</span>
         </div>
-        <div className="label-13 flex flex-col gap-3">
+        <div className="text-[13px]/4 flex flex-col gap-3">
           <Kv label="Enabled">
             <Toggle aria-label="Enabled" checked={draft.enabled} disabled={declared} onChange={(enabled) => set({ enabled })} />
           </Kv>
@@ -302,16 +304,16 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
             )}
           </Kv>
         </div>
-        <p className="label-12 -mt-3 text-gray-900">
+        <p className="text-xs -mt-3 text-muted-foreground">
           A Release outside the sizes is rejected, and you can still grab it. A file of the cutoff quality or better, with the Upgrade until Score, is not upgraded.
           {detail.below_cutoff > 0 && ` ${plural(detail.below_cutoff, 'file')} below the cutoff in this Profile.`}
         </p>
         <div className="flex flex-col gap-1.5">
-          <h4 className="label-14 font-semibold">Custom Formats</h4>
+          <h4 className="text-sm font-semibold">Custom Formats</h4>
           {formats.length === 0 ? (
-            <p className="copy-13 text-gray-900">None scored.</p>
+            <p className="text-[13px]/4.5 text-muted-foreground">None scored.</p>
           ) : (
-            <p className="copy-13 text-gray-900">
+            <p className="text-[13px]/4.5 text-muted-foreground">
               From TRaSH · {formats.length} scored · {shown.map((f) => `${f.name} ${scoreText(f.score)}`).join(' · ')}
               {formats.length > shown.length && ' …'}{' '}
               {formats.length > 3 && (
@@ -337,12 +339,14 @@ function SheetForm({ profile: p, detail, declared, onClose }: { profile: Profile
             <Button size="small" variant="secondary" disabled={detail.titles > 0} onClick={() => setDeleting(true)}>
               Delete Profile
             </Button>
-            {detail.titles > 0 && <span className="label-12 text-gray-900">{plural(detail.titles, 'Title')} use it. Switch their Versions to another Profile first.</span>}
+            {detail.titles > 0 && <span className="text-xs text-muted-foreground">{plural(detail.titles, 'Title')} use it. Switch their Versions to another Profile first.</span>}
           </div>
         )}
       </div>
       <Sheet.Footer>
-        <span className="label-13 min-w-0 flex-1 self-center text-gray-900">{detail.rescores > 0 ? `Saving rescores ${plural(detail.rescores, 'file')}` : 'Saving rescores no files'}</span>
+        <span className="text-[13px]/4 min-w-0 flex-1 self-center text-muted-foreground">
+          {detail.rescores > 0 ? `Saving rescores ${plural(detail.rescores, 'file')}` : 'Saving rescores no files'}
+        </span>
         <Button size="small" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -403,7 +407,7 @@ function SizeFields({ label, value, disabled, onChange }: { label: string; value
         disabled={disabled}
         onChange={(e) => onChange([value[0], e.target.value])}
       />
-      <span className="label-13 text-gray-900">GB</span>
+      <span className="text-[13px]/4 text-muted-foreground">GB</span>
     </div>
   )
 }

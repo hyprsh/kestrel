@@ -21,7 +21,7 @@ export function RequestDetail({ id, onOpenTitle, onClose }: { id: number; onOpen
   const queue = useQueue().data ?? []
   const slots = useSlotNames()
   const r = request.data
-  if (request.isPending) return <p className="label-14 px-4 py-3 text-gray-900">Loading the Request…</p>
+  if (request.isPending) return <p className="text-sm px-4 py-3 text-muted-foreground">Loading the Request…</p>
   if (!r) {
     const gone = request.error instanceof ApiError && request.error.status === 404
     return (
@@ -41,7 +41,7 @@ export function RequestDetail({ id, onOpenTitle, onClose }: { id: number; onOpen
   return (
     <section aria-label="Request" className="px-4 pt-4 pb-2">
       <div className="flex items-start gap-2">
-        <h2 className="heading-16 min-w-0 flex-1 truncate">{r.title ?? 'Unknown title'}</h2>
+        <h2 className="text-base font-semibold tracking-tight min-w-0 flex-1 truncate">{r.title ?? 'Unknown title'}</h2>
         {r.title_id != null && (
           <Button variant="secondary" size="small" onClick={() => onOpenTitle(r.title_id!)}>
             Open Title
@@ -49,14 +49,14 @@ export function RequestDetail({ id, onOpenTitle, onClose }: { id: number; onOpen
         )}
         <Button variant="tertiary" size="small" aria-label="Close Request" prefix={<X />} onClick={onClose} />
       </div>
-      <dl className="label-14 mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+      <dl className="text-sm mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         {facts.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="text-gray-900">{k}</dt>
+            <dt className="text-muted-foreground">{k}</dt>
             <dd>{v}</dd>
           </div>
         ))}
-        <dt className="text-gray-900">Slots</dt>
+        <dt className="text-muted-foreground">Slots</dt>
         <dd>
           <RequestSlots request={r} align="start" />
         </dd>
