@@ -58,6 +58,13 @@ describe('changing a Profile', () => {
     expect(refusal(() => profiles.remove(copy.key)).status).toBe(409)
   })
 
+  test('a change that changes nothing is not logged', () => {
+    const { history, profiles } = setup()
+    asPerson(() => profiles.patch('hd-primary', {}))
+    asPerson(() => profiles.patch('hd-primary', { enabled: true, name: 'HD', overlay: {} }))
+    expect(history.list()).toEqual([])
+  })
+
   test('only a custom Profile is renamed, to a free name', () => {
     const { profiles } = setup()
     expect(refusal(() => profiles.patch('hd-primary', { name: 'Mine' })).field).toBe('name')
@@ -192,5 +199,6 @@ describe('the Primary Language', () => {
     asPerson(() => profiles.setPrimaryLanguage('de'))
     expect(profiles.get(web.key).enabled).toBe(false)
     expect(refusal(() => profiles.patch(web.key, { enabled: true })).field).toBe('enabled')
+    expect(refusal(() => profiles.copy('Mine', web.key)).field).toBe('copy_from')
   })
 })

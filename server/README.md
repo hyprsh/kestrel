@@ -1,7 +1,7 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, release parsing and scoring (which nothing calls yet), Profiles, Version defaults and TRaSH updates. Nothing can
+stream, release parsing and scoring (nothing reads a Release yet), Profiles, Version defaults and TRaSH updates. Nothing can
 log in yet, so only `{base}/ping`,
 `{base}/api/v2/system` and `{base}/api/v2/openapi.json` answer; the Go server is still Kestrel.
 

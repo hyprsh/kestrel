@@ -51,7 +51,7 @@ export function github(baseUrl = 'https://api.github.com'): TrashSource {
     async download(ref, signal) {
       const tarball = await (await get(`${base}/tarball/${ref.commit}`, signal, 120_000)).bytes()
       const out: TrashFiles = {}
-      for (const [path, file] of await new Bun.Archive(tarball).files()) {
+      for (const [path, file] of await new Bun.Archive(tarball).files('*/docs/json/**/*.json')) {
         const name = wanted.exec(path)?.[1]
         if (!name) continue
         if (file.size > maxFile) throw new Error(`${path} is larger than ${maxFile} bytes`)

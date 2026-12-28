@@ -43,9 +43,18 @@ export interface UpdatesDeps {
 }
 
 const short = (commit: string) => commit.slice(0, 7)
-const load = (files: TrashFiles, { commit, committedAt }: Ref) =>
-  loadSnapshot(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, JSON.parse(text) as unknown])), commit, committedAt)
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+function load(files: TrashFiles, { commit, committedAt }: Ref): Snapshot {
+  const parsed = Object.entries(files).map(([path, text]) => {
+    try {
+      return [path, JSON.parse(text) as unknown]
+    } catch (error) {
+      throw new Error(`${path}: ${messageOf(error)}`, { cause: error })
+    }
+  })
+  return loadSnapshot(Object.fromEntries(parsed), commit, committedAt)
+}
 
 const embeddedFiles = () => Object.fromEntries(Object.entries(trashFiles).map(([path, json]) => [path, JSON.stringify(json)]))
 
@@ -126,9 +135,10 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
     })
   }
 
+  // Only what this set would take away: a Profile already without its TRaSH profile does not hold updates back.
   function check(next: Snapshot): void {
     for (const { name, spec, inUse } of used()) {
-      if (inUse.length && !resolveProfile(next, spec)) throw new Error(`the TRaSH profile behind ${name} is gone`)
+      if (inUse.length && resolveProfile(current, spec) && !resolveProfile(next, spec)) throw new Error(`the TRaSH profile behind ${name} is gone`)
     }
   }
 
@@ -138,8 +148,9 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
     let files: TrashFiles | undefined
     try {
       ref = await source.latest(pass.signal)
-      write(CONFIG, { ...config(), checked_at: now() })
       if (ref.commit !== before.commit) files = await source.download(ref, pass.signal)
+      // only now, so that a failed download is tried again at the next pass
+      write(CONFIG, { ...config(), checked_at: now() })
     } catch (error) {
       pass.outcome('unreachable', 'Could not reach TRaSH. Try again later.')
       throw new Error(`TRaSH is unreachable: ${messageOf(error)}`, { cause: error })
@@ -189,7 +200,9 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
     current: () => current,
     status: () => ({ commit: current.commit, committedAt: current.committedAt, checkedAt: config().checked_at ?? null, autoUpdate: autoUpdate() }),
     setAutoUpdate(on: boolean): void {
+      if (on === autoUpdate()) return
       write(CONFIG, { ...config(), auto_update: on })
+      history.record({ kind: 'settings_changed', message: `Daily TRaSH check switched ${on ? 'on' : 'off'}`, reason: 'edited by hand', data: { section: 'trash' } })
     },
     /** "Update from TRaSH": returns at once, whatever the daily check's switch says. */
     requestUpdate(): void {

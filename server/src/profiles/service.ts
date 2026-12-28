@@ -217,7 +217,8 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
       if (size && size.min > 0 && size.max > 0 && size.min > size.max) throw invalid(field, 'The smallest size is above the largest')
     }
     const trash = resolveProfile(snapshot(), specOf({ ...p, overlay: undefined }, primaryLanguage()))
-    const out: Overlay = { ...overlay }
+    const none = { min: 0, max: 0 }
+    const out: Overlay = { ...overlay, movieSize: overlay.movieSize ?? none, episodeSize: overlay.episodeSize ?? none }
     for (const [field, kind] of [
       ['overlay.series', 'series'],
       ['overlay.movies', 'movie'],
@@ -301,7 +302,7 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
         ? 'That Profile is disabled'
         : p.resolution !== resolution
           ? `That is not a ${resolution.toUpperCase()} Profile`
-          : !kindsOf(p, primaryLanguage()).includes(kind)
+          : !resolve(p)?.sets[kind]
             ? `That Profile does not apply to ${kind === 'movie' ? 'Movies' : 'Series'}`
             : undefined
     if (wrong) throw invalid(field, wrong)
@@ -328,14 +329,18 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
         throw invalid('original_language', 'An Original-Language Profile already requires the Original Language, so it has no Original-Language choice')
       }
       if (current.enabled && !next.enabled && isDefault(key)) throw conflict('New Titles default to that Profile: choose another default first')
-      if (!current.enabled && next.enabled && !kindsOf(next, primaryLanguage()).length) {
+      if (!current.enabled && next.enabled && !resolve(next)) {
         throw invalid('enabled', `${next.name} has no TRaSH profile under the Primary Language ${LANGUAGES[primaryLanguage()]}`)
       }
       if (patch.overlay) next.overlay = checkOverlay(next, patch.overlay)
+      const fields = Object.entries({
+        enabled: next.enabled !== current.enabled,
+        name: next.name !== current.name,
+        original_language: next.originalLanguage !== current.originalLanguage,
+        overlay: patch.overlay !== undefined && !Bun.deepEquals(next.overlay, checkOverlay(current, current.overlay), true),
+      }).flatMap(([field, changed]) => (changed ? [field] : []))
+      if (!fields.length) return current
       save(next)
-      const fields = Object.entries({ enabled: patch.enabled, name: patch.name, original_language: patch.originalLanguage, overlay: patch.overlay })
-        .filter(([, value]) => value !== undefined)
-        .map(([field]) => field)
       history.record({ kind: 'profile_changed', message: `Profile "${next.name}" changed: ${fields.join(', ')}`, reason: 'edited by hand', data: { profile: key, name: next.name, fields } })
       return get(key)
     },
@@ -344,13 +349,14 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     copy(name: string, from: string): Profile {
       const source = get(from)
       checkName(name.trim(), '')
+      if (!resolve(source)) throw invalid('copy_from', `${source.name} has no TRaSH profile under the Primary Language ${LANGUAGES[primaryLanguage()]}`)
       return recordCreated(insert({ ...source, name: name.trim() }), `copied from Profile ${from} by hand`)
     },
 
     /** A custom Profile of a recipe. */
     add(recipe: Recipe, name = ''): Profile {
       const primary = primaryLanguage()
-      if (!kindsOf(recipe, primary).length || (recipe.any && (recipe.resolution !== 'hd' || recipe.releaseFamily !== 'bluray-web'))) {
+      if (!resolveProfile(snapshot(), specOf(recipe, primary))) {
         throw invalid('release_family', `${familyName(recipe.releaseFamily)} has no TRaSH profile for that recipe under the Primary Language ${LANGUAGES[primary]}`)
       }
       if (list().some((p) => recipeId(p, primary) === recipeId(recipe, primary))) throw conflict('There is already a Profile for that recipe')

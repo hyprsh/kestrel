@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { withTrigger } from '../../src/history/trigger.ts'
+import { createProfiles } from '../../src/profiles/service.ts'
 import type { Commit, Ref, TrashFiles, TrashSource } from '../../src/scoring/github.ts'
 import { createUpdates, type UpdatesDeps } from '../../src/scoring/updates.ts'
-import { setup } from '../profiles/setup.ts'
+import { asPerson, setup } from '../profiles/setup.ts'
 import { Fake, titleSpec } from './fake.ts'
 
 const day = 24 * 3_600_000
@@ -17,6 +18,7 @@ class Source implements TrashSource {
   files: TrashFiles = textsOf(fake())
   reasons: Commit[] | Error = []
   down = false
+  cut = false
   downloads = 0
   async latest() {
     if (this.down) throw new Error('offline')
@@ -24,6 +26,7 @@ class Source implements TrashSource {
   }
   async download() {
     this.downloads++
+    if (this.cut) throw new Error('connection reset')
     return this.files
   }
   async commits() {
@@ -51,7 +54,10 @@ function env(options: Partial<UpdatesDeps> = {}) {
     return outcome
   }
   const log = () => history.list().filter((e) => e.kind.startsWith('trash'))
-  return { source, updates, start, pass, log, outcome: () => outcome, later: (ms: number) => (time += ms), kicks: () => kicks, profiles }
+  // Profiles as the server has them: resolved under whatever set is active
+  const current = () => createProfiles({ store, history, snapshot: updates.current })
+  const changes = () => history.list().flatMap((e) => (e.kind === 'settings_changed' ? [e.message] : []))
+  return { changes, source, updates, start, pass, log, outcome: () => outcome, later: (ms: number) => (time += ms), kicks: () => kicks, profiles: current }
 }
 
 describe('the daily check', () => {
@@ -68,7 +74,7 @@ describe('the daily check', () => {
   test('is on unless switched off', async () => {
     const e = env()
     expect(e.updates.status().autoUpdate).toBe(true)
-    e.updates.setAutoUpdate(false)
+    asPerson(() => e.updates.setAutoUpdate(false))
     expect([await e.pass(), e.updates.loop.disabledBy()]).toEqual(['', 'trash_auto_update'])
   })
 
@@ -119,9 +125,45 @@ test('an unreachable TRaSH changes nothing and is asked again at the next pass',
   expect(await e.pass()).toBe('up_to_date')
 })
 
+test('a download that fails is tried again at the next pass', async () => {
+  const e = env()
+  e.source.publish('bbbbbbbbbb', fake(200))
+  e.source.cut = true
+  await expect(e.pass()).rejects.toThrow('unreachable')
+  e.source.cut = false
+  expect(await e.pass()).toBe('updated')
+})
+
+test('a set that takes away the TRaSH profile of an unused Profile is taken, and that Profile cannot then be used', async () => {
+  const e = env()
+  const without = (score: number) => {
+    const files = textsOf(fake(score))
+    delete files['radarr/quality-profiles/uhd-bluray-web.json']
+    return files
+  }
+  e.source.publish('bbbbbbbbbb', fake())
+  e.source.files = without(100)
+  expect(await e.pass()).toBe('updated')
+  expect(() => e.profiles().setDefaults({ movie: { uhd: '4k-primary' } })).toThrow('does not apply')
+  // and it holds no later set back
+  e.source.ref = { commit: 'cccccccccc', committedAt: at(3) }
+  e.source.files = without(300)
+  e.later(day)
+  expect(await e.pass()).toBe('updated')
+})
+
+test('switching the daily check is logged once', () => {
+  const e = env()
+  asPerson(() => {
+    e.updates.setAutoUpdate(false)
+    e.updates.setAutoUpdate(false)
+  })
+  expect(e.changes()).toEqual(['Daily TRaSH check switched off'])
+})
+
 test('"Update from TRaSH" runs whatever the switch says, once, in the name of who asked', async () => {
   const e = env()
-  e.updates.setAutoUpdate(false)
+  asPerson(() => e.updates.setAutoUpdate(false))
   e.source.publish('bbbbbbbbbb', fake(200))
   withTrigger({ kind: 'person', actor: 'admin', via: 'updateTrash' }, () => {
     e.updates.requestUpdate()
