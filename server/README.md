@@ -121,7 +121,10 @@ backing TRaSH profiles are worked out from its recipe, not stored.
 
 `src/library/` keeps the Titles: lookup, add, the HD and UHD Versions, episodes and monitoring. `rules.ts` holds when
 something counts as released, what state a Version is in and what a monitoring mode covers; nothing of that is stored.
-Refreshing metadata, the upcoming list and Placeholder Episodes are not ported yet, and no search runs.
+
+`refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
+reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
+left alone. `upcoming.ts` answers `/upcoming` and `/recent`. Nothing searches yet, so nothing adds a Placeholder Episode.
 
 ## Metadata
 

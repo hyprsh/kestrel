@@ -157,7 +157,7 @@ describe('Upcoming', () => {
     const { call, db, series, movie, episode, file } = await start()
     file(series, [episode(1, 2).id])
     const agenda = (await call('GET', '/upcoming?from=2008-01-20&to=2008-02-10')).body
-    expect(agenda.items.map((e: any) => [e.date, e.episode.number, e.versions.hd.state])).toEqual([
+    expect(agenda.items.map((e: { date: string; episode: { number: number }; versions: { hd: { state: string } } }) => [e.date, e.episode.number, e.versions.hd.state])).toEqual([
       ['2008-01-20', 1, 'wanted'],
       ['2008-01-27', 2, 'filled'],
       ['2008-02-10', 3, 'wanted'],
