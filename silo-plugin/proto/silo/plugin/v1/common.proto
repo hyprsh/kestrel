@@ -1,0 +1,305 @@
+syntax = "proto3";
+
+package silo.plugin.v1;
+
+option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1";
+
+import "google/protobuf/struct.proto";
+import "silo/plugin/v1/issue_tracker.proto";
+import "silo/plugin/v1/network_access_provider.proto";
+import "silo/plugin/v1/request_router.proto";
+import "silo/plugin/v1/request_system.proto";
+import "silo/plugin/v1/watch_sync_provider.proto";
+
+message SupportedPlatform {
+  string os = 1;
+  string arch = 2;
+}
+
+message ConfigSchema {
+  string key = 1;
+  string title = 2;
+  string description = 3;
+  string json_schema = 4;
+  bool required = 5;
+  AdminFormDescriptor admin_form = 6;
+  // Global configuration only: the host runs
+  // ConfigurationChecks.TestConfiguration before it stores this entry for an
+  // administrator, and stores nothing when the check fails. Needs the manifest
+  // metadata key "configuration_check": true.
+  bool check_before_save = 7;
+  // Global configuration only: the top-level fields that decide where this
+  // entry's secrets are sent, such as a server address. While they are
+  // unchanged, the host may pass a stored secret to a check of other edits.
+  // Once one changes, a secret the administrator does not enter again is
+  // neither passed on nor kept.
+  repeated string destination_fields = 8;
+}
+
+enum AdminFormControl {
+  ADMIN_FORM_CONTROL_UNSPECIFIED = 0;
+  ADMIN_FORM_CONTROL_TEXT = 1;
+  ADMIN_FORM_CONTROL_TEXTAREA = 2;
+  ADMIN_FORM_CONTROL_PASSWORD = 3;
+  ADMIN_FORM_CONTROL_NUMBER = 4;
+  ADMIN_FORM_CONTROL_SWITCH = 5;
+  ADMIN_FORM_CONTROL_SELECT = 6;
+  ADMIN_FORM_CONTROL_MULTI_SELECT = 7;  // array-of-values (e.g. tags)
+}
+
+message AdminFormOption {
+  string value = 1;
+  string label = 2;
+  string description = 3;
+}
+
+message AdminFormField {
+  string key = 1;
+  string label = 2;
+  string description = 3;
+  AdminFormControl control = 4;
+  string placeholder = 5;
+  bool required = 6;
+  bool secret = 7;
+  bool multiline = 8;
+  google.protobuf.Value default_value = 9;
+  repeated AdminFormOption options = 10;
+  int32 rows = 11;
+  bool dynamic_options = 12;                  // options come from the plugin: RequestRouter.ListConfigOptions, or TestConfiguration for global configuration
+  repeated AdminFormCondition show_when = 13; // conditional visibility
+  AdminFormValidation validation = 14;        // per-field constraints
+  // exclusive_group_field names another config field whose value defines a
+  // group; at most one connection per distinct value of that field may have THIS
+  // field truthy. Empty = no exclusivity.
+  string exclusive_group_field = 15;
+}
+
+// AdminFormCondition: the owning field/section is shown only when, for every
+// listed condition, the named field's stringified value is in `equals`.
+message AdminFormCondition {
+  string field = 1;
+  repeated string equals = 2;
+}
+
+// AdminFormValidation: per-field constraints, enforced client-side and
+// re-checked server-side. has_min/has_max distinguish "unset" from a real 0.
+message AdminFormValidation {
+  bool   has_min = 1;
+  double min = 2;
+  bool   has_max = 3;
+  double max = 4;
+  string pattern = 5;       // RE2
+  int32  min_length = 6;
+  int32  max_length = 7;
+}
+
+// AdminFormSection groups fields (by key) into an ordered, optionally
+// collapsible section with its own visibility.
+message AdminFormSection {
+  string key = 1;
+  string title = 2;
+  string description = 3;
+  bool   collapsible = 4;
+  bool   collapsed_default = 5;
+  repeated string field_keys = 6;
+  repeated AdminFormCondition show_when = 7;
+}
+
+message AdminFormDescriptor {
+  repeated AdminFormField fields = 1;
+  string submit_label = 2;
+  repeated AdminFormSection sections = 3;     // optional; absent -> flat render of `fields`
+}
+
+message ConfigEntry {
+  string key = 1;
+  google.protobuf.Struct value = 2;
+}
+
+message HttpRouteDescriptor {
+  string id = 1;
+  string method = 2;
+  string path = 3;
+  string access = 4;
+  bool navigable = 5;
+  string navigation_label = 6;
+  string navigation_kind = 7;
+  bool static_asset = 8;
+}
+
+message PackagedAsset {
+  string path = 1;
+  string content_type = 2;
+  string integrity = 3;
+}
+
+message CapabilityDescriptor {
+  string type = 1;
+  string id = 2;
+  string display_name = 3;
+  string description = 4;
+  repeated string subscriptions = 5;
+  repeated ConfigSchema config_schema = 6;
+  google.protobuf.Struct metadata = 7;
+
+  // OAuth/OIDC flow modes the plugin supports. Only meaningful for
+  // capabilities of type "auth_provider.v1". Defaults to ["password"]
+  // host-side when absent (backward compat with password-only providers).
+  // Known values: "password", "oauth2". The vocabulary is open: hosts ignore
+  // modes they do not recognize, so list a mode older hosts understand too.
+  repeated string auth_modes = 8;
+
+  // Optional absolute URL of an externally hosted logo for this auth
+  // provider's "Sign in with X" button. The manifest is fixed at build time
+  // and cannot know its installation id, so it cannot name a plugin-served
+  // asset. For an icon the plugin serves itself, set the "icon_url_path"
+  // global config key instead; see docs/auth-provider.md.
+  string icon_url = 9;
+
+  // Typed watch-provider contract metadata. Only meaningful for capabilities
+  // of type "watch_sync_provider.v1". Keeping this typed lets the host build
+  // connection and authorization UI without launching the plugin.
+  WatchSyncProviderDescriptor watch_sync_provider = 10;
+
+  // Typed network-access contract metadata. Only meaningful for capabilities
+  // of type "network_access_provider.v1". The host lists available overlay
+  // providers from this descriptor without launching the plugin.
+  NetworkAccessProviderDescriptor network_access_provider = 11;
+
+  // Typed request-router contract metadata. Only meaningful for capabilities
+  // of type "request_router.v1". Optional: an absent descriptor declares no
+  // optional request-router features.
+  RequestRouterDescriptor request_router = 12;
+
+  // Typed notification-channel contract metadata. Required for, and only
+  // meaningful on, capabilities of type "notification_channel.v1".
+  NotificationChannelDescriptor notification_channel = 13;
+
+  // Typed scheduled-task metadata. Optional, and only meaningful on
+  // capabilities of type "scheduled_task.v1". A host that predates the field
+  // ignores it only if it drops unknown fields wherever it reads the
+  // manifest. Silo hosts built before Silo-Server/silo-server#2502 don't, and
+  // refuse to install or start a plugin that sets it (see
+  // docs/scheduled-task.md).
+  ScheduledTaskDescriptor scheduled_task = 14;
+
+  // Typed issue-tracker contract metadata. Optional, and only meaningful on
+  // capabilities of type "issue_tracker.v1". An absent descriptor declares no
+  // optional issue-tracker features.
+  IssueTrackerDescriptor issue_tracker = 15;
+
+  // Typed request-system contract metadata. Required for, and only meaningful
+  // on, capabilities of type "request_system.v1".
+  RequestSystemDescriptor request_system = 16;
+}
+
+// NotificationChannelDescriptor declares the kind of destination a
+// notification_channel.v1 capability provides. The host lists it without
+// starting the plugin.
+message NotificationChannelDescriptor {
+  // Name of the destination kind, shown when adding one, such as "Pushover".
+  string display_name = 1;
+  // One or two sentences on what the destination is and what it needs.
+  string description = 2;
+  // The settings form for one destination: a JSON schema and an admin_form,
+  // validated like any ConfigSchema. Every value is stored encrypted. Fields
+  // marked secret are write-only: the host never returns them.
+  ConfigSchema destination_schema = 3;
+}
+
+// ScheduledTaskDescriptor describes a scheduled_task.v1 capability.
+message ScheduledTaskDescriptor {
+  // The schedule the host uses until an administrator sets one. Without it,
+  // a host runs the task once each time it starts.
+  ScheduledTaskTrigger default_trigger = 1;
+}
+
+// ScheduledTaskTrigger is one schedule for a scheduled task.
+message ScheduledTaskTrigger {
+  // "interval", "daily", "weekly" or "startup". The vocabulary is open: a
+  // host that knows default_trigger uses its own default schedule for a type
+  // it doesn't know.
+  string type = 1;
+  // For "interval": milliseconds between runs, at least 60000.
+  int64 interval_ms = 2;
+  // For "daily" and "weekly": "HH:MM", 24-hour, in the server's local time.
+  string time_of_day = 3;
+  // For "weekly": 0 (Sunday) to 6 (Saturday).
+  int32 day_of_week = 4;
+}
+
+// PluginPresentation describes a plugin for server operators and links them to
+// its publisher, source, support, and release history. These values are
+// self-declared by the plugin and never determine catalog approval.
+message PluginPresentation {
+  string display_name = 1;
+  string summary = 2;
+  string description_markdown = 3;
+  string setup_markdown = 4;
+  string homepage_url = 5;
+  string source_url = 6;
+  string support_url = 7;
+  string changelog_url = 8;
+  string publisher_name = 9;
+  string publisher_url = 10;
+  string license_spdx = 11;
+}
+
+message PluginManifest {
+  string plugin_id = 1;
+  string version = 2;
+  string checksum = 3;
+  string silo_api_version = 4;
+  repeated SupportedPlatform supported_platforms = 5;
+  repeated CapabilityDescriptor capabilities = 6;
+  repeated ConfigSchema global_config_schema = 7;
+  repeated ConfigSchema user_config_schema = 8;
+  repeated HttpRouteDescriptor http_routes = 9;
+  repeated PackagedAsset assets = 10;
+  google.protobuf.Struct metadata = 11;
+  // category groups the plugin in the admin sidebar. The string is parsed
+  // as a slash-delimited path so plugins can declare nested grouping —
+  // e.g. "Books/Audiobooks" lands in Apps → Books → Audiobooks. Plugins
+  // without a category render under "Other". The host does not validate
+  // the value; the sidebar tolerates unknown segments.
+  string category = 12;
+  // Optional operator-facing identity, documentation, and repository links.
+  // Older manifests remain valid when this block is absent.
+  PluginPresentation presentation = 13;
+  // stay_running asks the host not to stop the plugin process for being
+  // idle. Set it only when the plugin does work between host calls, such as
+  // its own timers, a background sync, or a listener it opened itself; do not
+  // set it to keep a cache warm. It changes nothing else: the host still
+  // starts the plugin on first use and still stops it on update, disable,
+  // config change, crash, and shutdown. Absent or false keeps idle stops on.
+  // Added in v0.33.0.
+  bool stay_running = 14;
+}
+
+service Runtime {
+  rpc GetManifest(GetManifestRequest) returns (GetManifestResponse);
+  rpc Configure(ConfigureRequest) returns (ConfigureResponse);
+  // BindHostBroker is called by the host once at plugin start to tell the
+  // plugin which go-plugin broker stream ID exposes the RuntimeHost service.
+  // After this call returns, the plugin's runtime.Client.Host() begins
+  // returning a non-nil client.
+  rpc BindHostBroker(BindHostBrokerRequest) returns (BindHostBrokerResponse);
+}
+
+message GetManifestRequest {}
+
+message GetManifestResponse {
+  PluginManifest manifest = 1;
+}
+
+message ConfigureRequest {
+  repeated ConfigEntry config = 1;
+}
+
+message ConfigureResponse {}
+
+message BindHostBrokerRequest {
+  uint32 broker_id = 1;
+}
+
+message BindHostBrokerResponse {}

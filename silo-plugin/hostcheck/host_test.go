@@ -1,0 +1,186 @@
+// Package hostcheck runs the compiled plugin under the Go host Silo runs:
+// hashicorp/go-plugin with the Silo plugin SDK, set up as silo-server's
+// internal/pluginhost does it. PLUGIN_BINARY names the plugin.
+package hostcheck
+
+import (
+	"bytes"
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
+	sdkruntime "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime"
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-plugin"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+)
+
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+func TestSiloHostRunsThePlugin(t *testing.T) {
+	binary, err := filepath.Abs(os.Getenv("PLUGIN_BINARY"))
+	if err != nil || os.Getenv("PLUGIN_BINARY") == "" {
+		t.Fatal("PLUGIN_BINARY must name the compiled plugin")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	// Silo reads the manifest at install time by running the binary.
+	probe := exec.CommandContext(ctx, binary, "manifest")
+	probe.Env = []string{}
+	out, err := probe.Output()
+	if err != nil {
+		t.Fatalf("manifest: %v", err)
+	}
+	installed := &pluginv1.PluginManifest{}
+	if err := protojson.Unmarshal(out, installed); err != nil {
+		t.Fatalf("manifest: %v", err)
+	}
+
+	var log lockedBuffer
+	sockets := t.TempDir()
+	command := exec.Command(binary)
+	// Silo passes almost none of its environment on. TMPDIR is set only so the
+	// test can see the socket go.
+	command.Env = []string{"TMPDIR=" + sockets}
+	started := time.Now()
+	process := plugin.NewClient(&plugin.ClientConfig{
+		HandshakeConfig:  sdkruntime.HandshakeConfig(),
+		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
+		Cmd:              command,
+		SkipHostEnv:      true,
+		Plugins:          sdkruntime.DefaultPluginSet(sdkruntime.CapabilityServers{}),
+		Logger:           hclog.New(&hclog.LoggerOptions{Output: &log, Level: hclog.Debug}),
+		Stderr:           &log,
+		SyncStdout:       &log,
+		SyncStderr:       &log,
+	})
+	defer process.Kill()
+	defer func() {
+		if t.Failed() {
+			t.Log(log.String())
+		}
+	}()
+
+	protocol, err := process.Client()
+	if err != nil {
+		t.Fatalf("handshake: %v", err)
+	}
+	raw, err := protocol.Dispense(sdkruntime.PluginSetName)
+	if err != nil {
+		t.Fatalf("dispense: %v", err)
+	}
+	client := raw.(*sdkruntime.Client)
+
+	// The RuntimeHost stream, bound before the first call as Silo does.
+	stream := client.Broker().NextId()
+	go client.Broker().AcceptAndServe(stream, func(opts []grpc.ServerOption) *grpc.Server {
+		server := grpc.NewServer(opts...)
+		pluginv1.RegisterRuntimeHostServer(server, pluginv1.UnimplementedRuntimeHostServer{})
+		return server
+	})
+	if _, err := client.Runtime().BindHostBroker(ctx, &pluginv1.BindHostBrokerRequest{BrokerId: stream}); err != nil {
+		t.Fatalf("BindHostBroker: %v", err)
+	}
+	t.Logf("start to first answer: %s", time.Since(started))
+
+	live, err := client.Runtime().GetManifest(ctx, &pluginv1.GetManifestRequest{})
+	if err != nil {
+		t.Fatalf("GetManifest: %v", err)
+	}
+	if !proto.Equal(installed, live.GetManifest()) {
+		t.Fatal("the running plugin's manifest differs from the installed one")
+	}
+	if _, err := client.Runtime().Configure(ctx, &pluginv1.ConfigureRequest{}); err != nil {
+		t.Fatalf("Configure: %v", err)
+	}
+	if err := protocol.Ping(); err != nil {
+		t.Fatalf("health: %v", err)
+	}
+	health := grpc_health_v1.NewHealthClient(client.Conn())
+	if _, err := health.Check(ctx, &grpc_health_v1.HealthCheckRequest{Service: plugin.GRPCServiceName}); err != nil {
+		t.Fatalf("health: %v", err)
+	}
+
+	// An answer well past HTTP/2's first flow-control window, many at once.
+	big := strings.Repeat("k", 1<<20)
+	kestrel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/system" && r.Header.Get("X-Api-Key") == "key" {
+			_, _ = w.Write([]byte(big))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer kestrel.Close()
+	var calls sync.WaitGroup
+	for range 50 {
+		calls.Go(func() {
+			answer, err := client.RequestRouter().TestConnection(ctx, &pluginv1.TestConnectionRequest{
+				Connection: &pluginv1.RouterConnection{BaseUrl: kestrel.URL, ApiKey: "key"},
+			})
+			if err != nil || !answer.GetOk() || answer.GetMessage() != big {
+				t.Errorf("RequestRouter.TestConnection: ok=%v len=%d err=%v", answer.GetOk(), len(answer.GetMessage()), err)
+			}
+		})
+	}
+	calls.Wait()
+
+	// And a request as large.
+	changes, err := client.ScanSource().PollChanges(ctx, &pluginv1.PollChangesRequest{Marker: big})
+	if err != nil || changes.GetNextMarker() != big || len(changes.GetChanges()) != 1 ||
+		changes.GetChanges()[0].GetScope() != pluginv1.ScanSourceChangeScope_SCAN_SOURCE_CHANGE_SCOPE_SUBTREE {
+		t.Fatalf("ScanSource.PollChanges: %v", err)
+	}
+
+	// Errors keep their code and text.
+	_, err = client.IssueTracker().TestConnection(ctx, &pluginv1.TestTrackerConnectionRequest{})
+	if status.Code(err) != codes.Unavailable || status.Convert(err).Message() != "not ported yet" {
+		t.Fatalf("IssueTracker.TestConnection: %v", err)
+	}
+	// A method the plugin leaves out, which Silo tells apart from a failure.
+	if _, err := client.RequestRouter().Fulfill(ctx, &pluginv1.FulfillRequest{}); status.Code(err) != codes.Unimplemented {
+		t.Fatalf("RequestRouter.Fulfill: %v", err)
+	}
+
+	// Silo's idle stop: Kill asks the plugin to leave and waits two seconds.
+	process.Kill()
+	if state := command.ProcessState; state == nil || state.ExitCode() != 0 {
+		t.Fatalf("the plugin did not leave by itself: %v", state)
+	}
+	if left, _ := os.ReadDir(sockets); len(left) != 0 {
+		t.Fatalf("socket left behind: %v", left)
+	}
+	for _, bad := range []string{"failed to exit gracefully", "[ERROR]"} {
+		if strings.Contains(log.String(), bad) {
+			t.Errorf("host log holds %q", bad)
+		}
+	}
+}
