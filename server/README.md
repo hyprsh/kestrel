@@ -2,7 +2,7 @@
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates, the Library, Import, search and downloads, health, statistics and the update check. There is no web app for it yet; the Go server is still
+TRaSH updates, the Library, Import, Adoption, search and downloads, health, statistics and the update check. There is no web app for it yet; the Go server is still
 Kestrel.
 
 ```sh
@@ -164,6 +164,19 @@ open Requests Silo stopped asking about.
 
 `src/reports/` blocklists the Release behind a reported file and starts an Upgrade search. While a Report is open any
 acceptable Release replaces its files, whatever the Score: the Import and the search read that from `report_units`.
+
+## Adoption
+
+`src/adoption/` takes over files already on disk, which is how an existing install moves over. `POST /adoption/scan`
+builds one stored plan and writes nothing else (`planner.ts`): each entry of a Root folder is matched by ID tag or name,
+and each video in it becomes the file of the HD or UHD Version, by what the probe says. A new Version with an SD file
+goes under the Any Profile. An ID tag TMDB does not know leaves the entry to be
+chosen by hand. Of two files for one Version the higher Score wins and the other stays where it is. A file that would
+replace one the Version holds starts unticked, and only the files held at the scan are replaced. `POST /adoption/commit`
+renames the ticked files under the fixed names and writes one Title at a time (`adoption.ts`); a row that fails gets its
+renames undone. A new Version is not searched on add, and its first Upgrade search waits 30 days. What is monitored but
+has no file is Wanted as usual, in every Version of the Title: one UHD episode on disk makes the Series want the others
+in UHD too.
 
 ## Health, statistics and updates
 

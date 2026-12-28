@@ -1,3 +1,4 @@
+import type { Adoption } from '../adoption/adoption.ts'
 import type { History } from '../history/history.ts'
 import { routineDays } from '../history/history.ts'
 import type { Run, Runner } from '../jobs/runner.ts'
@@ -15,6 +16,7 @@ export interface SystemDeps {
   baseUrl: string
   history: History
   jobs: Runner
+  adoption?: Adoption
 }
 
 export function jobList(jobs: Runner): Reply<typeof contract.listJobs> {
@@ -39,15 +41,20 @@ export function jobList(jobs: Runner): Reply<typeof contract.listJobs> {
   }
 }
 
-export function activity(jobs: Runner): Reply<typeof contract.getActivity> {
+export function activity(jobs: Runner, adoption?: Adoption): Reply<typeof contract.getActivity> {
+  const progress = adoption?.progress()
   const running = jobs
     .list()
     .filter((j) => j.startedAt !== null)
     .sort((a, b) => a.startedAt! - b.startedAt!)
-  return { running: running.map((j) => j.loop.name), passes: running.map((j) => ({ name: j.loop.name, started_at: iso(j.startedAt!) })), adoption: null }
+  return {
+    running: running.map((j) => j.loop.name),
+    passes: running.map((j) => ({ name: j.loop.name, started_at: iso(j.startedAt!) })),
+    adoption: progress && (progress.state === 'scanning' || progress.state === 'committing') ? progress : null,
+  }
 }
 
-export function systemHandlers({ version, commit, baseUrl, history, jobs }: SystemDeps): Handler[] {
+export function systemHandlers({ version, commit, baseUrl, history, jobs, adoption }: SystemDeps): Handler[] {
   return [
     handle(contract.getSystem, () => ({ version, commit, api_major: apiMajor, base_url: baseUrl })),
     handle(contract.listJobs, () => jobList(jobs)),
@@ -57,7 +64,7 @@ export function systemHandlers({ version, commit, baseUrl, history, jobs }: Syst
       if (!job.loop.runnable) throw new Problem(409, 'not_runnable', 'this background job runs on its own schedule only')
       jobs.kick(params.name)
     }),
-    handle(contract.getActivity, () => activity(jobs)),
+    handle(contract.getActivity, () => activity(jobs, adoption)),
     handle(events.listEvents, ({ query }) => ({
       items: history
         .list({

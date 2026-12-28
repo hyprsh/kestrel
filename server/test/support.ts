@@ -9,10 +9,10 @@ export const tempDir = () => mkdtempSync(join(tmpdir(), 'kestrel-'))
 export const password = 'correct horse'
 
 /** A running server over its own config dir, and a client that keeps its cookie like a browser. */
-export function startApp(options: { config?: Partial<AppOptions['config']>; env?: Record<string, string>; dir?: string } = {}) {
+export function startApp(options: { config?: Partial<AppOptions['config']>; env?: Record<string, string>; dir?: string; prober?: AppOptions['prober'] } = {}) {
   const dir = options.dir ?? tempDir()
   const store = openStore(dir)
-  const app = createApp({ config: { port: 0, baseUrl: '', dataDir: dir, ...options.config }, env: options.env ?? {}, store })
+  const app = createApp({ config: { port: 0, baseUrl: '', dataDir: dir, ...options.config }, env: options.env ?? {}, store, prober: options.prober })
   const base = options.config?.baseUrl ?? ''
 
   function client() {

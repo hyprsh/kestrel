@@ -2,7 +2,7 @@
 // are whatever the caller renders; it ranks and filters them itself.
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import { createContext, forwardRef, useContext, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { cn } from '@/lib/utils'
 import { backdrop } from './Modal'
 import { Spinner } from './ui/spinner'
@@ -55,6 +55,37 @@ export function CommandMenu({
     inputRef.current?.focus()
     return () => before?.focus({ preventScroll: true })
   }, [before, inputRef])
+
+  // Back moves through history behind the menu: the menu closes, so that what it went to shows.
+  const back = useRef(onClose)
+  back.current = onClose
+  useEffect(() => {
+    const onPop = () => back.current()
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // iOS lays the on-screen keyboard over the page without resizing it: a phone's sheet keeps its content to what is left in
+  // view. The sheet itself stays full screen, so that a height iOS reports wrongly costs only blank space.
+  const [popup, setPopup] = useState<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    const view = window.visualViewport
+    if (!popup || !view) return
+    const fit = () => {
+      // A pinch zoom shrinks the view too, and there the rest is reached by panning.
+      const zoomed = view.scale !== 1
+      const top = zoomed ? 0 : view.offsetTop
+      popup.style.setProperty('--covered-top', `${top}px`)
+      popup.style.setProperty('--covered-bottom', `${zoomed ? 0 : Math.max(0, popup.offsetHeight - top - view.height)}px`)
+    }
+    fit()
+    view.addEventListener('resize', fit)
+    view.addEventListener('scroll', fit)
+    return () => {
+      view.removeEventListener('resize', fit)
+      view.removeEventListener('scroll', fit)
+    }
+  }, [popup])
 
   const options = () => Array.from(list?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? [])
 
@@ -109,12 +140,13 @@ export function CommandMenu({
           <Dialog.Backdrop className={backdrop} />
           {/* A full-screen sheet on a phone; a page or list keeps one height on a desktop, where there is room for more rows. */}
           <Dialog.Popup
+            ref={setPopup}
             aria-label={label}
             aria-modal="true"
             initialFocus={inputRef}
             finalFocus={false}
             onKeyDown={keys}
-            className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 max-sm:inset-0 max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none sm:max-h-[min(680px,calc(100dvh-8rem))] sm:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
+            className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 max-sm:inset-0 max-sm:pt-(--covered-top) max-sm:pb-(--covered-bottom) max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none sm:max-h-[min(680px,calc(100dvh-8rem))] sm:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
           >
             {children}
             <div className="sr-only" aria-live="polite" aria-atomic="true">

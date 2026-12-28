@@ -58,6 +58,9 @@ export function subtitleOf(path: string): Subtitle {
   return sub
 }
 
+/** Whether the videos are the discs or parts of one Movie (CD1, CD2). */
+export const multiPart = (videos: string[]) => new Set(videos.flatMap((v) => partRx.exec(basename(v))?.[2] ?? [])).size >= 2
+
 /** Walks a finished download, never picking samples, extras or junk. Throws ENOENT when it is not there. */
 export function selectFiles(source: string): Selection {
   const selection: Selection = { videos: [], multiPart: false, archives: false, subs: [] }
@@ -84,7 +87,7 @@ export function selectFiles(source: string): Selection {
   walk(source)
   videos.sort((a, b) => b.size - a.size || (a.path < b.path ? -1 : 1))
   selection.videos = videos.map((v) => v.path)
-  selection.multiPart = new Set(videos.flatMap((v) => partRx.exec(basename(v.path))?.[2] ?? [])).size >= 2
+  selection.multiPart = multiPart(selection.videos)
   return selection
 }
 
