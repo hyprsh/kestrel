@@ -1,7 +1,8 @@
 import { Note } from '../components/Note'
 import { SkeletonForm } from '../loading'
 import { useState, type FormEvent } from 'react'
-import { ApiError, usePatchSettings, useSettings } from '../api/queries'
+import { ApiError } from '../api/queries'
+import { useMetadata, useSaveMetadata } from '../api/settings'
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 
@@ -11,21 +12,21 @@ import { Input } from '../components/Input'
  * only learns whether an override is set and never shows it again.
  */
 export function ProviderKeysForm() {
-  const settings = useSettings()
-  const patch = usePatchSettings()
+  const settings = useMetadata()
+  const patch = useSaveMetadata()
   const [tmdb, setTmdb] = useState('')
   const [tvdb, setTvdb] = useState('')
   if (!settings.data) return <SkeletonForm rows={2} />
-  const set = settings.data.metadata
+  const set = settings.data
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const metadata: { tmdb_api_key?: string; tvdb_api_key?: string } = {}
     if (tmdb.trim()) metadata.tmdb_api_key = tmdb.trim()
     if (tvdb.trim()) metadata.tvdb_api_key = tvdb.trim()
-    patch.mutate({ metadata }, { onSuccess: () => (setTmdb(''), setTvdb('')) })
+    patch.mutate(metadata, { onSuccess: () => (setTmdb(''), setTvdb('')) })
   }
-  const clear = (which: 'tmdb_api_key' | 'tvdb_api_key') => patch.mutate({ metadata: { [which]: '' } })
+  const clear = (which: 'tmdb_api_key' | 'tvdb_api_key') => patch.mutate({ [which]: '' })
 
   return (
     <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">

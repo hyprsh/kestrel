@@ -1,4 +1,3 @@
-import { displayDefaults, noDisplayDeclared } from '../test/display'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -8,6 +7,9 @@ import type { components } from '../api/schema.gen'
 import { TrashForm } from './Trash'
 import { http } from '../test/handlers'
 import { server } from '../test/server'
+import { updateTrash } from '@contract/trash.ts'
+import { settingsDefaults, settingsHandlers, type Patched } from '../test/settings'
+import { on } from '../test/v2'
 
 async function openSettings() {
   render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
@@ -38,7 +40,7 @@ const trashJob = (over: Partial<Job> = {}): Job => ({
 
 describe('Update from TRaSH', () => {
   it('says in a Toast that it runs in the background, with a link to Activity, and keeps no line under the button', async () => {
-    server.use(http.post('/trash/update', ({ response }) => response(202).empty()))
+    server.use(on(updateTrash, ({ response }) => response(204).empty()))
     await openSettings()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Update from TRaSH' }))
@@ -50,7 +52,7 @@ describe('Update from TRaSH', () => {
   })
 
   it('says in a Toast when the request itself failed', async () => {
-    server.use(http.post('/trash/update', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'broken' }, { status: 500 })))
+    server.use(on(updateTrash, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'broken' }, { status: 500 })))
     await openSettings()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Update from TRaSH' }))
@@ -89,27 +91,13 @@ describe('Update from TRaSH', () => {
   })
 
   it('switches the daily check', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      http.patch('/settings', async ({ request, response }) => {
-        bodies.push(await request.clone().json())
-        return response(200).json({
-          language_region: { primary_language: 'en', release_date_country: 'US' },
-          root_folders: { movies: ['/m'], series: ['/s'] },
-          check_github_updates: true,
-          pause_grabs: false,
-          display: displayDefaults,
-          from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-          trash: { auto_update: false },
-          metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-        })
-      }),
-    )
+    const patched: Patched = []
+    server.use(...settingsHandlers(settingsDefaults(), (...sent) => patched.push(sent)))
     renderForm()
 
     await userEvent.click(await screen.findByRole('checkbox', { name: /check trash daily/i }))
 
-    expect(bodies).toEqual([{ trash: { auto_update: false } }])
+    expect(patched).toEqual([['trash', { auto_update: false }]])
   })
 })
 

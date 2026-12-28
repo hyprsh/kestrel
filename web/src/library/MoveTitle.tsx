@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMoveTitle } from '../api/titleActions'
-import { useSettings, type TitleDetail } from '../api/queries'
+import type { TitleDetail } from '../api/queries'
+import { useRootFolders } from '../api/settings'
 import { useReport } from '../toasts'
 import { Note } from '../components/Note'
 import { RadioGroup, RadioGroupItem } from '../components/RadioGroup'
@@ -14,11 +15,11 @@ import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } 
  * Import into the Title is running.
  */
 export function MoveTitle({ title, onClose }: { title: TitleDetail; onClose: () => void }) {
-  const settings = useSettings()
+  const roots = useRootFolders()
   const move = useMoveTitle(title.id)
   const report = useReport()
   const [picked, setPicked] = useState(title.root_folder)
-  const folders = settings.data ? settings.data.root_folders[title.kind === 'series' ? 'series' : 'movies'] : []
+  const folders = roots.data ? roots.data[title.kind === 'series' ? 'series' : 'movies'] : []
   const name = `move-${title.id}`
   const confirm = () => {
     onClose()
@@ -43,7 +44,7 @@ export function MoveTitle({ title, onClose }: { title: TitleDetail; onClose: () 
             </RadioGroupItem>
           ))}
         </RadioGroup>
-        {settings.isError && (
+        {roots.isError && (
           <div className="mt-2">
             <Note variant="error" size="small">
               Could not load the Root folders.

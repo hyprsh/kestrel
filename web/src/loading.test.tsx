@@ -10,11 +10,13 @@ import { DraftProvider } from './settings/draft'
 import { DisplayRows } from './settings/GeneralRows'
 import { ProviderKeysForm } from './metadata/ProviderKeys'
 import { Requests } from './requests/Requests'
-import { displayDefaults, noDisplayDeclared } from './test/display'
 import { http } from './test/handlers'
 import { fakeLibrary, row } from './test/library'
 import { request } from './test/requests'
 import { server } from './test/server'
+import { display as displaySettings, metadata } from '@contract/settings.ts'
+import { settingsDefaults } from './test/settings'
+import { on } from './test/v2'
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 const renderApp = () => render(<App client={client()} />)
@@ -145,23 +147,9 @@ describe('a Settings section while its settings load', () => {
   it('shows label and control Skeletons, announced once, then the form', async () => {
     const settings = held()
     server.use(
-      http.get('/settings', async ({ response }) => {
+      on(metadata.get, async ({ response }) => {
         await settings.gate
-        return response(200).json({
-          language_region: { primary_language: 'en', release_date_country: 'US' },
-          root_folders: { movies: ['/m'], series: ['/s'] },
-          check_github_updates: true,
-          pause_grabs: false,
-          display: displayDefaults,
-          from_config_file: {
-            display: noDisplayDeclared,
-            language_region: false,
-            root_folders: false,
-            check_github_updates: false,
-          },
-          trash: { auto_update: true },
-          metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-        })
+        return response(200).json(settingsDefaults().metadata)
       }),
     )
     inClient(<ProviderKeysForm />)
@@ -178,18 +166,9 @@ describe('a Settings section while its settings load', () => {
   it('shows the Skeleton in Display too, then its settings', async () => {
     const settings = held()
     server.use(
-      http.get('/settings', async ({ response }) => {
+      on(displaySettings.get, async ({ response }) => {
         await settings.gate
-        return response(200).json({
-          language_region: { primary_language: 'en', release_date_country: 'US' },
-          root_folders: { movies: ['/m'], series: ['/s'] },
-          check_github_updates: true,
-          pause_grabs: false,
-          display: displayDefaults,
-          from_config_file: { display: noDisplayDeclared, language_region: false, root_folders: false, check_github_updates: false },
-          trash: { auto_update: true },
-          metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-        })
+        return response(200).json(settingsDefaults().display)
       }),
     )
     inClient(

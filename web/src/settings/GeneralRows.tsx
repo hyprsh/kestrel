@@ -1,26 +1,35 @@
 import { SettingRow } from '../components/SettingRow'
 import { Note } from '../components/Note'
 import { Select } from '../components/Select'
-import { ApiError, usePatchSettings, useSettings, type Settings, type SettingsPatch } from '../api/queries'
+import { ApiError } from '../api/queries'
+import {
+  useDisplaySettings,
+  useLanguageRegion,
+  useSaveDisplay,
+  useSaveLanguageRegion,
+  useSaveUpdatesSettings,
+  useUpdatesSettings,
+  type DisplayPatch,
+  type DisplaySettings,
+  type LanguageRegion,
+} from '../api/settings'
 import { manualSearchSortLabels } from '../library/bits'
 import { SettingsBlock, SettingsCard } from '../layout/SettingsPage'
 import { SkeletonForm, SkeletonRows } from '../loading'
-import { startedInBackground, useReport } from '../toasts'
+import { useReport } from '../toasts'
 import { useDraftForm } from './draft'
 import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
 import { Input } from '../components/Input'
 
-type Language = Settings['language_region']['primary_language']
-type Display = Settings['display']
-type DisplayPatch = NonNullable<SettingsPatch['display']>
+type Language = LanguageRegion['primary_language']
+type Display = Omit<DisplaySettings, 'from_config_file'>
 
 const languages: { value: Language; label: string; country: string }[] = [
   { value: 'en', label: 'English', country: 'US' },
   { value: 'de', label: 'German', country: 'DE' },
   { value: 'fr', label: 'French', country: 'FR' },
 ]
-const languageName = (l: Language) => languages.find((x) => x.value === l)?.label ?? l
 
 const problemText = (e: unknown) => (e instanceof ApiError && (e.status === 422 || e.status === 409) ? e.message : 'Could not save. Try again.')
 
@@ -38,7 +47,7 @@ const declaredNote = (what: string) => <Note size="small">The Config File sets {
 
 /** Settings, General, Language: the household's Primary Language and its release-date country, kept as a draft. Picking a language fills in its country. */
 export function LanguageRows() {
-  const { data, isError } = useSettings()
+  const { data, isError } = useLanguageRegion()
   if (isError)
     return (
       <Note variant="error" size="small">
@@ -46,26 +55,23 @@ export function LanguageRows() {
       </Note>
     )
   if (!data) return <SkeletonRows count={2} />
-  return <LanguageDraft saved={data.language_region} declared={data.from_config_file.language_region} />
+  return <LanguageDraft saved={data} />
 }
 
-function LanguageDraft({ saved, declared }: { saved: Settings['language_region']; declared: boolean }) {
-  const save = usePatchSettings()
+function LanguageDraft({ saved }: { saved: LanguageRegion }) {
+  const save = useSaveLanguageRegion()
   const report = useReport()
-  const pending = saved.pending_primary_language
+  const declared = saved.from_config_file
   const { draft, set, dirty } = useDraftForm({
     id: 'language',
-    saved: { language: pending ?? saved.primary_language, country: saved.release_date_country },
+    saved: { language: saved.primary_language, country: saved.release_date_country },
     labels: { language: 'Primary language', country: 'Country' },
     commit: async (d) => {
-      const r = await report(save.mutateAsync({ language_region: { primary_language: d.language, release_date_country: d.country.trim().toUpperCase() } }), {
-        started: (s) => (s.language_region.pending_primary_language ? startedInBackground(`Re-scoring under ${languageName(s.language_region.pending_primary_language)}`) : ''),
-        done: 'Language saved',
-      })
+      const r = await report(save.mutateAsync({ primary_language: d.language, release_date_country: d.country.trim().toUpperCase() }), { done: 'Language saved' })
       if (r === undefined) throw save.error ?? new Error('Could not save')
     },
   })
-  const off = declared || !!pending
+  const off = declared
   return (
     <>
       <SettingsCard>
@@ -90,7 +96,6 @@ function LanguageDraft({ saved, declared }: { saved: Settings['language_region']
         </SettingRow>
       </SettingsCard>
       <RowError error={save.error} />
-      {pending && <Note size="small">Switching to {languageName(pending)}… Every file is re-scored first. The new Language applies when that ends, and Activity shows how far it is.</Note>}
       {declared && declaredNote('the language and country')}
     </>
   )
@@ -138,7 +143,7 @@ const kinds: { value: Display['upcoming_filters']['kind']; label: string }[] = [
  * browser on its next load and are only where a view starts: a sort picked in Manual search or a filter changed in a session still wins.
  */
 export function DisplayRows() {
-  const { data, isError } = useSettings()
+  const { data, isError } = useDisplaySettings()
   if (isError)
     return (
       <Note variant="error" size="small">
@@ -146,11 +151,11 @@ export function DisplayRows() {
       </Note>
     )
   if (!data) return <SkeletonForm rows={4} />
-  return <DisplayDraft saved={data.display} declared={data.from_config_file.display} />
+  return <DisplayDraft saved={data} declared={data.from_config_file} />
 }
 
-function DisplayDraft({ saved, declared }: { saved: Display; declared: Settings['from_config_file']['display'] }) {
-  const save = usePatchSettings()
+function DisplayDraft({ saved, declared }: { saved: Display; declared: DisplaySettings['from_config_file'] }) {
+  const save = useSaveDisplay()
   const flat = {
     season_order: saved.season_order,
     open_newest: saved.seasons_open === 'latest_and_wanted',
@@ -183,11 +188,11 @@ function DisplayDraft({ saved, declared }: { saved: Display; declared: Settings[
       if (changed.includes('wanted_only')) upcoming.wanted_only = d.wanted_only
       if (changed.includes('hide_imported')) upcoming.hide_imported = d.hide_imported
       if (Object.keys(upcoming).length > 0) display.upcoming_filters = upcoming
-      await save.mutateAsync({ display })
+      await save.mutateAsync(display)
     },
   })
   const anyDeclared = Object.values(declared).some(Boolean)
-  const off = (key: keyof Display) => declared[key as keyof typeof declared]
+  const off = (key: keyof Display) => declared[key]
   return (
     <>
       <SettingsCard>
@@ -245,11 +250,11 @@ function DisplayDraft({ saved, declared }: { saved: Display; declared: Settings[
 
 /** Settings, General, Updates: the daily GitHub check. A switch applies at once, as it always did. */
 export function UpdatesRow() {
-  const { data } = useSettings()
-  const save = usePatchSettings()
+  const { data } = useUpdatesSettings()
+  const save = useSaveUpdatesSettings()
   const report = useReport()
   if (!data) return <SkeletonRows count={1} />
-  const declared = data.from_config_file.check_github_updates
+  const declared = data.from_config_file
   return (
     <>
       <SettingsCard>

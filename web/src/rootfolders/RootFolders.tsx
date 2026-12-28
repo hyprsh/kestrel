@@ -3,13 +3,14 @@ import { Note } from '../components/Note'
 import { MiddlePath } from '../layout/MiddlePath'
 import { SkeletonForm } from '../loading'
 import { useState, type FormEvent } from 'react'
-import { ApiError, usePatchSettings, useSettings, type Settings } from '../api/queries'
+import { ApiError } from '../api/queries'
+import { useRootFolders, useSaveRootFolders, type RootFolders } from '../api/settings'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 
 type Kind = 'movies' | 'series'
-type Folders = Settings['root_folders']
+type Folders = RootFolders
 
 const kinds: { key: Kind; label: string }[] = [
   { key: 'movies', label: 'Movies' },
@@ -23,7 +24,7 @@ const kinds: { key: Kind; label: string }[] = [
  * `compact` (Settings) reads them as a list first and opens the form on Edit.
  */
 export function RootFoldersForm({ compact }: { compact?: boolean }) {
-  const { data, isError } = useSettings()
+  const { data, isError } = useRootFolders()
   if (isError)
     return (
       <Note variant="error" size="small">
@@ -31,18 +32,18 @@ export function RootFoldersForm({ compact }: { compact?: boolean }) {
       </Note>
     )
   if (!data) return <SkeletonForm rows={2} />
-  return <Form saved={data.root_folders} declared={data.from_config_file.root_folders} compact={compact} />
+  return <Form saved={data} declared={data.from_config_file} compact={compact} />
 }
 
 function Form({ saved, declared, compact }: { saved: Folders; declared: boolean; compact?: boolean }) {
   const [folders, setFolders] = useState<Pick<Folders, Kind>>({ movies: saved.movies, series: saved.series })
   const [editing, setEditing] = useState(!compact)
-  const save = usePatchSettings()
+  const save = useSaveRootFolders()
 
   const set = (kind: Kind, list: string[]) => setFolders((f) => ({ ...f, [kind]: list }))
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    save.mutate({ root_folders: { movies: folders.movies.map((p) => p.trim()), series: folders.series.map((p) => p.trim()) } }, { onSuccess: () => compact && setEditing(false) })
+    save.mutate({ movies: folders.movies.map((p) => p.trim()), series: folders.series.map((p) => p.trim()) }, { onSuccess: () => compact && setEditing(false) })
   }
   const cancel = () => {
     setFolders({ movies: saved.movies, series: saved.series })
@@ -90,7 +91,7 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
           <legend className="text-[13px]/4 mb-1 text-muted-foreground">{label}</legend>
           {folders[key].map((path, i) => {
             const name = `${label} folder ${i + 1}`
-            const problem = fields.find((f) => f.field === `root_folders.${key}[${i}]`)
+            const problem = fields.find((f) => f.field === `${key}[${i}]`)
             return (
               <div key={i} className="flex items-start gap-2">
                 <Input
@@ -134,7 +135,7 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
             Add Folder
           </Button>
           {fields
-            .filter((f) => f.field === `root_folders.${key}`)
+            .filter((f) => f.field === key)
             .map((f) => (
               <Note key={f.field} variant="error" size="small">
                 {f.message}

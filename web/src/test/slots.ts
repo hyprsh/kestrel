@@ -1,7 +1,7 @@
 import type { components } from '../api/schema.gen'
-import { displayDefaults, noDisplayDeclared } from './display'
 import { http } from './handlers'
 import { server } from './server'
+import { settingsDefaults, settingsHandlers } from './settings'
 
 type Schemas = components['schemas']
 type Slot = Schemas['Slot']
@@ -78,7 +78,6 @@ type Sent = { path: string; body?: unknown }
 export function fakeSlots(
   opts: {
     slots?: Slot[]
-    warnings?: Schemas['SettingsWarning'][]
     titles?: Schemas['TitleRow'][]
     files?: number
     /** The presets on offer, and the Slots each one leaves behind when applied; `failing` ids answer a 422. */
@@ -100,19 +99,7 @@ export function fakeSlots(
     http.get('/slots', ({ response }) => response(200).json({ items: slots })),
     http.get('/profiles', ({ response }) => response(200).json({ items: profiles() })),
     http.get('/titles', ({ response }) => response(200).json({ items: titles, next_cursor: null })),
-    http.get('/settings', ({ response }) =>
-      response(200).json({
-        language_region: { primary_language: 'en', release_date_country: 'US' },
-        check_github_updates: true,
-        pause_grabs: false,
-        display: displayDefaults,
-        from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-        trash: { auto_update: true },
-        metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-        root_folders: { movies: ['/m'], series: ['/s'] },
-        ...(opts.warnings ? { warnings: opts.warnings } : {}),
-      }),
-    ),
+    ...settingsHandlers({ ...settingsDefaults(), 'root-folders': { movies: ['/m'], series: ['/s'], from_config_file: false } }),
     http.get('/slots/presets', ({ response }) => response(200).json(opts.presets?.list ?? { available: false, items: [] })),
     http.post('/slots/presets/{id}', ({ params, response }) => {
       sent.push({ path: `POST /slots/presets/${params.id}` })

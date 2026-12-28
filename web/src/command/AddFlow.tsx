@@ -3,7 +3,7 @@ import { TitleBar } from '../components/TitleBar'
 import { Note } from '../components/Note'
 import { Ban, Bookmark, ChevronRight, Folder, Layers, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject, type TouchEvent } from 'react'
-import { ApiError, useCreateTitle, useLookupDetail, useProfiles, useSeriesOverview, useSettings, type LookupResult, type TitleCreate } from '../api/queries'
+import { ApiError, useCreateTitle, useLookupDetail, useProfiles, useSeriesOverview, type LookupResult, type TitleCreate } from '../api/queries'
 import { useSlotNames } from '../library/slots'
 import { orderSeasons, seasonName } from '../library/episodes'
 import { useDisplay } from '../display/useDisplay'
@@ -34,6 +34,7 @@ import { Hints, Row } from './Rows'
 import { Button } from '../components/Button'
 import { Separator } from '../components/ui/separator'
 import { Skeleton } from '../components/Skeleton'
+import { useRootFolders } from '../api/settings'
 
 /** A list a Title page drills into. */
 export type Choice = { id: 'slot'; slot: string } | { id: 'monitor' } | { id: 'seasons' } | { id: 'root' }
@@ -90,7 +91,7 @@ export function AddFlow({
   const series = overview.data ?? null
   const profiles = useProfiles()
   const slots = useSlotNames()
-  const settings = useSettings()
+  const rootFolders = useRootFolders()
   const create = useCreateTitle()
   const choiceLabel = useChoiceLabel()
   const { display } = useDisplay()
@@ -111,7 +112,7 @@ export function AddFlow({
   const all = useMemo(() => profiles.data ?? [], [profiles.data])
   const enabled = all.filter((p) => p.enabled) // any Profile can fill any Slot
   const lib: Library = { kind: result.kind, profiles: all, slots }
-  const folders = settings.data?.root_folders
+  const folders = rootFolders.data
   const roots = (result.kind === 'series' ? folders?.series : folders?.movies) ?? []
   // The server files a new Title in the kind's first root folder when none is named.
   const defaultRoot = roots[0]

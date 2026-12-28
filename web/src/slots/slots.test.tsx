@@ -41,14 +41,6 @@ describe('the Slots list', () => {
     expect(names).toEqual(['Standard', '4K'])
   })
 
-  it('shows the warning when two Slots share a default Profile', async () => {
-    fakeSlots({
-      warnings: [{ code: 'shared_slot_default', kind: 'movies', profile: 'hd-primary', slots: ['standard', '4k'], message: 'Standard and 4K both default to HD for Movies' }],
-    })
-    renderApp()
-    expect(await within(await section()).findByText('Standard and 4K both default to HD for Movies')).toBeInTheDocument()
-  })
-
   it('is read-only and says so when the Config File declares the Slots', async () => {
     fakeSlots({ slots: seededSlots().map((s) => ({ ...s, from_config_file: true })) })
     renderApp()

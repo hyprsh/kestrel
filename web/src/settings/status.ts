@@ -1,7 +1,8 @@
 // What the Settings pages say about themselves: the one line under a page's title, and the line under each section on a phone.
 import { useAbout } from '../api/about'
 import { useStatus } from '../api/attention'
-import { useAuth, usePluginInstances, useProfiles, useReverseProxy, useSettings } from '../api/queries'
+import { useAuth, usePluginInstances, useProfiles, useReverseProxy } from '../api/queries'
+import { useDisplaySettings, useLanguageRegion, useRootFolders } from '../api/settings'
 import { plural } from '../format'
 import { versionLabel } from '../about/versionLabel'
 
@@ -41,7 +42,9 @@ export function usePageSummaries(): Record<string, string> {
 
 /** The line under each section of the phone's list. */
 export function useSectionLines(): Record<string, Line> {
-  const settings = useSettings()
+  const language = useLanguageRegion()
+  const view = useDisplaySettings()
+  const folders = useRootFolders()
   const profiles = useProfiles()
   const status = useStatus()
   const instances = usePluginInstances()
@@ -52,13 +55,15 @@ export function useSectionLines(): Record<string, Line> {
   const none: Line = { text: '', warn: false }
   const out: Record<string, Line> = {}
 
-  if (settings.data) {
-    const l = settings.data.language_region
+  if (language.data && view.data) {
+    const l = language.data
     out.general = {
-      text: `${languageNames[l.primary_language]} · ${l.release_date_country} · ${settings.data.display.season_order === 'newest_first' ? 'newest' : 'oldest'} season first`,
+      text: `${languageNames[l.primary_language]} · ${l.release_date_country} · ${view.data.season_order === 'newest_first' ? 'newest' : 'oldest'} season first`,
       warn: false,
     }
-    const n = settings.data.root_folders.movies.length + settings.data.root_folders.series.length
+  }
+  if (folders.data) {
+    const n = folders.data.movies.length + folders.data.series.length
     const low = status.data?.disks.some((d) => d.free_bytes < d.low_free_bytes)
     out.library = { text: `${plural(n, 'root folder')}${low ? ' · low disk space' : ''}`, warn: !!low }
   }

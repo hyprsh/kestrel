@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
-import { useSettings, type Profile } from '../api/queries'
+import type { Profile } from '../api/queries'
+import { useLanguageRegion } from '../api/settings'
 import type { components } from '../api/schema.gen'
 
 type Family = components['schemas']['ProfileReleaseFamily']
@@ -20,11 +21,11 @@ export const kindsText = (kinds: Kind[]) => [kinds.includes('movie') ? 'Movies' 
  */
 export const PrimaryDraft = createContext<{ draft: string | undefined; setDraft: (language: string | undefined) => void } | null>(null)
 
-/** The household's Primary Language by name ("English"): the one picked in the wizard's Language step if unsaved, else the saved one once Settings has loaded. */
+/** The household's Primary Language by name ("English"): the one picked in the wizard's Language step if unsaved, else the saved one once it has loaded. */
 export function usePrimaryName(): string | undefined {
-  const { data } = useSettings()
+  const { data } = useLanguageRegion()
   const draft = useContext(PrimaryDraft)?.draft
-  const language = draft ?? data?.language_region.primary_language
+  const language = draft ?? data?.primary_language
   return language ? (named[language] ?? language) : undefined
 }
 

@@ -1,4 +1,3 @@
-import { displayDefaults, noDisplayDeclared } from '../test/display'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,6 +12,8 @@ import { seededSlots } from '../test/slots'
 import { actionBar, queryActionBar } from '../test/actionBar'
 import { createAccount as accountRoute, getMe } from '@contract/auth.ts'
 import { on } from '../test/v2'
+import { languageRegion } from '@contract/settings.ts'
+import { settingsDefaults, settingsHandlers } from '../test/settings'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -20,7 +21,6 @@ const me = { username: 'admin', role: 'admin', method: 'session', proxy_user: nu
 const problem = (status: number, code: string, detail: string) => ({ type: 'about:blank', title: 'x', status, code, detail })
 
 type Profile = components['schemas']['Profile']
-type Settings = components['schemas']['Settings']
 type Sent = { path: string; body: unknown }
 type Details = components['schemas']['ProfileDetail']
 type Slot = components['schemas']['Slot']
@@ -57,23 +57,14 @@ const seeded = (): Profile[] => [
 ]
 
 /** The Profile and settings API with real behaviour for the rules the UI leans on. */
-function fakeProfiles(opts: { fresh?: boolean; groups?: SuggestionGroup[]; warnings?: Settings['warnings']; primary?: Settings['language_region']['primary_language'] } = {}) {
+function fakeProfiles(opts: { fresh?: boolean; groups?: SuggestionGroup[]; primary?: 'en' | 'de' | 'fr' } = {}) {
   const sent: Sent[] = []
   let signedIn = !opts.fresh
   let profiles = seeded()
   let slots = seededSlots()
   let groups = opts.groups ?? []
-  let settings: Settings = {
-    language_region: { primary_language: opts.primary ?? 'en', release_date_country: 'US' },
-    check_github_updates: true,
-    pause_grabs: false,
-    display: displayDefaults,
-    from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-    trash: { auto_update: true },
-    metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-    root_folders: { movies: ['/data/media/movies'], series: ['/data/media/tv'] },
-    ...(opts.warnings ? { warnings: opts.warnings } : {}),
-  }
+  const documents = settingsDefaults()
+  documents['language-region'].primary_language = opts.primary ?? 'en'
   if (opts.fresh) fakeSetup()
   server.use(
     on(getMe, ({ response }) => (signedIn ? response(200).json(me) : response('default').json({ ...problem(401, 'setup_required', 'x') }, { status: 401 }))),
@@ -81,23 +72,7 @@ function fakeProfiles(opts: { fresh?: boolean; groups?: SuggestionGroup[]; warni
       signedIn = true
       return response(201).json(me)
     }),
-    http.get('/settings', ({ response }) => response(200).json(settings)),
-    http.patch('/settings', async ({ request, response }) => {
-      const body = (await request.json()) as { language_region?: Partial<Settings['language_region']> }
-      sent.push({ path: 'settings', body })
-      // A new Primary Language waits for its re-score: Settings keeps the old one and reports the pending one.
-      const next = body.language_region?.primary_language
-      const pending = next && next !== settings.language_region.primary_language ? next : undefined
-      settings = {
-        ...settings,
-        language_region: {
-          ...settings.language_region,
-          ...body.language_region,
-          ...(pending ? { primary_language: settings.language_region.primary_language, pending_primary_language: pending } : {}),
-        },
-      } as Settings
-      return response(200).json(settings)
-    }),
+    ...settingsHandlers(documents, (path, body) => sent.push({ path, body })),
     http.get('/profiles', ({ response }) => response(200).json({ items: profiles })),
     http.get('/profiles/suggestions', ({ response }) => response(200).json({ groups })),
     http.post('/profiles', async ({ request, response }) => {
@@ -164,9 +139,9 @@ describe('the wizard Primary Language section', () => {
     await userEvent.type(within(section).getByLabelText('Release-date country'), 'be')
     await userEvent.click(within(section).getByRole('button', { name: 'Save Language' }))
 
-    expect(await findToast('Re-scoring under French in the background')).toBeInTheDocument()
+    expect(await findToast('Language saved')).toBeInTheDocument()
     expect(within(section).queryByText('Saved.')).not.toBeInTheDocument()
-    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'settings', body: { language_region: { primary_language: 'fr', release_date_country: 'BE' } } }))
+    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'language-region', body: { primary_language: 'fr', release_date_country: 'BE' } }))
   })
 })
 
@@ -297,7 +272,7 @@ describe('Settings', () => {
     expect(await within(await screen.findByRole('region', { name: 'Language' })).findByLabelText('Primary language')).toHaveValue('en')
   })
 
-  it('keeps a Language change as a draft, saves it from the bar and shows it as switching until its re-score ends', async () => {
+  it('keeps a Language change as a draft and saves it from the bar', async () => {
     const sent = fakeProfiles()
     await open()
     const section = await screen.findByRole('region', { name: 'Language' })
@@ -308,10 +283,9 @@ describe('Settings', () => {
     expect(sent).toEqual([]) // nothing is sent until Save
     await userEvent.click(within(bar()).getByRole('button', { name: 'Save' }))
 
-    expect(await findToast('Re-scoring under German in the background')).toBeInTheDocument()
-    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'settings', body: { language_region: { primary_language: 'de', release_date_country: 'DE' } } }))
-    expect(await within(section).findByText(/Switching to German…/)).toBeInTheDocument()
-    expect(within(section).getByLabelText('Primary language')).toBeDisabled()
+    expect(await findToast('Language saved')).toBeInTheDocument()
+    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'language-region', body: { primary_language: 'de', release_date_country: 'DE' } }))
+    expect(within(section).getByLabelText('Primary language')).toHaveValue('de')
     expect(queryActionBar()).not.toBeInTheDocument()
   })
 
@@ -360,7 +334,7 @@ describe('Settings', () => {
 
   it('keeps the draft and says why when the save fails', async () => {
     fakeProfiles()
-    server.use(http.patch('/settings', ({ response }) => response('default').json(problem(500, 'internal', 'database locked'), { status: 500 })))
+    server.use(on(languageRegion.patch, ({ response }) => response('default').json(problem(500, 'internal', 'database locked'), { status: 500 })))
     await open()
     const section = await screen.findByRole('region', { name: 'Language' })
     await userEvent.selectOptions(await within(section).findByLabelText('Primary language'), 'de')
@@ -400,25 +374,11 @@ describe('Settings', () => {
     expect(await screen.findByLabelText('4K default for Movies')).toBeInTheDocument()
   })
 
-  it('names every Slot in the defaults line, offers every Profile for each, and warns about a shared default', async () => {
+  it('names every Slot in the defaults line and offers every Profile for each', async () => {
     fakeProfiles()
-    const warning = { code: 'shared_slot_default' as const, kind: 'movies', profile: 'hd-primary', slots: ['standard', '4k'], message: 'Standard and 4K both default to HD for Movies' }
     server.use(
       http.get('/slots', ({ response }) =>
         response(200).json({ items: [...seededSlots(), { ...seededSlots()[0], id: 'remux', label: 'Remux', position: 2, default_movies: 'any-primary', default_series: null }] }),
-      ),
-      http.get('/settings', ({ response }) =>
-        response(200).json({
-          language_region: { primary_language: 'en', release_date_country: 'US' },
-          check_github_updates: true,
-          pause_grabs: false,
-          display: displayDefaults,
-          from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-          trash: { auto_update: true },
-          metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-          root_folders: { movies: ['/m'], series: ['/s'] },
-          warnings: [warning],
-        }),
       ),
     )
     serveDetails()
@@ -426,7 +386,6 @@ describe('Settings', () => {
     const line = await screen.findByRole('region', { name: 'New Titles get' })
     expect(await within(line).findByText('Movies Any, Series none')).toBeInTheDocument()
     expect(within(line).getByText('Remux')).toBeInTheDocument()
-    expect(await screen.findByText('Standard and 4K both default to HD for Movies')).toBeInTheDocument()
     // A Profile's card names no Slot.
     expect(screen.queryByText(/Any Slot|Standard of/)).not.toBeInTheDocument()
   })
@@ -573,13 +532,6 @@ describe('Settings', () => {
     const hd = screen.getByRole('region', { name: 'HD' })
     expect(within(hd).getByText('Bluray + WEB')).toBeInTheDocument()
     expect(within(hd).getByText('Movies and Series')).toBeInTheDocument()
-  })
-
-  it('warns when two Profiles are the same recipe', async () => {
-    fakeProfiles({ warnings: [{ code: 'duplicate_profile', profiles: ['hd-primary', 'hd-original'], message: 'HD and HD English are the same recipe' }] })
-    serveDetails()
-    await open('Slots & Profiles')
-    expect(await screen.findByText('HD and HD English are the same recipe')).toBeInTheDocument()
   })
 
   it('says No Upgrades past the cutoff for a cutoff with no Upgrade-until Score', async () => {

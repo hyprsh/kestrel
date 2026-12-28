@@ -1,4 +1,3 @@
-import { displayDefaults, noDisplayDeclared } from '../test/display'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,29 +8,21 @@ import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { fakeSetup } from '../test/fakeSetup'
 import { fakeSlots, slotRecord } from '../test/slots'
+import { rootFolders } from '@contract/settings.ts'
+import { settingsDefaults, settingsHandlers } from '../test/settings'
+import { on } from '../test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
-type Settings = components['schemas']['Settings']
-
-/** Settings with real merge-patch behaviour for the Root folders; a patch naming a missing folder is refused. */
-function fakeSettings(onSave?: (body: unknown) => void, rootFolders: Partial<Settings['root_folders']> = {}) {
-  let settings: Settings = {
-    language_region: { primary_language: 'en', release_date_country: 'US' },
-    check_github_updates: true,
-    pause_grabs: false,
-    display: displayDefaults,
-    from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-    trash: { auto_update: true },
-    metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-    root_folders: { movies: ['/data/media/movies'], series: ['/data/media/tv'], ...rootFolders },
-  }
+/** The settings with real behaviour for the Root folders; a save naming a missing folder is refused. */
+function fakeSettings(onSave?: (body: unknown) => void, folders: { movies?: string[]; series?: string[] } = {}) {
+  const documents = settingsDefaults()
+  documents['root-folders'] = { ...documents['root-folders'], ...folders }
   server.use(
-    http.get('/settings', ({ response }) => response(200).json(settings)),
-    http.patch('/settings', async ({ request, response }) => {
-      const body = (await request.json()) as { root_folders?: Partial<Settings['root_folders']> }
+    on(rootFolders.patch, async ({ request, response }) => {
+      const body = await request.json()
       onSave?.(body)
-      const bad = body.root_folders?.movies?.findIndex((p) => p.includes('missing'))
+      const bad = body.movies?.findIndex((p) => p.includes('missing'))
       if (bad !== undefined && bad >= 0) {
         return response('default').json(
           {
@@ -40,14 +31,15 @@ function fakeSettings(onSave?: (body: unknown) => void, rootFolders: Partial<Set
             status: 422,
             code: 'validation',
             detail: 'This folder does not exist',
-            errors: [{ field: `root_folders.movies[${bad}]`, code: 'not_found', message: 'This folder does not exist' }],
+            errors: [{ field: `movies[${bad}]`, code: 'not_found', message: 'This folder does not exist' }],
           },
           { status: 422 },
         )
       }
-      settings = { ...settings, root_folders: { ...settings.root_folders, ...body.root_folders } }
-      return response(200).json(settings)
+      documents['root-folders'] = { ...documents['root-folders'], ...body }
+      return response(200).json(documents['root-folders'])
     }),
+    ...settingsHandlers(documents),
   )
 }
 
@@ -180,39 +172,6 @@ describe('the wizard', () => {
   })
 })
 
-describe('a Primary Language change in the background', () => {
-  it('keeps the language step open while it is pending, then folds it once the server clears it, without a reload', async () => {
-    let pending: string | undefined = 'de'
-    server.use(
-      http.get('/settings', ({ response }) =>
-        response(200).json({
-          language_region: { primary_language: pending ? 'en' : 'de', release_date_country: pending ? 'US' : 'DE', ...(pending ? { pending_primary_language: pending } : {}) },
-          check_github_updates: true,
-          pause_grabs: false,
-          display: displayDefaults,
-          from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-          trash: { auto_update: true },
-          metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-          root_folders: { movies: ['/data/media/movies'], series: ['/data/media/tv'] },
-        } as Settings),
-      ),
-    )
-    const setup = fakeSetup({ language: 'todo' })
-    fakeAdoption()
-    renderApp()
-
-    const language = await screen.findByRole('region', { name: 'Primary Language' })
-    expect(await within(language).findByText(/Switching to German/)).toBeInTheDocument()
-    expect(within(language).getByLabelText('Primary Language')).toBeDisabled()
-
-    // The server finishes the re-score: the pending change clears and the setup section reads done.
-    pending = undefined
-    setup.sections.language = 'done'
-    await waitFor(() => expect(within(language).queryByLabelText('Release-date country')).not.toBeInTheDocument(), { timeout: 5000 })
-    expect(within(language).getByRole('button', { name: 'Edit' })).toBeInTheDocument()
-  })
-})
-
 describe('running setup again', () => {
   it('opens from Settings with the account already done and every other section as a summary', async () => {
     fakeSettings()
@@ -278,7 +237,7 @@ describe('Root folders', () => {
     await userEvent.click(within(section).getByRole('button', { name: 'Save Root Folders' }))
 
     expect(await within(section).findByRole('button', { name: 'Edit Root Folders' })).toBeInTheDocument() // back to the list
-    expect(saved).toEqual([{ root_folders: { movies: ['/data/films', '/data/more'], series: ['/data/media/tv'] } }])
+    expect(saved).toEqual([{ movies: ['/data/films', '/data/more'], series: ['/data/media/tv'] }])
   })
 
   it('marks the first folder as the default for adding a Title and lets another take over', async () => {
@@ -294,7 +253,7 @@ describe('Root folders', () => {
     expect(within(section).getByLabelText('Series folder 1')).toHaveValue('/data/anime')
     await userEvent.click(within(section).getByRole('button', { name: 'Save Root Folders' }))
     await waitFor(() => expect(saved).toHaveLength(1))
-    expect(saved[0]).toEqual({ root_folders: { movies: ['/data/media/movies'], series: ['/data/anime', '/data/media/tv'] } })
+    expect(saved[0]).toEqual({ movies: ['/data/media/movies'], series: ['/data/anime', '/data/media/tv'] })
   })
 
   it('shows what is wrong with a folder next to it', async () => {

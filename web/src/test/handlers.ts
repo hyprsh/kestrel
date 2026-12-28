@@ -1,4 +1,4 @@
-import { displayDefaults, noDisplayDeclared } from '../test/display'
+import { settingsHandlers } from './settings'
 import { emptyStats } from './statsData'
 import { createOpenApiHttp } from 'openapi-msw'
 import type { components, paths } from '../api/schema.gen'
@@ -67,18 +67,7 @@ export const handlers = [
       sections: { account: 'done', language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', slots: 'done' },
     }),
   ),
-  http.get('/settings', ({ response }) =>
-    response(200).json({
-      language_region: { primary_language: 'en', release_date_country: 'US' },
-      check_github_updates: true,
-      pause_grabs: false,
-      display: displayDefaults,
-      from_config_file: { language_region: false, root_folders: false, check_github_updates: false, display: noDisplayDeclared },
-      trash: { auto_update: true },
-      metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
-      root_folders: { movies: ['/data/media/movies'], series: ['/data/media/tv'] },
-    }),
-  ),
+  ...settingsHandlers(undefined, undefined, { keep: false }),
   http.get('/profiles', ({ response }) => response(200).json({ items: [] })),
   http.get('/profiles/suggestions', ({ response }) => response(200).json({ groups: [] })),
   http.get('/profiles/details', ({ response }) => response(200).json({ items: [] })),
