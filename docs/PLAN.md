@@ -50,8 +50,8 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
   - Import (8): re-score stored files when the TRaSH data, a Profile or the Primary Language changes, and say so in the TRaSH update's Log entry. Count the files below their cutoff in `/profiles/details`.
   - Adoption (9): file an SD file under the Any Profile.
 - Left by 11 for the pieces that own them:
-  - Acquire (7): the stalled, stuck and Original Offer rows of Needs attention, `grabs_paused` in the system status, `current_bytes_per_second` in the statistics, and what a recovered connection's outage held up (`waited`, `lost`) on its `health_cleared` entry.
-  - Import (8): raising its own Warnings (`exdev`, `refresh_failed`, `plex_no_section`), asking `checkRootFolder` before each Import, and `below_cutoff` in the statistics.
+  - Acquire (7): the stalled, stuck and Original Offer rows of Needs attention, `grabs_paused` in the system status, `current_bytes_per_second` in the statistics, `last_failure` on Long Missing items, and what a recovered connection's outage held up (`waited`, `lost`) on its `health_cleared` entry.
+  - Import (8): raising its own Warnings (`exdev`, `refresh_failed`, `plex_no_section`), clearing `refresh_failed` when a media server passes a Test from Settings, asking `checkRootFolder` before each Import, and `below_cutoff` in the statistics.
   - Requests (10): the "Silo stopped asking" rows.
   - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
 - 7 and 8 in parallel.

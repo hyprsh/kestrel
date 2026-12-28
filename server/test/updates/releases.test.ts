@@ -19,10 +19,11 @@ function rig(version = '0.2.0') {
     github.asked++
     if (github.status !== 200) return new Response('', { status: github.status })
     if (url.pathname.endsWith('/releases/latest')) return github.release ? Response.json({ tag_name: `v${github.release}`, html_url: 'https://example/r' }) : new Response('', { status: 404 })
-    return Response.json([{ ghsa_id: 'GHSA-1', state: 'published', vulnerabilities: [{ vulnerable_version_range: github.range, first_patched_version: '0.3.0' }] }])
+    return Response.json([{ ghsa_id: 'GHSA-1', state: 'published', vulnerabilities: [{ vulnerable_version_range: github.range, patched_versions: '0.3.0' }] }])
   })
-  const check = createReleaseCheck({ store, documents: createDocuments(store), history, issues, version, api, now: () => clock.now })
-  return { check, issues, clock, github, run: () => check.loop.run(pass) }
+  const upgraded = (to: string) => createReleaseCheck({ store, documents: createDocuments(store), history, issues, version: to, api, now: () => clock.now })
+  const check = upgraded(version)
+  return { check, upgraded, issues, clock, github, run: () => check.loop.run(pass) }
 }
 
 describe('the update check', () => {
@@ -55,6 +56,14 @@ describe('the update check', () => {
     await run()
     expect(check.update()).toBeNull()
     expect(check.checkedAt()).not.toBeNull()
+  })
+
+  test('an upgrade asks again at once, so a fixed warning goes', async () => {
+    const before = rig('0.2.0')
+    await before.run()
+    const after = before.upgraded('0.3.0')
+    await after.loop.run(pass)
+    expect(before.issues.list()).toEqual([])
   })
 
   test('switched off it asks nothing and takes back what it showed', async () => {

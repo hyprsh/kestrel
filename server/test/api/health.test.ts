@@ -40,13 +40,13 @@ describe('Needs attention and the Health screen', () => {
     expect(status.trash.auto_update).toBe(true)
   })
 
-  test('an indexer whose key is refused is a row with its actions', async () => {
+  test('a failed Test of an indexer is not an outage', async () => {
     const { call } = await start()
     const indexer = await call('POST', '/plugin-instances', { plugin_id: 'newznab', name: 'Geek', config: { url: deadUrl(), api_key: 'k' } })
     expect(indexer.status).toBe(201)
     await call('POST', `/plugin-instances/${indexer.body.id}/test`, {})
     const status = (await call('GET', '/system/status')).body
-    expect(status.indexers).toMatchObject([{ name: 'Geek', state: 'failing', search_used: 0, median_ms: null }])
+    expect(status.indexers).toMatchObject([{ name: 'Geek', state: 'ok', search_used: 0, median_ms: null }])
   })
 
   test('a Title gone upstream is a row until it is kept as is', async () => {

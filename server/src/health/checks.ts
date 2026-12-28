@@ -1,5 +1,6 @@
 // What raises and clears the rows: the outcomes of calls to the download client, the indexers, the media servers and
 // the metadata providers, and the checks that look on a timer.
+import { statSync } from 'node:fs'
 import { MetadataError } from '../metadata/error.ts'
 import { checkFolder } from '../settings/root-folders.ts'
 import { type ClockSample, drifting, offsetWords } from './clock.ts'
@@ -53,6 +54,7 @@ export interface ChecksDeps {
   dataDir: string
   disk?: (path: string) => Space
   /** The enabled instances. */
+  downloadClient: () => Ref | undefined
   indexers: () => Ref[]
   mediaServers: () => Ref[]
   /** One call to the download client, so that an idle outage is seen too. Its outcome comes back through observe. */
@@ -78,8 +80,33 @@ interface Watch {
 // A plugin's message often names the instance already; the row then does not name it twice.
 const failureMessage = (name: string, f: Failure, authLead: string, lead: string) => (f.message.includes(name) ? f.message : `${name} ${f.auth ? authLead : lead}: ${f.message}`)
 
-export function createChecks({ issues, setupDone, rootFolders, dataDir, disk = diskSpace, indexers, mediaServers, pingClient, testMediaServer, probes, strayProxies, now = Date.now }: ChecksDeps) {
-  let client: Watch | undefined
+// Why a folder could not be looked at.
+function unreadable(path: string): string {
+  try {
+    statSync(path)
+  } catch (error) {
+    const { code, message } = error as NodeJS.ErrnoException
+    if (code !== 'ENOENT') return `cannot be read: ${message}`
+  }
+  return 'does not exist (is the drive mounted?)'
+}
+
+export function createChecks({
+  issues,
+  setupDone,
+  rootFolders,
+  dataDir,
+  disk = diskSpace,
+  downloadClient,
+  indexers,
+  mediaServers,
+  pingClient,
+  testMediaServer,
+  probes,
+  strayProxies,
+  now = Date.now,
+}: ChecksDeps) {
+  let client: (Watch & { id: number }) | undefined
   const failingIndexers = new Map<number, Watch>()
   const failingServers = new Map<number, { failures: number; raised: string }>()
   const failingProviders = new Map<string, Watch>()
@@ -103,7 +130,7 @@ export function createChecks({ issues, setupDone, rootFolders, dataDir, disk = d
       client = undefined
       return
     }
-    client = failed(client, f)
+    client = { ...failed(client?.id === ref.id ? client : undefined, f), id: ref.id }
     const message = failureMessage(ref.name, f, "rejected Kestrel's credentials", 'is unreachable')
     if (now() - client.since < downloadClientGrace || client.raised === message) return
     client.raised = message
@@ -168,7 +195,9 @@ export function createChecks({ issues, setupDone, rootFolders, dataDir, disk = d
     providerCalls.set(provider, now())
     const key = `metadata:${provider}`
     if (!(error instanceof MetadataError) || error.code === 'not_found') {
-      if (failingProviders.delete(provider)) issues.clear(key)
+      // The row is stored and the watch is not: after a restart there is a row and no watch.
+      failingProviders.delete(provider)
+      issues.clear(key)
       return
     }
     const auth = error.code === 'auth'
@@ -205,7 +234,7 @@ export function createChecks({ issues, setupDone, rootFolders, dataDir, disk = d
       issues.clear(key)
       return null
     }
-    const words: Record<string, string> = { not_found: 'does not exist (is the drive mounted?)', not_directory: 'is not a directory', not_writable: 'is not writable' }
+    const words: Record<string, string> = { not_found: unreadable(path), not_directory: 'is not a directory', not_writable: 'is not writable' }
     const message = `Root folder ${path} ${words[problem[0]] ?? 'is not an absolute path'}`
     issues.raise({ key, kind: 'root_folder_unavailable', severity: 'blocking', message })
     return message
@@ -259,7 +288,18 @@ export function createChecks({ issues, setupDone, rootFolders, dataDir, disk = d
   }
 
   const checks: [string, () => unknown][] = [
-    ['download client', () => pingClient().catch(() => {})],
+    [
+      'download client',
+      async () => {
+        // A client that was deleted, disabled or replaced takes its failure with it.
+        const enabled = downloadClient()
+        if (!enabled || (client && client.id !== enabled.id)) {
+          client = undefined
+          issues.clear('download_client')
+        }
+        await pingClient().catch(() => {})
+      },
+    ],
     [
       'indexers',
       () => {

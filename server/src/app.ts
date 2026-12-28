@@ -157,6 +157,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     setupDone: () => setupCompleted(documents),
     rootFolders: roots,
     dataDir,
+    downloadClient: () => enabled('download_client.v1')[0],
     indexers: () => enabled('indexer.v1'),
     mediaServers: () => enabled('media_server.v1'),
     pingClient: () => downloads.ping(),
@@ -177,8 +178,11 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
         .filter((ip) => !trusts(proxy, ip))
     },
   })
-  instances.onCheck((instance, error) => {
-    if (!instance.enabled) return
+  instances.onCheck((instance, error, tested) => {
+    if (!instance.enabled || error?.code === 'rate_limited') return
+    // A failed Test of the download client or an indexer says nothing: their rows and grace timers follow real calls.
+    // A media server has no other calls to go by.
+    if (error && tested && instance.contract !== 'media_server.v1') return
     const failure = error ? { auth: error.code === 'auth', message: error.message } : null
     if (instance.contract === 'download_client.v1') checks.observeClient(instance, failure)
     else if (instance.contract === 'indexer.v1') checks.observeIndexer(instance, failure)

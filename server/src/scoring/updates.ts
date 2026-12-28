@@ -161,7 +161,11 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
       pass.outcome('unreachable', 'Could not reach TRaSH. Try again later.')
       throw new Error(`TRaSH is unreachable: ${messageOf(error)}`, { cause: error })
     }
-    if (!files) return pass.outcome('up_to_date', 'Already up to date with TRaSH')
+    if (!files) {
+      // What was refused before is no longer TRaSH's newest.
+      onUpdated?.()
+      return pass.outcome('up_to_date', 'Already up to date with TRaSH')
+    }
     try {
       const next = load(files, ref)
       check(next)
@@ -189,6 +193,7 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
     if (brought) {
       const { from, old } = brought
       brought = undefined
+      onUpdated?.()
       await recordUpdated(from, old, { kind: 'startup', actor: null, via: null }, 'this Kestrel version bundles a newer TRaSH set', pass.signal)
     }
     const asked = requested

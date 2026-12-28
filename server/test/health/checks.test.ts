@@ -21,6 +21,7 @@ function rig() {
     setup: true,
     roots: [] as string[],
     space: { free: 500 * 2 ** 30, total: 1000 * 2 ** 30, filesystem: '1' },
+    client: { id: 9, name: 'SABnzbd' } as { id: number; name: string } | undefined,
     indexers: [{ id: 1, name: 'One' }],
     servers: [] as { id: number; name: string }[],
     tested: [] as number[],
@@ -33,6 +34,7 @@ function rig() {
     rootFolders: () => world.roots,
     dataDir: dir,
     disk: () => world.space,
+    downloadClient: () => world.client,
     indexers: () => world.indexers,
     mediaServers: () => world.servers,
     pingClient: async () => false,
@@ -71,6 +73,24 @@ describe('connections', () => {
     const { checks, issues, keys } = rig()
     issues.raise({ key: 'download_client', kind: 'download_client_unreachable', severity: 'blocking', message: 'x' })
     checks.observeClient(sab, null)
+    expect(keys()).toEqual([])
+  })
+
+  test('the download client’s row goes when the client is removed', async () => {
+    const { checks, clock, world, keys } = rig()
+    checks.observeClient(sab, down)
+    clock.advance(2 * minute)
+    checks.observeClient(sab, down)
+    world.client = undefined
+    await checks.run()
+    expect(keys()).not.toContain('download_client')
+    expect(checks.client()).toBeUndefined()
+  })
+
+  test('a provider’s stored row clears on a good call after a restart', () => {
+    const { checks, issues, keys } = rig()
+    issues.raise({ key: 'metadata:TMDB', kind: 'metadata_provider_failing', severity: 'blocking', message: 'x' })
+    checks.observeMetadata('TMDB')
     expect(keys()).toEqual([])
   })
 

@@ -148,7 +148,7 @@ Config File under the same name) switches that and the daily TRaSH check off.
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,
 and `instances.ts`, which stores what a household set up. A secret goes in and never comes back out of the API.
 `src/indexers/` searches and Grabs within each indexer's budget, and `src/downloads/` hands jobs to the download client.
-Nothing calls them on its own yet: search, import and health are later pieces. The Config File declares instances as
+Only the health checks call them on their own so far: search and import are later pieces. The Config File declares instances as
 `plugin_instances`, a list of `name`, `plugin_id`, `enabled`, `priority` and `config`, with each secret as `<field>_env`.
 
 ## Build

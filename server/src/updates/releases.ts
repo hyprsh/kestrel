@@ -20,6 +20,8 @@ export interface Found {
   latest: string
   url: string
   checkedAt: number
+  /** The version that asked: its warnings mean nothing after an upgrade. */
+  running: string
 }
 
 // "v1.2.3", "1.2.3" or "1.2.3-rc.1"; the suffix is ignored. Dev and edge builds are not versions.
@@ -48,7 +50,7 @@ export function covers(range: string, running: string): boolean {
 interface Advisory {
   ghsa_id: string
   state?: string
-  vulnerabilities?: { vulnerable_version_range?: string; first_patched_version?: string | { identifier?: string } | null }[]
+  vulnerabilities?: { vulnerable_version_range?: string; patched_versions?: string | null }[]
 }
 
 export interface ReleaseCheckDeps {
@@ -92,7 +94,7 @@ export function createReleaseCheck({ documents, history, issues, version: runnin
     const advisories = (await get<Advisory[]>('/security-advisories', signal)) ?? []
     // Switched off while GitHub was answering.
     if (!enabled()) return
-    documents.put(stateKey, { latest: release?.tag_name.replace(/^v/, '') ?? '', url: release?.html_url ?? '', checkedAt: now() } satisfies Found)
+    documents.put(stateKey, { latest: release?.tag_name.replace(/^v/, '') ?? '', url: release?.html_url ?? '', checkedAt: now(), running } satisfies Found)
 
     const keep: string[] = []
     for (const a of advisories) {
@@ -101,8 +103,8 @@ export function createReleaseCheck({ documents, history, issues, version: runnin
       if (!hit) continue
       const key = `security_fix:${a.ghsa_id}`
       keep.push(key)
-      const patched = typeof hit.first_patched_version === 'string' ? hit.first_patched_version : hit.first_patched_version?.identifier
-      const message = `Kestrel ${running} has a security fix: ${a.ghsa_id}${patched ? `, update to >= ${patched.replace(/^v/, '')}` : ''}`
+      const patched = hit.patched_versions?.replace(/^[\s>=v]+/, '')
+      const message = `Kestrel ${running} has a security fix: ${a.ghsa_id}${patched ? `, update to >= ${patched}` : ''}`
       issues.raise({ key, kind: 'security_fix_available', severity: 'warning', message })
     }
     issues.clearExcept('security_fix_available', keep)
@@ -111,8 +113,8 @@ export function createReleaseCheck({ documents, history, issues, version: runnin
   // The loop looks hourly and asks once a day; a check that failed is tried again at the next look.
   async function run({ signal }: Pass): Promise<void> {
     if (!enabled()) return forget()
-    const last = found()?.checkedAt
-    if (last !== undefined && now() - last < 24 * hour) return
+    const last = found()
+    if (last && last.running === running && now() - last.checkedAt < 24 * hour) return
     await check(signal)
   }
 
