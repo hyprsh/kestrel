@@ -1,11 +1,25 @@
 import { createContext, useContext } from 'react'
 import type { Profile } from '../api/queries'
+import type { VersionDefaults } from '../api/settings'
 import { useLanguageRegion } from '../api/settings'
-import type { components } from '../api/schema.gen'
 
-type Family = components['schemas']['ProfileReleaseFamily']
-type Rule = components['schemas']['ProfileLanguageRule']
-type Kind = components['schemas']['TitleKind']
+type Family = Profile['release_family']
+type Rule = Profile['language_rule']
+type Kind = Profile['kinds'][number]
+
+export const resolutions = ['hd', 'uhd'] as const
+export const resolutionName = { hd: 'HD', uhd: 'UHD' } as const
+
+/** The Version defaults a Profile is one of, in words: "Movies in HD", or nothing. */
+export function defaultFor(key: string, defaults: VersionDefaults | undefined): string {
+  if (!defaults) return ''
+  return resolutions
+    .flatMap((resolution) => {
+      const kinds = [defaults.movie[resolution] === key ? 'Movies' : null, defaults.series[resolution] === key ? 'Series' : null].filter(Boolean)
+      return kinds.length ? [`${kinds.join(' and ')} in ${resolutionName[resolution]}`] : []
+    })
+    .join(', ')
+}
 
 const families: Record<Family, string> = { 'bluray-web': 'Bluray + WEB', 'remux-web': 'Remux + WEB', web: 'WEB', sqp: 'SQP' }
 const named: Record<string, string> = { en: 'English', de: 'German', fr: 'French' }

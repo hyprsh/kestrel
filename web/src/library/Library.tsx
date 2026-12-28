@@ -98,7 +98,7 @@ export function Library({
   const qualifiers = useMemo(
     () =>
       libraryQualifiers(
-        (profiles ?? []).map((p) => ({ name: p.name, description: `${p.min_height}–${p.max_height}p` })),
+        (profiles ?? []).map((p) => ({ name: p.name, description: p.resolution.toUpperCase() })),
         slots,
       ),
     [profiles, slots],

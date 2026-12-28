@@ -1,14 +1,14 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { createProfile, deleteProfile, listProfiles, listProfileDetails, listProfileSuggestions, patchProfile, patchVersionDefaults } from '@contract/profiles.ts'
+import type { Reply } from '@contract/route.ts'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
 import { fakeSetup } from '../test/fakeSetup'
-import { seededSlots } from '../test/slots'
+import { profile, profileList, versionDefaultsHandlers, type Profile, type VersionDefaults } from '../test/profiles'
 import { actionBar, queryActionBar } from '../test/actionBar'
 import { createAccount as accountRoute, getMe } from '@contract/auth.ts'
 import { on } from '../test/v2'
@@ -20,48 +20,29 @@ const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { 
 const me = { username: 'admin', role: 'admin', method: 'session', proxy_user: null, from_config_file: false } as const
 const problem = (status: number, code: string, detail: string) => ({ type: 'about:blank', title: 'x', status, code, detail })
 
-type Profile = components['schemas']['Profile']
 type Sent = { path: string; body: unknown }
-type Details = components['schemas']['ProfileDetail']
-type Slot = components['schemas']['Slot']
-type Suggestion = components['schemas']['ProfileSuggestion']
-type SuggestionGroup = components['schemas']['ProfileSuggestionGroup']
-
-const profile = (key: string, name: string, rule: Profile['language_rule'], over: Partial<Profile> = {}): Profile => ({
-  key,
-  name,
-  release_family: 'bluray-web',
-  resolution: 'hd',
-  kinds: ['movie', 'series'],
-  language_rule: rule,
-  original_language: 'reject',
-  original_fallback: false,
-  from_config_file: false,
-  enabled: true,
-  default_movies: false,
-  default_series: false,
-  min_height: 0,
-  max_height: 1080,
-  trash_profile_movies: 'hd-bluray-web',
-  trash_profile_series: 'web-1080p',
-  ...over,
-})
+type Details = Reply<typeof listProfileDetails>['items'][number]
+type SuggestionGroup = Reply<typeof listProfileSuggestions>['groups'][number]
+type Suggestion = SuggestionGroup['items'][number]
 
 const seeded = (): Profile[] => [
-  profile('hd-primary', 'HD', 'primary', { default_movies: true, default_series: true }),
-  profile('hd-original', 'HD Original', 'original'),
-  profile('any-primary', 'Any', 'primary'),
-  profile('any-original', 'Any Original', 'original'),
-  profile('4k-primary', '4K', 'primary'),
-  profile('4k-original', '4K Original', 'original'),
+  profile('hd-primary', 'HD'),
+  profile('hd-original', 'HD Original', { language_rule: 'original' }),
+  profile('any-primary', 'Any', { any: true }),
+  profile('any-original', 'Any Original', { any: true, language_rule: 'original' }),
+  profile('4k-primary', '4K', { resolution: 'uhd' }),
+  profile('4k-original', '4K Original', { resolution: 'uhd', language_rule: 'original' }),
 ]
+
+const bothDefaults = (): VersionDefaults => ({ movie: { hd: 'hd-primary', uhd: '4k-primary' }, series: { hd: 'hd-primary', uhd: '4k-primary' }, from_config_file: false })
+
+const serveProfiles = (items: Profile[], declared = false) => server.use(on(listProfiles, ({ response }) => response(200).json(profileList(items, declared))))
 
 /** The Profile and settings API with real behaviour for the rules the UI leans on. */
 function fakeProfiles(opts: { fresh?: boolean; groups?: SuggestionGroup[]; primary?: 'en' | 'de' | 'fr' } = {}) {
   const sent: Sent[] = []
   let signedIn = !opts.fresh
   let profiles = seeded()
-  let slots = seededSlots()
   let groups = opts.groups ?? []
   const documents = settingsDefaults()
   documents['language-region'].primary_language = opts.primary ?? 'en'
@@ -73,38 +54,23 @@ function fakeProfiles(opts: { fresh?: boolean; groups?: SuggestionGroup[]; prima
       return response(201).json(me)
     }),
     ...settingsHandlers(documents, (path, body) => sent.push({ path, body })),
-    http.get('/profiles', ({ response }) => response(200).json({ items: profiles })),
-    http.get('/profiles/suggestions', ({ response }) => response(200).json({ groups })),
-    http.post('/profiles', async ({ request, response }) => {
-      const body = (await request.json()) as Partial<Suggestion>
+    ...versionDefaultsHandlers(bothDefaults(), (body) => sent.push({ path: 'version-defaults', body })),
+    on(listProfiles, ({ response }) => response(200).json(profileList(profiles))),
+    on(listProfileSuggestions, ({ response }) => response(200).json({ groups })),
+    on(createProfile, async ({ request, response }) => {
+      const body = await request.json()
       sent.push({ path: 'import', body })
       const hit = groups.flatMap((g) => g.items).find((i) => i.release_family === body.release_family && i.resolution === body.resolution && i.language_rule === body.language_rule)!
-      const made = profile(`made-${profiles.length}`, hit.name, hit.language_rule, { release_family: hit.release_family, kinds: hit.kinds, custom: true })
+      const made = profile(`made-${profiles.length}`, hit.name, { language_rule: hit.language_rule, release_family: hit.release_family, resolution: hit.resolution, kinds: hit.kinds, custom: true })
       profiles = [...profiles, made]
       groups = groups.map((g) => ({ ...g, items: g.items.filter((i) => i !== hit) })).filter((g) => g.items.length > 0)
       return response(201).json(made)
     }),
-    http.get('/slots', ({ response }) => response(200).json({ items: slots })),
-    http.patch('/slots/{id}', async ({ request, params, response }) => {
-      const body = (await request.json()) as Partial<Slot>
-      sent.push({ path: `slot ${params.id}`, body })
-      slots = slots.map((s) =>
-        s.id === params.id
-          ? {
-              ...s,
-              ...body,
-              default_movies: body.default_movies === undefined ? s.default_movies : body.default_movies || null,
-              default_series: body.default_series === undefined ? s.default_series : body.default_series || null,
-            }
-          : s,
-      )
-      return response(200).json(slots.find((s) => s.id === params.id)!)
-    }),
-    http.patch('/profiles/{key}', async ({ request, params, response }) => {
-      const body = (await request.json()) as Partial<Profile>
+    on(patchProfile, async ({ request, params, response }) => {
+      const body = await request.json()
       sent.push({ path: `profile ${params.key}`, body })
       const cur = profiles.find((p) => p.key === params.key)!
-      profiles = profiles.map((p) => (p.key === cur.key ? { ...p, ...body } : p))
+      profiles = profiles.map((p) => (p.key === cur.key ? ({ ...p, ...body } as Profile) : p))
       return response(200).json(profiles.find((p) => p.key === cur.key)!)
     }),
   )
@@ -145,39 +111,40 @@ describe('the wizard Primary Language section', () => {
   })
 })
 
-describe('the default Profile per Slot in Settings', () => {
+describe('the Version defaults in Settings', () => {
   const openDefaults = async () => {
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))
-    await userEvent.click(await screen.findByRole('link', { name: 'Slots & Profiles' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Profiles' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Change…' }))
   }
 
-  it('sets a default per Slot for Movies and for Series ', async () => {
+  it('sets a default per resolution for Movies and for Series, offering the Profiles of that resolution', async () => {
     const sent = fakeProfiles()
     await openDefaults()
 
-    // Each Slot shows its own default for both kinds, whatever the Profile is (no Profile belongs to a Slot).
-    const hdMovies = await screen.findByLabelText('Standard default for Movies')
+    const hdMovies = await screen.findByLabelText('HD default for Movies')
     expect(hdMovies).toHaveValue('hd-primary')
-    expect(screen.getByLabelText('4K default for Movies')).toHaveValue('4k-primary')
-    expect(within(screen.getByLabelText('4K default for Series')).getByRole('option', { name: 'HD Original' })).toBeInTheDocument()
+    expect(screen.getByLabelText('UHD default for Movies')).toHaveValue('4k-primary')
+    const uhdSeries = within(screen.getByLabelText('UHD default for Series'))
+    expect(uhdSeries.getAllByRole('option').map((o) => o.textContent)).toEqual(['None', '4K', '4K Original'])
 
-    await userEvent.selectOptions(screen.getByLabelText('Standard default for Series'), 'hd-original')
-    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'slot standard', body: { default_series: 'hd-original' } }))
-    expect(await screen.findByLabelText('Standard default for Series')).toHaveValue('hd-original')
+    await userEvent.selectOptions(screen.getByLabelText('HD default for Series'), 'hd-original')
+    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'version-defaults', body: { series: { hd: 'hd-original' } } }))
+    expect(await findToast('Saved the HD default for Series')).toBeInTheDocument()
+    expect(screen.getByLabelText('HD default for Series')).toHaveValue('hd-original')
 
-    // A Slot can have none: "None" clears it.
-    await userEvent.selectOptions(screen.getByLabelText('4K default for Movies'), '')
-    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'slot 4k', body: { default_movies: '' } }))
+    // "None" turns that Version off for new Titles.
+    await userEvent.selectOptions(screen.getByLabelText('UHD default for Movies'), '')
+    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'version-defaults', body: { movie: { uhd: null } } }))
   })
 
   it('shows why a default cannot be saved', async () => {
     fakeProfiles()
     await openDefaults()
     // The server refuses a default that is a disabled Profile; the message reaches the admin.
-    server.use(http.patch('/slots/{id}', ({ response }) => response('default').json(problem(422, 'validation', 'HD is turned off'), { status: 422 })))
-    await userEvent.selectOptions(await screen.findByLabelText('Standard default for Movies'), 'hd-original')
+    server.use(on(patchVersionDefaults, ({ response }) => response('default').json(problem(422, 'validation', 'HD is turned off'), { status: 422 })))
+    await userEvent.selectOptions(await screen.findByLabelText('HD default for Movies'), 'hd-original')
     expect(await screen.findByRole('alert')).toHaveTextContent('HD is turned off')
   })
 })
@@ -225,8 +192,6 @@ describe('Settings', () => {
   const configuredHd = (): Details => ({
     key: 'hd-primary',
     titles: 6,
-    files: 61,
-    rescores: 61,
     below_cutoff: 12,
     overlay: {
       ...emptyOverlay(),
@@ -239,7 +204,7 @@ describe('Settings', () => {
   })
   const serveDetails = (over: Partial<Record<string, Details>> = {}) =>
     server.use(
-      http.get('/profiles/details', ({ response }) =>
+      on(listProfileDetails, ({ response }) =>
         response(200).json({
           items: [
             ...seeded(),
@@ -251,8 +216,6 @@ describe('Settings', () => {
               over[p.key] ?? {
                 key: p.key,
                 titles: p.key === 'hd-primary' ? 6 : 0,
-                files: p.key === 'hd-primary' ? 61 : 0,
-                rescores: p.key === 'hd-primary' ? 61 : 0,
                 below_cutoff: 0,
                 overlay: emptyOverlay(),
                 movies: scoring(['Remux-1080p', 'Bluray-1080p', 'WEBDL-1080p', 'HDTV-720p'], 0),
@@ -268,7 +231,7 @@ describe('Settings', () => {
     await open()
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
     expect(within(nav).getByRole('link', { name: 'General' })).toHaveAttribute('href', '/settings#settings-general')
-    expect(within(nav).getByRole('link', { name: 'Slots & Profiles' })).toHaveAttribute('href', '/settings#settings-slots-profiles')
+    expect(within(nav).getByRole('link', { name: 'Profiles' })).toHaveAttribute('href', '/settings#settings-profiles')
     expect(await within(await screen.findByRole('region', { name: 'Language' })).findByLabelText('Primary language')).toHaveValue('en')
   })
 
@@ -310,25 +273,25 @@ describe('Settings', () => {
     const section = await screen.findByRole('region', { name: 'Language' })
     await userEvent.selectOptions(await within(section).findByLabelText('Primary language'), 'fr')
 
-    await userEvent.click(screen.getByRole('link', { name: 'Slots & Profiles' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Profiles' }))
     const ask = await screen.findByRole('dialog', { name: 'Leave without saving?' })
     expect(ask).toHaveTextContent('Primary language, Country')
-    expect(screen.queryByRole('heading', { name: 'Slots & Profiles', level: 2 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Profiles', level: 2 })).not.toBeInTheDocument()
 
     await userEvent.click(within(ask).getByRole('button', { name: 'Keep Editing' }))
     expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Primary language')).toHaveValue('fr')
 
-    await userEvent.click(screen.getByRole('link', { name: 'Slots & Profiles' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Profiles' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Discard and Leave' }))
-    expect(await screen.findByRole('heading', { name: 'Slots & Profiles', level: 2 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Profiles', level: 2 })).toBeInTheDocument()
     expect(queryActionBar()).not.toBeInTheDocument()
   })
 
   it('leaves without asking when nothing changed', async () => {
     fakeProfiles()
-    await open('Slots & Profiles')
-    expect(await screen.findByRole('heading', { name: 'Slots & Profiles', level: 2 })).toBeInTheDocument()
+    await open('Profiles')
+    expect(await screen.findByRole('heading', { name: 'Profiles', level: 2 })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).not.toBeInTheDocument()
   })
 
@@ -348,7 +311,7 @@ describe('Settings', () => {
   it('shows each Profile as a card with its ladder best first, what uses it and what it does', async () => {
     fakeProfiles()
     serveDetails({ 'hd-primary': configuredHd() })
-    await open('Slots & Profiles')
+    await open('Profiles')
     const hd = await screen.findByRole('region', { name: 'HD' })
     expect(await within(hd).findByText('6 Titles')).toBeInTheDocument()
     // Remux first, the cutoff dark, the quality turned off struck through.
@@ -361,8 +324,8 @@ describe('Settings', () => {
     expect(within(hd).getByText('Primary Language audio')).toBeInTheDocument()
     expect(within(hd).getByText('Upgrade until Score 2,000')).toBeInTheDocument()
     expect(within(hd).getByText('12 files below the cutoff')).toBeInTheDocument()
-    expect(within(hd).getByText('Default for Movies and Series')).toBeInTheDocument()
-    expect(within(await screen.findByRole('region', { name: 'New Titles get' })).getByText('HD')).toBeInTheDocument()
+    expect(within(hd).getByText('Default for Movies and Series in HD')).toBeInTheDocument()
+    expect(within(await screen.findByRole('region', { name: 'New Titles get' })).getByText('HD', { selector: 'b' })).toBeInTheDocument()
 
     // A Profile nobody set up says Upgrades never stop; one with a cutoff but no Score stops at the cutoff.
     const any = screen.getByRole('region', { name: 'Any' })
@@ -371,52 +334,49 @@ describe('Settings', () => {
     expect(within(any).queryByText(/below the cutoff/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Change…' }))
-    expect(await screen.findByLabelText('4K default for Movies')).toBeInTheDocument()
+    expect(await screen.findByLabelText('UHD default for Movies')).toBeInTheDocument()
   })
 
-  it('names every Slot in the defaults line and offers every Profile for each', async () => {
+  it('says when Movies and Series get different defaults, or none', async () => {
     fakeProfiles()
-    server.use(
-      http.get('/slots', ({ response }) =>
-        response(200).json({ items: [...seededSlots(), { ...seededSlots()[0], id: 'remux', label: 'Remux', position: 2, default_movies: 'any-primary', default_series: null }] }),
-      ),
-    )
+    server.use(...versionDefaultsHandlers({ movie: { hd: 'any-primary', uhd: null }, series: { hd: null, uhd: null }, from_config_file: false }))
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     const line = await screen.findByRole('region', { name: 'New Titles get' })
     expect(await within(line).findByText('Movies Any, Series none')).toBeInTheDocument()
-    expect(within(line).getByText('Remux')).toBeInTheDocument()
-    // A Profile's card names no Slot.
-    expect(screen.queryByText(/Any Slot|Standard of/)).not.toBeInTheDocument()
+    expect(within(line).getByText('None')).toBeInTheDocument()
   })
 
-  it('judges the defaults by the Slots and the Profiles by the Profiles: a file that declares only one locks only that', async () => {
+  it('locks only the defaults when the Config File sets only those', async () => {
     fakeProfiles()
-    server.use(http.get('/slots', ({ response }) => response(200).json({ items: seededSlots().map((s) => ({ ...s, from_config_file: true })) })))
+    server.use(...versionDefaultsHandlers({ ...bothDefaults(), from_config_file: true }))
     serveDetails()
-    await open('Slots & Profiles')
-    // The Slots are declared and the Profiles are not: a Profile can be made, the defaults cannot be changed.
+    await open('Profiles')
     expect(await screen.findByRole('button', { name: 'New Profile…' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Change…' })).toBeDisabled()
-    expect(screen.getByText(/The Config File sets the Slots, so their defaults cannot be changed here/)).toBeInTheDocument()
+    expect(screen.getByText(/The Config File sets the Version defaults/)).toBeInTheDocument()
     expect(screen.queryByText(/The Config File sets the Profiles/)).not.toBeInTheDocument()
   })
 
   it('does not lock the defaults when only the Profiles are declared', async () => {
     fakeProfiles()
-    server.use(http.get('/profiles', ({ response }) => response(200).json({ items: seeded().map((p) => ({ ...p, from_config_file: true })) })))
+    serveProfiles(seeded(), true)
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     expect(await screen.findByRole('button', { name: 'New Profile…' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Change…' })).toBeEnabled()
     expect(screen.getByText(/The Config File sets the Profiles/)).toBeInTheDocument()
-    expect(screen.queryByText(/The Config File sets the Slots/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The Config File sets the Version defaults/)).not.toBeInTheDocument()
   })
 
-  const remux4k: Suggestion = { name: '4K Remux', release_family: 'remux-web', resolution: '4k', language_rule: 'primary', kinds: ['movie', 'series'] }
+  const remux4k: Suggestion = { name: '4K Remux', release_family: 'remux-web', resolution: 'uhd', any: false, language_rule: 'primary', kinds: ['movie', 'series'] }
   const suggested: SuggestionGroup[] = [
-    { release_family: 'remux-web', name: 'Remux + WEB', items: [remux4k, { name: '4K Remux German', release_family: 'remux-web', resolution: '4k', language_rule: 'de', kinds: ['movie'] }] },
-    { release_family: 'sqp', name: 'SQP', items: [{ name: 'SQP 1080p', release_family: 'sqp', resolution: 'hd', language_rule: 'primary', kinds: ['movie'] }] },
+    {
+      release_family: 'remux-web',
+      name: 'Remux + WEB',
+      items: [remux4k, { name: '4K Remux German', release_family: 'remux-web', resolution: 'uhd', any: false, language_rule: 'de', kinds: ['movie'] }],
+    },
+    { release_family: 'sqp', name: 'SQP', items: [{ name: 'SQP 1080p', release_family: 'sqp', resolution: 'hd', any: false, language_rule: 'primary', kinds: ['movie'] }] },
   ]
 
   // The Suggested section is a Collapse: its rows are reachable once it is open.
@@ -429,7 +389,7 @@ describe('Settings', () => {
   it('lists Suggested Profiles by Release Family with their kinds and a chip naming the language', async () => {
     fakeProfiles({ groups: suggested })
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     const section = await openSuggested()
     const remux = within(within(section).getAllByRole('group', { name: 'Remux + WEB' })[0])
     expect(remux.getByText('4K Remux')).toBeInTheDocument()
@@ -441,7 +401,7 @@ describe('Settings', () => {
   it('puts the named-language recipes under Other languages, closed until opened', async () => {
     fakeProfiles({ groups: suggested })
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     const section = within(await openSuggested())
     const toggle = section.getByRole('button', { name: 'Other languages' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -458,21 +418,23 @@ describe('Settings', () => {
   it('names the Primary Language a Primary recipe resolves to', async () => {
     fakeProfiles({ groups: suggested, primary: 'de' })
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     expect((await screen.findAllByTitle('Primary Language: German'))[0]).toHaveTextContent('German')
   })
 
   it('says Original on an Original Language recipe, with a hint that it follows each Title', async () => {
-    fakeProfiles({ groups: [{ release_family: 'sqp', name: 'SQP', items: [{ name: 'SQP Original', release_family: 'sqp', resolution: 'hd', language_rule: 'original', kinds: ['movie'] }] }] })
+    fakeProfiles({
+      groups: [{ release_family: 'sqp', name: 'SQP', items: [{ name: 'SQP Original', release_family: 'sqp', resolution: 'hd', any: false, language_rule: 'original', kinds: ['movie'] }] }],
+    })
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     expect(await screen.findByTitle('Follows each Title’s Original Language')).toHaveTextContent('Original')
   })
 
   it('folds the whole Suggested section: closed once the household has Profiles, opening on a click', async () => {
     fakeProfiles({ groups: suggested })
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     const toggle = await screen.findByRole('button', { name: 'Suggested' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(toggle)
@@ -481,19 +443,19 @@ describe('Settings', () => {
 
   it('starts the Suggested section open while the household has no Profiles', async () => {
     fakeProfiles({ groups: suggested })
-    server.use(http.get('/profiles', ({ response }) => response(200).json({ items: [] })))
+    serveProfiles([])
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     expect(await screen.findByRole('button', { name: 'Suggested' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('moves an added Suggested Profile into the Profiles list, enabled, without a reload', async () => {
     const sent = fakeProfiles({ groups: suggested })
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     await openSuggested()
     await userEvent.click(await screen.findByRole('button', { name: 'Add 4K Remux' }))
-    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'import', body: { release_family: 'remux-web', resolution: '4k', language_rule: 'primary' } }))
+    await waitFor(() => expect(sent.at(-1)).toEqual({ path: 'import', body: { release_family: 'remux-web', resolution: 'uhd', any: false, language_rule: 'primary' } }))
     expect(await screen.findByRole('button', { name: 'Edit 4K Remux' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add 4K Remux' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Other languages' }))
@@ -503,16 +465,16 @@ describe('Settings', () => {
   it('hides Suggested when there are no suggestions', async () => {
     fakeProfiles()
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     await screen.findByRole('button', { name: 'Edit HD' })
     expect(screen.queryByRole('region', { name: 'Suggested' })).not.toBeInTheDocument()
   })
 
   it('makes Suggested read-only when the Config File declares the Profiles', async () => {
     fakeProfiles({ groups: suggested })
-    server.use(http.get('/profiles', ({ response }) => response(200).json({ items: seeded().map((p) => ({ ...p, from_config_file: true })) })))
+    serveProfiles(seeded(), true)
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     await openSuggested()
     expect(await screen.findByRole('button', { name: 'Add 4K Remux' })).toBeDisabled()
     expect(screen.getAllByText(/The Config File sets the Profiles/)).toHaveLength(1)
@@ -520,11 +482,9 @@ describe('Settings', () => {
 
   it('shows each Profile’s Release Family, language and kinds', async () => {
     fakeProfiles()
-    server.use(
-      http.get('/profiles', ({ response }) => response(200).json({ items: [profile('r', '4K Remux German', 'de', { release_family: 'remux-web', kinds: ['movie'] }), ...seeded().slice(0, 1)] })),
-    )
+    serveProfiles([profile('r', '4K Remux German', { language_rule: 'de', release_family: 'remux-web', kinds: ['movie'] }), ...seeded().slice(0, 1)])
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     const card = await screen.findByRole('region', { name: '4K Remux German' })
     expect(within(card).getByText('Remux + WEB')).toBeInTheDocument()
     expect(within(card).getByText('German audio')).toBeInTheDocument()
@@ -538,18 +498,18 @@ describe('Settings', () => {
     fakeProfiles()
     const hd = configuredHd()
     serveDetails({ 'hd-primary': { ...hd, overlay: { ...hd.overlay, upgrade_until: null } } })
-    await open('Slots & Profiles')
+    await open('Profiles')
     expect(await within(await screen.findByRole('region', { name: 'HD' })).findByText('No Upgrades past the cutoff')).toBeInTheDocument()
   })
 
   it('edits a Profile in a side sheet: what it does with Original-only Releases, saved with the sheet’s own Save', async () => {
     const sent = fakeProfiles()
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit HD' }))
     const sheet = await screen.findByRole('dialog', { name: 'HD' })
 
-    expect(await within(sheet).findByText('Saving rescores 61 files')).toBeInTheDocument()
+    expect(await within(sheet).findByText('Saving rescores the files under it')).toBeInTheDocument()
     expect(
       within(sheet)
         .getAllByRole('listitem')
@@ -573,7 +533,7 @@ describe('Settings', () => {
   it('opens a Profile’s checklist as the user set it, and sends the whole overlay when a field changes', async () => {
     const sent = fakeProfiles()
     serveDetails({ 'hd-primary': configuredHd() })
-    await open('Slots & Profiles')
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit HD' }))
     const sheet = await screen.findByRole('dialog', { name: 'HD' })
 
@@ -587,7 +547,7 @@ describe('Settings', () => {
     expect(within(sheet).getByLabelText('Size per episode, smallest in GB')).toHaveValue('1')
     expect(within(sheet).getByLabelText('Size per episode, largest in GB')).toHaveValue('10')
     expect(within(sheet).getByText(/12 files below the cutoff in this Profile/)).toBeInTheDocument()
-    expect(within(sheet).getByText('Saving rescores 61 files')).toBeInTheDocument()
+    expect(within(sheet).getByText('Saving rescores the files under it')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await userEvent.clear(within(sheet).getByLabelText('Upgrade until Score'))
@@ -608,7 +568,7 @@ describe('Settings', () => {
   it('reorders the qualities with Alt and the arrow keys on a row’s handle and with its menu, and a tick turns a quality off', async () => {
     const sent = fakeProfiles()
     serveDetails({ 'hd-primary': configuredHd() })
-    await open('Slots & Profiles')
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit HD' }))
     const sheet = await screen.findByRole('dialog', { name: 'HD' })
     const order = () =>
@@ -645,7 +605,7 @@ describe('Settings', () => {
   it('Reset to TRaSH puts the TRaSH order and ticks back and saves no quality list', async () => {
     const sent = fakeProfiles()
     serveDetails({ 'hd-primary': configuredHd() })
-    await open('Slots & Profiles')
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit HD' }))
     const sheet = await screen.findByRole('dialog', { name: 'HD' })
     await userEvent.click(within(sheet).getByRole('button', { name: 'Reset to TRaSH' }))
@@ -658,10 +618,22 @@ describe('Settings', () => {
     expect(overlay.series.cutoff).toBe('WEBDL-1080p')
   })
 
+  it('says why a default Profile cannot be turned off', async () => {
+    fakeProfiles()
+    serveDetails()
+    server.use(on(patchProfile, ({ response }) => response('default').json(problem(409, 'conflict', 'New Titles default to that Profile: choose another default first'), { status: 409 })))
+    await open('Profiles')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit HD' }))
+    const sheet = await screen.findByRole('dialog', { name: 'HD' })
+    await userEvent.click(await within(sheet).findByRole('switch', { name: 'Enabled' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('choose another default first')
+  })
+
   it('refuses a smallest size above the largest before sending anything', async () => {
     const sent = fakeProfiles()
     serveDetails()
-    await open('Slots & Profiles')
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit HD' }))
     const sheet = await screen.findByRole('dialog', { name: 'HD' })
     await userEvent.type(await within(sheet).findByLabelText('Size per Movie, smallest in GB'), '30')
@@ -673,19 +645,19 @@ describe('Settings', () => {
 
   it('makes a New Profile as a copy and opens it, and deletes a custom Profile nobody uses', async () => {
     const sent = fakeProfiles()
-    const custom = { ...seeded()[0], key: 'custom-1', name: 'Movies', default_movies: false, default_series: false, custom: true }
+    const custom = { ...seeded()[0], key: 'custom-1', name: 'Movies', custom: true }
     server.use(
-      http.post('/profiles', async ({ request, response }) => {
+      on(createProfile, async ({ request, response }) => {
         sent.push({ path: 'create', body: await request.json() })
         return response(201).json(custom)
       }),
-      http.delete('/profiles/{key}', ({ params, response }) => {
+      on(deleteProfile, ({ params, response }) => {
         sent.push({ path: `delete ${params.key}`, body: null })
         return response(204).empty()
       }),
     )
-    serveDetails({ 'custom-1': { ...configuredHd(), key: 'custom-1', titles: 0, files: 0, rescores: 0, below_cutoff: 0 } })
-    await open('Slots & Profiles')
+    serveDetails({ 'custom-1': { ...configuredHd(), key: 'custom-1', titles: 0, below_cutoff: 0 } })
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'New Profile…' }))
     const ask = await screen.findByRole('dialog', { name: 'New Profile' })
     expect(within(ask).getByRole('button', { name: 'Create' })).toBeDisabled()
@@ -696,21 +668,21 @@ describe('Settings', () => {
   })
   const withCustom = (titles: number) => {
     const sent = fakeProfiles()
-    const custom = { ...seeded()[0], key: 'custom-1', name: 'Movies', default_movies: false, default_series: false, custom: true }
+    const custom = { ...seeded()[0], key: 'custom-1', name: 'Movies', custom: true }
     server.use(
-      http.get('/profiles', ({ response }) => response(200).json({ items: [...seeded(), custom] })),
-      http.delete('/profiles/{key}', ({ params, response }) => {
+      on(listProfiles, ({ response }) => response(200).json(profileList([...seeded(), custom]))),
+      on(deleteProfile, ({ params, response }) => {
         sent.push({ path: `delete ${params.key}`, body: null })
         return response(204).empty()
       }),
     )
-    serveDetails({ 'custom-1': { ...configuredHd(), key: 'custom-1', below_cutoff: 0, titles, files: titles * 3, rescores: titles * 3 } })
+    serveDetails({ 'custom-1': { ...configuredHd(), key: 'custom-1', below_cutoff: 0, titles } })
     return sent
   }
 
   it('cannot delete a custom Profile while Titles use it', async () => {
     withCustom(2)
-    await open('Slots & Profiles')
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Movies' }))
     const sheet = await screen.findByRole('dialog', { name: 'Movies' })
     expect(await within(sheet).findByLabelText('Name')).toHaveValue('Movies')
@@ -720,7 +692,7 @@ describe('Settings', () => {
 
   it('deletes a custom Profile nobody uses after asking', async () => {
     const sent = withCustom(0)
-    await open('Slots & Profiles')
+    await open('Profiles')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Movies' }))
     const sheet = await screen.findByRole('dialog', { name: 'Movies' })
     await userEvent.click(await within(sheet).findByRole('button', { name: 'Delete Profile' }))

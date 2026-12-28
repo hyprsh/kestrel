@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { listProfiles } from '@contract/profiles.ts'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
@@ -7,10 +8,11 @@ import type { components } from '../api/schema.gen'
 import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { fakeSetup } from '../test/fakeSetup'
-import { fakeSlots, slotRecord } from '../test/slots'
 import { rootFolders } from '@contract/settings.ts'
 import { settingsDefaults, settingsHandlers } from '../test/settings'
 import { on } from '../test/v2'
+import { profile, profileList, versionDefaultsHandlers } from '../test/profiles'
+import { findToast } from '../test/toasts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -128,7 +130,7 @@ describe('the wizard', () => {
     renderApp()
     await screen.findByRole('region', { name: 'Root folders' })
     const titles = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.replace(/^\d+/, ''))
-    await waitFor(() => expect(titles()).toEqual(['Account', 'Primary Language', 'Download client', 'Indexer', 'Root folders', 'Slots', 'Profiles', 'Adopt existing library', 'Summary']))
+    await waitFor(() => expect(titles()).toEqual(['Account', 'Primary Language', 'Download client', 'Indexer', 'Root folders', 'Version defaults', 'Profiles', 'Adopt existing library', 'Summary']))
   })
 
   it('folds a section once it is saved', async () => {
@@ -145,7 +147,7 @@ describe('the wizard', () => {
 
   it('Finish Setup lists every missing section and lets the admin through once none is missing', async () => {
     fakeSettings()
-    const setup = fakeSetup({ language: 'done', slots: 'done' })
+    const setup = fakeSetup({ language: 'done', version_defaults: 'done' })
     renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Finish Setup' }))
@@ -175,7 +177,7 @@ describe('the wizard', () => {
 describe('running setup again', () => {
   it('opens from Settings with the account already done and every other section as a summary', async () => {
     fakeSettings()
-    const setup = fakeSetup({ language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', slots: 'done' }, true)
+    const setup = fakeSetup({ language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', version_defaults: 'done' }, true)
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))
     await userEvent.click(await screen.findByRole('link', { name: 'General' }))
@@ -279,100 +281,8 @@ describe('Root folders', () => {
   })
 })
 
-describe('the Slots step', () => {
-  const presetList = (available: boolean): components['schemas']['SlotPresetList'] => ({
-    available,
-    items: available
-      ? [
-          { id: 'one-copy', name: 'One copy', slots: [{ label: 'Standard', default_movies: 'HD', default_series: 'HD', on_for_new_titles: true }] },
-          {
-            id: 'language-plus-original',
-            name: 'German + Original',
-            slots: [
-              { label: 'German', default_movies: 'HD', default_series: 'HD', on_for_new_titles: true },
-              { label: 'Original', default_movies: 'HD Original', default_series: 'HD Original', on_for_new_titles: true },
-            ],
-          },
-          {
-            id: 'streaming-remux-archive',
-            name: 'Streaming + Remux archive',
-            slots: [
-              { label: 'Standard', default_movies: 'HD', default_series: 'HD', on_for_new_titles: true },
-              { label: 'Remux', default_movies: '4K Remux', default_series: null, on_for_new_titles: false },
-            ],
-          },
-        ]
-      : [],
-  })
-  const german = [
-    slotRecord('german', 'German', 0, { default_movies: 'hd', default_series: 'hd' }),
-    slotRecord('original', 'Original', 1, { default_movies: 'hd-original', default_series: 'hd-original', on_for_new_titles: true }),
-  ]
-  const slotsStep = () => screen.findByRole('region', { name: 'Slots' })
-
-  it('offers the presets with their Slots and defaults, above the Slots editor', async () => {
-    fakeSlots({ slots: [slotRecord('standard', 'Standard', 0)], presets: { list: presetList(true), result: {} } })
-    fakeSetup({ language: 'done' })
-    fakeAdoption()
-    renderApp()
-
-    const step = within(await slotsStep())
-    expect(await step.findByText('German + Original')).toBeInTheDocument()
-    expect(step.getByText('Standard: Movies HD, Series HD · Remux: Movies 4K Remux, Series none (off for new Titles)')).toBeInTheDocument()
-    expect(step.getByRole('button', { name: 'Add Slot…' })).toBeInTheDocument() // the editor
-  })
-
-  it('replaces the Slots with the chosen preset and shows them in the editor', async () => {
-    const sent = fakeSlots({ slots: [slotRecord('standard', 'Standard', 0)], presets: { list: presetList(true), result: { 'language-plus-original': german } } })
-    fakeSetup({ language: 'done' })
-    fakeAdoption()
-    renderApp()
-
-    const step = within(await slotsStep())
-    await userEvent.click(await step.findByRole('button', { name: 'Use German + Original' }))
-
-    expect(await step.findByRole('listitem', { name: 'German' })).toBeInTheDocument()
-    expect(step.getByRole('listitem', { name: 'Original' })).toBeInTheDocument()
-    expect(sent.map((s) => s.path)).toContain('POST /slots/presets/language-plus-original')
-  })
-
-  it('says why a preset was refused and leaves the Slots alone', async () => {
-    fakeSlots({ slots: [slotRecord('standard', 'Standard', 0)], presets: { list: presetList(true), result: {}, failing: ['one-copy'] } })
-    fakeSetup({ language: 'done' })
-    fakeAdoption()
-    renderApp()
-
-    const step = within(await slotsStep())
-    await userEvent.click(await step.findByRole('button', { name: 'Use One copy' }))
-    expect(await step.findByRole('alert')).toHaveTextContent('HD French has no backing TRaSH profile')
-    expect(step.getByRole('listitem', { name: 'Standard' })).toBeInTheDocument()
-  })
-
-  it('shows only the editor once the library holds a Version', async () => {
-    fakeSlots({ slots: [slotRecord('standard', 'Standard', 0)], presets: { list: presetList(false), result: {} } })
-    fakeSetup({ language: 'done' })
-    fakeAdoption()
-    renderApp()
-
-    const step = within(await slotsStep())
-    expect(await step.findByRole('listitem', { name: 'Standard' })).toBeInTheDocument()
-    expect(step.queryByRole('button', { name: /^Use / })).not.toBeInTheDocument()
-  })
-
-  it('is done when the Slots on for new Titles have both defaults, and folds to a summary', async () => {
-    fakeSlots({ slots: german, presets: { list: presetList(true), result: {} } })
-    fakeSetup({ language: 'done', slots: 'done' })
-    fakeAdoption()
-    renderApp()
-
-    const step = within(await slotsStep())
-    expect(await step.findByRole('button', { name: 'Edit' })).toBeInTheDocument()
-    expect(step.queryByRole('button', { name: /^Use / })).not.toBeInTheDocument()
-  })
-})
-
 describe('what each step asks of you', () => {
-  const doneAll = { language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', slots: 'done' } as const
+  const doneAll = { language: 'done', download_client: 'done', indexer: 'done', root_folders: 'done', version_defaults: 'done' } as const
   const stepOf = (name: string) => screen.findByRole('region', { name })
 
   it('says on every step whether it is required or can be skipped', async () => {
@@ -382,7 +292,7 @@ describe('what each step asks of you', () => {
     renderApp()
     await screen.findByRole('region', { name: 'Root folders' })
     const need = async (name: string) => (await within(await stepOf(name)).findAllByText(/^(Required|Optional)$/)).map((n) => n.textContent)
-    for (const name of ['Account', 'Primary Language', 'Download client', 'Indexer', 'Root folders', 'Slots', 'Summary']) expect(await need(name)).toEqual(['Required'])
+    for (const name of ['Account', 'Primary Language', 'Download client', 'Indexer', 'Root folders', 'Version defaults', 'Summary']) expect(await need(name)).toEqual(['Required'])
     for (const name of ['Profiles', 'Adopt existing library']) expect(await need(name)).toEqual(['Optional'])
   })
 
@@ -394,7 +304,27 @@ describe('what each step asks of you', () => {
     const profiles = await stepOf('Profiles')
     expect(await within(profiles).findByText(/Good enough at/)).toHaveTextContent(/Cutoff/)
     expect(profiles).toHaveTextContent(/size limits/)
-    expect(profiles).toHaveTextContent(/Slots & Profiles/)
+    expect(profiles).toHaveTextContent(/Profiles/)
+  })
+
+  it('keeps the Version defaults step open while they are being chosen', async () => {
+    fakeSettings()
+    const setup = fakeSetup({ ...doneAll, version_defaults: 'todo' })
+    fakeAdoption()
+    server.use(
+      on(listProfiles, ({ response }) => response(200).json(profileList([profile('hd-primary', 'HD'), profile('uhd-primary', '4K', { resolution: 'uhd' })]))),
+      // As the server: done as soon as Movies and Series each have one default.
+      ...versionDefaultsHandlers({ movie: { hd: null, uhd: null }, series: { hd: 'hd-primary', uhd: null }, from_config_file: false }, () => {
+        setup.sections.version_defaults = 'done'
+      }),
+    )
+    renderApp()
+    const step = await stepOf('Version defaults')
+    await userEvent.selectOptions(await within(step).findByLabelText('HD default for Movies'), 'hd-primary')
+    expect(await findToast('Saved the HD default for Movies')).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Summary' })).queryByText(/still to do/)).not.toBeInTheDocument())
+    await userEvent.selectOptions(within(step).getByLabelText('UHD default for Movies'), 'uhd-primary')
+    expect(within(step).getByLabelText('UHD default for Movies')).toHaveValue('uhd-primary')
   })
 
   it('ends with a Summary that links to the Overview and Health and says media servers are connected in Settings', async () => {
@@ -405,7 +335,7 @@ describe('what each step asks of you', () => {
     const summary = await stepOf('Summary')
     expect(within(summary).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/')
     expect(within(summary).getByRole('link', { name: 'Health' })).toHaveAttribute('href', '/health')
-    expect(within(summary).getByRole('link', { name: 'Slots & Profiles' })).toHaveAttribute('href', '/settings/slots-profiles')
+    expect(within(summary).getByRole('link', { name: 'Profiles' })).toHaveAttribute('href', '/settings/profiles')
     expect(summary).toHaveTextContent(/Connect your media servers in Settings/)
     expect(within(summary).getByRole('link', { name: 'Media servers' })).toHaveAttribute('href', '/settings/media-servers')
     expect(summary).not.toHaveTextContent(/still to do/)
@@ -468,7 +398,7 @@ describe('the wizard on a phone', () => {
     renderApp()
     const summary = await screen.findByRole('region', { name: 'Summary' })
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.replace(/^\d+/, ''))
-    expect(headings).toEqual(['Account', 'Primary Language', 'Download client', 'Indexer', 'Root folders', 'Slots', 'Profiles', 'Adopt existing library', 'Summary'])
+    expect(headings).toEqual(['Account', 'Primary Language', 'Download client', 'Indexer', 'Root folders', 'Version defaults', 'Profiles', 'Adopt existing library', 'Summary'])
     expect(within(summary).getByRole('button', { name: 'Finish Setup' })).toBeInTheDocument()
   })
 })

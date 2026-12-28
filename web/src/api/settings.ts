@@ -1,5 +1,6 @@
 // The settings, one document per section: GET and PATCH /settings/{section}.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getVersionDefaults, patchVersionDefaults } from '@contract/profiles.ts'
 import type { Body, Reply, Route } from '@contract/route.ts'
 import { display, languageRegion, metadata, pauseGrabs, rootFolders } from '@contract/settings.ts'
 import { getTrashSettings, patchTrashSettings, updateTrash } from '@contract/trash.ts'
@@ -60,6 +61,11 @@ export const useSaveUpdatesSettings = updates.useSave
 const trash = section('trash', { get: getTrashSettings, patch: patchTrashSettings }, ['jobs'])
 export const useTrashSettings = trash.use
 export const useSaveTrashSettings = trash.useSave
+
+const defaults = section('version-defaults', { get: getVersionDefaults, patch: patchVersionDefaults }, ['profiles', 'profile-details', 'stats'])
+export const useVersionDefaults = defaults.use
+export const useSaveVersionDefaults = defaults.useSave
+export type VersionDefaults = Reply<typeof getVersionDefaults>
 
 /**
  * "Update from TRaSH": asks for a pass of the `trash` loop and returns at once (202). How it goes is the job's outcome,

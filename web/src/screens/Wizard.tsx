@@ -4,18 +4,16 @@ import { Note } from '../components/Note'
 import { Check } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { ApiError, useCompleteSetup, useCreateAccount, usePluginInstances, usePlugins, useProfiles, useSetup } from '../api/queries'
-import { useLanguageRegion, useRootFolders } from '../api/settings'
-import { useSlots } from '../api/slots'
+import { useLanguageRegion, useRootFolders, useVersionDefaults } from '../api/settings'
 import { Adoption } from '../adoption/Adoption'
 import { WidePage } from '../layout/WidePage'
 import { DownloadClient } from '../plugins/DownloadClient'
 import { Indexer } from '../plugins/Indexer'
 import { EnableProfiles } from '../profiles/EnableProfiles'
 import { LanguageForm } from '../profiles/Language'
-import { PrimaryDraft } from '../profiles/recipe'
+import { PrimaryDraft, resolutionName, resolutions } from '../profiles/recipe'
+import { VersionDefaultsForm } from '../profiles/VersionDefaults'
 import { RootFoldersForm } from '../rootfolders/RootFolders'
-import { SlotPresets } from '../slots/SlotPresets'
-import { SlotsSection } from '../slots/SlotsSection'
 import { showPlace } from '../place'
 import { KestrelLogo } from '../ui'
 import { Badge } from '../components/Badge'
@@ -32,7 +30,7 @@ const MIN_PASSWORD = 8
  */
 export function Wizard({ signedIn, onLeave }: { signedIn: boolean; onLeave: () => void }) {
   const setup = useSetup(signedIn)
-  const sections = setup.data?.sections ?? { language: 'todo', download_client: 'todo', indexer: 'todo', root_folders: 'todo', slots: 'todo' }
+  const sections = setup.data?.sections ?? { language: 'todo', download_client: 'todo', indexer: 'todo', root_folders: 'todo', version_defaults: 'todo' }
   const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -131,32 +129,30 @@ export function Wizard({ signedIn, onLeave }: { signedIn: boolean; onLeave: () =
             </Section>
             <Section
               n={6}
-              id="slots"
-              title="Slots"
+              id="version-defaults"
+              title="Version defaults"
               need="required"
-              state={sections.slots}
-              summary={<SlotsSummary />}
-              description="A Slot is a named place in every Title that holds at most one Version, such as Standard or 4K. Each has a default Profile for a new Movie and a new Series. Start from a preset, then adjust the Slots."
+              state={sections.version_defaults}
+              staysOpen
+              summary={<DefaultsSummary />}
+              description="A Title can be kept in HD, in UHD or both. Choose the Profile a new Movie and a new Series get for each; each needs at least one."
             >
-              <div className="flex flex-col gap-4">
-                <SlotPresets />
-                <SlotsSection embedded />
-              </div>
+              <VersionDefaultsForm />
             </Section>
             <Section
               n={7}
               id="profiles"
               title="Profiles"
               need="optional"
-              checked={sections.slots === 'done'}
-              description="Choose which Profiles to enable. The ones your Slots use are on and stay on, so you can skip this and add more later. Tick a Profile to enable it, or a suggestion to add it."
+              checked={sections.version_defaults === 'done'}
+              description="Choose which Profiles to enable. The ones new Titles get are on and stay on, so you can skip this and add more later. Tick a Profile to enable it, or a suggestion to add it."
             >
               <div className="flex flex-col gap-3">
                 <EnableProfiles />
                 <p className="text-[13px]/4.5 text-muted-foreground">
                   Every Profile also has a <strong className="font-medium">Cutoff</strong> (&ldquo;Good enough at&rdquo;): Kestrel stops upgrading a file once it reaches that quality and the Score you
                   set, and a Profile with no Cutoff never stops. It has size limits too, the smallest and largest a Release may be per episode and per Movie. Neither needs setting now. Open a Profile
-                  in Settings &rsaquo; Slots &amp; Profiles after setup to set them.
+                  in Settings &rsaquo; Profiles after setup to set them.
                 </p>
               </div>
             </Section>
@@ -177,7 +173,7 @@ const sectionTitles: Record<string, string> = {
   download_client: 'Download client',
   indexer: 'Indexer',
   root_folders: 'Root folders',
-  slots: 'Slots',
+  version_defaults: 'Version defaults',
 }
 
 /** The address of a place under the base URL, for a link's href. */
@@ -232,7 +228,7 @@ function Summary({ n, sections, completed, onLeave }: { n: number; sections: Rec
           </ul>
           <p className="text-sm">
             After setup, open the <Link {...link('/')}>Overview</Link> to see what needs attention, or <Link {...link('/health')}>Health</Link> to check that the download client, indexers and disks
-            are fine. Set each Profile&rsquo;s Cutoff and size limits in <Link {...link('/settings/slots-profiles')}>Slots &amp; Profiles</Link>.
+            are fine. Set each Profile&rsquo;s Cutoff and size limits in <Link {...link('/settings/profiles')}>Profiles</Link>.
           </p>
           <p className="text-sm">
             Jellyfin and Plex are not part of setup, and Kestrel works without them. Connect your media servers in Settings, under <Link {...link('/settings/media-servers')}>Media servers</Link>, so
@@ -309,12 +305,12 @@ function RootFoldersSummary() {
   )
 }
 
-function SlotsSummary() {
-  const { data: slots } = useSlots()
+function DefaultsSummary() {
+  const { data: defaults } = useVersionDefaults()
   const { data: profiles } = useProfiles()
-  if (!slots || !profiles) return null
+  if (!defaults || !profiles) return null
   const name = (key: string | null) => (key ? (profiles.find((p) => p.key === key)?.name ?? key) : 'none')
-  return <>{slots.map((s) => `${s.label}: Movies ${name(s.default_movies)}, Series ${name(s.default_series)}${s.on_for_new_titles ? '' : ' (off for new Titles)'}`).join(' · ')}</>
+  return <>{resolutions.map((r) => `${resolutionName[r]}: Movies ${name(defaults.movie[r])}, Series ${name(defaults.series[r])}`).join(' · ')}</>
 }
 
 /**
@@ -330,6 +326,7 @@ function Section({
   description,
   state,
   checked,
+  staysOpen,
   summary,
   children,
 }: {
@@ -342,10 +339,13 @@ function Section({
   state?: 'done' | 'todo'
   /** Shows the check mark without folding, for a step that has no form once done. */
   checked?: boolean
+  /** For a form that saves as it is filled in: once shown open, it doesn't fold when it becomes done. */
+  staysOpen?: boolean
   summary?: ReactNode
   children: ReactNode
 }) {
   const [editing, setEditing] = useState(false)
+  if (staysOpen && state === 'todo' && !editing) setEditing(true)
   const folded = state === 'done' && !editing
   const done = state === 'done' || checked
   return (

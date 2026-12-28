@@ -14,7 +14,7 @@ import { on } from '../test/v2'
 async function openSettings() {
   render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
   await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))
-  await userEvent.click(await screen.findByRole('link', { name: 'Slots & Profiles' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'Profiles' }))
 }
 const renderForm = () =>
   render(

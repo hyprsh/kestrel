@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { Body, Reply } from '@contract/route.ts'
 import type { Infer } from '@contract/schema.ts'
-import { changePassword, createAccount, createApiKey, getApiKey, getMe, login, logout, logoutEverywhere, type me } from '@contract/auth.ts'
+import { changePassword, completeSetup, createAccount, createApiKey, getApiKey, getMe, getSetup, login, logout, logoutEverywhere, type me } from '@contract/auth.ts'
+import { createProfile, deleteProfile, listProfileSuggestions, listProfiles, patchProfile, type profile } from '@contract/profiles.ts'
 import {
   createPluginInstance,
   deletePluginInstance,
@@ -183,80 +184,49 @@ export function useTestPlugin() {
 
 // ---- Primary Language and Profiles ----
 
-export type Profile = components['schemas']['Profile']
-export type ProfilePatch = components['schemas']['ProfilePatch']
-
-export type ProfileSuggestion = components['schemas']['ProfileSuggestion']
+export type Profile = Infer<typeof profile>
+export type ProfilePatch = Body<typeof patchProfile>
+export type ProfileSuggestion = Reply<typeof listProfileSuggestions>['groups'][number]['items'][number]
 
 /** The Profiles the household could add, grouped by Release Family. */
 export function useProfileSuggestions() {
-  return useQuery({
-    queryKey: ['profile-suggestions'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/profiles/suggestions')
-      if (!data) throw failure(error, response)
-      return data.groups
-    },
-  })
+  return useQuery({ queryKey: ['profile-suggestions'], queryFn: async () => (await call(listProfileSuggestions)).groups })
 }
 
 /** Adds a suggestion as an enabled Profile. */
 export function useImportProfile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (s: ProfileSuggestion) => {
-      const { data, error, response } = await api.POST('/profiles', { body: { release_family: s.release_family, resolution: s.resolution, language_rule: s.language_rule } })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: (s: ProfileSuggestion) => call(createProfile, { body: { release_family: s.release_family, resolution: s.resolution, any: s.any, language_rule: s.language_rule } }),
     onSuccess: () => invalidateProfiles(qc),
   })
 }
 
+const profilesQuery = { queryKey: ['profiles'], queryFn: () => call(listProfiles) }
+
 export function useProfiles() {
-  return useQuery({
-    queryKey: ['profiles'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/profiles')
-      if (!data) throw failure(error, response)
-      return data.items
-    },
-  })
+  return useQuery({ ...profilesQuery, select: (list) => list.items })
 }
+
+/** Whether the Config File declares the Profiles: all of them or none. */
+export const useProfilesDeclared = () => useQuery({ ...profilesQuery, select: (list) => list.from_config_file }).data ?? false
 
 export function usePatchProfile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { key: string; patch: ProfilePatch }) => {
-      const { data, error, response } = await api.PATCH('/profiles/{key}', {
-        params: { path: { key: v.key } },
-        body: v.patch,
-      })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: (v: { key: string; patch: ProfilePatch }) => call(patchProfile, { params: { key: v.key }, body: v.patch }),
     onSuccess: () => invalidateProfiles(qc),
   })
 }
 
 /** A Profile changed, was made or went: the list, the details with their counts, and the Overview's cutoff count. */
-const invalidateProfiles = (qc: QueryClient) =>
-  Promise.all([
-    qc.invalidateQueries({ queryKey: ['profiles'] }),
-    qc.invalidateQueries({ queryKey: ['profile-details'] }),
-    qc.invalidateQueries({ queryKey: ['profile-suggestions'] }),
-    qc.invalidateQueries({ queryKey: ['stats'] }),
-  ])
+const invalidateProfiles = (qc: QueryClient) => Promise.all(['profiles', 'profile-details', 'profile-suggestions', 'stats'].map((key) => qc.invalidateQueries({ queryKey: [key] })))
 
 /** Makes a custom Profile as a copy of another. */
 export function useCreateProfile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { name: string; copy_from: string }) => {
-      const { data, error, response } = await api.POST('/profiles', { body: v })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: (v: { name: string; copy_from: string }) => call(createProfile, { body: v }),
     onSuccess: () => invalidateProfiles(qc),
   })
 }
@@ -265,10 +235,7 @@ export function useCreateProfile() {
 export function useDeleteProfile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (key: string) => {
-      const { error, response } = await api.DELETE('/profiles/{key}', { params: { path: { key } } })
-      if (!response.ok) throw failure(error, response)
-    },
+    mutationFn: (key: string) => call(deleteProfile, { params: { key } }),
     onSuccess: () => invalidateProfiles(qc),
   })
 }
@@ -415,15 +382,7 @@ export const useMonitorEpisodes = (titleId: number) =>
 
 /** Where each wizard section stands. */
 export function useSetup(enabled = true) {
-  return useQuery({
-    queryKey: ['setup'],
-    enabled,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/setup')
-      if (!data) throw failure(error, response)
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['setup'], enabled, queryFn: () => call(getSetup) })
 }
 
 /** Finishes setup; a 422 carries the missing sections as `fields`. */
@@ -431,8 +390,7 @@ export function useCompleteSetup() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.POST('/setup/complete')
-      if (!response.ok) throw failure(error, response)
+      await call(completeSetup)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['setup'] }),
   })

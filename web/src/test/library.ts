@@ -1,6 +1,9 @@
+import { listProfiles } from '@contract/profiles.ts'
 import type { components } from '../api/schema.gen'
 import { http } from './handlers'
+import { profile, profileList } from './profiles'
 import { server } from './server'
+import { on } from './v2'
 
 type Schemas = components['schemas']
 export type TitleRow = Schemas['TitleRow']
@@ -112,29 +115,7 @@ export function fakeLibrary(initial: (TitleRow & Partial<Pick<FixtureRow, 'slots
       const r = state.rows.find((x) => x.id === Number(params.id))
       return r ? response(200).json(detail(r)) : response('default').json({ type: 'about:blank', title: 'not found', status: 404, code: 'not_found' }, { status: 404 })
     }),
-    http.get('/profiles', ({ response }) =>
-      response(200).json({
-        items: Object.entries(profileNames).map(([key, name]) => ({
-          key,
-          name,
-          slot: key.startsWith('4k') ? '4k' : 'standard',
-          release_family: 'bluray-web',
-          resolution: 'hd',
-          kinds: ['movie', 'series'],
-          language_rule: 'primary',
-          original_language: 'reject',
-          original_fallback: false,
-          from_config_file: false,
-          enabled: true,
-          default_movies: key === 'hd-primary',
-          default_series: key === 'hd-primary',
-          min_height: 0,
-          max_height: 1080,
-          trash_profile_movies: 'hd-bluray-web',
-          trash_profile_series: 'web-1080p',
-        })),
-      }),
-    ),
+    on(listProfiles, ({ response }) => response(200).json(profileList(Object.entries(profileNames).map(([key, name]) => profile(key, name, { resolution: key.startsWith('4k') ? 'uhd' : 'hd' }))))),
   )
   return state
 }
