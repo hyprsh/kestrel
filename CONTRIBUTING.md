@@ -18,6 +18,7 @@ bun run dev:web         # Vite dev server with hot reload; proxies /api to :7676
 bun run test            # server, web app and Silo plugin tests
 bun run check           # every local check; CI runs the tests and the builds
 bun run build           # server/dist/kestrel, one executable with the web app in it
+bun fmt                 # format the whole repository, with bun fmt's default settings
 bun run hooks           # check commit headers on commit (.githooks/commit-msg)
 bun run docs            # check and build the docs site; fails on a dead link or anchor
 bun run docs:dev        # serve the docs site with hot reload
