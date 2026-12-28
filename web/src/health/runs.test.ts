@@ -1,5 +1,5 @@
 // The run bars' numbers and the words that stand in for them.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { BAR_MAX, BAR_MIN, barHeights, runsLabel, took, type JobRun } from './runs'
 
 const run = (duration_ms: number, error: string | null = null): JobRun => ({ started_at: '2026-11-01T10:00:00Z', finished_at: '2026-11-01T10:00:01Z', duration_ms, error })

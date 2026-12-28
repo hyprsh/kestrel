@@ -1,5 +1,17 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/layout/*.{ts,tsx}"],
-  "ignore": ["src/api/schema.gen.ts"]
+  "entry": [
+    "src/layout/*.{ts,tsx}",
+    "src/**/*.test.{ts,tsx}",
+    "scripts/*.test.ts"
+  ],
+  "ignore": [
+    "src/api/schema.gen.ts"
+  ],
+  "ignoreDependencies": [
+    "jsdom"
+  ],
+  "ignoreBinaries": [
+    "check"
+  ]
 }

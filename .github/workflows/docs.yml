@@ -28,7 +28,7 @@ jobs:
           ref: ${{ github.event.release.tag_name || github.ref }}
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version-file: docs-site/package.json
+          bun-version: 1.5.0
       - run: make docs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

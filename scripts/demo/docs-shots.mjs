@@ -1,4 +1,4 @@
-// node docs-shots.mjs <setup|app> <out dir>
+// bun docs-shots.mjs <setup|app> <out dir>
 // The screenshots of docs/guide, in light and dark, as NN-<name>-<theme>.png in <out dir>.
 // `make docs-shots` runs it through docs-shots.sh against the demo, which starts the right
 // instance for each phase: `setup` on an unseeded one (the setup wizard), `app` on the seeded one.
@@ -7,7 +7,7 @@ import { demoURL, launch, open, wait } from './lib.mjs'
 
 const [phase, out] = process.argv.slice(2)
 if (!['setup', 'app'].includes(phase) || !out) {
-  console.error('usage: node docs-shots.mjs <setup|app> <out dir>')
+  console.error('usage: bun docs-shots.mjs <setup|app> <out dir>')
   process.exit(2)
 }
 mkdirSync(out, { recursive: true })

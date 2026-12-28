@@ -1,5 +1,5 @@
 // The verdict's sentences: what is wrong, since when, what it stops, and where it gets fixed.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import type { AttentionAction, AttentionRow, SystemStatus } from '../api/attention'
 import { clockTime } from '../time'
 import { fixLabel, headline, problemsOf } from './problems'

@@ -1,4 +1,3 @@
-/// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { themeScript } from '@hyprsh/design'
@@ -41,13 +40,5 @@ export default defineConfig({
       '/api': 'http://localhost:7676',
       '/ping': 'http://localhost:7676',
     },
-  },
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    css: false,
-    isolate: false,
-    // A test is ~0.1-1 s alone but 5-10x that while `make check` runs every package's tests at once; the default 5 s timed out the first test of a file.
-    testTimeout: 20_000,
   },
 })

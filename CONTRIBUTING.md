@@ -1,12 +1,12 @@
 # Contributing
 
-Thanks for helping. Kestrel is a Go server with an embedded React app, built spec first. This page is how to run it, where things live, how a release is cut and which conventions CI checks.
+Thanks for helping. Kestrel is a Go server with an embedded React app, built spec first. This page is how to run it, where things live, how a release is cut and which conventions to follow.
 
 Before you change code, read [`CLAUDE.md`](CLAUDE.md) (the working rules), [`CODING_STANDARDS.md`](CODING_STANDARDS.md) and [`GLOSSARY.md`](GLOSSARY.md), the canonical vocabulary. The decisions behind the design are in [`docs/adr/`](docs/adr/). The user guides live in [`docs/guide/`](docs/guide/getting-started.md), and a change to what a person sees or sets belongs in them too. Guide pages explain behaviour in their own words and don't link to ADRs. Report a security problem privately, as [`SECURITY.md`](SECURITY.md) says.
 
 ## Develop
 
-Needs Go, Node, Bun 1.5 (for the docs site) and `make`. Docker is only for the image and the compose check. Every other tool is pinned (Go `tool` directives in `go.mod`, devDependencies in `web/package.json`), so nothing needs a global install.
+Needs Go, Bun 1.5 and `make`. Docker is only for the image and the compose check. Every other tool is pinned (Go `tool` directives in `go.mod`, devDependencies in `web/package.json`, installed with `bun install --cwd web`), so nothing needs a global install.
 
 ```sh
 make help          # list every command
@@ -14,7 +14,7 @@ make dev-api       # Go server on :7676, config in .dev/config
 make dev-web       # Vite dev server with hot reload; proxies /api to :7676
 make test          # Go tests (race detector) and SPA tests
 make generate      # regenerate code from api/openapi.yaml and the SQL
-make check         # everything CI checks except the image build and the PR-title check
+make check         # every local check; CI runs only the build and tests
 make build         # bin/kestrel with the SPA embedded
 make build-silo    # bin/kestrel-silo, the Silo request router plugin
 make docker        # build the image as kestrel:dev
@@ -30,7 +30,7 @@ Without a TMDB key, search and add answer `502 upstream_unavailable`. For develo
 
 To see a change with realistic data, no keys and no network, run Kestrel against the fakes in `scripts/demo` (TMDB, TheTVDB, a Newznab indexer and SABnzbd, seeded with a Library); the [demo skill](.claude/skills/demo/SKILL.md) walks through it, including before/after screenshots for a PR.
 
-The screenshots in the [user guides](docs/guide/getting-started.md) come from the same fakes. `make docs-shots` rebuilds them in light and dark into `docs/guide/images/` (needs Chrome, Node and Python 3). Run it when `web/src` changed since they were last refreshed, and commit the result.
+The screenshots in the [user guides](docs/guide/getting-started.md) come from the same fakes. `make docs-shots` rebuilds them in light and dark into `docs/guide/images/` (needs Chrome, Bun and Python 3). Run it when `web/src` changed since they were last refreshed, and commit the result.
 
 The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. The pages are written where GitHub renders them (`docs/guide/`, `GLOSSARY.md`, `CHANGELOG.md` and this file), and `docs-site/sync.ts` copies them into the site, giving each its title and turning relative links into site or GitHub links. Only the home page, `docs-site/src/content/docs/index.mdx`, is written there. `make docs` fails on a dead link or anchor, and `make docs-dev` serves the site at <http://localhost:4321/kestrel/> with hot reload. A new guide appears once the sidebar in `docs-site/astro.config.mjs` lists it.
 
@@ -55,7 +55,7 @@ The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. Th
 | `internal/store/migrations`     | goose migrations, embedded in the binary. Also the schema sqlc reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `internal/<module>/queries.sql` | sqlc queries, generated into `internal/<module>/db`. Register new modules in `sqlc.yaml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `web/`                          | The React + Vite + Tailwind SPA (Geist style). `web/src/api/schema.gen.ts` is generated (openapi-typescript).                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `web/dist`                      | The built SPA, embedded by `web/embed.go`. Empty in the repo apart from `.keep`, so Go builds and tests never need Node.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `web/dist`                      | The built SPA, embedded by `web/embed.go`. Empty in the repo apart from `.keep`, so Go builds and tests never need Bun.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `docker/`, `Dockerfile`         | The image: Alpine with ffmpeg, tzdata and su-exec.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## Releases
@@ -68,8 +68,8 @@ Once a day, unless Settings > General > Updates > "Check GitHub daily" is off, K
 
 ## Conventions
 
-- **Spec first.** Add an endpoint to `api/openapi.yaml`, run `make generate`, then implement the generated `StrictServerInterface` method. CI fails when generated Go or TypeScript differs from what the spec produces.
-- **Tests at the seams.** Go: the store, and the `api` module through HTTP against a real temp-dir SQLite, with every response validated against the spec (kin-openapi). SPA: Vitest and Testing Library with MSW handlers typed from the spec (`web/src/test/handlers.ts`), so a handler that drifts from the spec does not compile.
+- **Spec first.** Add an endpoint to `api/openapi.yaml`, run `make generate`, then implement the generated `StrictServerInterface` method. `make generate-check` fails when generated Go or TypeScript differs from what the spec produces.
+- **Tests at the seams.** Go: the store, and the `api` module through HTTP against a real temp-dir SQLite, with every response validated against the spec (kin-openapi). SPA: `bun test` and Testing Library with MSW handlers typed from the spec (`web/src/test/handlers.ts`), so a handler that drifts from the spec does not compile.
 - **Migrations.** Add `internal/store/migrations/NNNNN_name.sql` in goose format. Migrations only go forward.
-- **Commits** are [Conventional Commits](https://www.conventionalcommits.org/) with all types allowed (`feat fix docs style refactor perf test build ci chore revert`), checked by `scripts/check-commit-header.sh` on PR titles (squash merges take the PR title as the header) and, after `make hooks`, on each commit. Only `feat`, `fix` and `perf` reach the changelog.
+- **Commits** are [Conventional Commits](https://www.conventionalcommits.org/) with all types allowed (`feat fix docs style refactor perf test build ci chore revert`), checked by `scripts/check-commit-header.sh` on each commit after `make hooks`. Squash merges take the PR title as the header, so check it with `make commit-check`. Only `feat`, `fix` and `perf` reach the changelog.
 - **Base URL.** `web/index.html` carries `<base href="/" />` and the server rewrites it to `KESTREL_BASE_URL`, so the SPA uses relative URLs and the API client resolves against `document.baseURI`.

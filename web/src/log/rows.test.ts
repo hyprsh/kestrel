@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import type { LogEvent } from '../api/log'
 import { byDay, dayLabel, foldRows } from './rows'
 
