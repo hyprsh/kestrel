@@ -65,3 +65,21 @@ test('a Title is removed with its files only when asked', async () => {
   expect((await call('DELETE', `/titles/${movie.id}?delete_files=true`)).status).toBe(204)
   expect(existsSync(path)).toBe(false)
 })
+
+test('the statistics count the files below their cutoff, and a passed Test ends a failed refresh’s warning', async () => {
+  const { call, store } = await start()
+  const limit = { min: null, max: null }
+  const unset = { qualities: null, cutoff: null }
+  await call('PATCH', '/profiles/hd-primary', { overlay: { min_score: null, upgrade_until: 100000, movies: unset, series: unset, movie_size: limit, episode_size: limit } })
+  expect((await call('GET', '/stats')).body.below_cutoff).toBe(1)
+
+  const jellyfin = Bun.serve({ port: 0, fetch: () => Response.json({ ProductName: 'Jellyfin Server', Version: '10.10.0' }) })
+  try {
+    const server = (await call('POST', '/plugin-instances', { plugin_id: 'jellyfin', name: 'Den', config: { url: jellyfin.url.href, api_key: 'k' } })).body
+    store.db.run(`INSERT INTO health_issues (key, kind, severity, message, first_at, last_at) VALUES ('refresh_failed:${server.id}', 'refresh_failed', 'warning', 'm', 0, 0)`)
+    expect((await call('POST', `/plugin-instances/${server.id}/test`, {})).body.ok).toBe(true)
+    expect((await call('GET', '/attention')).body.rows.map((i: { kind: string }) => i.kind)).not.toContain('refresh_failed')
+  } finally {
+    await jellyfin.stop(true)
+  }
+})

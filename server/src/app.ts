@@ -7,8 +7,10 @@ import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
 import { createAccounts } from './auth/accounts.ts'
 import { createAcquire } from './acquire/acquire.ts'
+import { reverseProxy, trusts } from './auth/proxy.ts'
 import { authHandlers } from './auth/routes.ts'
-import { completeSetup, setupState } from './auth/setup.ts'
+import { completeSetup, setupCompleted, setupState } from './auth/setup.ts'
+import type { ContractId } from './plugins/plugin.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
 import { createDownloads } from './downloads/downloads.ts'
@@ -22,6 +24,15 @@ import { createMediaRefresher } from './imports/refresher.ts'
 import { createRescorer } from './imports/rescore.ts'
 import { importsHandlers } from './imports/routes.ts'
 import { ffprobe, type Prober } from './probe/probe.ts'
+import { createChecks } from './health/checks.ts'
+import { createIssues } from './health/health.ts'
+import { healthHandlers, providerNames } from './health/routes.ts'
+import { createIndexers } from './indexers/indexers.ts'
+import { statsHandlers } from './stats/routes.ts'
+import { createReleaseCheck } from './updates/releases.ts'
+import { updatesHandlers } from './updates/routes.ts'
+import { diskSpace } from './health/disk.ts'
+import * as s from './api/contract/schema.ts'
 import { downloadHandlers } from './downloads/routes.ts'
 import { profileHandlers } from './profiles/api.ts'
 import { profileSections } from './profiles/config.ts'
@@ -44,10 +55,10 @@ import { pluginSection, testDeclared } from './plugins/config-section.ts'
 import { createInstances } from './plugins/instances.ts'
 import { builtins } from './plugins/registry.ts'
 import { pluginHandlers } from './plugins/routes.ts'
-import { type ConfigFile, createConfigFile } from './settings/config-file.ts'
+import { type ConfigFile, configSection, createConfigFile } from './settings/config-file.ts'
 import { createDocuments, type Documents } from './settings/documents.ts'
-import { rootFolders } from './settings/root-folders.ts'
 import { settingsHandlers } from './settings/routes.ts'
+import { rootFolders } from './settings/root-folders.ts'
 import { settingsSections } from './settings/sections.ts'
 
 export interface AppOptions {
@@ -66,6 +77,8 @@ export interface AppOptions {
   prober?: Prober
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource
+  /** GitHub's API, for the update check. `main` passes it; without one GitHub is not asked. */
+  github?: string
 }
 
 const unreachable = () => Promise.reject(new Error('no source of TRaSH data is configured'))
@@ -94,7 +107,19 @@ function changedBy(event: NewEvent): [Resource, number | null][] {
 }
 
 /** Builds the modules, wires them and serves. Loops run after `jobs.start()`. */
-export function createApp({ config, store, version = 'dev', commit = '', env = process.env, guard: givenGuard, handlers, stream: streamOptions, trash = noTrash, prober = ffprobe }: AppOptions) {
+export function createApp({
+  config,
+  store,
+  version = 'dev',
+  commit = '',
+  env = process.env,
+  guard: givenGuard,
+  handlers,
+  stream: streamOptions,
+  trash = noTrash,
+  github,
+  prober = ffprobe,
+}: AppOptions) {
   const history = createHistory(store)
   const jobs = createRunner(store)
   const stream = createStream(streamOptions)
@@ -116,11 +141,29 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   const instances = createInstances(store, builtins())
   // What a change to a Profile, the Primary Language or TRaSH's data does to the files already stored.
   const rescore = (why: string, key?: string) => (key === undefined ? rescorer.all(why) : rescorer.profileKey(key, why))
-  const updates = createUpdates({ store, history, source: trash, used: () => profiles.used(), rescore, kick: () => jobs.kick('trash') })
+  const issues = createIssues(store, history)
+  const releases = createReleaseCheck({ store, documents, history, issues, version, api: github })
+  const updates = createUpdates({
+    store,
+    history,
+    source: trash,
+    used: () => profiles.used(),
+    rescore,
+    kick: () => jobs.kick('trash'),
+    githubAllowed: releases.enabled,
+    onRejected: (message) => issues.raise({ key: 'trash_rejected', kind: 'trash_update_rejected', severity: 'warning', message }),
+    onUpdated: () => issues.clear('trash_rejected'),
+  })
   const profiles = createProfiles({ store, history, snapshot: updates.current, changed: rescore })
 
-  const tmdb = new Tmdb({ key: () => keys.key('tmdb'), baseUrl: config.tmdbApiUrl || undefined, imageBase: config.tmdbImageUrl || undefined })
-  const tvdb = new Tvdb({ key: () => keys.key('tvdb'), baseUrl: config.tvdbApiUrl || undefined })
+  const tmdb = new Tmdb({
+    key: () => keys.key('tmdb'),
+    baseUrl: config.tmdbApiUrl || undefined,
+    imageBase: config.tmdbImageUrl || undefined,
+    onCall: (error) => checks.observeMetadata(providerNames.tmdb, error),
+    onClock: (reference, local) => checks.observeClock(providerNames.tmdb, reference, local),
+  })
+  const tvdb = new Tvdb({ key: () => keys.key('tvdb'), baseUrl: config.tvdbApiUrl || undefined, onCall: (error) => checks.observeMetadata(providerNames.tvdb, error) })
   const posters = new Posters({ configDir: config.configDir ?? dataDir, imageBase: config.tmdbImageUrl || undefined })
   const library = createLibrary({
     store,
@@ -130,24 +173,105 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     formats: (titleId) => rescorer.formats(titleId),
   })
   const upcoming = createUpcoming({ store, profiles })
+  const roots = () => {
+    const folders = rootFolders(documents, dataDir)
+    return [...folders.movies, ...folders.series]
+  }
+  const indexers = createIndexers({ instances, store, history })
 
   const feed = createFolderFeed(store)
-  const media = createMediaRefresher({ instances, feed })
-  const imports = createContext({ store, history, profiles, prober, placeholders: library.addPlaceholders, folderChanged: media.changed })
+  const health = { raise: issues.raise, clear: issues.clear, checkRootFolder: (path: string) => checks.checkRootFolder(path) }
+  const media = createMediaRefresher({ instances, feed, health })
+  const imports = createContext({ store, history, profiles, prober, health, placeholders: library.addPlaceholders, folderChanged: media.changed })
   const rescorer = createRescorer(imports)
 
   // A download client may never delete in or above where the Library lives.
-  const downloads = createDownloads({ instances, keep: () => Object.values(rootFolders(documents, dataDir)).flat() })
+  const downloads = createDownloads({ instances, keep: roots })
+  const enabled = (contract: ContractId) => instances.enabled(contract).map(({ id, name }) => ({ id, name }))
+  // One cheap lookup of a title that has always existed: The Matrix and Breaking Bad. A provider without a key is not in
+  // use, and a call would only raise a row for it.
+  const probes = {
+    [providerNames.tmdb]: async () => void (keys.key('tmdb') && (await tmdb.movie(603))),
+    [providerNames.tvdb]: async () => void (keys.key('tvdb') && (await tvdb.series(81189))),
+  }
+  const checks = createChecks({
+    issues,
+    setupDone: () => setupCompleted(documents),
+    rootFolders: roots,
+    dataDir,
+    downloadClient: () => enabled('download_client.v1')[0],
+    indexers: () => enabled('indexer.v1'),
+    mediaServers: () => enabled('media_server.v1'),
+    pingClient: () => downloads.ping(),
+    testMediaServer: async ({ id }) => {
+      const instance = instances.get(id)
+      const { plugin, connection } = instances.resolve(instance.pluginId, id, undefined, false)
+      await instances.test(plugin, connection, true)
+    },
+    probes,
+    strayProxies: () => {
+      const proxy = reverseProxy(documents)
+      if (!proxy.enabled) return []
+      // Sent more than once, and within the last day.
+      return store.db
+        .query<{ ip: string }, [number]>('SELECT ip FROM untrusted_proxy_headers WHERE count >= 2 AND last_seen > ?')
+        .all(Date.now() - 24 * 3_600_000)
+        .map((row) => row.ip)
+        .filter((ip) => !trusts(proxy, ip))
+    },
+  })
+  instances.onCheck((instance, error, tested) => {
+    if (!instance.enabled || error?.code === 'rate_limited') return
+    // A failed Test of the download client or an indexer says nothing: their rows and grace timers follow real calls.
+    // A media server has no other calls to go by.
+    if (error && tested && instance.contract !== 'media_server.v1') return
+    // A passed Test also ends the warning about a refresh that failed.
+    if (!error && tested && instance.contract === 'media_server.v1') issues.clear(`refresh_failed:${instance.id}`)
+    const failure = error ? { auth: error.code === 'auth', message: error.message } : null
+    if (instance.contract === 'download_client.v1') checks.observeClient(instance, failure)
+    else if (instance.contract === 'indexer.v1') checks.observeIndexer(instance, failure)
+    else checks.observeMediaServer(instance, failure)
+  })
+  const gone = (titleId: number) => `gone_upstream:${titleId}`
+  const refresher = createRefresher({
+    library,
+    tmdb,
+    tvdb,
+    posters,
+    history,
+    profiles,
+    documents,
+    gone: (titleId) => {
+      const { title, original_title } = library.detail(titleId)
+      const message = `${title || original_title} is gone upstream: the metadata provider no longer has it`
+      issues.raise({ key: gone(titleId), kind: 'title_gone_upstream', severity: 'warning', subject: { titleId }, message })
+    },
+    found: (titleId) => issues.clear(gone(titleId)),
+    renamed: (titleId) => organiser.rename(titleId),
+  })
+  stream.snapshot('attention', () => {
+    const rows = issues.list()
+    return { count: rows.length, severity: rows[0]?.severity ?? null }
+  })
+
   const acquire = createAcquire({ store, history, downloads })
   const organiser = createOrganiser(imports, (grabId, reason) => {
     if (!acquire.blockGrab(grabId, reason)) throw new Error('the Grab is gone')
   })
   const cleanup = createCleanup(imports)
-  const refresher = createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, renamed: organiser.rename })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
-    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances)], env)
+    configFile.apply(
+      store,
+      [
+        ...settingsSections({ accounts, documents, history, dataDir }),
+        ...profileSections(profiles),
+        pluginSection(instances),
+        configSection('check_github_updates', s.boolean(), (on) => void releases.setEnabled(on, 'declared in the Config File')),
+      ],
+      env,
+    )
   })
   updates.start()
   // What an earlier file declared goes back to the UI.
@@ -168,6 +292,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   jobs.add(updates.loop)
   jobs.add(refresher.loop)
   jobs.add(importLoop(acquire, createImporter(imports)))
+  jobs.add({ name: 'health', run: () => checks.run(), everyMs: 5 * 60_000, runnable: true })
+  jobs.add(releases.loop)
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
 
   const all = [
@@ -182,7 +308,39 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser }),
+    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser, settled: (titleId) => issues.clear(gone(titleId)) }),
+    ...healthHandlers({
+      version,
+      startedAt: Date.now(),
+      store,
+      issues,
+      checks,
+      library,
+      instances,
+      indexers,
+      keys,
+      trash: updates,
+      update: releases.update,
+      dataDir,
+      rootFolders: roots,
+    }),
+    ...statsHandlers({
+      store,
+      library,
+      instances,
+      country: () => profiles.region().release_date_country,
+      disks: () =>
+        roots().flatMap((path) => {
+          try {
+            return [{ path, ...diskSpace(path) }]
+          } catch {
+            return []
+          }
+        }),
+      clientFailing: () => !!checks.client(),
+      belowCutoff: () => [...rescorer.belowCutoff().values()].reduce((sum, n) => sum + n, 0),
+    }),
+    ...updatesHandlers({ version, commit, releases, trash: updates, configFile, kick: () => jobs.kick('updates') }),
     ...importsHandlers({ library, organiser, cleanup, feed }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]

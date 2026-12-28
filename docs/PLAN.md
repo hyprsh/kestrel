@@ -23,6 +23,7 @@ The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path an
 - **Profiles** say `resolution` (`hd` or `uhd`) and `any`, and have no Slot fields, height range or TRaSH file names. A new one that has an Original-Language choice starts at `offer`.
 - **TRaSH** has its own section, `/settings/trash`, with the daily switch and the commit in use.
 - **File names** carry no label, so renaming a Slot's files goes.
+- **The update check** has its own section, `/settings/updates`. Statistics and Needs attention name `resolution`s instead of Slots, and Long Missing gives `profile_key`.
 
 ## Port order
 
@@ -37,20 +38,18 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Pieces 1 to 4, 6 and 8 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library and Import. `server/README.md` says how to add a route and a Config File section.
+- Pieces 1 to 4, 6, 8 and 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, Import, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
-- The health warning for a login header from an untrusted address is part of 11.
 - Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
 - Left by 6 for the pieces that own them:
   - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, a Movie Version showing `downloading`, the retry after a rejected Import (`retry` in `acquire.ts` does nothing), and giving a Release's unlisted episodes Placeholder Episodes (`unlistedOf`, `addPlaceholders`).
   - Requests and Reports (10): who asked for a Title and which files are reported.
-  - Health (11): "Title gone upstream". A refresh only logs it to the console and keeps what is stored.
 - Left by 3 for the pieces that own them:
   - Adoption (9): file an SD file under the Any Profile.
-  - Health (11): the "TRaSH update rejected" Warning. The Log already has the entry.
-  - Update check (11): "Check GitHub for updates" also stops the daily TRaSH check.
-- Left by 8: Health (11) passes `health` to `createContext` and `createMediaRefresher` in `app.ts`, so that the warnings for a copy across filesystems and a failed media server refresh show.
-- 11 at any time after 4.
+- Left by 11 for the pieces that own them:
+  - Acquire (7): the stalled, stuck and Original Offer rows of Needs attention, `grabs_paused` in the system status, `current_bytes_per_second` in the statistics, `last_failure` on Long Missing items, and what a recovered connection's outage held up (`waited`, `lost`) on its `health_cleared` entry.
+  - Requests (10): the "Silo stopped asking" rows.
+  - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
 - 9 is free to start; 10 after 7.
 - The web app moves to the new API area by area. Docker releases wait.
 

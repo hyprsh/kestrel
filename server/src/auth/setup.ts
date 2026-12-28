@@ -26,4 +26,5 @@ export function setupState({ db }: Store, documents: Documents): Infer<typeof se
   }
 }
 
+export const setupCompleted = (documents: Documents) => documents.get(completedKey) === true
 export const completeSetup = (documents: Documents) => documents.put(completedKey, true)

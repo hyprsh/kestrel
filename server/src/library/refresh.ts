@@ -32,12 +32,15 @@ export interface RefresherDeps {
   documents: Documents
   /** Told of a Title whose English title or year a refresh changed, so that its folder and files follow. */
   renamed?: (titleId: number) => Promise<void>
+  /** A Title the provider no longer has, and one a refresh could read again. */
+  gone?: (titleId: number) => void
+  found?: (titleId: number) => void
   now?: () => number
 }
 
 type Ref = ReturnType<Library['refreshable']>[number]
 
-export function createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, renamed, now = Date.now }: RefresherDeps) {
+export function createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, renamed, gone, found, now = Date.now }: RefresherDeps) {
   const stopping = new AbortController()
   const running = new Set<Promise<void>>()
   const waiting: number[] = []
@@ -61,8 +64,10 @@ export function createRefresher({ library, tmdb, tvdb, posters, history, profile
     } catch (error) {
       if (!(error instanceof MetadataError) || error.code !== 'not_found') throw error
       console.warn(`title ${id} is gone upstream: ${error.message}`)
+      gone?.(id)
       return 'the metadata provider no longer has it'
     }
+    found?.(id)
     // The refresh stands whether or not the files could follow.
     if (named() !== before) await renamed?.(id).catch((error) => console.warn(`renaming title ${id} failed:`, error instanceof Error ? error.message : error))
     report(id, (title) => `Refreshed "${title}" from the metadata providers`)

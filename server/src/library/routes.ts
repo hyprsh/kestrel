@@ -31,6 +31,8 @@ export interface LibraryRoutesDeps {
   posters: Posters
   refresher: Refresher
   upcoming: UpcomingViews
+  /** A Title removed or frozen: nothing about its metadata is left to decide. */
+  settled?: (titleId: number) => void
   acquire: Pick<Acquire, 'cancelDownloads'>
   organiser: Pick<ReturnType<typeof createOrganiser>, 'move' | 'removeWithFiles'>
 }
@@ -56,7 +58,7 @@ async function provider<T>(call: Promise<T>): Promise<T> {
   }
 }
 
-export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser }: LibraryRoutesDeps): Handler[] {
+export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser, settled }: LibraryRoutesDeps): Handler[] {
   /** The poster is a nicety: one that fails to download is tried again when it is first asked for. */
   async function fetchPoster(id: number): Promise<void> {
     const { kind, tmdbId, posterPath } = library.poster(id)
@@ -196,6 +198,7 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
           await organiser.move(params.id, root)
         }
         library.patch(params.id, change)
+        if (change.metadata_frozen) settled?.(params.id)
         return library.detail(params.id)
       },
       ['title'],
@@ -207,6 +210,7 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
         await cancelDownloads(Object.values(library.detail(params.id).versions))
         if (query.delete_files) await organiser.removeWithFiles(params.id, null, () => library.removeTitle(params.id))
         else library.removeTitle(params.id)
+        settled?.(params.id)
         await posters.remove(kind, tmdbId)
       },
       ['title'],

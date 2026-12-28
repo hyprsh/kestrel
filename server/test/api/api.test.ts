@@ -129,9 +129,12 @@ describe('the contract', () => {
     const { body } = await call('/openapi.json')
     expect(body.servers).toEqual([{ url: '/k/api/v2' }])
     expect(Object.keys(body.paths).sort()).toEqual([
+      '/about',
       '/account/password',
       '/activity',
       '/api-key',
+      '/attention',
+      '/attention/{id}/dismiss',
       '/auth/login',
       '/auth/logout',
       '/auth/logout-everywhere',
@@ -167,12 +170,15 @@ describe('the contract', () => {
       '/settings/reverse-proxy',
       '/settings/root-folders',
       '/settings/trash',
+      '/settings/updates',
       '/settings/version-defaults',
       '/setup',
       '/setup/account',
       '/setup/complete',
+      '/stats',
       '/stream',
       '/system',
+      '/system/status',
       '/titles',
       '/titles/{id}',
       '/titles/{id}/episodes',

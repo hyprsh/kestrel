@@ -44,6 +44,11 @@ export interface UpdatesDeps {
   /** The set compiled into the binary. */
   bundled?: { snapshot: Snapshot; files: () => TrashFiles }
   now?: () => number
+  /** "Check GitHub for updates": off stops the daily check too. */
+  githubAllowed?: () => boolean
+  /** A set was refused whole, or one was taken after that. */
+  onRejected?: (message: string) => void
+  onUpdated?: () => void
 }
 
 const short = (commit: string) => commit.slice(0, 7)
@@ -81,7 +86,7 @@ function summary(diff: TrashDiff | undefined): string {
   return parts.join(', ') || 'nothing you use changed'
 }
 
-export function createUpdates({ store: { db }, history, source, used, rescore, kick, bundled, now = Date.now }: UpdatesDeps) {
+export function createUpdates({ store: { db }, history, source, used, rescore, kick, bundled, now = Date.now, githubAllowed = () => true, onRejected, onUpdated }: UpdatesDeps) {
   const read = <T>(key: string): T | undefined => {
     const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key)
     return row ? (JSON.parse(row.value) as T) : undefined
@@ -166,7 +171,11 @@ export function createUpdates({ store: { db }, history, source, used, rescore, k
       pass.outcome('unreachable', 'Could not reach TRaSH. Try again later.')
       throw new Error(`TRaSH is unreachable: ${messageOf(error)}`, { cause: error })
     }
-    if (!files) return pass.outcome('up_to_date', 'Already up to date with TRaSH')
+    if (!files) {
+      // What was refused before is no longer TRaSH's newest.
+      onUpdated?.()
+      return pass.outcome('up_to_date', 'Already up to date with TRaSH')
+    }
     let library: RescoreSummary | undefined
     try {
       const next = load(files, ref)
@@ -191,8 +200,10 @@ export function createUpdates({ store: { db }, history, source, used, rescore, k
         trigger,
         data: { commit: ref.commit, cause: messageOf(error), compare_url: compareUrl(before.commit, ref.commit) },
       })
+      onRejected?.(`TRaSH update ${short(ref.commit)} was rejected and the previous Custom Formats stay in use: ${messageOf(error)}`)
       throw error
     }
+    onUpdated?.()
     pass.outcome('updated', `Updated to TRaSH commit ${short(ref.commit)}`)
     await recordUpdated(before, before, library, trigger, reason, pass.signal)
   }
@@ -202,11 +213,12 @@ export function createUpdates({ store: { db }, history, source, used, rescore, k
     if (brought) {
       const { from, old, library } = brought
       brought = undefined
+      onUpdated?.()
       await recordUpdated(from, old, library, { kind: 'startup', actor: null, via: null }, 'this Kestrel version bundles a newer TRaSH set', pass.signal)
     }
     const asked = requested
     requested = undefined
-    const due = autoUpdate() && now() - (config().checked_at ?? 0) >= 24 * hour
+    const due = githubAllowed() && autoUpdate() && now() - (config().checked_at ?? 0) >= 24 * hour
     if (!asked && !due) return
     updating = true
     try {
@@ -244,7 +256,13 @@ export function createUpdates({ store: { db }, history, source, used, rescore, k
       requested = triggerNow() ?? { kind: 'job', actor: null, via: 'trash' }
       kick()
     },
-    loop: { name: 'trash', run, everyMs: hour, runsEveryMs: hour, disabledBy: () => (autoUpdate() ? null : ('trash_auto_update' as const)) } satisfies Loop,
+    loop: {
+      name: 'trash',
+      run,
+      everyMs: hour,
+      runsEveryMs: hour,
+      disabledBy: () => (!githubAllowed() ? ('github_check' as const) : autoUpdate() ? null : ('trash_auto_update' as const)),
+    } satisfies Loop,
   }
 }
 
