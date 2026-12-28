@@ -518,7 +518,9 @@ export function Library({
     return (
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Back floats over the Title page's artwork and stays while the page scrolls; a manual search has its own header. */}
-        {!searching && <FloatingBack onClick={onCloseTitle} />}
+        {!searching && (
+          <FloatingBack key={current?.id} onClick={onCloseTitle} />
+        )}
         {titlePage}
       </div>
     );

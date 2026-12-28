@@ -1,7 +1,7 @@
 import { on } from "../test/v2";
 import { getTitle } from "@contract/library.ts";
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
@@ -346,6 +346,28 @@ describe("row actions on the Title page, on a phone", () => {
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says Monitored once, on its button", async () => {
+    fakeLibrary([row(1, "Paddington", "Paddington")]);
+    const pane = await openTitle(/paddington/i);
+    await within(pane).findByRole("button", { name: "Monitored" });
+    expect(
+      within(pane).queryByRole("button", { name: /Kestrel monitoring/ }),
+    ).toBeNull();
+  });
+
+  it("puts a bar behind the floating buttons once the page scrolls text under them", async () => {
+    series();
+    const pane = await openTitle(/breaking bad/i);
+    const band = pane.parentElement!.querySelector("div") as HTMLElement;
+    expect(band).not.toHaveAttribute("data-scrolled");
+    pane.scrollTop = 300;
+    fireEvent.scroll(pane);
+    expect(band).toHaveAttribute("data-scrolled");
+    pane.scrollTop = 0;
+    fireEvent.scroll(pane);
+    expect(band).not.toHaveAttribute("data-scrolled");
   });
 
   it("shows the season a link names", async () => {
