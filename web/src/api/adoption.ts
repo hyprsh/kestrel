@@ -1,44 +1,32 @@
 // Adoption: GET /adoption, POST /adoption/scan, PATCH /adoption (how its Titles are monitored), the plan's rows
 // (a page at a time), PATCH a row, bulk edits of rows and POST /adoption/commit.
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
-import { ApiError } from './queries'
-import type { components } from './schema.gen'
+import { bulkAdoptionRows, commitAdoption, discardAdoption, getAdoption, listAdoptionRows, patchAdoption, patchAdoptionRow, reopenAdoption, retryAdoption, scanAdoption } from '@contract/adoption.ts'
+import type { Body, Query, Reply } from '@contract/route.ts'
+import { call } from './v2'
 
-export type Adoption = components['schemas']['Adoption']
-export type AdoptionRow = components['schemas']['AdoptionRow']
-export type AdoptionFile = components['schemas']['AdoptionFile']
-export type AdoptionRowPatch = components['schemas']['AdoptionRowPatch']
-export type AdoptionRowsBulk = components['schemas']['AdoptionRowsBulk']
-export type AdoptionBulkRowResult = components['schemas']['AdoptionBulkRowResult']
-export type AdoptionBulkResult = components['schemas']['AdoptionBulkResult']
-export type AdoptionOutcome = components['schemas']['AdoptionFinalOutcome']
-export type AdoptionOutcomes = components['schemas']['AdoptionOutcomes']
+export type Adoption = Reply<typeof getAdoption>
+export type AdoptionRow = Reply<typeof patchAdoptionRow>
+export type AdoptionFile = AdoptionRow['files'][number]
+type AdoptionRowPatch = Body<typeof patchAdoptionRow>
+export type AdoptionRowsBulk = Body<typeof bulkAdoptionRows>
+export type AdoptionBulkRowResult = Reply<typeof bulkAdoptionRows>['items'][number]
+type AdoptionRowList = Reply<typeof listAdoptionRows>
+export type AdoptionOutcome = NonNullable<AdoptionRow['outcome']>
+export type AdoptionOutcomes = NonNullable<Adoption['result']>['outcomes']
 /** The entry a running scan or commit is working on. */
-export type AdoptionCurrent = components['schemas']['AdoptionCurrent']
+export type AdoptionCurrent = NonNullable<Adoption['progress']['current']>
 /** How an Adoption adds a Title: monitored, a Series from its future episodes on, or unmonitored. */
-export type AdoptionMonitor = components['schemas']['AdoptionMonitor']
-type AdoptionRowList = components['schemas']['AdoptionRowList']
+export type AdoptionMonitor = Adoption['monitor']
 /** The filters the rows can be asked for; `all` is every row. */
-export type AdoptionFilter = components['schemas']['AdoptionRowFilter']
-
-type Problem = { code?: string; detail?: string; title?: string } | undefined
-
-function failure(error: unknown, response: Response): ApiError {
-  const p = error as Problem
-  return new ApiError(p?.code ?? 'internal', response.status, p?.detail ?? p?.title ?? 'Request failed')
-}
+export type AdoptionFilter = NonNullable<Query<typeof listAdoptionRows>['filter']>
 
 /** The plan's state. It polls while a scan or a commit runs; the stream's `adoption` hint refreshes it otherwise. */
 export function useAdoption() {
   return useQuery({
     queryKey: ['adoption'],
     refetchInterval: (q) => (q.state.data?.state === 'scanning' || q.state.data?.state === 'committing' ? 1000 : false),
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/adoption')
-      if (!data) throw failure(error, response)
-      return data
-    },
+    queryFn: () => call(getAdoption),
   })
 }
 
@@ -54,20 +42,16 @@ export function useAdoptionRows({ filter = 'all', outcome }: { filter?: Adoption
     enabled,
     initialPageParam: null as string | null,
     getNextPageParam: (last: AdoptionRowList) => last.next_cursor,
-    queryFn: async ({ pageParam }): Promise<AdoptionRowList> => {
-      const query = { limit: PAGE, ...(filter !== 'all' && { filter }), ...(outcome && { outcome }), ...(pageParam && { cursor: pageParam }) }
-      const { data, error, response } = await api.GET('/adoption/rows', { params: { query } })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    queryFn: ({ pageParam }): Promise<AdoptionRowList> =>
+      call(listAdoptionRows, { query: { limit: PAGE, ...(filter !== 'all' && { filter }), ...(outcome && { outcome }), ...(pageParam && { cursor: pageParam }) } }),
   })
 }
 
 /** A plan exists: scanning, waiting for review or committing. */
-export const planWaiting = (state: components['schemas']['Adoption']['state'] | undefined) => state !== undefined && state !== 'idle'
+export const planWaiting = (state: Adoption['state'] | undefined) => state !== undefined && state !== 'idle'
 
 /** What the Settings button and the command menu say: a new scan replaces a stored plan, so a plan reads as one to review. */
-export const adoptionLabel = (state: components['schemas']['Adoption']['state'] | undefined) => (planWaiting(state) ? 'Review the Adoption Plan' : 'Scan for Unmanaged Files')
+export const adoptionLabel = (state: Adoption['state'] | undefined) => (planWaiting(state) ? 'Review the Adoption Plan' : 'Scan for Unmanaged Files')
 
 function useAdoptionMutation<V, R = void>(run: (v: V) => Promise<R>) {
   const qc = useQueryClient()
@@ -78,62 +62,37 @@ function useAdoptionMutation<V, R = void>(run: (v: V) => Promise<R>) {
 }
 
 export function useScan() {
-  return useAdoptionMutation<void>(async () => {
-    const { error, response } = await api.POST('/adoption/scan', { body: {} })
-    if (error) throw failure(error, response)
-  })
+  return useAdoptionMutation<void, Adoption>(() => call(scanAdoption, { body: {} }))
 }
 
 /** Chooses how the Titles the plan adds are monitored, unless a row has its own choice. */
 export function usePatchPlan() {
-  return useAdoptionMutation<AdoptionMonitor>(async (monitor) => {
-    const { error, response } = await api.PATCH('/adoption', { body: { monitor } })
-    if (error) throw failure(error, response)
-  })
+  return useAdoptionMutation<AdoptionMonitor, Adoption>((monitor) => call(patchAdoption, { body: { monitor } }))
 }
 
 export function usePatchRow() {
-  return useAdoptionMutation<{ id: number; patch: AdoptionRowPatch }>(async ({ id, patch }) => {
-    const { error, response } = await api.PATCH('/adoption/rows/{id}', { params: { path: { id } }, body: patch })
-    if (error) throw failure(error, response)
-  })
+  return useAdoptionMutation<{ id: number; patch: AdoptionRowPatch }, AdoptionRow>(({ id, patch }) => call(patchAdoptionRow, { params: { id }, body: patch }))
 }
 
 /** One action over many rows, by id or as every row of a filter; the answer says what happened to each. */
 export function useBulkRows() {
-  return useAdoptionMutation<AdoptionRowsBulk, AdoptionBulkResult>(async (body) => {
-    const { data, error, response } = await api.POST('/adoption/rows/bulk', { body })
-    if (!data) throw failure(error, response)
-    return data
-  })
+  return useAdoptionMutation<AdoptionRowsBulk, Reply<typeof bulkAdoptionRows>>((body) => call(bulkAdoptionRows, { body }))
 }
 
 export function useCommit() {
-  return useAdoptionMutation<number>(async (revision) => {
-    const { error, response } = await api.POST('/adoption/commit', { body: { revision } })
-    if (error) throw failure(error, response)
-  })
+  return useAdoptionMutation<number, Adoption>((revision) => call(commitAdoption, { body: { revision } }))
 }
 
 /** Plans the failed entries of the last commit again, without a new scan. */
 export function useRetry() {
-  return useAdoptionMutation<void>(async () => {
-    const { error, response } = await api.POST('/adoption/retry')
-    if (error) throw failure(error, response)
-  })
+  return useAdoptionMutation<void, Adoption>(() => call(retryAdoption))
 }
 
 /** Puts the entries a commit left Not chosen back in the plan to settle, without a scan. */
 export function useReopen() {
-  return useAdoptionMutation<void>(async () => {
-    const { error, response } = await api.POST('/adoption/reopen')
-    if (error) throw failure(error, response)
-  })
+  return useAdoptionMutation<void, Adoption>(() => call(reopenAdoption))
 }
 
 export function useDiscard() {
-  return useAdoptionMutation<void>(async () => {
-    const { error, response } = await api.DELETE('/adoption')
-    if (error) throw failure(error, response)
-  })
+  return useAdoptionMutation<void>(() => call(discardAdoption))
 }

@@ -3,20 +3,19 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
-
-type Adoption = components['schemas']['Adoption']
+import type { Adoption } from '../api/adoption'
+import { getAdoption, listAdoptionRows } from '@contract/adoption.ts'
+import { on } from '../test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
 function planIs(state: Adoption['state'], needsChoice = 0) {
   server.use(
-    http.get('/adoption', ({ response }) =>
+    on(getAdoption, ({ response }) =>
       response(200).json({
         state,
-        progress: { done: 0, total: 0 },
+        progress: { done: 0, total: 0, current: null },
         summary: { matched: 3, needs_choice: needsChoice, skipped: 0, duplicate: 0, replacement: 0, adopting: 0 },
         revision: 2,
         error: null,
@@ -25,7 +24,7 @@ function planIs(state: Adoption['state'], needsChoice = 0) {
         result: null,
       }),
     ),
-    http.get('/adoption/rows', ({ response }) =>
+    on(listAdoptionRows, ({ response }) =>
       response(200).json({ items: [], next_cursor: null, total: 0, counts: { matched: 0, needs_choice: 0, skipped: 0, duplicate: 0, replacement: 0, adopting: 0 } }),
     ),
   )

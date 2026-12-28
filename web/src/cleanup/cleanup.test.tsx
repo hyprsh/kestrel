@@ -3,14 +3,15 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { chooseTitleItem } from '../test/titleHeader'
 import { fakeLibrary, row } from '../test/library'
+import type { CleanupCategory, CleanupPreview } from '../api/cleanup'
+import { previewCleanup, runCleanup } from '@contract/imports.ts'
+import { on } from '../test/v2'
 
-type Preview = components['schemas']['CleanupPreview']
-type Cat = components['schemas']['CleanupPreviewCategory']
+type Preview = CleanupPreview
+type Cat = CleanupCategory
 
 const cat = (key: Cat['key'], default_ticked: boolean, names: string[]): Cat => ({
   key,
@@ -29,8 +30,8 @@ describe('Clean up', () => {
   it('lists categories with safe ones ticked, then deletes only what stays ticked after a confirm', async () => {
     const runs: unknown[] = []
     server.use(
-      http.post('/cleanup/preview', ({ response }) => response(200).json(preview)),
-      http.post('/cleanup/run', async ({ request, response }) => {
+      on(previewCleanup, ({ response }) => response(200).json(preview)),
+      on(runCleanup, async ({ request, response }) => {
         runs.push(await request.clone().json())
         return response(202).json({ deleted: 1, bytes: 1024, failed: 0 })
       }),
@@ -61,7 +62,7 @@ describe('Clean up', () => {
     const gate = new Promise<void>((r) => (release = r))
     let previews = 0
     server.use(
-      http.post('/cleanup/preview', async ({ response }) => {
+      on(previewCleanup, async ({ response }) => {
         previews++
         await gate
         return response(200).json(preview)
@@ -86,7 +87,7 @@ describe('Clean up', () => {
     const previews: unknown[] = []
     fakeLibrary([row(7, 'Paddington', 'Paddington'), row(8, 'Heat', 'Heat', { year: 1995 })])
     server.use(
-      http.post('/cleanup/preview', async ({ request, response }) => {
+      on(previewCleanup, async ({ request, response }) => {
         previews.push(await request.clone().json())
         return response(200).json(preview)
       }),

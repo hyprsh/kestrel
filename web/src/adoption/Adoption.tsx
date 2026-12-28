@@ -86,7 +86,7 @@ function episodeLabel(f: AdoptionFile) {
 /** The Versions a Series row proposes, e.g. "Standard: 38 episodes, 4K: 4 episodes". */
 function versionsSummary(row: AdoptionRow, slots: SlotNames) {
   const counts = new Map<string, number>()
-  for (const f of row.files) if (f.ticked && !f.left) counts.set(f.slot, (counts.get(f.slot) ?? 0) + f.episodes.length)
+  for (const f of row.files) if (f.ticked && !f.left) counts.set(f.resolution, (counts.get(f.resolution) ?? 0) + f.episodes.length)
   return slots
     .order([...counts.keys()])
     .map((s) => `${slots.name(s)}: ${counts.get(s)} ${counts.get(s) === 1 ? 'episode' : 'episodes'}`)
@@ -460,7 +460,7 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
               aria-label={`Adopt ${baseName(f.path)}`}
             />
             <Badge variant="teal" contrast="low" size="sm">
-              {slots.name(f.slot)}
+              {slots.name(f.resolution)}
             </Badge>
             {episodeLabel(f) && (
               <Badge variant="gray" contrast="low" size="sm">
@@ -471,7 +471,8 @@ function MatchedRow({ row, planMonitor }: { row: AdoptionRow; planMonitor: Adopt
             <span aria-hidden>→</span>
             <span className="font-mono text-[13px]/4.5 min-w-0 break-all">{baseName(f.to)}</span>
             <span className="text-muted-foreground">
-              {f.profile}, Score {f.score}
+              {f.profile_key !== null && `${f.profile_key}, `}
+              Score {f.score}
             </span>
             {f.subtitles.length > 0 && (
               <span className="text-muted-foreground">

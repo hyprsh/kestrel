@@ -4,8 +4,6 @@ import { listProfiles } from '@contract/profiles.ts'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { fakeSetup } from '../test/fakeSetup'
 import { rootFolders } from '@contract/settings.ts'
@@ -13,6 +11,8 @@ import { settingsDefaults, settingsHandlers } from '../test/settings'
 import { on } from '../test/v2'
 import { profile, profileList, versionDefaultsHandlers } from '../test/profiles'
 import { findToast } from '../test/toasts'
+import { getAdoption, listAdoptionRows, scanAdoption } from '@contract/adoption.ts'
+import type { Adoption } from '../api/adoption'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -45,14 +45,12 @@ function fakeSettings(onSave?: (body: unknown) => void, folders: { movies?: stri
   )
 }
 
-type Adoption = components['schemas']['Adoption']
-
 /** A GET /adoption that is idle until the scan is posted, then holds one planned Series. */
 function fakeAdoption() {
   const state = { scans: 0 }
   const plan = (): Adoption => ({
     state: state.scans > 0 ? 'planned' : 'idle',
-    progress: { done: 0, total: 0 },
+    progress: { done: 0, total: 0, current: null },
     summary: { matched: state.scans > 0 ? 1 : 0, needs_choice: 0, skipped: 0, duplicate: 0, replacement: 0, adopting: state.scans > 0 ? 1 : 0 },
     revision: 1,
     error: null,
@@ -61,12 +59,12 @@ function fakeAdoption() {
     result: null,
   })
   server.use(
-    http.get('/adoption', ({ response }) => response(200).json(plan())),
-    http.post('/adoption/scan', ({ response }) => {
+    on(getAdoption, ({ response }) => response(200).json(plan())),
+    on(scanAdoption, ({ response }) => {
       state.scans++
       return response(202).json(plan())
     }),
-    http.get('/adoption/rows', ({ response }) =>
+    on(listAdoptionRows, ({ response }) =>
       response(200).json({
         items: [
           {
@@ -76,9 +74,12 @@ function fakeAdoption() {
             skip_reason: null,
             entry: '/data/media/tv/Breaking Bad',
             ticked: true,
-            match: { tmdb_id: 1396, tvdb_id: 81189, title: 'Breaking Bad', year: 2008, title_id: null, source: 'tag', folder: 'Breaking Bad (2008) {tvdb-81189}' },
+            match: { tmdb_id: 1396, tvdb_id: 81189, title: 'Breaking Bad', year: 2008, title_id: null, has_poster: false, source: 'tag', folder: 'Breaking Bad (2008) {tvdb-81189}' },
             candidates: [],
             files: [],
+            monitor: null,
+            outcome: null,
+            error: null,
           },
         ],
         next_cursor: null,

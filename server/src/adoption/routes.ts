@@ -87,7 +87,9 @@ export function adoptionHandlers({ adoption, baseUrl, hasPoster }: AdoptionRoute
     }),
     handle(
       contract.bulkAdoptionRows,
-      async ({ body }) => {
+      async ({ body, noTimeout }) => {
+        // Accepting suggestions plans every row anew against the providers.
+        noTimeout()
         const { action, monitor, row_ids, filter } = body
         const bad = (field: string, message: string) => invalidFields([{ field, code: 'required', message }])
         if (action === 'set_monitor' && !monitor) throw bad('monitor', 'monitor is all, future or none')
@@ -101,7 +103,8 @@ export function adoptionHandlers({ adoption, baseUrl, hasPoster }: AdoptionRoute
     ),
     handle(
       contract.patchAdoptionRow,
-      async ({ params, body }) => {
+      async ({ params, body, noTimeout }) => {
+        noTimeout()
         try {
           return rowView(await provider(adoption.patchRow(params.id, body)))
         } catch (error) {
