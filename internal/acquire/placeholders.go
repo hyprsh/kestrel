@@ -12,7 +12,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/scoring"
 )
 
-// This file holds what acquire does about Placeholder Episodes (ADR 0013):
+// This file holds what acquire does about Placeholder Episodes:
 // episodes a Release names before TheTVDB lists them. The rule for which
 // qualify is the library's (library.UnlistedOf).
 

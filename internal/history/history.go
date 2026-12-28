@@ -1,5 +1,5 @@
 // Package history owns the append-only events log. Every loop change the UI
-// must see records an event (ADR 0010); the API's SSE stream tails the log.
+// must see records an event; the API's SSE stream tails the log.
 //
 // Recording is one line from any module that sits above history:
 //
@@ -61,7 +61,7 @@ const (
 	RequestCreated Kind = "request"
 	// RequestEnded: a Request was ended by hand and now reads as rejected; the message says why.
 	RequestEnded Kind = "request_ended"
-	// WatchAheadAdded: Watch-ahead added the next season to a Request (ADR 0019).
+	// WatchAheadAdded: Watch-ahead added the next season to a Request.
 	WatchAheadAdded Kind = "watch_ahead"
 	// Renamed: a Title's folder and files were renamed after its English title or year changed.
 	Renamed Kind = "rename"
@@ -86,8 +86,8 @@ const (
 	// replaced a lower-scoring offer (routine).
 	OriginalOffered Kind = "original_offered"
 
-	// PlaceholderAdded: a Placeholder Episode was created for an episode a Release names before TheTVDB lists it
-	// (ADR 0013). One entry per episode; the reason names the Release or file.
+	// PlaceholderAdded: a Placeholder Episode was created for an episode a Release names before TheTVDB lists it.
+	// One entry per episode; the reason names the Release or file.
 	PlaceholderAdded Kind = "placeholder"
 	// FileMisfit: a file was marked misfit because it no longer passes its Version's Profile, which makes the
 	// Version Wanted. The reason names what did not fit. Data carries the file id and path.

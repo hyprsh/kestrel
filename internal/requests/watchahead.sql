@@ -1,4 +1,4 @@
--- Watch-ahead (ADR 0019): the Requests that asked for their Series one season at a time.
+-- Watch-ahead: the Requests that asked for their Series one season at a time.
 
 -- name: MarkWatchAhead :exec
 INSERT OR IGNORE INTO request_watch_ahead (request_id) VALUES (?);

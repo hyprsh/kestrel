@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import type { components } from '../api/schema.gen'
 import { lastPassOf, passOf } from '../test/search'
 import { SearchSummary } from './SearchSummary'

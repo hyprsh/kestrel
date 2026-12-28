@@ -1,5 +1,5 @@
 -- +goose Up
--- Owned by the watchlist module (ADR 0019). `watchlist_accounts` holds one row
+-- Owned by the watchlist module. `watchlist_accounts` holds one row
 -- per Plex account whose Watchlist Kestrel has taken as its baseline (the
 -- titles on it then are never requested); `account_id` is the Plex account id,
 -- `uuid` the account's plex.tv uuid. `watchlist_entries` holds one row per

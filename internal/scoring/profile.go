@@ -18,11 +18,11 @@ const (
 	// OriginalLanguage requires the Title's Original Language.
 	OriginalLanguage
 	// NamedLanguage requires one named language (ProfileSpec.Language), whatever the household's
-	// Primary Language is (ADR 0026).
+	// Primary Language is.
 	NamedLanguage
 )
 
-// ReleaseFamily is which kind of Releases a Profile goes after, as TRaSH groups them (ADR 0026).
+// ReleaseFamily is which kind of Releases a Profile goes after, as TRaSH groups them.
 // The empty value is Bluray + WEB.
 type ReleaseFamily string
 
@@ -124,7 +124,7 @@ type ProfileSpec struct {
 	// Language but no Primary audio; the zero value rejects it. Only
 	// meaningful with PrimaryLanguage and NamedLanguage.
 	OriginalChoice OriginalChoice
-	// Overlay is what the household set on top of TRaSH's data (ADR 0023);
+	// Overlay is what the household set on top of TRaSH's data;
 	// nil leaves TRaSH's order and acceptance and sets no limit.
 	Overlay *Overlay
 }
@@ -321,7 +321,7 @@ func (d *appData) formatsFor(bp *backingProfile) []scoredFormat {
 }
 
 // BackingProfile answers which TRaSH profile backs the recipe for a kind: the file name (without .json),
-// or false when there is none (ADR 0026). Every other module asks this to decide what to offer; a recipe
+// or false when there is none. Every other module asks this to decide what to offer; a recipe
 // applies to the kinds that have one. It never falls back to another language, except for Original.
 //
 // The language is the household's for Primary and the named one for NamedLanguage. Original uses the

@@ -1,5 +1,5 @@
 // Package configfile reads the Config File: the YAML file KESTREL_CONFIG_FILE
-// names, which declares sections that the UI then can't change (ADR 0014).
+// names, which declares sections that the UI then can't change.
 //
 // Load decodes the file strictly and resolves the environment variables that
 // carry its secrets; Read only decodes it. Both check the file's shape only:
@@ -37,7 +37,7 @@ type File struct {
 	Display        *Display        `yaml:"display"`
 	// Profiles maps a Profile key to its declared state.
 	Profiles map[string]Profile `yaml:"profiles"`
-	// Slots are the library's Slots in order (ADR 0024). Nil means the file leaves
+	// Slots are the library's Slots in order. Nil means the file leaves
 	// the Slots to the UI; an empty list declares none, which no library can have.
 	Slots []Slot `yaml:"slots"`
 	// PluginInstances are known by name. Nil means the file leaves plugin
@@ -71,7 +71,7 @@ type RootFolders struct {
 // Profile is one Profile's declared settings. A nil field is one the file left out.
 type Profile struct {
 	Enabled *bool `yaml:"enabled"`
-	// Name and Resolution (hd, 4k or any) complete the recipe with ReleaseFamily and LanguageRule (ADR 0026). A key that
+	// Name and Resolution (hd, 4k or any) complete the recipe with ReleaseFamily and LanguageRule. A key that
 	// is not one of the six builtin Profiles is a recipe Profile and gives all four; a builtin key may leave them out
 	// to keep its builtin recipe.
 	Name       *string `yaml:"name"`
@@ -81,12 +81,12 @@ type Profile struct {
 	OriginalChoice   *scoring.OriginalChoice `yaml:"original_language"`
 	OriginalFallback *bool                   `yaml:"original_fallback"`
 	// ReleaseFamily is bluray-web, remux-web, web or sqp, and LanguageRule is primary, original or a named
-	// language (en, de or fr); both are the Profile's recipe (ADR 0026). A key the file leaves out keeps the
+	// language (en, de or fr); both are the Profile's recipe. A key the file leaves out keeps the
 	// Profile's own, and Kestrel refuses an enabled Profile whose recipe has no backing TRaSH profile.
 	ReleaseFamily *scoring.ReleaseFamily `yaml:"release_family"`
 	LanguageRule  *string                `yaml:"language_rule"`
 	// DefaultMovies and DefaultSeries are deprecated and ignored: the defaults for new Titles belong to
-	// the Slots (ADR 0024), declared in the `slots` section. They stay parsed so a file written before
+	// the Slots, declared in the `slots` section. They stay parsed so a file written before
 	// still loads, and are not required.
 	DefaultMovies *bool `yaml:"default_movies"`
 	DefaultSeries *bool `yaml:"default_series"`
@@ -192,7 +192,7 @@ type ReverseProxy struct {
 	Header         string   `yaml:"header"`
 }
 
-// Silo is Watch-ahead for Silo (ADR 0020), declared as a whole like
+// Silo is Watch-ahead for Silo, declared as a whole like
 // PUT /settings/silo. Nothing is required: the instance is needed once
 // watch_ahead is true, and watch_ahead is off until set.
 type Silo struct {
@@ -263,7 +263,7 @@ func (f *File) DeclaresInstance(name string) bool {
 
 // DeclaresInstanceEnabled reports whether the file sets enabled on the plugin
 // instance named name, as DeclaresInstance matches names. An instance whose
-// enabled the file leaves out keeps the value the UI gave it (ADR 0015).
+// enabled the file leaves out keeps the value the UI gave it.
 func (f *File) DeclaresInstanceEnabled(name string) bool {
 	if f == nil {
 		return false

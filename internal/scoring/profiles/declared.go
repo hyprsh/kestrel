@@ -18,7 +18,7 @@ import (
 type State struct {
 	Enabled        bool
 	OriginalChoice scoring.OriginalChoice
-	// Family is the Release Family (ADR 0026), and Language the language rule: primary, original, or the
+	// Family is the Release Family, and Language the language rule: primary, original, or the
 	// named language's code (en, de or fr). Empty leaves the Profile's own.
 	Family   scoring.ReleaseFamily
 	Language string

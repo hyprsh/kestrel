@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import type { components } from '../api/schema.gen'
 import { http } from '../test/handlers'
@@ -283,6 +283,6 @@ describe('changing the ticked Titles together', () => {
     await choose(pane, menuLabel)
 
     expect(await findToast(label === 'Search Now' ? 'Search started for 2 Titles' : `${label}: 2 changed`)).toBeInTheDocument()
-    expect(sent).toEqual([{ ...body, title_ids: [2, 3] }])
+    expect(sent).toEqual([{ ...body, title_ids: [2, 3] }] as typeof sent)
   })
 })

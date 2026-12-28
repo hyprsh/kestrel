@@ -1,6 +1,6 @@
 -- +goose Up
 -- Owned by the api module. A session belongs to the admin (the three requester
--- columns NULL) or to a Requester who signed in with Plex (ADR 0018):
+-- columns NULL) or to a Requester who signed in with Plex:
 -- `requester_id` is their Plex account id, `requester_name` their Plex username
 -- (a Plex Home user's name when it has none) and `requester_title` the
 -- account's display name, which the list of users may name too.

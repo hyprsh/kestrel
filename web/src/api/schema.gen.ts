@@ -255,7 +255,7 @@ export interface paths {
         get: operations["getSiloSettings"];
         /**
          * Change Watch-ahead for Silo
-         * @description `instance` names the `silo` plugin instance whose playback history Watch-ahead reads (ADR 0020);
+         * @description `instance` names the `silo` plugin instance whose playback history Watch-ahead reads;
          *     `watch_ahead` needs it. `watch_ahead` is the default for a Silo Series Request that names no
          *     seasons, which the Request's own `watch_ahead` overrides. `409 conflict` while the Config File
          *     declares `silo`.
@@ -297,7 +297,7 @@ export interface paths {
          *     `trash` job has finished (see Activity); files are not renamed and nothing is searched. A
          *     second change while one waits replaces it, and a failed re-score changes neither the
          *     setting nor the Scores. A new `primary_language` that would leave an enabled Profile without a backing TRaSH
-         *     profile (ADR 0026) is a `422 validation` on `primary_language` that names each such Profile, and changes nothing.
+         *     profile is a `422 validation` on `primary_language` that names each such Profile, and changes nothing.
          *     A patch that names a section the Config File declares
          *     (`language_region`, `root_folders`, `check_github_updates`, or a `display` setting it declares) answers `409 conflict` and saves
          *     nothing, not even its other sections.
@@ -315,7 +315,7 @@ export interface paths {
         /**
          * The Slots
          * @description In order. A library has one to four Slots, `standard` ("Standard", on for new Titles) and `4k` ("4K", off)
-         *     until the admin changes them (ADR 0024). Slots are named by `id`, a slug fixed when the Slot is created.
+         *     until the admin changes them. Slots are named by `id`, a slug fixed when the Slot is created.
          *     `from_config_file` is `true` on every Slot while the Config File declares `slots`.
          */
         get: operations["listSlots"];
@@ -1908,7 +1908,7 @@ export interface paths {
         };
         /**
          * The background jobs
-         * @description Every background loop (ADR 0007) in the order it was registered, with whether it is mid-pass,
+         * @description Every background loop in the order it was registered, with whether it is mid-pass,
          *     how its last pass went and when the next is due. It is kept in memory, so after a restart
          *     `last_run` is `null` until each loop's first pass. The daily loops (`prune`, `refresh`,
          *     `trash`, `updates`) pass hourly and do their work once a day, so their last run is the last
@@ -2152,7 +2152,7 @@ export interface paths {
         put?: never;
         /**
          * Ask Kestrel for a Title in one or more Slots
-         * @description The native, source-neutral Request API (ADR 0004); Silo's router plugin calls it. A Request is
+         * @description The native, source-neutral Request API; Silo's router plugin calls it. A Request is
          *     accepted at once, with no approval step. It adds the Title or only its missing Versions, searches
          *     them at once, and never changes an existing Version: a Slot that already has a Version is accepted
          *     unchanged and reports that Version's Profile and status. A Slot named without a `profile` uses
@@ -2555,7 +2555,7 @@ export interface components {
             readonly untrusted: components["schemas"]["UntrustedProxyHeader"][];
         };
         SiloSettings: {
-            /** @description Makes a Silo Series Request that names no seasons start with season 1 and add the next as people watch, unless the Request says otherwise (ADR 0020). */
+            /** @description Makes a Silo Series Request that names no seasons start with season 1 and add the next as people watch, unless the Request says otherwise. */
             watch_ahead: boolean;
             /** @description The name of the `silo` plugin instance whose playback history Watch-ahead reads; needed once `watch_ahead` is on. */
             instance: string | null;
@@ -2757,8 +2757,8 @@ export interface components {
             };
         };
         /**
-         * @description The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more
-         *     (ADR 0024), so this is a string rather than an enum: a value that names no Slot answers `422 validation`
+         * @description The `id` of a Slot (`GET /slots`). A library starts with `standard` and `4k`, and the admin can define more,
+         *     so this is a string rather than an enum: a value that names no Slot answers `422 validation`
          *     where a request sends it, and clients show an id they do not know.
          * @example standard
          */
@@ -2845,8 +2845,8 @@ export interface components {
         };
         SettingsWarning: {
             /**
-             * @description `shared_slot_default`: two or more Slots name the same default Profile for one kind (ADR 0024), so a Title's Versions in those Slots could not both use it.
-             *     `duplicate_profile`: a Profile with a named language and a Primary-Language Profile are the same recipe now that the Primary Language is that language (ADR 0026). Both stay; nothing is merged.
+             * @description `shared_slot_default`: two or more Slots name the same default Profile for one kind, so a Title's Versions in those Slots could not both use it.
+             *     `duplicate_profile`: a Profile with a named language and a Primary-Language Profile are the same recipe now that the Primary Language is that language. Both stay; nothing is merged.
              * @enum {string}
              */
             code: "shared_slot_default" | "duplicate_profile";
@@ -4376,7 +4376,7 @@ export interface components {
             slot: components["schemas"]["SlotId"];
             /**
              * @description `true` when the file's name carries no label (or alias) of a Slot at the place Adoption reads it, so `slot` is
-             *     a guess from the file's resolution (ADR 0024): the first Slot whose default Profile covers it, else the first
+             *     a guess from the file's resolution: the first Slot whose default Profile covers it, else the first
              *     Slot. The review lists these.
              */
             slot_guessed: boolean;
@@ -5782,15 +5782,15 @@ export interface components {
             source_request_id: string;
             requester: components["schemas"]["Requester"];
             title: components["schemas"]["RequestTitle"];
-            /** @description The Slots to add a Version in, each with an optional Profile. Left out (or empty), the Request gets a Version in every Slot that is on for new Titles, each with that Slot's default Profile for the Title's kind (ADR 0024). */
+            /** @description The Slots to add a Version in, each with an optional Profile. Left out (or empty), the Request gets a Version in every Slot that is on for new Titles, each with that Slot's default Profile for the Title's kind. */
             slots?: components["schemas"]["RequestSlotCreate"][];
             /** @description One of the configured Root folders of the Title's kind; left out means the first one. It applies only to a Title the Request creates: a Request never moves a Title already in the library. Not one of that kind's Root folders is a `422` on `root_folder`. */
             root_folder?: string;
             /** @description Series only; `null` or left out asks for the whole Series. */
             seasons?: number[] | null;
             /**
-             * @description Series naming no `seasons` only. `true` asks for the Series one season at a time (Watch-ahead,
-             *     ADR 0019), `false` for the whole Series; `null` or left out takes the source's default: for
+             * @description Series naming no `seasons` only. `true` asks for the Series one season at a time (Watch-ahead),
+             *     `false` for the whole Series; `null` or left out takes the source's default: for
              *     `silo` the `watch_ahead` of `PUT /settings/silo`, for any other source `false`.
              */
             watch_ahead?: boolean | null;

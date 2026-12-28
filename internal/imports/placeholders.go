@@ -8,7 +8,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/library"
 )
 
-// placeholders adds a Placeholder Episode (ADR 0013) for each episode a file
+// placeholders adds a Placeholder Episode for each episode a file
 // names that the Series has none for, when every such one qualifies (for
 // instance an extra episode in a season pack), so the file imports like any
 // other. A file naming one that does not qualify adds nothing: Import leaves

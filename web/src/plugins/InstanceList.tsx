@@ -108,7 +108,7 @@ function Row({ instance: i, manifest, showPriority, onEdit }: { instance: Plugin
   const toggle = useSetInstanceEnabled()
   const report = useReport()
   const declared = i.from_config_file
-  // The Config File owns enabled only when it sets it (ADR 0015).
+  // The Config File owns enabled only when it sets it.
   const enabledLocked = i.enabled_declared
   const meta = [manifest?.name ?? i.plugin_id, showPriority ? `Priority ${i.priority}` : null].filter(Boolean).join(' · ')
   return (

@@ -327,7 +327,7 @@ func Run(t *testing.T, s Subject) {
 		code(t, err, plugin.CodeInvalid)
 	})
 
-	// ADR 0008: every contract type must survive JSON, so a plugin can leave the process later.
+	// Every contract type must survive JSON, so a plugin can leave the process later.
 	plugintest.RoundTrip[indexer.Caps](t)
 	plugintest.RoundTrip[indexer.SearchQuery](t)
 	plugintest.RoundTrip[indexer.SearchResult](t)

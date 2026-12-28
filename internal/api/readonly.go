@@ -11,7 +11,7 @@ import (
 )
 
 // declares reports whether the Config File declares a section, which the API
-// then reports as from_config_file and refuses to change (ADR 0014).
+// then reports as from_config_file and refuses to change.
 func (s *server) declares(sec configfile.Section) bool {
 	return s.opts.ConfigFile.Declares(sec)
 }
@@ -32,7 +32,7 @@ func (s *server) instanceDeclared(i instances.Instance) bool {
 }
 
 // enabledDeclared reports whether the Config File sets the enabled of i. The
-// file owns it only when it sets it; otherwise the UI manages it (ADR 0015).
+// file owns it only when it sets it; otherwise the UI manages it.
 func (s *server) enabledDeclared(i instances.Instance) bool {
 	return s.instanceDeclared(i) && s.opts.ConfigFile.DeclaresInstanceEnabled(i.Name)
 }

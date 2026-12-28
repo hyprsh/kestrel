@@ -138,7 +138,7 @@ type Deps struct {
 	Logger *slog.Logger
 }
 
-// SlotLabels reads the stored Slots (ADR 0024). *slots.Service satisfies it.
+// SlotLabels reads the stored Slots. *slots.Service satisfies it.
 type SlotLabels interface {
 	List(ctx context.Context) ([]slot.Record, error)
 }

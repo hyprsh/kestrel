@@ -48,7 +48,7 @@ type section struct {
 }
 
 // EnforceConfigFile brings every section the Config File declares to the
-// file's state (ADR 0014). It checks every section before writing any, so an
+// file's state. It checks every section before writing any, so an
 // invalid file changes nothing, then applies each section on its own and marks
 // setup completed when no section is left to do. A second run with the same
 // file writes nothing. A section the file leaves out goes back to the UI, so
@@ -79,7 +79,7 @@ func (a *App) EnforceConfigFile(ctx context.Context) error {
 }
 
 // warnIgnoredDefaults logs each Profile the file gives a default_movies or default_series key: the defaults
-// for new Titles belong to the Slots now (ADR 0024), so Kestrel ignores the keys.
+// for new Titles belong to the Slots now, so Kestrel ignores the keys.
 func (d declarer) warnIgnoredDefaults() {
 	for _, key := range slices.Sorted(maps.Keys(d.file.Profiles)) {
 		p := d.file.Profiles[key]

@@ -1,5 +1,5 @@
 -- +goose Up
--- Watch-ahead (ADR 0019). `request_watch_ahead` is owned by the requests
+-- Watch-ahead. `request_watch_ahead` is owned by the requests
 -- module: a row marks a Request that asked for its Series one season at a time.
 -- The rest is owned by watchahead:
 --   `plex_history_position` is how far into each Plex instance's play history

@@ -77,7 +77,7 @@ func (s *Service) finishedOf(ctx context.Context, titleID, versionID int64, upgr
 // records a Searched event saying what came of it in the Version's Slot (each
 // Grab records its own), then calls finished (when not nil) with what it found.
 // The search lives as long as Kestrel does: StopSearches cancels it, and after
-// StopSearches no search starts. This in-memory pool is ADR 0007's exception:
+// StopSearches no search starts. This in-memory pool is an exception to state-driven reconcilers:
 // a season or episode scope cannot be stored in search_state, so a restart
 // forgets a search that had not finished.
 func (s *Service) StartSearch(ctx context.Context, versionID int64, scope library.Scope, finished func(Finished)) error {

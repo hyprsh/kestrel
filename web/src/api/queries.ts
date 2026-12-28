@@ -299,7 +299,7 @@ export function useUpdateTrash() {
 
 export type ProfileSuggestion = components['schemas']['ProfileSuggestion']
 
-/** The Profiles the household could add (ADR 0026), grouped by Release Family. */
+/** The Profiles the household could add, grouped by Release Family. */
 export function useProfileSuggestions() {
   return useQuery({
     queryKey: ['profile-suggestions'],

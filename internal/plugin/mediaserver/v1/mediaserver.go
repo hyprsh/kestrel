@@ -1,4 +1,4 @@
-// Package mediaserver is the media_server.v1 plugin contract (ADR 0008): tell a
+// Package mediaserver is the media_server.v1 plugin contract: tell a
 // media server (Silo, Jellyfin, Plex) that a Title folder changed, so new files
 // show up without a full library scan. Every type is plain data and every call
 // stateless; the host passes the instance's Connection each time.

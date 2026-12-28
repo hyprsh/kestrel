@@ -8,7 +8,7 @@ import (
 )
 
 // PlayHistory is what a media server can add to Server when it keeps a play
-// history of every account (Plex does; ADR 0019). The host finds it by asking a
+// history of every account (Plex does). The host finds it by asking a
 // Server for this interface, so servers that cannot are left alone.
 type PlayHistory interface {
 	Server

@@ -1,8 +1,10 @@
 name: CI
 
+# The minimum that guards what ships: it compiles, the tests pass and the SPA
+# type-checks and builds. `make check` runs the rest (lint, race detector, drift).
 on:
   push:
-    branches: [main]
+    branches: [main, rewrite]
   pull_request:
 
 permissions:
@@ -13,137 +15,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  go-vet:
-    name: Go format, vet and lint
+  test:
+    name: Build and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: make fmt-check vet lint-go
-
-  go:
-    # make test-go, split across parallel jobs (see test-go-shard in the Makefile).
-    name: Go tests (${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [api, domain, rest, parity]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: oven-sh/setup-bun@v2
         with:
-          go-version-file: go.mod
-          cache: false
-      # Each shard keeps its own build cache, because race builds share nothing with
-      # setup-go's default one. Pushes to main save it; PRs restore main's latest.
-      - id: go-env
-        run: |
-          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            ${{ steps.go-env.outputs.build }}
-            ${{ steps.go-env.outputs.mod }}
-          key: go-test-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            go-test-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-test-${{ runner.os }}-${{ matrix.shard }}-
-      - run: make test-go-shard GO_SHARD=${{ matrix.shard }}
-      - name: Real ffprobe suite (ubuntu-latest ships ffmpeg)
-        if: matrix.shard == 'rest'
-        run: make test-ffprobe
-      - if: github.event_name == 'push'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ${{ steps.go-env.outputs.build }}
-            ${{ steps.go-env.outputs.mod }}
-          key: go-test-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
-
-  generated:
-    name: OpenAPI drift check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm --prefix web ci
-      - name: Regenerate and fail on drift
-        run: make generate-check
-
-  web:
-    name: SPA lint, tests and build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm --prefix web ci
-      - run: make lint-web
-      - run: make test-web
-      - run: make web-build
-
-  docs:
-    name: Docs site builds, links and anchors resolve
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm --prefix web ci
-      - run: make docs
-
-  compose:
-    name: Reference compose.yaml
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: make compose-check
-
-  image:
-    name: Image builds and answers /ping
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: docker build -t kestrel:ci .
-      - name: Start with one /data mount and wait for the healthcheck
-        run: |
-          mkdir -p "$RUNNER_TEMP/data"
-          docker run -d --name kestrel -p 7676:7676 -v "$RUNNER_TEMP/data:/data" kestrel:ci
-          for i in $(seq 1 30); do
-            curl -fsS http://localhost:7676/ping && exit 0
-            sleep 1
-          done
-          docker logs kestrel
-          exit 1
-
-  release-dry-run:
-    # The image job builds the image, so this one only checks the release assets.
-    name: Release dry run (plugin binaries, silo-repository.json, checksums)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-      - uses: goreleaser/goreleaser-action@v6
-        with:
-          version: v2.18.3 # GORELEASER in the Makefile
-          install-only: true
-      - run: make dry-run-assets GORELEASER_CMD=goreleaser
+          bun-version: 1.5.0
+      - run: go build ./...
+      - run: go test ./...
+      - run: bun install --cwd web --frozen-lockfile
+      - run: make test-web web-build

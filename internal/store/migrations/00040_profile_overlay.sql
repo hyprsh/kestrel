@@ -1,6 +1,6 @@
 -- +goose Up
 -- Owned by the profiles module: what a household sets on a Profile on top of the TRaSH
--- snapshot (ADR 0023). Every column is NULL until it is set, and NULL means "as TRaSH
+-- snapshot. Every column is NULL until it is set, and NULL means "as TRaSH
 -- has it" (for the cutoff and the sizes: no limit), so a Profile nobody edited behaves as
 -- before. `custom` marks a Profile made with "New Profile…" (a copy of another); the six
 -- builtin Profiles are never deleted, custom ones can be.

@@ -22,7 +22,7 @@ const (
 )
 
 // loadSilo reads the `silo` settings, which hold what Settings saved or the
-// Config File declared (ADR 0020).
+// Config File declared.
 func loadSilo(ctx context.Context, s *settings.Settings) (oapi.SiloSettings, error) {
 	var cfg oapi.SiloSettings
 	raw, ok, err := s.Get(ctx, siloKey)

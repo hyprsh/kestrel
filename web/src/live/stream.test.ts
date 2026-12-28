@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { onSearchFinished, type SearchFinished } from './searchFinished'
 import { startLiveStream, type LiveDeps } from './stream'
 

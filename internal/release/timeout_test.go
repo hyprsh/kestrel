@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// testMatchTimeout replaces the production 100 ms regex timeout (ADR 0006) for
+// testMatchTimeout replaces the production 100 ms regex timeout for
 // the whole test binary, so parity and golden tests do not fail under machine
 // load. Tests that check timeout behaviour set a short MatchTimeout themselves.
 const testMatchTimeout = 5 * time.Second

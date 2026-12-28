@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'bun:test'
 import type { components } from '../api/schema.gen'
 import { lastPassOf, passOf } from '../test/search'
 import { SearchProgress } from './SearchProgress'

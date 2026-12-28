@@ -1,5 +1,5 @@
 -- +goose Up
--- Owned by the acquire module (ADR 0024): one Grab can fill several Versions of a Title, when the same Release is the pick
+-- Owned by the acquire module: one Grab can fill several Versions of a Title, when the same Release is the pick
 -- for each of them. grabs.version_id stays the first Version; the others are listed here, and Import links the one
 -- downloaded file under each Version's own name.
 CREATE TABLE grab_versions (
