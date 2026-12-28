@@ -267,7 +267,7 @@ describe("Recently added on a phone", () => {
     fakeLibrary([row(45, "Imported 5", "Imported 5")]);
     renderApp();
     // The loading card gives way to the row, so wait for a poster before taking the region.
-    await screen.findByRole("button", { name: /^Imported 5/ });
+    await screen.findAllByRole("button", { name: /^Imported 5/ });
     const section = screen.getByRole("region", { name: "Recently added" });
     expect(within(section).getAllByRole("listitem")).toHaveLength(5);
     await userEvent.click(
