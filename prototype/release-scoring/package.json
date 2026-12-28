@@ -1,0 +1,8 @@
+{
+  "name": "release-scoring-prototype",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}
