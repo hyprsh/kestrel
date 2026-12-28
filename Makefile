@@ -43,7 +43,7 @@ fmt: ## Format the web app and the server
 	cd web && bun run fmt
 	cd server && bun fmt src test
 
-lint: ## Server and Silo plugin types, lint and format; web prettier, knip and the chrome check
+lint: ## Server and Silo plugin types, lint and format; web format, knip and the chrome check
 	cd server && bun run check
 	cd silo-plugin && bun run check
 	cd web && bun run fmt:check
