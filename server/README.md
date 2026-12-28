@@ -1,7 +1,8 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, and release parsing and scoring, which nothing calls yet. Nothing can log in yet, so only `{base}/ping`,
+stream, release parsing and scoring (which nothing calls yet), Profiles, Version defaults and TRaSH updates. Nothing can
+log in yet, so only `{base}/ping`,
 `{base}/api/v2/system` and `{base}/api/v2/openapi.json` answer; the Go server is still Kestrel.
 
 ```sh
@@ -24,8 +25,7 @@ scripts. To add a route:
 1. Declare it in your area's contract file with `route()` and the schemas in `schema.ts`.
 2. Answer it with `handle()` (`src/api/router.ts`), which types the parameters, query, body and reply from the route.
    Throw a `Problem` to refuse. The third argument names what open tabs refetch afterwards.
-3. Return the handlers from the `handlers` function `createApp` (`src/app.ts`) takes; it is given `history`, `jobs` and
-   `stream`.
+3. Return the handlers from your piece in `src/pieces.ts`, which is given `history`, `jobs` and `stream`.
 
 For a reply that is not JSON, give the route a `contentType` and return a `Response`. For a second success status, set
 `status` in the context.
@@ -61,6 +61,16 @@ Matching differs from Go:
   differently.
 - A .NET-only construct that TRaSH does not use today (`\p{L}`, `(?s)`, `\z`) rejects the snapshot.
 
+## Profiles and TRaSH updates
+
+`src/profiles` owns the Profiles, the Version defaults and the Primary Language. A fresh install has the six builtin
+Profiles, with HD as what new Titles get and UHD off. A Profile belongs to HD or UHD; `any` marks an HD one that takes
+SD too.
+
+The `trash` loop (`src/scoring/updates.ts`) asks GitHub once a day for TRaSH's newest set, and `POST /trash/update` asks
+now. A set is taken whole or not at all: it is refused if it does not load or if a Profile in use would lose its TRaSH
+profile. The last set is kept in the database, and a restart uses it unless the binary bundles a newer one.
+
 ## Database
 
 `<config>/kestrel.db`, through `bun:sqlite`. The schema is `src/db/migrations/0001_init.sql`, with its conventions at
@@ -70,7 +80,8 @@ disk.
 
 Against the Go schema: one account and API key table instead of JSON in settings, every instant in Unix milliseconds,
 foreign keys to plugin instances and Profiles, and no Slots. A Title has at most one HD and one UHD Version. Each Profile
-belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off).
+belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off). A Profile's height range and
+backing TRaSH profiles are worked out from its recipe, not stored.
 
 ## Metadata
 

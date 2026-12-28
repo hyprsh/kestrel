@@ -1,0 +1,464 @@
+// The household's Profiles, their Version defaults and the Primary Language they are resolved under. internal/scoring/
+// profiles without its Slots: a Profile belongs to HD or UHD, and a new Title gets a default Profile per kind for each.
+//
+// Nothing branches on a Profile's key: behaviour comes from the fields. Changing one does not re-score stored files;
+// Import, which writes them, has to (docs/PLAN.md).
+import type { FieldError } from '../api/problem.ts'
+import { conflict, invalidFields, notFound } from '../api/problem.ts'
+import type { Store } from '../db/store.ts'
+import type { History } from '../history/history.ts'
+import type { Kind } from '../release/types.ts'
+import type { UsedProfile } from '../scoring/diff.ts'
+import {
+  type AudioLanguage,
+  backingName,
+  FAMILIES,
+  type KindOverlay,
+  type OriginalChoice,
+  type Overlay,
+  type Profile as ResolvedProfile,
+  type ProfileSpec,
+  type QualityPref,
+  type ReleaseFamily,
+  resolveProfile,
+  type SizeLimit,
+} from '../scoring/profile.ts'
+import type { Snapshot } from '../scoring/snapshot.ts'
+
+export const LANGUAGES = { en: 'English', de: 'German', fr: 'French' } as const satisfies Record<string, AudioLanguage>
+export type PrimaryLanguage = keyof typeof LANGUAGES
+export type LanguageRule = 'primary' | 'original' | PrimaryLanguage
+export type Resolution = 'hd' | 'uhd'
+
+const KINDS: Kind[] = ['movie', 'series']
+const FAMILY_NAMES: Record<ReleaseFamily, string> = { 'bluray-web': 'Bluray + WEB', 'remux-web': 'Remux + WEB', web: 'WEB', sqp: 'SQP' }
+export const familyName = (family: ReleaseFamily) => FAMILY_NAMES[family]
+const MAX_NAME = 40
+const REGION = 'language_region'
+
+/** What a Profile is made of. */
+export interface Recipe {
+  releaseFamily: ReleaseFamily
+  resolution: Resolution
+  /** takes SD too, up to 1080p */
+  any: boolean
+  languageRule: LanguageRule
+}
+
+export interface Profile extends Recipe {
+  key: string
+  name: string
+  custom: boolean
+  enabled: boolean
+  originalLanguage: OriginalChoice
+  overlay: Overlay
+}
+
+export interface ProfilePatch {
+  enabled?: boolean
+  originalLanguage?: OriginalChoice
+  name?: string
+  /** replaces everything set on top of TRaSH */
+  overlay?: Overlay
+}
+
+export type VersionDefaults = Record<Kind, Record<Resolution, string | null>>
+
+interface Row {
+  key: string
+  name: string
+  resolution: Resolution
+  is_any: number
+  custom: number
+  enabled: number
+  release_family: ReleaseFamily
+  language_rule: LanguageRule
+  original_language: OriginalChoice
+  movie_qualities: string | null
+  series_qualities: string | null
+  movie_cutoff: string | null
+  series_cutoff: string | null
+  upgrade_until: number | null
+  min_score: number | null
+  movie_min_size: number | null
+  movie_max_size: number | null
+  episode_min_size: number | null
+  episode_max_size: number | null
+}
+
+const kindOverlay = (qualities: string | null, cutoff: string | null): KindOverlay => ({
+  ...(qualities && { qualities: JSON.parse(qualities) as QualityPref[] }),
+  ...(cutoff && { cutoff }),
+})
+
+function fromRow(r: Row): Profile {
+  return {
+    key: r.key,
+    name: r.name,
+    resolution: r.resolution,
+    any: r.is_any === 1,
+    releaseFamily: r.release_family,
+    languageRule: r.language_rule,
+    custom: r.custom === 1,
+    enabled: r.enabled === 1,
+    originalLanguage: r.original_language,
+    overlay: {
+      ...(r.min_score !== null && { minScore: r.min_score }),
+      ...(r.upgrade_until !== null && { upgradeUntil: r.upgrade_until }),
+      movie: kindOverlay(r.movie_qualities, r.movie_cutoff),
+      series: kindOverlay(r.series_qualities, r.series_cutoff),
+      movieSize: { min: r.movie_min_size ?? 0, max: r.movie_max_size ?? 0 },
+      episodeSize: { min: r.episode_min_size ?? 0, max: r.episode_max_size ?? 0 },
+    },
+  }
+}
+
+/** The Profile as scoring takes it under a Primary Language. */
+export function specOf(p: Recipe & { originalLanguage?: OriginalChoice; overlay?: Overlay }, primary: PrimaryLanguage): ProfileSpec {
+  const named = p.languageRule !== 'primary' && p.languageRule !== 'original' ? LANGUAGES[p.languageRule] : undefined
+  return {
+    uhd: p.resolution === 'uhd',
+    any: p.any,
+    family: p.releaseFamily,
+    rule: named ? 'named' : (p.languageRule as 'primary' | 'original'),
+    ...(named && { language: named }),
+    primary: LANGUAGES[primary],
+    originalChoice: p.originalLanguage,
+    overlay: p.overlay,
+  }
+}
+
+/** The kinds a recipe has a TRaSH profile for under a Primary Language: SQP and French Remux are Movies only. */
+export const kindsOf = (p: Recipe, primary: PrimaryLanguage): Kind[] => KINDS.filter((kind) => backingName(specOf(p, primary), kind) !== undefined)
+
+// A named language that is the Primary Language is what the Primary-Language rule does.
+const recipeId = (r: Recipe, primary: PrimaryLanguage) => `${r.releaseFamily} ${r.resolution} ${r.any} ${r.languageRule === primary ? 'primary' : r.languageRule}`
+
+/** "4K Remux", "HD Original", "HD French", "WEB 1080p", "SQP 2160p". */
+export function recipeName({ releaseFamily, resolution, any, languageRule }: Recipe): string {
+  const res = any ? 'Any' : resolution === 'uhd' ? '4K' : 'HD'
+  const px = resolution === 'uhd' ? '2160p' : '1080p'
+  const parts = { 'bluray-web': [res], 'remux-web': [res, 'Remux'], web: ['WEB', px], sqp: ['SQP', px] }[releaseFamily]
+  if (languageRule === 'original') parts.push('Original')
+  else if (languageRule !== 'primary') parts.push(LANGUAGES[languageRule])
+  return parts.join(' ')
+}
+
+// The Profiles a fresh install has, with HD as what new Titles get and UHD off.
+const BUILTINS: [key: string, name: string, resolution: Resolution, any: boolean, rule: LanguageRule][] = [
+  ['hd-primary', 'HD', 'hd', false, 'primary'],
+  ['hd-original', 'HD Original', 'hd', false, 'original'],
+  ['any-primary', 'Any', 'hd', true, 'primary'],
+  ['any-original', 'Any Original', 'hd', true, 'original'],
+  ['4k-primary', '4K', 'uhd', false, 'primary'],
+  ['4k-original', '4K Original', 'uhd', false, 'original'],
+]
+
+const invalid = (field: string, message: string) => invalidFields([{ field, code: 'invalid', message }])
+const newOriginalChoice = (rule: LanguageRule): OriginalChoice => (rule === 'original' ? 'reject' : 'offer')
+
+export interface ProfilesDeps {
+  store: Store
+  history: History
+  /** The active TRaSH snapshot. */
+  snapshot: () => Snapshot
+}
+
+export function createProfiles({ store: { db }, history, snapshot }: ProfilesDeps) {
+  if (!db.query('SELECT 1 FROM profiles LIMIT 1').get()) {
+    db.transaction(() => {
+      const add = db.query('INSERT INTO profiles (key, name, resolution, position, is_any, language_rule, original_language) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      for (const [position, [key, name, resolution, any, rule]] of BUILTINS.entries()) add.run(key, name, resolution, position, any, rule, newOriginalChoice(rule))
+      for (const kind of KINDS) db.query("INSERT INTO version_defaults (kind, resolution, profile_key) VALUES (?, 'hd', 'hd-primary')").run(kind)
+    })()
+  }
+
+  function primaryLanguage(): PrimaryLanguage {
+    const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(REGION)
+    return row ? ((JSON.parse(row.value) as { primary_language?: PrimaryLanguage }).primary_language ?? 'en') : 'en'
+  }
+
+  const list = (): Profile[] => db.query<Row, []>('SELECT * FROM profiles ORDER BY position').all().map(fromRow)
+
+  function get(key: string): Profile {
+    const row = db.query<Row, [string]>('SELECT * FROM profiles WHERE key = ?').get(key)
+    if (!row) throw notFound('no such Profile')
+    return fromRow(row)
+  }
+
+  /** The Profiles a new Title defaults to or a Version is under, each with the kinds it is that for. */
+  function usedKinds(): Map<string, Set<Kind>> {
+    const out = new Map<string, Set<Kind>>()
+    const rows = db
+      .query<{ profile_key: string; kind: Kind }, []>('SELECT profile_key, kind FROM version_defaults UNION SELECT v.profile_key, t.kind FROM versions v JOIN titles t ON t.id = v.title_id')
+      .all()
+    for (const { profile_key, kind } of rows) (out.get(profile_key) ?? out.set(profile_key, new Set()).get(profile_key)!).add(kind)
+    return out
+  }
+
+  const isDefault = (key: string) => !!db.query('SELECT 1 FROM version_defaults WHERE profile_key = ?').get(key)
+
+  function checkName(name: string, key: string): void {
+    if (!name) throw invalid('name', 'Give the Profile a name')
+    if ([...name].length > MAX_NAME) throw invalid('name', `A name is at most ${MAX_NAME} characters`)
+    if (list().some((p) => p.key !== key && p.name.toLowerCase() === name.toLowerCase())) throw invalid('name', 'Another Profile has that name')
+  }
+
+  /** The Profile with a TRaSH-side view under the Primary Language, or null when nothing backs it. */
+  const resolve = (p: Profile): ResolvedProfile | null => resolveProfile(snapshot(), specOf(p, primaryLanguage()))
+
+  // Normalised: a quality list that is TRaSH's own is dropped, and a cutoff must be one of the accepted qualities.
+  function checkOverlay(p: Profile, overlay: Overlay): Overlay {
+    for (const [field, size] of [
+      ['overlay.episode_size', overlay.episodeSize],
+      ['overlay.movie_size', overlay.movieSize],
+    ] as const) {
+      if (size && (size.min < 0 || size.max < 0)) throw invalid(field, 'A size cannot be negative')
+      if (size && size.min > 0 && size.max > 0 && size.min > size.max) throw invalid(field, 'The smallest size is above the largest')
+    }
+    const trash = resolveProfile(snapshot(), specOf({ ...p, overlay: undefined }, primaryLanguage()))
+    const out: Overlay = { ...overlay }
+    for (const [field, kind] of [
+      ['overlay.series', 'series'],
+      ['overlay.movies', 'movie'],
+    ] as const) {
+      const base = trash?.sets[kind]?.ladder ?? []
+      const fill = (prefs: QualityPref[]) => [...prefs, ...base.filter((q) => !prefs.some((x) => x.name === q.name))]
+      let { qualities = [], cutoff = '' } = overlay[kind] ?? {}
+      const seen = new Set<string>()
+      for (const q of qualities) {
+        if (!base.some((b) => b.name === q.name)) throw invalid(`${field}.qualities`, `Unknown quality ${q.name}`)
+        if (seen.has(q.name)) throw invalid(`${field}.qualities`, `${q.name} is listed twice`)
+        seen.add(q.name)
+      }
+      if (qualities.length) {
+        if (!qualities.some((q) => q.accepted)) throw invalid(`${field}.qualities`, 'Accept at least one quality')
+        if (JSON.stringify(fill(qualities).map((q) => [q.name, q.accepted])) === JSON.stringify(base.map((q) => [q.name, q.accepted]))) qualities = []
+      }
+      if (cutoff && !(qualities.length ? fill(qualities) : base).some((q) => q.name === cutoff && q.accepted)) {
+        throw invalid(`${field}.cutoff`, `${cutoff} is not one of the accepted qualities`)
+      }
+      out[kind] = { ...(qualities.length && { qualities }), ...(cutoff && { cutoff }) }
+    }
+    return out
+  }
+
+  function save(p: Profile): void {
+    const o = p.overlay
+    const json = (q?: QualityPref[]) => (q?.length ? JSON.stringify(q.map(({ name, accepted }) => ({ name, accepted }))) : null)
+    const size = (s: SizeLimit | undefined, end: 'min' | 'max') => s?.[end] || null
+    db.query(
+      `UPDATE profiles SET name = ?, enabled = ?, original_language = ?, movie_qualities = ?, series_qualities = ?, movie_cutoff = ?, series_cutoff = ?,
+       upgrade_until = ?, min_score = ?, movie_min_size = ?, movie_max_size = ?, episode_min_size = ?, episode_max_size = ? WHERE key = ?`,
+    ).run(
+      p.name,
+      p.enabled,
+      p.originalLanguage,
+      json(o.movie?.qualities),
+      json(o.series?.qualities),
+      o.movie?.cutoff || null,
+      o.series?.cutoff || null,
+      o.upgradeUntil ?? null,
+      o.minScore ?? null,
+      size(o.movieSize, 'min'),
+      size(o.movieSize, 'max'),
+      size(o.episodeSize, 'min'),
+      size(o.episodeSize, 'max'),
+      p.key,
+    )
+  }
+
+  function insert(p: Omit<Profile, 'key' | 'custom' | 'enabled'>): Profile {
+    const key = `custom-${Buffer.from(crypto.getRandomValues(new Uint8Array(4))).toString('hex')}`
+    db.query(
+      `INSERT INTO profiles (key, name, resolution, position, is_any, custom, release_family, language_rule, original_language)
+       VALUES (?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM profiles), ?, 1, ?, ?, ?)`,
+    ).run(key, p.name, p.resolution, p.any, p.releaseFamily, p.languageRule, p.originalLanguage)
+    const made: Profile = { ...p, key, custom: true, enabled: true }
+    save(made)
+    return get(key)
+  }
+
+  function recordCreated(p: Profile, reason: string): Profile {
+    history.record({ kind: 'profile_created', message: `Profile "${p.name}" created`, reason, data: { profile: p.key, name: p.name } })
+    return p
+  }
+
+  function defaults(): VersionDefaults {
+    const out: VersionDefaults = { movie: { hd: null, uhd: null }, series: { hd: null, uhd: null } }
+    for (const row of db.query<{ kind: Kind; resolution: Resolution; profile_key: string }, []>('SELECT * FROM version_defaults').all()) {
+      out[row.kind][row.resolution] = row.profile_key
+    }
+    return out
+  }
+
+  /** The Profile with the key, if it can be used for a Version of the kind at the resolution; else what is wrong. */
+  function pick(key: string, kind: Kind, resolution: Resolution, field = 'profile_key'): Profile {
+    const p = list().find((x) => x.key === key)
+    const wrong = !p
+      ? 'No such Profile'
+      : !p.enabled
+        ? 'That Profile is disabled'
+        : p.resolution !== resolution
+          ? `That is not a ${resolution.toUpperCase()} Profile`
+          : !kindsOf(p, primaryLanguage()).includes(kind)
+            ? `That Profile does not apply to ${kind === 'movie' ? 'Movies' : 'Series'}`
+            : undefined
+    if (wrong) throw invalid(field, wrong)
+    return p!
+  }
+
+  return {
+    list,
+    get,
+    pick,
+    resolve,
+    defaults,
+    primaryLanguage,
+
+    patch(key: string, patch: ProfilePatch): Profile {
+      const current = get(key)
+      const next: Profile = { ...current, enabled: patch.enabled ?? current.enabled, originalLanguage: patch.originalLanguage ?? current.originalLanguage }
+      if (patch.name !== undefined && patch.name.trim() !== current.name) {
+        if (!current.custom) throw invalid('name', 'Only a custom Profile can be renamed')
+        next.name = patch.name.trim()
+        checkName(next.name, key)
+      }
+      if (next.languageRule === 'original' && next.originalLanguage !== 'reject') {
+        throw invalid('original_language', 'An Original-Language Profile already requires the Original Language, so it has no Original-Language choice')
+      }
+      if (current.enabled && !next.enabled && isDefault(key)) throw conflict('New Titles default to that Profile: choose another default first')
+      if (!current.enabled && next.enabled && !kindsOf(next, primaryLanguage()).length) {
+        throw invalid('enabled', `${next.name} has no TRaSH profile under the Primary Language ${LANGUAGES[primaryLanguage()]}`)
+      }
+      if (patch.overlay) next.overlay = checkOverlay(next, patch.overlay)
+      save(next)
+      const fields = Object.entries({ enabled: patch.enabled, name: patch.name, original_language: patch.originalLanguage, overlay: patch.overlay })
+        .filter(([, value]) => value !== undefined)
+        .map(([field]) => field)
+      history.record({ kind: 'profile_changed', message: `Profile "${next.name}" changed: ${fields.join(', ')}`, reason: 'edited by hand', data: { profile: key, name: next.name, fields } })
+      return get(key)
+    },
+
+    /** A custom copy of another Profile: the same recipe and the same settings on top of TRaSH. */
+    copy(name: string, from: string): Profile {
+      const source = get(from)
+      checkName(name.trim(), '')
+      return recordCreated(insert({ ...source, name: name.trim() }), `copied from Profile ${from} by hand`)
+    },
+
+    /** A custom Profile of a recipe. */
+    add(recipe: Recipe, name = ''): Profile {
+      const primary = primaryLanguage()
+      if (!kindsOf(recipe, primary).length || (recipe.any && (recipe.resolution !== 'hd' || recipe.releaseFamily !== 'bluray-web'))) {
+        throw invalid('release_family', `${familyName(recipe.releaseFamily)} has no TRaSH profile for that recipe under the Primary Language ${LANGUAGES[primary]}`)
+      }
+      if (list().some((p) => recipeId(p, primary) === recipeId(recipe, primary))) throw conflict('There is already a Profile for that recipe')
+      const named = name.trim() || recipeName(recipe)
+      checkName(named, '')
+      return recordCreated(insert({ ...recipe, name: named, originalLanguage: newOriginalChoice(recipe.languageRule), overlay: {} }), 'added from a suggested recipe by hand')
+    },
+
+    remove(key: string): void {
+      const p = get(key)
+      if (!p.custom) throw invalid('key', 'A builtin Profile cannot be deleted')
+      if (isDefault(key)) throw conflict('New Titles default to that Profile: choose another default first')
+      if (db.query('SELECT 1 FROM versions WHERE profile_key = ?').get(key)) throw conflict('A Version still uses that Profile: switch it to another first')
+      db.query('DELETE FROM profiles WHERE key = ?').run(key)
+      history.record({ kind: 'profile_deleted', message: `Profile "${p.name}" deleted`, reason: 'deleted by hand', data: { profile: key, name: p.name } })
+    },
+
+    /** Every recipe there is a TRaSH profile for and no Profile yet, by family, then resolution, then language. */
+    suggestions(): (Recipe & { name: string; kinds: Kind[] })[] {
+      const primary = primaryLanguage()
+      const have = new Set(list().map((p) => recipeId(p, primary)))
+      const out: (Recipe & { name: string; kinds: Kind[] })[] = []
+      const ranges = [
+        { resolution: 'hd', any: false },
+        { resolution: 'uhd', any: false },
+        { resolution: 'hd', any: true },
+      ] as const
+      for (const releaseFamily of FAMILIES) {
+        for (const range of ranges) {
+          if (range.any && releaseFamily !== 'bluray-web') continue
+          for (const languageRule of ['primary', 'original', 'en', 'de', 'fr'] as const) {
+            const recipe: Recipe = { releaseFamily, ...range, languageRule }
+            if (languageRule === primary || have.has(recipeId(recipe, primary))) continue
+            const kinds = kindsOf(recipe, primary)
+            if (kinds.length) out.push({ ...recipe, name: recipeName(recipe), kinds })
+          }
+        }
+      }
+      return out
+    },
+
+    /** A missing kind or resolution stays; null turns that Version off for new Titles. */
+    setDefaults(patch: Partial<Record<Kind, Partial<Record<Resolution, string | null>>>>): VersionDefaults {
+      const changes: { kind: Kind; resolution: Resolution; key: string | null }[] = []
+      const errors: FieldError[] = []
+      const before = defaults()
+      for (const kind of KINDS) {
+        for (const resolution of ['hd', 'uhd'] as const) {
+          const key = patch[kind]?.[resolution]
+          if (key === undefined || key === before[kind][resolution]) continue
+          if (key !== null) {
+            try {
+              pick(key, kind, resolution, `${kind}.${resolution}`)
+            } catch (error) {
+              errors.push(...((error as ReturnType<typeof invalidFields>).extra.errors ?? []))
+              continue
+            }
+          }
+          changes.push({ kind, resolution, key })
+        }
+      }
+      if (errors.length) throw invalidFields(errors)
+      if (!changes.length) return before
+      db.transaction(() => {
+        for (const { kind, resolution, key } of changes) {
+          db.query('DELETE FROM version_defaults WHERE kind = ? AND resolution = ?').run(kind, resolution)
+          if (key !== null) db.query('INSERT INTO version_defaults (kind, resolution, profile_key) VALUES (?, ?, ?)').run(kind, resolution, key)
+        }
+      })()
+      history.record({ kind: 'settings_changed', message: 'Version defaults changed', reason: 'edited by hand', data: { section: 'version-defaults' } })
+      return defaults()
+    },
+
+    /**
+     * Saves the Primary Language. Refused while a Profile that is a default or has a Version would lose its TRaSH
+     * profile for that kind. An unused one that loses every backing profile is disabled.
+     */
+    setPrimaryLanguage(primary: PrimaryLanguage): void {
+      const used = usedKinds()
+      const all = list()
+      for (const p of all) {
+        const lost = [...(used.get(p.key) ?? [])].find((kind) => !kindsOf(p, primary).includes(kind))
+        if (lost) throw invalid('primary_language', `${p.name} has no TRaSH profile for ${lost === 'movie' ? 'Movies' : 'Series'} in ${LANGUAGES[primary]}: stop using it first`)
+      }
+      db.transaction(() => {
+        for (const p of all) if (p.enabled && !kindsOf(p, primary).length) db.query('UPDATE profiles SET enabled = 0 WHERE key = ?').run(p.key)
+        db.query(
+          `INSERT INTO settings (key, value) VALUES (?1, json_object('primary_language', ?2))
+           ON CONFLICT (key) DO UPDATE SET value = json_set(value, '$.primary_language', ?2)`,
+        ).run(REGION, primary)
+      })()
+    },
+
+    /** Titles with a Version under each Profile. */
+    titleCounts(): Map<string, number> {
+      const rows = db.query<{ profile_key: string; n: number }, []>('SELECT profile_key, count(*) AS n FROM versions GROUP BY profile_key').all()
+      return new Map(rows.map((r) => [r.profile_key, r.n]))
+    },
+
+    /** The enabled Profiles, for saying what a TRaSH update changes in them and whether it can be taken at all. */
+    used(): (UsedProfile & { inUse: Kind[] })[] {
+      const used = usedKinds()
+      const primary = primaryLanguage()
+      return list()
+        .filter((p) => p.enabled || used.has(p.key))
+        .map((p) => ({ name: p.name, spec: specOf(p, primary), inUse: [...(used.get(p.key) ?? [])] }))
+    },
+  }
+}
+
+export type Profiles = ReturnType<typeof createProfiles>

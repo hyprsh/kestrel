@@ -50,14 +50,19 @@ export class Fake {
     return this
   }
 
-  load(): Snapshot {
+  /** What was added, plus empty files for everything else a snapshot needs. */
+  complete(): Record<string, unknown> {
     const files = { ...this.files }
     for (const app of ['radarr', 'sonarr'] as const) {
       for (const name of BACKING[app]) files[`${app}/quality-profiles/${name}.json`] ??= { trash_id: `${app}-${name}`, items: QUALITY_ITEMS, formatItems: {} }
       if (!Object.keys(files).some((p) => p.startsWith(`${app}/cf/`))) files[`${app}/cf/none.json`] = { trash_id: 'none', name: 'None', specifications: [titleSpec('NEVERMATCHES')] }
       if (!Object.keys(files).some((p) => p.startsWith(`${app}/cf-groups/`))) files[`${app}/cf-groups/none.json`] = {}
     }
-    return loadSnapshot(files)
+    return files
+  }
+
+  load(commit = '', committedAt = ''): Snapshot {
+    return loadSnapshot(this.complete(), commit, committedAt)
   }
 }
 

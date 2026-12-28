@@ -123,14 +123,14 @@ export function backingName(spec: ProfileSpec, kind: Kind): string | undefined {
 const SD_QUALITIES = ['SDTV', 'DVD', 'WEBDL-480p', 'WEBRip-480p', 'Bluray-480p', 'Bluray-576p']
 
 /** HD and UHD take the TRaSH profile's qualities; Any adds SD to HD's, and for Series 720p and 1080p WEB */
-function trashQualities(spec: ProfileSpec, kind: Kind, backing: string[]): string[] {
+export function trashQualities(spec: ProfileSpec, kind: Kind, backing: string[]): string[] {
   if (!spec.any) return [...backing]
   const extra = kind === 'movie' ? SD_QUALITIES : [...SD_QUALITIES, 'WEBDL-720p', 'WEBRip-720p', 'WEBDL-1080p', 'WEBRip-1080p']
   return [...new Set([...backing, ...extra])]
 }
 
 /** as Recyclarr: every formatItems entry, plus what the default groups that include the profile switch on */
-function formatsFor(app: AppData, bp: BackingProfile): { cf: CustomFormat; score: number }[] {
+export function formatsFor(app: AppData, bp: BackingProfile): { cf: CustomFormat; score: number }[] {
   const ids = new Set(bp.formatItems)
   for (const g of app.groups) if (g.isDefault && g.include.has(bp.id)) for (const f of g.formats) if (f.on) ids.add(f.id)
   return [...ids].map((id) => {
