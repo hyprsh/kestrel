@@ -165,7 +165,7 @@ function NewProfile({ profiles, onCancel, onMade }: { profiles: Profile[]; onCan
               </option>
             ))}
           </Select>
-          <p className="label-12 text-gray-900">A copy of that Profile’s audio, qualities, cutoff and sizes. You change the copy in its sheet.</p>
+          <p className="text-xs text-muted-foreground">A copy of that Profile’s audio, qualities, cutoff and sizes. You change the copy in its sheet.</p>
         </div>
       </ModalBody>
       <ModalActions>

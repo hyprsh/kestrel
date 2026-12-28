@@ -72,7 +72,7 @@ function TitleSkeleton() {
       <div className="mt-6">
         <Skeleton width={72} height={20} />
         {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
-        <div className="mt-2 overflow-hidden rounded-md shadow-border">
+        <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
           <Entity.List>
             {[0, 1].map((i) => (
               <Entity key={i} left={<Skeleton width={16} height={16} />}>
@@ -85,7 +85,7 @@ function TitleSkeleton() {
       <div className="mt-6">
         <Skeleton width={72} height={20} />
         {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
-        <div className="mt-2 overflow-hidden rounded-md shadow-border">
+        <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
           <Entity.List>
             {[0, 1, 2, 3].map((i) => (
               <Entity key={i} left={<Skeleton width={16} height={16} />}>
@@ -142,16 +142,20 @@ function Body({ title, row, onManualSearch }: { title: Detail; row?: TitleRow; o
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {/* On a phone the TitleBar above already shows the name as the page's heading. */}
-            {phone ? <div className="min-w-0 flex-1 basis-48" /> : <h2 className={`heading-32 min-w-0 flex-1 basis-48 ${muted ? 'text-gray-900' : ''}`}>{title.title}</h2>}
+            {phone ? (
+              <div className="min-w-0 flex-1 basis-48" />
+            ) : (
+              <h2 className={`text-3xl font-semibold tracking-tight min-w-0 flex-1 basis-48 ${muted ? 'text-muted-foreground' : ''}`}>{title.title}</h2>
+            )}
             <TitleActions title={title} profiles={profiles.data ?? []} profileName={profileName} onManualSearch={onManualSearch} />
           </div>
-          {title.primary_title !== title.title && <div className="copy-14 text-gray-900">{title.primary_title}</div>}
-          <div className="label-14 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-gray-900">
+          {title.primary_title !== title.title && <div className="text-sm text-muted-foreground">{title.primary_title}</div>}
+          <div className="text-sm flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
             {meta.map((m, i) => (
               <span key={i}>{i < meta.length - 1 ? <>{m}&nbsp;·</> : m}</span>
             ))}
           </div>
-          {title.overview && <p className="copy-14 line-clamp-2 max-w-prose text-gray-900">{title.overview}</p>}
+          {title.overview && <p className="text-sm line-clamp-2 max-w-prose text-muted-foreground">{title.overview}</p>}
           <TitleBadges title={title} row={row} profileName={profileName} onManualSearch={onManualSearch} />
         </div>
       </div>

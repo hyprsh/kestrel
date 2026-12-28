@@ -39,7 +39,7 @@ type Props = {
 }
 
 const heading = (text: string): ReactNode => (
-  <li role="presentation" className="label-12 px-2.5 pt-2.5 pb-1 text-gray-900">
+  <li role="presentation" className="text-xs px-2.5 pt-2.5 pb-1 text-muted-foreground">
     {text}
   </li>
 )
@@ -88,7 +88,7 @@ export function EpisodeHitRows({ hits, current, actionsOf, onPick, phone }: Prop
           fill
           title={
             <span className="block truncate">
-              {h.title.title} <span className="label-13 font-normal text-gray-900">{code ?? seasonName(h.season)}</span>
+              {h.title.title} <span className="text-[13px]/4 font-normal text-muted-foreground">{code ?? seasonName(h.season)}</span>
             </span>
           }
           description={<span className={`block truncate ${toneText[line.tone]}`}>{line.text}</span>}

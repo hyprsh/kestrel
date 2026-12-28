@@ -38,7 +38,7 @@ export function Suggested({ declared = false, startOpen = false }: { declared?: 
   }
   const list = (g: Group) => (
     <div key={g.release_family} role="group" aria-label={g.name} className="flex flex-col gap-1">
-      <h4 className="label-13 text-gray-900">{g.name}</h4>
+      <h4 className="text-[13px]/4 text-muted-foreground">{g.name}</h4>
       <Entity.List>
         {g.items.map((s) => (
           <Entity

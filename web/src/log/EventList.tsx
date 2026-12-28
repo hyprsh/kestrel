@@ -56,9 +56,9 @@ export const icons: Record<IconName, LucideIcon> = {
   event: Dot,
 }
 
-const verbTone = { plain: 'text-gray-1000', warning: 'text-amber-900', error: 'text-red-900' } as const
-const iconTone = { plain: 'text-gray-900', warning: 'text-amber-700', error: 'text-red-700' } as const
-const rowTone = { plain: '', warning: 'shadow-[inset_2px_0_0_var(--amber-700)]', error: 'bg-red-100 shadow-[inset_2px_0_0_var(--red-700)]' } as const
+const verbTone = { plain: 'text-foreground', warning: 'text-amber-700 dark:text-amber-400', error: 'text-destructive' } as const
+const iconTone = { plain: 'text-muted-foreground', warning: 'text-amber-700 dark:text-amber-400', error: 'text-destructive' } as const
+const rowTone = { plain: '', warning: 'shadow-[inset_2px_0_0_var(--color-amber-500)]', error: 'bg-destructive/10 shadow-[inset_2px_0_0_var(--destructive)]' } as const
 
 /** How many routine events an opened fold lists before "… N more". */
 const FOLD_SHOWN = 5
@@ -90,7 +90,7 @@ function SentenceText({ s, titleId, onOpenTitle }: { s: Sentence; titleId?: numb
           )}
         </>
       )}
-      {s.rest && <span className="text-gray-900"> {s.rest}</span>}
+      {s.rest && <span className="text-muted-foreground"> {s.rest}</span>}
     </>
   )
 }
@@ -126,7 +126,7 @@ function EventRow({
       data-row={e.id}
       data-nav={`log-${nav}`}
       aria-current={selected || undefined}
-      className={`group relative border-b border-gray-alpha-200 text-[13px] ${tone} ${open && s.severity !== 'error' ? 'bg-gray-100 shadow-[inset_2px_0_0_var(--gray-1000)]' : ''} ${selected && !tone && !open ? 'bg-gray-alpha-100' : ''}`}
+      className={`group relative border-b border-border text-[13px] ${tone} ${open && s.severity !== 'error' ? 'bg-muted shadow-[inset_2px_0_0_var(--foreground)]' : ''} ${selected && !tone && !open ? 'bg-foreground/5' : ''}`}
     >
       {/* The toggle covers the sentence's line only, so the opened details can be selected and clicked. */}
       <div className="relative">
@@ -143,13 +143,13 @@ function EventRow({
         <div
           className={`pointer-events-none relative grid items-center gap-x-3 px-4 py-[9px] ${phone ? 'grid-cols-[18px_minmax(0,1fr)_auto] items-start' : 'grid-cols-[56px_20px_minmax(0,1fr)_auto]'}`}
         >
-          {!phone && <span className="label-12-mono tabular text-gray-900">{clock(e.at)}</span>}
+          {!phone && <span className="font-mono text-xs tabular text-muted-foreground">{clock(e.at)}</span>}
           <Icon aria-hidden className={`size-4 ${iconTone[s.severity]}`} />
           <span className={`min-w-0 ${phone || open ? 'break-words' : 'truncate'}`}>
             <SentenceText s={s} titleId={title ? e.title_id : null} onOpenTitle={ctx.onOpenTitle} />
           </span>
           {phone ? (
-            <span className="label-12-mono tabular text-gray-900">{clock(e.at)}</span>
+            <span className="font-mono text-xs tabular text-muted-foreground">{clock(e.at)}</span>
           ) : (
             <span className="flex items-center gap-1">
               {action && !open && (
@@ -162,7 +162,7 @@ function EventRow({
                   {action.label}
                 </Button>
               )}
-              <ChevronIcon aria-hidden className={`size-4 text-gray-900 ${open ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`} />
+              <ChevronIcon aria-hidden className={`size-4 text-muted-foreground ${open ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`} />
             </span>
           )}
         </div>
@@ -179,17 +179,17 @@ function CompactEvent({ e, ctx }: { e: LogEvent; ctx: ListContext }) {
   const search = e.kind === 'search'
   const s = sentence(e, title)
   return (
-    <li className="grid grid-cols-[56px_20px_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 text-[13px] text-gray-900 max-sm:grid-cols-[18px_minmax(0,1fr)_auto]">
-      <span className="label-12-mono tabular max-sm:order-3">{clock(e.at)}</span>
+    <li className="grid grid-cols-[56px_20px_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 text-[13px] text-muted-foreground max-sm:grid-cols-[18px_minmax(0,1fr)_auto]">
+      <span className="font-mono text-xs tabular max-sm:order-3">{clock(e.at)}</span>
       <Icon aria-hidden className="size-3.5 max-sm:order-1" />
       <span className="min-w-0 truncate max-sm:order-2 max-sm:whitespace-normal">
         {search ? (
           <>
-            Searched {title && <b className="text-gray-1000">{title}</b>} {searchParts(e).join(' · ')}
+            Searched {title && <b className="text-foreground">{title}</b>} {searchParts(e).join(' · ')}
           </>
         ) : (
           <>
-            {s.verb} {title && <b className="text-gray-1000">{title}</b>} {s.rest}
+            {s.verb} {title && <b className="text-foreground">{title}</b>} {s.rest}
           </>
         )}
       </span>
@@ -223,15 +223,15 @@ function FoldRow({
   const Chevrons = open ? ChevronsDownUp : ChevronsUpDown
   const shown = open ? (shownAll ? events : events.slice(0, FOLD_SHOWN)) : []
   return (
-    <li data-row={events[0].id} data-nav={`log-${nav}`} aria-current={selected || undefined} className="border-b border-gray-alpha-200 bg-background-200 text-[13px] text-gray-900">
-      <div className={`grid items-center gap-x-3 px-4 py-2 ${selected ? 'bg-gray-alpha-100' : ''} ${phone ? 'grid-cols-[18px_minmax(0,1fr)_auto]' : 'grid-cols-[56px_20px_minmax(0,1fr)_auto]'}`}>
-        {!phone && <span className="label-12-mono tabular">{clock(events[0].at)}</span>}
+    <li data-row={events[0].id} data-nav={`log-${nav}`} aria-current={selected || undefined} className="border-b border-border bg-background text-[13px] text-muted-foreground">
+      <div className={`grid items-center gap-x-3 px-4 py-2 ${selected ? 'bg-foreground/5' : ''} ${phone ? 'grid-cols-[18px_minmax(0,1fr)_auto]' : 'grid-cols-[56px_20px_minmax(0,1fr)_auto]'}`}>
+        {!phone && <span className="font-mono text-xs tabular">{clock(events[0].at)}</span>}
         <Chevrons aria-hidden className="size-4" />
         <span className="min-w-0 truncate max-sm:whitespace-normal">{foldSummary(events)}</span>
         <span className="flex items-center gap-2">
           <Link
             as="button"
-            className="label-13"
+            className="text-[13px]/4"
             aria-expanded={open}
             aria-label={`${open ? 'Hide' : 'Show'} ${plural(events.length, 'routine event')}`}
             onClick={() => {
@@ -241,7 +241,7 @@ function FoldRow({
           >
             {open ? 'Hide' : `Show ${events.length}`}
           </Link>
-          {phone && <span className="label-12-mono tabular">{clock(events[0].at)}</span>}
+          {phone && <span className="font-mono text-xs tabular">{clock(events[0].at)}</span>}
         </span>
       </div>
       {open && (
@@ -298,10 +298,10 @@ export function EventList({
   }
   let nav = 0
   return (
-    <div className="overflow-hidden rounded-md shadow-border">
+    <div className="overflow-hidden rounded-md ring-1 ring-foreground/10">
       {byDay(rows, now).map((day) => (
         <section key={day.key} aria-label={day.label}>
-          <h2 className="label-12 m-0 border-b border-gray-alpha-200 bg-background-200 px-4 py-1.5 font-semibold text-gray-900">{day.label}</h2>
+          <h2 className="text-xs m-0 border-b border-border bg-background px-4 py-1.5 font-semibold text-muted-foreground">{day.label}</h2>
           <ul aria-label={`${label}, ${day.label}`} className="m-0 list-none p-0">
             {day.rows.map((r) => {
               const i = nav++

@@ -17,7 +17,7 @@ export function ClientLine({ stats }: { stats: Stats }) {
         ].filter((p) => p !== null)
   return (
     <StatCard title={c.name ?? 'Download client'} label="Download client">
-      <span className="label-13 text-gray-900">{parts.join(' · ')}</span>
+      <span className="text-[13px]/4 text-muted-foreground">{parts.join(' · ')}</span>
     </StatCard>
   )
 }

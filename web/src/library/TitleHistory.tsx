@@ -18,7 +18,7 @@ import { ago, useNow } from '../time'
 
 const SHOWN = 8
 
-const tone = { plain: 'text-gray-900', warning: 'text-amber-900', error: 'text-red-900' } as const
+const tone = { plain: 'text-muted-foreground', warning: 'text-amber-700 dark:text-amber-400', error: 'text-destructive' } as const
 
 export function TitleHistory({ title }: { title: TitleDetail }) {
   const [open, setOpen] = useState(false)
@@ -34,23 +34,23 @@ export function TitleHistory({ title }: { title: TitleDetail }) {
   const summary = `${plural(items.length, 'event')} · last: ${[last.verb, last.rest].filter(Boolean).join(' ')}, ${ago(items[0].at, now)}`
   return (
     <section aria-label="History" className="mt-6">
-      <div className="overflow-hidden rounded-lg shadow-border">
+      <div className="overflow-hidden rounded-lg ring-1 ring-foreground/10">
         <div className="flex items-center gap-2 pr-4 max-sm:pr-3">
           <button
             type="button"
             aria-expanded={open}
             aria-label={`History · ${summary}`}
             onClick={() => setOpen(!open)}
-            className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3.5 px-4 py-2 text-left hover:bg-gray-alpha-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-color) max-sm:gap-2.5 max-sm:px-3"
+            className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3.5 px-4 py-2 text-left hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) max-sm:gap-2.5 max-sm:px-3"
           >
-            <Chevron aria-hidden className="size-4 shrink-0 text-gray-900" />
+            <Chevron aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <span className="flex min-w-0 flex-1 items-baseline gap-3.5 max-sm:flex-col max-sm:gap-0.5">
-              <span className="heading-16 max-sm:heading-14">History</span>
-              <span className="label-13 min-w-0 truncate text-gray-900 max-sm:label-12">{phone ? `${plural(items.length, 'event')} · newest first` : summary}</span>
+              <span className="text-base font-semibold tracking-tight max-sm:text-sm max-sm:font-semibold">History</span>
+              <span className="text-[13px]/4 min-w-0 truncate text-muted-foreground max-sm:text-xs">{phone ? `${plural(items.length, 'event')} · newest first` : summary}</span>
             </span>
           </button>
           {!open && (
-            <Link as="button" type="button" className="label-13 shrink-0 max-sm:hidden" onClick={log}>
+            <Link as="button" type="button" className="text-[13px]/4 shrink-0 max-sm:hidden" onClick={log}>
               Open in Log
             </Link>
           )}
@@ -63,20 +63,22 @@ export function TitleHistory({ title }: { title: TitleDetail }) {
               const Icon = icons[s.icon]
               const what = [s.verb, s.rest].filter(Boolean).join(' ')
               return (
-                <li key={e.id} className="flex items-center gap-3.5 border-t border-gray-alpha-200 px-4 py-2.5 max-sm:gap-2.5 max-sm:px-3 max-sm:py-2">
-                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-200 max-sm:size-7 ${tone[s.severity]}`}>
+                <li key={e.id} className="flex items-center gap-3.5 border-t border-border px-4 py-2.5 max-sm:gap-2.5 max-sm:px-3 max-sm:py-2">
+                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted max-sm:size-7 ${tone[s.severity]}`}>
                     <Icon aria-hidden className="size-4 max-sm:size-3.5" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5" title={[what, cause].filter(Boolean).join(' · ')}>
-                    <span className={`label-14 truncate max-sm:label-13 ${s.severity === 'error' ? 'text-red-900' : s.severity === 'warning' ? 'text-amber-900' : ''}`}>{what}</span>
-                    <span className="label-12 truncate text-gray-900">{phone ? [ago(e.at, now), cause].filter(Boolean).join(' · ') : cause}</span>
+                    <span className={`text-sm truncate max-sm:text-[13px]/4 ${s.severity === 'error' ? 'text-destructive' : s.severity === 'warning' ? 'text-amber-700 dark:text-amber-400' : ''}`}>
+                      {what}
+                    </span>
+                    <span className="text-xs truncate text-muted-foreground">{phone ? [ago(e.at, now), cause].filter(Boolean).join(' · ') : cause}</span>
                   </span>
-                  <span className="label-13 shrink-0 whitespace-nowrap text-gray-900 max-sm:hidden">{ago(e.at, now)}</span>
+                  <span className="text-[13px]/4 shrink-0 whitespace-nowrap text-muted-foreground max-sm:hidden">{ago(e.at, now)}</span>
                 </li>
               )
             })}
-            <li className="border-t border-gray-alpha-200 px-4 py-2.5 max-sm:px-3 max-sm:py-2">
-              <Link as="button" type="button" className="label-13" onClick={log}>
+            <li className="border-t border-border px-4 py-2.5 max-sm:px-3 max-sm:py-2">
+              <Link as="button" type="button" className="text-[13px]/4" onClick={log}>
                 {phone ? 'Open in Log' : `Show all ${plural(items.length, 'event')} in the Log`}
               </Link>
             </li>

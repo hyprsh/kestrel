@@ -26,8 +26,8 @@ type Props = {
 
 const PER_DAY = 3
 // The hues of the Slot legend under it.
-const marks = { success: 'bg-green-700', info: 'bg-blue-700', warning: 'bg-amber-700', error: 'bg-red-700', neutral: 'bg-gray-800' }
-const rings = { success: 'border-green-700', info: 'border-blue-700', warning: 'border-amber-700', error: 'border-red-700', neutral: 'border-gray-800' }
+const marks = { success: 'bg-green-600', info: 'bg-blue-600', warning: 'bg-amber-500', error: 'bg-destructive', neutral: 'bg-muted-foreground' }
+const rings = { success: 'border-green-600', info: 'border-blue-600', warning: 'border-amber-500', error: 'border-destructive', neutral: 'border-muted-foreground' }
 
 const titles = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
 const shortDay = new Intl.DateTimeFormat(undefined, { weekday: 'short' })

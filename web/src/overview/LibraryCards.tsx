@@ -22,7 +22,7 @@ export function QualityCard({ stats }: { stats: Stats }) {
   return (
     <StatCard title="Library quality">
       {slots.length === 0 ? (
-        <p className="label-13 m-0 text-gray-900">No files in the Library yet.</p>
+        <p className="text-[13px]/4 m-0 text-muted-foreground">No files in the Library yet.</p>
       ) : (
         <>
           {slots.map((q) => {
@@ -30,11 +30,11 @@ export function QualityCard({ stats }: { stats: Stats }) {
             const label = names_.name(q.slot)
             return (
               <div key={q.slot} className="flex flex-col gap-1.5">
-                <div className="label-13 flex justify-between">
+                <div className="text-[13px]/4 flex justify-between">
                   <Drill to={placePath('library', `slot:${q.slot}`)} label={`Open ${label} in the Library`} className="font-medium">
                     {label}
                   </Drill>
-                  <span className="text-gray-900 tabular-nums">{plural(q.files, 'file')}</span>
+                  <span className="text-muted-foreground tabular-nums">{plural(q.files, 'file')}</span>
                 </div>
                 <Progress
                   aria-label={`${label}: ${counts.map((n, i) => `${pct(n, q.files)} ${names[i]}`).join(', ')}`}
@@ -56,7 +56,7 @@ export function QualityCard({ stats }: { stats: Stats }) {
             )
           })}
           <Legend items={classes.map((label, i) => ({ label, className: mark.quality[i] }))} />
-          {stats.below_cutoff > 0 && <p className="label-12 m-0 text-gray-900">{`${plural(stats.below_cutoff, 'file')} below their Profile's cutoff: Upgrades wanted.`}</p>}
+          {stats.below_cutoff > 0 && <p className="text-xs m-0 text-muted-foreground">{`${plural(stats.below_cutoff, 'file')} below their Profile's cutoff: Upgrades wanted.`}</p>}
           <ChartTable caption="Library quality" head={['Slot', 'Files', ...names]} rows={slots.map((q) => [names_.name(q.slot), q.files, q.remux_bluray, q.web_dl, q.webrip_or_lower])} />
         </>
       )}
@@ -78,24 +78,24 @@ export function StorageCard({ stats }: { stats: Stats }) {
   return (
     <StatCard title="Storage">
       {disks.length === 0 ? (
-        <p className="label-13 m-0 text-gray-900">No Root folder could be read.</p>
+        <p className="text-[13px]/4 m-0 text-muted-foreground">No Root folder could be read.</p>
       ) : (
         disks.map((d) => {
           const used = usedPercent(d.free_bytes, d.total_bytes)
           return (
             <div key={d.path} className="flex flex-col gap-1.5">
-              <div className="label-13 flex justify-between gap-2">
-                <span className="label-12-mono truncate" title={d.path}>
+              <div className="text-[13px]/4 flex justify-between gap-2">
+                <span className="font-mono text-xs truncate" title={d.path}>
                   {d.path}
                 </span>
-                <span className="whitespace-nowrap text-gray-900 tabular-nums">{`${bytesText(d.free_bytes)} free of ${bytesText(d.total_bytes)}`}</span>
+                <span className="whitespace-nowrap text-muted-foreground tabular-nums">{`${bytesText(d.free_bytes)} free of ${bytesText(d.total_bytes)}`}</span>
               </div>
               <Progress value={used} height={8} type={used >= 95 ? 'error' : used >= 80 ? 'warning' : 'default'} aria-label={`${d.path}: ${used}% used`} />
             </div>
           )
         })
       )}
-      {line && <span className="label-12 text-gray-900">{line}</span>}
+      {line && <span className="text-xs text-muted-foreground">{line}</span>}
     </StatCard>
   )
 }

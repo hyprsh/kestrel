@@ -64,7 +64,7 @@ export function Poster({ src, alt = '', size }: { src: string | null; alt?: stri
       data-poster
       data-loading={(src && !loaded) || undefined}
       aria-hidden={alt ? undefined : true}
-      className={cx('relative block shrink-0 overflow-hidden bg-gradient-to-br from-gray-200 to-gray-300', sizes[size])}
+      className={cx('relative block shrink-0 overflow-hidden bg-gradient-to-br from-muted to-border', sizes[size])}
     >
       {src && !loaded && (
         <span className="absolute inset-0">

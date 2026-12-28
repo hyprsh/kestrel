@@ -83,25 +83,25 @@ function JobRow({ job: j, onOpenTitle }: { job: Job; onOpenTitle?: (id: number) 
         )
       : void report(run.mutateAsync(j.name), { started: `${about.label} started`, failed: `Could not run ${about.label}` })
   return (
-    <li className="border-b border-gray-alpha-200 px-4 py-2.5 text-[13px] last:border-b-0">
+    <li className="border-b border-border px-4 py-2.5 text-[13px] last:border-b-0">
       <div className={`flex flex-col gap-1.5 ${COLUMNS}`}>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="font-medium">{about.label}</span>
-          <span className="label-12 truncate text-gray-900" title={off ? reason : about.does}>
+          <span className="text-xs truncate text-muted-foreground" title={off ? reason : about.does}>
             {off ? reason : about.does}
           </span>
         </span>
-        <span className="text-gray-900">
+        <span className="text-muted-foreground">
           <span className="sm:hidden">Every </span>
           {every(j.schedule)}
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex items-center gap-1.5">
             <StatusDot state={last.dot} label={false} title={last.text} />
-            <span className={last.dot === 'error' ? 'text-red-900' : undefined}>{last.text}</span>
+            <span className={last.dot === 'error' ? 'text-destructive' : undefined}>{last.text}</span>
           </span>
           {last.error && (
-            <span className="label-12 truncate text-red-900" title={last.error}>
+            <span className="text-xs truncate text-destructive" title={last.error}>
               {last.error}
             </span>
           )}
@@ -116,13 +116,13 @@ function JobRow({ job: j, onOpenTitle }: { job: Job; onOpenTitle?: (id: number) 
         </span>
       </div>
       {(j.progress || j.outcome) && !off && (
-        <div className="label-12 mt-1.5 flex flex-col gap-0.5 text-gray-900">
+        <div className="text-xs mt-1.5 flex flex-col gap-0.5 text-muted-foreground">
           {j.progress && <span>{`Re-scoring: ${j.progress.done} of ${j.progress.total} Titles`}</span>}
           {j.outcome && <span>{j.outcome.text}</span>}
         </div>
       )}
       {pipeline && (
-        <div className="label-12 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-gray-900">
+        <div className="text-xs mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted-foreground">
           <SearchAllWanted />
           {/* The pass running now is in Running now; here what waits and how the last pass went. */}
           <SearchProgress status={{ ...pipeline, pass: null }} onOpenTitle={onOpenTitle} />
@@ -147,9 +147,9 @@ export function BackgroundJobs({ onOpenTitle }: { onOpenTitle?: (id: number) => 
   const [open, setOpen] = useState(false)
   const failed = failedInTheLastDay(items, now)
   const list = (
-    <ul aria-label="Background jobs" className="rounded-lg border border-gray-alpha-400 max-sm:rounded-none max-sm:border-x-0">
+    <ul aria-label="Background jobs" className="rounded-lg border border-border max-sm:rounded-none max-sm:border-x-0">
       {!phone && (
-        <li aria-hidden className={`label-12 hidden gap-x-3.5 rounded-t-lg bg-background-200 px-4 py-2 text-gray-900 ${COLUMNS}`}>
+        <li aria-hidden className={`text-xs hidden gap-x-3.5 rounded-t-lg bg-background px-4 py-2 text-muted-foreground ${COLUMNS}`}>
           <span>Job</span>
           <span>Every</span>
           <span>Last run</span>
@@ -181,7 +181,7 @@ export function BackgroundJobs({ onOpenTitle }: { onOpenTitle?: (id: number) => 
         ) : (
           <>
             {list}
-            <p className="label-12 mt-2 text-gray-900">Last 10: one bar per run, its height the duration; red runs failed.</p>
+            <p className="text-xs mt-2 text-muted-foreground">Last 10: one bar per run, its height the duration; red runs failed.</p>
           </>
         )}
       </SectionBlock>

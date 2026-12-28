@@ -33,11 +33,11 @@ export function MoveTitle({ title, onClose }: { title: TitleDetail; onClose: () 
         <RadioGroup aria-label="Root folder" name={name} value={picked} onChange={setPicked} className="gap-2">
           {folders.map((f) => (
             <RadioGroupItem key={f} value={f}>
-              <span className="label-12-mono">{f}</span>
+              <span className="font-mono text-xs">{f}</span>
               {f === title.root_folder && (
                 <>
                   {' '}
-                  <span className="label-12 text-gray-900">(current)</span>
+                  <span className="text-xs text-muted-foreground">(current)</span>
                 </>
               )}
             </RadioGroupItem>

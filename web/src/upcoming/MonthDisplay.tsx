@@ -65,7 +65,7 @@ export function MonthDisplay({
   const searching = here.filter((i) => statusOf(i).kind === 'searching').length
   return (
     <section aria-label="Month" className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto tab-clear px-8 py-6">
-      <span className="label-14 text-gray-900">
+      <span className="text-sm text-muted-foreground">
         {plural(here.length, 'release')} · {searching} searched when out
       </span>
       <MonthView

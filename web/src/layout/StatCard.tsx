@@ -20,7 +20,7 @@ export function StatCard({ title, meta, aside, label, children }: { title: strin
  */
 export function StatStrip({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="grid grid-cols-2 gap-px overflow-hidden rounded-md bg-gray-alpha-200 shadow-border @3xl:grid-cols-5">
+    <section aria-label={label} className="grid grid-cols-2 gap-px overflow-hidden rounded-md bg-foreground/10 ring-1 ring-foreground/10 @3xl:grid-cols-5">
       {children}
     </section>
   )
@@ -29,8 +29,8 @@ export function StatStrip({ label, children }: { label: string; children: ReactN
 /** One headline figure of a StatStrip: a label, the value, and up to two lines under it (a bar and a note). */
 export function StatTile({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-1 bg-background-100 p-4 last:odd:col-span-2 max-sm:gap-0.5 max-sm:px-4 max-sm:py-3 @3xl:last:odd:col-span-1">
-      <span className="label-13 text-gray-900 max-sm:label-12">{label}</span>
+    <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-1 bg-card p-4 last:odd:col-span-2 max-sm:gap-0.5 max-sm:px-4 max-sm:py-3 @3xl:last:odd:col-span-1">
+      <span className="text-[13px]/4 text-muted-foreground max-sm:text-xs">{label}</span>
       {children}
     </div>
   )

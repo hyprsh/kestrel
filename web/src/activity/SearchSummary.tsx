@@ -65,7 +65,7 @@ export function SearchSummary({ status: s, onOpenTitle }: { status: SearchStatus
           content={
             <span className="flex flex-col gap-1">
               {indexers.map((l) => (
-                <span key={l.text} className={l.held ? 'text-amber-900' : undefined}>
+                <span key={l.text} className={l.held ? 'text-amber-700 dark:text-amber-400' : undefined}>
                   {l.text}
                 </span>
               ))}

@@ -17,8 +17,8 @@ export function OriginalOfferNote({ offer, row = false }: { offer?: OriginalOffe
   const units = offerUnits(offer)
   const busy = accept.isPending || dismiss.isPending
   const note = (
-    <div className="label-13 flex min-w-0 flex-1 items-center gap-3" title={offer.release}>
-      <Languages aria-hidden className="size-4 shrink-0 text-gray-900" />
+    <div className="text-[13px]/4 flex min-w-0 flex-1 items-center gap-3" title={offer.release}>
+      <Languages aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
         {`A ${slots.name(offer.slot)} release in the original language only is available${units ? `: ${units}` : ''} · Score ${offer.score}${offer.dismissed ? ' · Dismissed' : ''}`}
       </span>

@@ -20,11 +20,14 @@ export function WeekStrip({ week, today, shown, releases, onPick }: { week: stri
             aria-pressed={on}
             aria-current={day === today ? 'date' : undefined}
             onClick={() => onPick(day)}
-            className={cx('label-12 flex flex-col items-center gap-0.5 rounded-md py-1.5', on ? 'bg-gray-1000 text-background-100' : day === today ? 'text-gray-1000 shadow-border' : 'text-gray-900')}
+            className={cx(
+              'text-xs flex flex-col items-center gap-0.5 rounded-md py-1.5',
+              on ? 'bg-foreground text-background' : day === today ? 'text-foreground ring-1 ring-foreground/10' : 'text-muted-foreground',
+            )}
           >
             {weekdayShort(day)}
-            <b className={cx('text-[15px] leading-5 font-semibold', on ? 'text-background-100' : 'text-gray-1000')}>{Number(day.slice(8))}</b>
-            <i data-testid="week-dot" data-due={n > 0 || undefined} aria-hidden className={cx('block size-1 rounded-full', n === 0 ? 'bg-transparent' : on ? 'bg-background-100' : 'bg-blue-700')} />
+            <b className={cx('text-[15px] leading-5 font-semibold', on ? 'text-background' : 'text-foreground')}>{Number(day.slice(8))}</b>
+            <i data-testid="week-dot" data-due={n > 0 || undefined} aria-hidden className={cx('block size-1 rounded-full', n === 0 ? 'bg-transparent' : on ? 'bg-card' : 'bg-blue-600')} />
           </button>
         )
       })}

@@ -51,16 +51,16 @@ function SameBefore({ e }: { e: LogEvent }) {
   const since = earlier.at(-1)
   return (
     <div className="flex flex-col gap-2">
-      <span className="label-13 font-semibold">Same error before</span>
+      <span className="text-[13px]/4 font-semibold">Same error before</span>
       {earlier.length === 0 ? (
-        <span className="label-13 text-gray-900">First time in the Log</span>
+        <span className="text-[13px]/4 text-muted-foreground">First time in the Log</span>
       ) : (
         <>
-          <span className="label-13 text-gray-900">
+          <span className="text-[13px]/4 text-muted-foreground">
             {times.join(' · ')}
             {earlier.length > times.length && ` · and ${earlier.length - times.length} earlier`}
           </span>
-          <span className="label-12 text-gray-900">
+          <span className="text-xs text-muted-foreground">
             {plural(earlier.length + 1, 'time')} since {shortTime(since!.at).replace(/, \d\d:\d\d$/, '')}.
             {e.kind === 'health_raised' && earlier.length >= 2 && ' If it keeps coming back, look at what restarts or sleeps on that side.'}
           </span>
@@ -96,11 +96,11 @@ export function EventDetail({ e, title, onShowOnly, onOpenTitle }: { e: LogEvent
   return (
     <div className="pb-4 pl-[104px] pr-4 max-sm:pl-4">
       <div className={severity === 'error' ? 'grid grid-cols-2 gap-x-8 max-lg:grid-cols-1 max-lg:gap-y-4' : 'grid grid-cols-1'}>
-        <dl className="label-13 m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+        <dl className="text-[13px]/4 m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1.5">
           {rows.map((f) => (
             <div key={f.key} className="contents">
-              <dt className="text-gray-900">{f.key}</dt>
-              <dd className={`m-0 min-w-0 whitespace-pre-line ${f.mono ? 'label-12-mono break-all' : 'break-words'}`}>
+              <dt className="text-muted-foreground">{f.key}</dt>
+              <dd className={`m-0 min-w-0 whitespace-pre-line ${f.mono ? 'font-mono text-xs break-all' : 'break-words'}`}>
                 {f.href ? (
                   <Link href={f.href} target="_blank" rel="noreferrer">
                     {f.value}
@@ -113,14 +113,14 @@ export function EventDetail({ e, title, onShowOnly, onOpenTitle }: { e: LogEvent
           ))}
           {affected && (
             <div className="contents">
-              <dt className="text-gray-900">Affected</dt>
+              <dt className="text-muted-foreground">Affected</dt>
               <dd className="m-0">{affected}</dd>
             </div>
           )}
           {grab.now && (
             <div className="contents">
-              <dt className="text-gray-900">Now</dt>
-              <dd className={`m-0 ${grab.now === 'Failed' ? 'text-red-900' : 'text-blue-900'}`}>
+              <dt className="text-muted-foreground">Now</dt>
+              <dd className={`m-0 ${grab.now === 'Failed' ? 'text-destructive' : 'text-blue-700 dark:text-blue-400'}`}>
                 {grab.now} ·{' '}
                 <Link as="button" onClick={() => open('/activity')}>
                   View in Activity

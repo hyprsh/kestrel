@@ -8,12 +8,12 @@ import type { ReactNode } from 'react'
 
 /**
  * The colour classes of the marks: imported and failed take the success and error tones (as ColumnChart
- * does), and Library quality takes the `chart-seq` ramp from its darkest (best) step.
+ * does), and Library quality takes a teal ramp from its darkest (best) step.
  */
 export const mark = {
-  imported: 'bg-[var(--green-700)]',
-  failed: 'bg-[var(--red-800)]',
-  quality: ['bg-[var(--chart-seq-5)]', 'bg-[var(--chart-seq-3)]', 'bg-[var(--chart-seq-1)]'],
+  imported: 'bg-green-600',
+  failed: 'bg-destructive',
+  quality: ['bg-teal-800 dark:bg-teal-200', 'bg-teal-600', 'bg-teal-300 dark:bg-teal-900'],
 } as const
 
 /** A legend swatch: the mark's colour beside text in the text token. */
@@ -23,7 +23,7 @@ export function Swatch({ className, round }: { className: string; round?: boolea
 
 export function Legend({ items }: { items: { label: string; className: string; value?: string }[] }) {
   return (
-    <span className="label-12 inline-flex flex-wrap gap-x-3 gap-y-1 text-gray-900">
+    <span className="text-xs inline-flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
       {items.map((i) => (
         <span key={i.label} className="inline-flex items-center gap-1.5">
           <Swatch className={i.className} />

@@ -23,16 +23,16 @@ function seriesState(v: Version, dl: SlotDownloads | null, now: number): { text:
   if (dl) {
     const eps = dl.items.flatMap((i) => expandCodes(i.episodes))
     const parts = [`Downloading${eps.length > 0 ? ` ${codeRuns(eps)}` : ''}`, dl.pct !== null ? `${dl.pct}%` : null, dl.eta !== null ? `${span(dl.eta * 1000)} left` : null]
-    return { text: parts.filter(Boolean).join(' · '), tone: 'text-blue-900' }
+    return { text: parts.filter(Boolean).join(' · '), tone: 'text-blue-700 dark:text-blue-400' }
   }
-  if (!c) return { text: v.state === 'unmonitored' ? 'Not monitored' : '', tone: 'text-gray-900' }
+  if (!c) return { text: v.state === 'unmonitored' ? 'Not monitored' : '', tone: 'text-muted-foreground' }
   const parts = [
     c.wanted > 0 ? `${c.wanted} Wanted` : null,
     c.long_missing > 0 ? `${c.long_missing} Long Missing` : null,
     c.wanted > 0 && v.next_search_at ? `next search ${until(v.next_search_at, now)}` : null,
     c.unmonitored > 0 ? `${c.unmonitored} not monitored` : null,
   ].filter(Boolean)
-  return { text: parts.join(' · '), tone: c.long_missing > 0 ? 'text-red-900' : c.wanted > 0 ? 'text-amber-900' : 'text-gray-900' }
+  return { text: parts.join(' · '), tone: c.long_missing > 0 ? 'text-destructive' : c.wanted > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground' }
 }
 
 /** A bar of a Version's episodes: Have gray, downloading blue, Wanted amber, Long Missing red, not monitored light gray; thin when it is complete. */
@@ -118,8 +118,8 @@ export function ReportTag({ version: v }: { version: Version }) {
           const scope = reportScope(r)
           return (
             <li key={r.id} className="flex flex-col gap-1" title={r.message || undefined}>
-              <span className="label-13">{`${r.category.charAt(0).toUpperCase()}${r.category.slice(1)} problem${scope ? ` with ${scope}` : ''}, reported by ${r.reporter}`}</span>
-              {r.note && <span className="label-12 text-gray-900">{r.note}</span>}
+              <span className="text-[13px]/4">{`${r.category.charAt(0).toUpperCase()}${r.category.slice(1)} problem${scope ? ` with ${scope}` : ''}, reported by ${r.reporter}`}</span>
+              {r.note && <span className="text-xs text-muted-foreground">{r.note}</span>}
             </li>
           )
         })}
@@ -146,20 +146,20 @@ export function VersionCard({ version: v, downloads, now, marked, ...rest }: Ver
       aria-label={name}
       id={`version-${v.slot}`}
       data-current={marked ? '' : undefined}
-      className={`flex min-w-0 flex-col gap-2.5 rounded-lg p-3.5 shadow-border ${marked ? 'ring-2 ring-blue-700' : ''}`}
+      className={`flex min-w-0 flex-col gap-2.5 rounded-lg p-3.5 ring-1 ring-foreground/10 ${marked ? 'ring-2 ring-ring' : ''}`}
     >
       <span className="flex min-w-0 items-baseline gap-1.5">
-        {phone && <span className="label-12-mono w-9 shrink-0 text-gray-900">{slots.short(v.slot)}</span>}
-        <span className="heading-14 truncate">{name}</span>
-        <span className="label-12 min-w-0 flex-1 truncate text-gray-900">{rest.profileName(v.profile)}</span>
+        {phone && <span className="font-mono text-xs w-9 shrink-0 text-muted-foreground">{slots.short(v.slot)}</span>}
+        <span className="text-sm font-semibold truncate">{name}</span>
+        <span className="text-xs min-w-0 flex-1 truncate text-muted-foreground">{rest.profileName(v.profile)}</span>
         <OriginalOfferTag version={v} />
         <ReportTag version={v} />
       </span>
       {(line.text || why) && (
         <span className="flex flex-col gap-0.5">
-          {line.text && <span className={`label-13 ${line.tone}`}>{line.text}</span>}
+          {line.text && <span className={`text-[13px]/4 ${line.tone}`}>{line.text}</span>}
           {why && (
-            <span title={why} className="label-12 text-gray-900">
+            <span title={why} className="text-xs text-muted-foreground">
               {why}
             </span>
           )}
@@ -168,7 +168,7 @@ export function VersionCard({ version: v, downloads, now, marked, ...rest }: Ver
       <span className="flex items-center gap-2">
         <CoverageBar v={v} />
         {count && (
-          <span role="img" aria-label={said(name, v, line.text)} title={said(name, v, line.text)} className="label-12 text-gray-900 tabular-nums">
+          <span role="img" aria-label={said(name, v, line.text)} title={said(name, v, line.text)} className="text-xs text-muted-foreground tabular-nums">
             {count}
           </span>
         )}

@@ -92,13 +92,13 @@ function PassRow({ pass, nav, index, onOpenTitle }: { pass: Pass; nav: OverviewN
   const now = c ? [`${c.title}${where ? ` ${where}` : ''}`, c.slot].filter(Boolean).join(' · ') : null
   return (
     <NowRow navIndex={index} current={index === nav.sel} onSelect={() => nav.select(index)} onOpen={() => c && onOpenTitle(c.title_id)}>
-      <span className="label-14 min-w-0 truncate">
+      <span className="text-sm min-w-0 truncate">
         <b className="font-medium">Searching {phase.name}</b>
-        {now && <span className="text-gray-900"> · {now}</span>}
+        {now && <span className="text-muted-foreground"> · {now}</span>}
       </span>
       <span className="flex items-center gap-2.5">
         <Progress value={phase.done} max={Math.max(phase.total, 1)} type="success" height={4} aria-label="Search progress" className="min-w-0 flex-1" />
-        <span className="label-12 shrink-0 text-right tabular-nums text-gray-900">{`${phase.done} of ${phase.total} · ${pass.releases_seen} checked`}</span>
+        <span className="text-xs shrink-0 text-right tabular-nums text-muted-foreground">{`${phase.done} of ${phase.total} · ${pass.releases_seen} checked`}</span>
       </span>
     </NowRow>
   )
@@ -119,7 +119,7 @@ function FinishedRow({ pass, onDismiss, nav, index }: { pass: LastPass; onDismis
         </Button>
       }
     >
-      <span className="label-14 font-medium">{`Search done: ${passResult(pass)}`}</span>
+      <span className="text-sm font-medium">{`Search done: ${passResult(pass)}`}</span>
     </NowRow>
   )
 }

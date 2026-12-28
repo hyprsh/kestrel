@@ -34,7 +34,10 @@ export type ReleaseActions = {
   nextBest: Release | undefined
 }
 
-const tint = { sent: { background: 'var(--blue-100)' }, failed: { background: 'var(--red-100)' } } as const
+const tint = {
+  sent: { background: 'color-mix(in oklch, var(--color-blue-500) 10%, transparent)' },
+  failed: { background: 'color-mix(in oklch, var(--destructive) 10%, transparent)' },
+} as const
 export const rowTint = (entry: GrabEntry | undefined) => (entry?.status === 'sent' ? tint.sent : entry?.status === 'failed' ? tint.failed : undefined)
 
 /** The fact chips of the Best fit card. */
@@ -81,7 +84,7 @@ export function Downloading({ entry, x, actions, part }: { entry: Extract<GrabEn
   const d = useDownload(entry, x, actions)
   if (part === 'bar') return <Progress value={d.pct} type="success" height={4} aria-label={`Download progress of ${x.name}`} />
   return (
-    <div className="label-13 flex flex-col items-end gap-0.5 text-blue-900">
+    <div className="text-[13px]/4 flex flex-col items-end gap-0.5 text-blue-700 dark:text-blue-400">
       <span>{d.text}</span>
       <Link as="button" onClick={() => actions.openActivity(entry.grabId)}>
         View in Activity
@@ -93,7 +96,7 @@ export function Downloading({ entry, x, actions, part }: { entry: Extract<GrabEn
 /** What a failed grab says and offers: the reason, Retry, and the next best Release. */
 export function FailedText({ message }: { message: string }) {
   return (
-    <span className="label-13 flex items-center gap-1.5 text-red-900">
+    <span className="text-[13px]/4 flex items-center gap-1.5 text-destructive">
       <CircleX size={14} aria-hidden />
       {message}
     </span>
@@ -134,10 +137,10 @@ export function BestFit({ x, wanted, entry, actions, phone, busy }: { x: Release
               <Badge variant="green" contrast="low" size="sm">
                 Best fit
               </Badge>
-              {!phone && <span className="label-13 text-gray-900">{whyLine(x, wanted)}</span>}
-              {phone && <span className="hy-num heading-20 ml-auto">{score(x.score)}</span>}
+              {!phone && <span className="text-[13px]/4 text-muted-foreground">{whyLine(x, wanted)}</span>}
+              {phone && <span className="tabular-nums text-right text-xl font-semibold tracking-tight ml-auto">{score(x.score)}</span>}
             </div>
-            <span className="label-14-mono break-all">{x.name}</span>
+            <span className="font-mono text-sm break-all">{x.name}</span>
             {sent ? (
               <Downloading entry={sent} x={x} actions={actions} part="bar" />
             ) : (
@@ -169,8 +172,8 @@ export function BestFit({ x, wanted, entry, actions, phone, busy }: { x: Release
           {!phone && (
             <div className="flex shrink-0 flex-col items-end gap-3">
               <div className="text-right">
-                <div className="hy-num heading-24">{score(x.score)}</div>
-                <div className="label-12 text-gray-900">Score</div>
+                <div className="tabular-nums text-right text-2xl font-semibold tracking-tight">{score(x.score)}</div>
+                <div className="text-xs text-muted-foreground">Score</div>
               </div>
               {sent ? <Downloading entry={sent} x={x} actions={actions} part="text" /> : entry?.status === 'failed' ? <FailedActions x={x} actions={actions} /> : grab}
             </div>
@@ -257,7 +260,7 @@ export function ReleaseDetail({
   return (
     <div className="flex flex-col gap-4">
       {!fits && (
-        <div className={`label-13 flex items-start gap-2 ${blocked ? 'text-red-900' : 'text-amber-900'}`}>
+        <div className={`text-[13px]/4 flex items-start gap-2 ${blocked ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'}`}>
           <TriangleAlert size={16} className="shrink-0" aria-hidden />
           <span>{`Rejected: ${x.rejections.map((r) => r.message).join('; ')}. ${rejectionAdvice(x)}`}</span>
         </div>
@@ -294,7 +297,7 @@ export function ConfirmGrab({ x, slotLabel, onCancel, onConfirm }: { x: Release;
             )}
           </ModalSubtitle>
         </ModalHeader>
-        <dl className="label-13 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
+        <dl className="text-[13px]/4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
           {fills.length > 0 && (
             <div className="contents">
               <dt>Fills</dt>

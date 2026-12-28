@@ -107,8 +107,8 @@ function WeekLine() {
   const t = stripTotals(histogram.data.buckets)
   const span = days >= 7 ? 'this week' : days <= 1 ? 'today' : `in the last ${days} days`
   return (
-    <span className="label-12 text-gray-900">
-      {plural(t.events, 'event')} {span} · <span className={t.errors > 0 ? 'text-red-900' : undefined}>{plural(t.errors, 'error')}</span> · {plural(t.warnings, 'warning')}
+    <span className="text-xs text-muted-foreground">
+      {plural(t.events, 'event')} {span} · <span className={t.errors > 0 ? 'text-destructive' : undefined}>{plural(t.errors, 'error')}</span> · {plural(t.warnings, 'warning')}
     </span>
   )
 }
@@ -235,7 +235,7 @@ function LogPanel({
                 key={v.key}
                 icon={viewIcons[v.key]}
                 current={chosen?.key === v.key ? 'true' : false}
-                trailing={n === undefined ? undefined : v.key === 'errors' && n > 0 ? <span className="label-12 tabular-nums text-red-900">{n.toLocaleString()}</span> : n}
+                trailing={n === undefined ? undefined : v.key === 'errors' && n > 0 ? <span className="text-xs tabular-nums text-destructive">{n.toLocaleString()}</span> : n}
                 trailingLabel={n === undefined ? undefined : n.toLocaleString()}
                 onClick={() => onView(viewQuery(v, query, qualifiers))}
               >
@@ -506,8 +506,8 @@ function Blocklist({ query, onQuery, onBack, onView }: { query: string; onQuery:
                   }
                 >
                   <div className="min-w-0">
-                    <div className="label-12-mono break-all">{b.release_name}</div>
-                    <div className="label-13 mt-0.5 text-gray-900">
+                    <div className="font-mono text-xs break-all">{b.release_name}</div>
+                    <div className="text-[13px]/4 mt-0.5 text-muted-foreground">
                       {b.title_id && names.get(b.title_id) ? `${names.get(b.title_id)} · ` : ''}
                       {reasonWords(b.reason)} · {when(b.created_at)}
                     </div>
@@ -526,8 +526,8 @@ function Blocklist({ query, onQuery, onBack, onView }: { query: string; onQuery:
               </Table.Colgroup>
               <Table.Header>
                 <Table.Row>
-                  <Table.Head className="label-12-strong">Release</Table.Head>
-                  <Table.Head align="right" className="label-12-strong">
+                  <Table.Head className="text-xs font-medium">Release</Table.Head>
+                  <Table.Head align="right" className="text-xs font-medium">
                     <span className="sr-only">Actions</span>
                   </Table.Head>
                 </Table.Row>
@@ -537,8 +537,8 @@ function Blocklist({ query, onQuery, onBack, onView }: { query: string; onQuery:
                 {items.map((b, i) => (
                   <Table.Row key={b.id} data-nav={`block-${i}`} current={i === sel} onClick={() => setSel(i)}>
                     <Table.Cell truncate>
-                      <div className="label-12-mono truncate">{b.release_name}</div>
-                      <div className="label-13 truncate text-gray-900">
+                      <div className="font-mono text-xs truncate">{b.release_name}</div>
+                      <div className="text-[13px]/4 truncate text-muted-foreground">
                         {b.title_id && names.get(b.title_id) ? `${names.get(b.title_id)} · ` : ''}
                         {reasonWords(b.reason)} · {when(b.created_at)}
                       </div>

@@ -92,13 +92,13 @@ function SearchedAgo({ at }: { at: string }) {
 /** What a Release row says under its name: the scope and episode titles, quality, languages and indexer, or why it was rejected. */
 function Facts({ x }: { x: Release }) {
   if (!fitsProfile(x)) {
-    return <span className={`label-12 truncate ${rejectionBlocked(x) ? 'text-red-900' : 'text-amber-900'}`}>{x.rejections.map((r) => r.message).join(' · ')}</span>
+    return <span className={`text-xs truncate ${rejectionBlocked(x) ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'}`}>{x.rejections.map((r) => r.message).join(' · ')}</span>
   }
   const names = episodeNames(x)
   const titles = names.length > 2 ? `${names.slice(0, 2).join(' / ')} / +${names.length - 2} more` : names.join(' / ')
   const parts = [scopeText(x), titles || null, qualityName(x.quality), x.hdr, x.languages.join(', ') || null, x.indexer].filter(Boolean)
   return (
-    <span className="label-12 truncate text-gray-900" title={names.join(' · ') || undefined}>
+    <span className="text-xs truncate text-muted-foreground" title={names.join(' · ') || undefined}>
       {parts.join(' · ')}
     </span>
   )
@@ -380,7 +380,7 @@ export function ManualSearch({
   )
   const badges = (
     <>
-      <span className="label-14 font-semibold">{titleName}</span>
+      <span className="text-sm font-semibold">{titleName}</span>
       {scope && (
         <Badge variant="gray" contrast="low" size="sm">
           {scope.label}
@@ -436,11 +436,11 @@ export function ManualSearch({
       <Table.Cell colSpan={5} wrap>
         <Link as="button" className="flex w-full items-center gap-2.5 text-left" onClick={() => setRejectedShown((v) => !v)} aria-expanded={rejectedShown}>
           {rejectedShown ? <ChevronUp size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
-          <span className="label-13 min-w-0 flex-1 text-gray-900">
-            <b className="text-gray-1000">{`${summary.total} rejected`}</b>
+          <span className="text-[13px]/4 min-w-0 flex-1 text-muted-foreground">
+            <b className="text-foreground">{`${summary.total} rejected`}</b>
             {summary.groups.map((g) => ` · ${g}`).join('')}
           </span>
-          <span className="label-13">{rejectedShown ? 'Hide' : 'Show'}</span>
+          <span className="text-[13px]/4">{rejectedShown ? 'Hide' : 'Show'}</span>
         </Link>
       </Table.Cell>
     </Table.Row>
@@ -456,7 +456,7 @@ export function ManualSearch({
             <div className="flex w-full flex-col items-stretch gap-2 py-1">
               <div className="flex items-center gap-2">
                 {back}
-                <h1 className="heading-20 flex-1">Manual search</h1>
+                <h1 className="text-xl font-semibold tracking-tight flex-1">Manual search</h1>
                 {options}
               </div>
               <div className="flex flex-wrap items-center gap-2">{badges}</div>
@@ -470,20 +470,20 @@ export function ManualSearch({
               <header className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2.5">
                   {back}
-                  <h1 className="heading-24 flex-1">Manual search</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight flex-1">Manual search</h1>
                   <Button variant="tertiary" size="small" svgOnly aria-label="Search Again" loading={search.isFetching} onClick={() => void search.refetch()}>
                     <RefreshCw />
                   </Button>
                   {options}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">{badges}</div>
-                <span className="label-13 text-gray-900" aria-live="polite">
+                <span className="text-[13px]/4 text-muted-foreground" aria-live="polite">
                   {status}
                 </span>
               </header>
             )}
             {phone && (
-              <span className="label-13 text-gray-900" aria-live="polite">
+              <span className="text-[13px]/4 text-muted-foreground" aria-live="polite">
                 {status}
               </span>
             )}
@@ -522,7 +522,7 @@ export function ManualSearch({
                             data-nav={`ms-${i}`}
                             style={rowTint(entry)}
                             className="cursor-pointer"
-                            left={<span className="hy-num hy-mono w-11 text-right font-semibold">{score(x.score)}</span>}
+                            left={<span className="tabular-nums text-right font-mono text-[13px] w-11 text-right font-semibold">{score(x.score)}</span>}
                             right={
                               entry ? undefined : (
                                 <Button
@@ -540,7 +540,7 @@ export function ManualSearch({
                             }
                           >
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
-                              <span className={open ? 'label-12-mono break-all' : 'label-12-mono truncate'} title={x.name}>
+                              <span className={open ? 'font-mono text-xs break-all' : 'font-mono text-xs truncate'} title={x.name}>
                                 {x.name}
                               </span>
                               {entry?.status === 'sent' ? (
@@ -554,11 +554,11 @@ export function ManualSearch({
                                   <FailedActions x={x} actions={actions} />
                                 </>
                               ) : entry?.status === 'pending' ? (
-                                <span className="label-12 text-gray-900">Grabbing…</span>
+                                <span className="text-xs text-muted-foreground">Grabbing…</span>
                               ) : (
                                 <span className="flex min-w-0">
                                   <Facts x={x} />
-                                  <span className="label-12 shrink-0 text-gray-900">{` · ${size(x.size)} · ${ageShort(x.published_at)}`}</span>
+                                  <span className="text-xs shrink-0 text-muted-foreground">{` · ${size(x.size)} · ${ageShort(x.published_at)}`}</span>
                                 </span>
                               )}
                             </div>
@@ -609,16 +609,16 @@ export function ManualSearch({
                           const open = openKey === key && !entry
                           const rejected = !fitsProfile(x)
                           const g = grabState(x)
-                          const dim = rejected && !open ? 'text-gray-900' : ''
+                          const dim = rejected && !open ? 'text-muted-foreground' : ''
                           return (
                             <Fragment key={key}>
                               <Table.Row selected={i === index} current={open} data-nav={`ms-${i}`} onClick={clickRow} className="group cursor-pointer align-top" style={rowTint(entry)}>
-                                <Table.Cell align="right" className={`hy-num hy-mono font-semibold ${dim}`}>
+                                <Table.Cell align="right" className={`tabular-nums text-right font-mono text-[13px] font-semibold ${dim}`}>
                                   {score(x.score)}
                                 </Table.Cell>
                                 <Table.Cell truncate={!open} wrap={open}>
                                   <div className="flex min-w-0 flex-col gap-1">
-                                    <span className={open ? 'label-13-mono break-all' : 'label-13-mono truncate'} title={x.name}>
+                                    <span className={open ? 'font-mono text-[13px]/5 break-all' : 'font-mono text-[13px]/5 truncate'} title={x.name}>
                                       {x.name}
                                     </span>
                                     {entry?.status === 'sent' ? (
@@ -626,7 +626,7 @@ export function ManualSearch({
                                     ) : entry?.status === 'failed' ? (
                                       <FailedText message={entry.message} />
                                     ) : entry?.status === 'pending' ? (
-                                      <span className="label-12 text-gray-900">Grabbing…</span>
+                                      <span className="text-xs text-muted-foreground">Grabbing…</span>
                                     ) : (
                                       !open && <Facts x={x} />
                                     )}
@@ -638,10 +638,10 @@ export function ManualSearch({
                                   </Table.Cell>
                                 ) : (
                                   <>
-                                    <Table.Cell align="right" className={`hy-num hy-mono ${dim}`}>
+                                    <Table.Cell align="right" className={`tabular-nums text-right font-mono text-[13px] ${dim}`}>
                                       {size(x.size)}
                                     </Table.Cell>
-                                    <Table.Cell align="right" className="hy-num hy-mono text-gray-900">
+                                    <Table.Cell align="right" className="tabular-nums text-right font-mono text-[13px] text-muted-foreground">
                                       {ageShort(x.published_at)}
                                     </Table.Cell>
                                     <Table.Cell align="right">
@@ -705,7 +705,7 @@ export function ManualSearch({
                   </Table.Root>
                 )}
                 {phone && hasRejectedRow && (
-                  <Link as="button" className="label-13 text-left text-gray-900" onClick={() => setRejectedShown((v) => !v)} aria-expanded={rejectedShown}>
+                  <Link as="button" className="text-[13px]/4 text-left text-muted-foreground" onClick={() => setRejectedShown((v) => !v)} aria-expanded={rejectedShown}>
                     {`${summary.total} rejected${summary.groups.map((g) => ` · ${g}`).join('')} · ${rejectedShown ? 'Hide' : 'Show'}`}
                   </Link>
                 )}
@@ -723,7 +723,7 @@ export function ManualSearch({
                   ) : best && rows.length === 0 && segment === 'fits' ? null : (
                     <EmptyState title="No Releases here." />
                   ))}
-                {!phone && <span className="label-12 text-gray-900">j k move · ↵ open · g grab · esc back</span>}
+                {!phone && <span className="text-xs text-muted-foreground">j k move · ↵ open · g grab · esc back</span>}
               </section>
             </div>
           </div>

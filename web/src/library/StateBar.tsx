@@ -5,17 +5,17 @@ export type BarPart = { key: string; n: number; color: string }
 
 /** The bar colour of an episode state, in a Version's and a season's bar alike. */
 export const barColor = {
-  filled: 'bg-gray-500',
-  wanted: 'bg-amber-700',
-  longMissing: 'bg-red-700',
-  downloading: 'bg-blue-700',
-  quiet: 'bg-gray-300',
+  filled: 'bg-muted-foreground/40',
+  wanted: 'bg-amber-500',
+  longMissing: 'bg-destructive',
+  downloading: 'bg-blue-600',
+  quiet: 'bg-border',
 } as const
 
 /** A bar of episodes by state, in proportion. `complete` thins it to a line. */
 export function StateBar({ parts, complete = false }: { parts: BarPart[]; complete?: boolean }) {
   return (
-    <span aria-hidden data-complete={complete ? '' : undefined} className={`flex gap-0.5 overflow-hidden rounded-full bg-gray-100 ${complete ? 'h-0.5' : 'h-1.5'}`}>
+    <span aria-hidden data-complete={complete ? '' : undefined} className={`flex gap-0.5 overflow-hidden rounded-full bg-muted ${complete ? 'h-0.5' : 'h-1.5'}`}>
       {parts
         .filter((p) => p.n > 0)
         .map((p) => (

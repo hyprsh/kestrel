@@ -513,7 +513,7 @@ export function Upcoming({ query, onQuery, onOpenTitle }: { query: string; onQue
                 phone ? (
                   <MenuSection title="Views">
                     {views.map((v) => (
-                      <MenuItem key={v.key} role="radio" checked={view === v.key} onSelect={() => setView(v.key)} suffix={<span className="tabular-nums text-gray-900">{counts[v.key]}</span>}>
+                      <MenuItem key={v.key} role="radio" checked={view === v.key} onSelect={() => setView(v.key)} suffix={<span className="tabular-nums text-muted-foreground">{counts[v.key]}</span>}>
                         {v.label}
                       </MenuItem>
                     ))}
@@ -606,7 +606,7 @@ export function Upcoming({ query, onQuery, onOpenTitle }: { query: string; onQue
 
               {undated.length > 0 && (
                 <section aria-labelledby="no-date-yet" className="flex flex-col gap-2">
-                  <h2 id="no-date-yet" className="heading-16">
+                  <h2 id="no-date-yet" className="text-base font-semibold tracking-tight">
                     {`No date yet · ${undated.length}`}
                   </h2>
                   <UndatedList>
@@ -626,7 +626,7 @@ export function Upcoming({ query, onQuery, onOpenTitle }: { query: string; onQue
                             title={
                               <>
                                 {u.title}
-                                {u.year ? <span className="font-normal text-gray-900"> {u.year}</span> : null}
+                                {u.year ? <span className="font-normal text-muted-foreground"> {u.year}</span> : null}
                               </>
                             }
                             description={`${u.network ? `${u.network} · ` : ''}${reasonText[u.reason](u)}`}

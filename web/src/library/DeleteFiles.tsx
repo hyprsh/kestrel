@@ -67,14 +67,14 @@ function DeleteFilesConfirm({
             Delete {files(paths.length)}, {size(bytes)}, from disk? The Version stays; while monitored it is Wanted again.
           </ModalSubtitle>
         </ModalHeader>
-        <ul className="label-12">
+        <ul className="text-xs">
           {paths.map((p) => (
-            <li key={p} className="label-12-mono truncate" title={p}>
+            <li key={p} className="font-mono text-xs truncate" title={p}>
               {base(p)}
             </li>
           ))}
         </ul>
-        {episodes.length > 0 && <p className="label-12 mt-1">Loses its file: {episodes.join(', ')}</p>}
+        {episodes.length > 0 && <p className="text-xs mt-1">Loses its file: {episodes.join(', ')}</p>}
         {extra.length > 0 && (
           <div className="mt-2">
             <Note variant="warning" size="small">

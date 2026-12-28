@@ -9,12 +9,12 @@ import { useOpenPlace } from '../place'
 export type Tone = 'ok' | 'failing' | 'paused' | 'low' | 'idle' | 'update'
 
 const toneUi: Record<Tone, { state: 'success' | 'error' | 'warning' | 'neutral' | 'info'; tile: string; detail: string; word: string }> = {
-  ok: { state: 'success', tile: 'border-gray-alpha-400', detail: 'text-gray-900', word: 'ok' },
-  failing: { state: 'error', tile: 'border-red-700 bg-red-100', detail: 'text-red-900', word: 'failing' },
-  paused: { state: 'warning', tile: 'border-amber-700 bg-amber-100', detail: 'text-amber-900', word: 'paused' },
-  low: { state: 'warning', tile: 'border-amber-700 bg-amber-100', detail: 'text-amber-900', word: 'low' },
-  idle: { state: 'neutral', tile: 'border-gray-alpha-400', detail: 'text-gray-900', word: 'off' },
-  update: { state: 'info', tile: 'border-accent-700 bg-accent-100', detail: 'text-gray-900', word: 'update' },
+  ok: { state: 'success', tile: 'border-border', detail: 'text-muted-foreground', word: 'ok' },
+  failing: { state: 'error', tile: 'border-destructive bg-destructive/10', detail: 'text-destructive', word: 'failing' },
+  paused: { state: 'warning', tile: 'border-amber-500 bg-amber-500/10', detail: 'text-amber-700 dark:text-amber-400', word: 'paused' },
+  low: { state: 'warning', tile: 'border-amber-500 bg-amber-500/10', detail: 'text-amber-700 dark:text-amber-400', word: 'low' },
+  idle: { state: 'neutral', tile: 'border-border', detail: 'text-muted-foreground', word: 'off' },
+  update: { state: 'info', tile: 'border-blue-600 bg-blue-500/10', detail: 'text-muted-foreground', word: 'update' },
 }
 
 export type TileData = {
@@ -60,7 +60,7 @@ export function Tile({ tile }: { tile: TileData }) {
         <Dot tile={tile} />
         <Name tile={tile} />
       </span>
-      <span className={`label-12 ${ui.detail}`}>{tile.detail}</span>
+      <span className={`text-xs ${ui.detail}`}>{tile.detail}</span>
       {tile.link && (
         <span>
           <Pill onClick={() => openPlace(tile.link!.path)}>{tile.link.label}</Pill>
@@ -77,18 +77,18 @@ export function TileRow({ tile }: { tile: TileData }) {
   return (
     <li
       data-tone={tile.tone}
-      className={`flex items-center gap-2.5 border-b border-gray-alpha-200 px-4 py-2.5 ${tile.tone === 'failing' ? 'bg-red-100' : tile.tone === 'paused' || tile.tone === 'low' ? 'bg-amber-100' : ''}`}
+      className={`flex items-center gap-2.5 border-b border-border px-4 py-2.5 ${tile.tone === 'failing' ? 'bg-destructive/10' : tile.tone === 'paused' || tile.tone === 'low' ? 'bg-amber-500/10' : ''}`}
     >
       <Dot tile={tile} />
       {tile.paths ? (
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Name tile={tile} />
-          <span className={`label-12 ${ui.detail}`}>{tile.detail}</span>
+          <span className={`text-xs ${ui.detail}`}>{tile.detail}</span>
         </span>
       ) : (
         <>
           <span className="min-w-0 flex-1 truncate">{tile.name}</span>
-          <span className={`label-12 max-w-[60%] text-right ${ui.detail}`}>{tile.detail}</span>
+          <span className={`text-xs max-w-[60%] text-right ${ui.detail}`}>{tile.detail}</span>
         </>
       )}
       {tile.link && <Pill onClick={() => openPlace(tile.link!.path)}>{tile.link.label}</Pill>}

@@ -10,8 +10,8 @@ import { Drill } from './Drill'
 import { activityQuery } from './drillDown'
 import { fillDelta, fullInText, grabsTotal, rangeOf } from './statsText'
 
-const value = 'heading-24 max-sm:heading-20'
-const note = 'label-12 text-gray-900'
+const value = 'text-2xl font-semibold tracking-tight max-sm:text-xl max-sm:font-semibold max-sm:tracking-tight'
+const note = 'text-xs text-muted-foreground'
 
 /** The share of the disks that is used, 0 to 100. */
 export const usedPercent = (free: number, total: number) => (total > 0 ? Math.round(((total - free) / total) * 100) : 0)
@@ -66,7 +66,7 @@ export function Tiles({ stats, phone }: { stats: Stats; phone: boolean }) {
       </StatTile>
       <StatTile label="Time to fill">
         <span className={value}>{fill.median_seconds === null ? '—' : span(fill.median_seconds * 1000)}</span>
-        <span className={delta?.faster ? 'label-12 text-green-900' : note}>
+        <span className={delta?.faster ? 'text-xs text-green-700 dark:text-green-400' : note}>
           {fill.median_seconds === null ? 'Nothing filled yet' : ['Median, Wanted to Imported', delta?.text].filter(Boolean).join(' · ')}
         </span>
       </StatTile>

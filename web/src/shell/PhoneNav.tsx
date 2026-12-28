@@ -76,7 +76,7 @@ export function MoreSheet({
         ))}
         <Separator />
         <div className="flex items-center justify-between gap-3 px-2 py-1">
-          <span className="label-14">Theme</span>
+          <span className="text-sm">Theme</span>
           <ThemeSwitcher variant="radios" storageKey={THEME_KEY} value={theme} onChange={onTheme} />
         </div>
         {onLogout && (

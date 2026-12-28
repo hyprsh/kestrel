@@ -71,7 +71,7 @@ export function MonthCalendar({
   return (
     <section aria-label="Calendar" className="flex flex-col gap-1.5 px-2.5 pt-3">
       <div className="flex items-center justify-between">
-        <h2 className="label-14 font-semibold">{title}</h2>
+        <h2 className="text-sm font-semibold">{title}</h2>
         <span className="flex items-center gap-0.5">
           <Button variant="tertiary" size="tiny" svgOnly aria-label="Previous Month" onClick={() => onMonth(shiftMonth(month, -1))}>
             <ChevronLeft />
@@ -83,7 +83,7 @@ export function MonthCalendar({
       </div>
       <div role="group" aria-label={`${title}; the shown week is shaded, days with releases have a dot`} className="grid grid-cols-7 gap-0.5 text-center">
         {weekdays.map((w, i) => (
-          <span key={i} aria-hidden className="label-12 flex h-7 items-center justify-center text-gray-900">
+          <span key={i} aria-hidden className="text-xs flex h-7 items-center justify-center text-muted-foreground">
             {w}
           </span>
         ))}
@@ -98,13 +98,11 @@ export function MonthCalendar({
               aria-label={`${name(day)}${day === today ? ', today' : ''}${n > 0 ? `, ${plural(n, 'release')}` : ''}`}
               aria-current={day === today ? 'date' : undefined}
               data-week={inWeek(day, week) || undefined}
-              className={cx('relative w-full tabular-nums', !inMonth && day !== today && 'text-gray-700', inWeek(day, week) && day !== today && 'bg-gray-alpha-200')}
+              className={cx('relative w-full tabular-nums', !inMonth && day !== today && 'text-muted-foreground', inWeek(day, week) && day !== today && 'bg-foreground/10')}
               onClick={() => onPick(day)}
             >
               {Number(day.slice(8))}
-              {n > 0 && (
-                <span aria-hidden data-testid="release-dot" className={cx('absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full', day === today ? 'bg-background-100' : 'bg-blue-700')} />
-              )}
+              {n > 0 && <span aria-hidden data-testid="release-dot" className={cx('absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full', day === today ? 'bg-card' : 'bg-blue-600')} />}
             </Button>
           )
         })}

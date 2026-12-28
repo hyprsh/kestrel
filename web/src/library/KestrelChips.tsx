@@ -9,7 +9,7 @@ import { isMonitored, useMonitoringText } from './MonitorButton'
 import { Button, ButtonLink } from '../components/Button'
 import { Popover } from '../components/Popover'
 
-const chipClass = 'label-12 shrink-0 bg-gray-100 px-2 whitespace-nowrap'
+const chipClass = 'text-xs shrink-0 bg-muted px-2 whitespace-nowrap'
 
 /** A chip with its full sentence in a popover (and as its tooltip). */
 export function SentenceChip({ text, sentence, name }: { text: string; sentence: string; name: string }) {
@@ -24,7 +24,7 @@ export function SentenceChip({ text, sentence, name }: { text: string; sentence:
       position="bottom-start"
       width={320}
     >
-      <p className="label-13">{sentence}</p>
+      <p className="text-[13px]/4">{sentence}</p>
     </Popover>
   )
 }

@@ -14,7 +14,7 @@ export function DrillLink({ to, label, children }: { to: string; label: string; 
       type="button"
       aria-label={label}
       onClick={() => openPlace(to)}
-      className="m-0 min-w-0 cursor-pointer self-start rounded-xs border-0 bg-transparent p-0 text-left text-inherit hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+      className="m-0 min-w-0 cursor-pointer self-start rounded-xs border-0 bg-transparent p-0 text-left text-inherit hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {children}
     </button>

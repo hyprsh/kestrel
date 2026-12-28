@@ -26,10 +26,10 @@ export function NowCard({
   children: ReactNode
 }) {
   return (
-    <section aria-label={label ?? title} className="flex min-w-0 flex-col overflow-hidden rounded-md bg-background-100 shadow-border">
+    <section aria-label={label ?? title} className="flex min-w-0 flex-col overflow-hidden rounded-md bg-card ring-1 ring-foreground/10">
       <div className="flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3">
-        <h2 className="heading-14 m-0">{title}</h2>
-        {meta != null && meta !== false && meta !== '' && <span className="label-13 text-gray-900 tabular-nums">{meta}</span>}
+        <h2 className="text-sm font-semibold m-0">{title}</h2>
+        {meta != null && meta !== false && meta !== '' && <span className="text-[13px]/4 text-muted-foreground tabular-nums">{meta}</span>}
         <span className="flex-1" />
         {aside}
         {link && (
@@ -38,7 +38,7 @@ export function NowCard({
             type="button"
             aria-label={`Open ${link.label}`}
             onClick={link.onOpen}
-            className="label-13 -my-1 inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-1 text-gray-900 hover:text-gray-1000 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--focus-color)]"
+            className="text-[13px]/4 -my-1 inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--ring)]"
           >
             {link.label}
             <ArrowRight aria-hidden className="size-3.5" />
@@ -65,9 +65,13 @@ export function NowSub({ navIndex, current, onSelect, onOpen, children }: { navI
       data-nav={navIndex !== undefined ? `ov-${navIndex}` : undefined}
       aria-current={current ? 'true' : undefined}
       onClick={onSelect}
-      className={cx('border-t border-gray-alpha-200', current ? 'bg-gray-alpha-100' : 'bg-background-200')}
+      className={cx('border-t border-border', current ? 'bg-foreground/5' : 'bg-background')}
     >
-      <button type="button" onClick={onOpen} className="label-13 flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-gray-900 hover:text-gray-1000">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="text-[13px]/4 flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-muted-foreground hover:text-foreground"
+      >
         <Clock aria-hidden className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate tabular-nums">{children}</span>
         <ChevronRight aria-hidden className="size-3.5 shrink-0" />
@@ -117,7 +121,7 @@ export function NowRow({
       {...data}
       aria-current={current ? 'true' : undefined}
       onClick={onSelect}
-      className={cx('flex items-center gap-2 border-t border-gray-alpha-200 px-4 py-2', current ? 'bg-gray-alpha-100' : 'hover:bg-gray-alpha-100')}
+      className={cx('flex items-center gap-2 border-t border-border px-4 py-2', current ? 'bg-foreground/5' : 'hover:bg-foreground/5')}
     >
       {onOpen ? (
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left">
@@ -133,12 +137,12 @@ export function NowRow({
 
 /** A row's second line, in grey: "Wanted 12 days · 11 Releases, none fit", "S04E06 · 2 h ago". */
 export function NowLine({ children }: { children: ReactNode }) {
-  return <span className="label-12 min-w-0 truncate text-gray-900">{children}</span>
+  return <span className="text-xs min-w-0 truncate text-muted-foreground">{children}</span>
 }
 
 /** The line a card shows when it has nothing. */
 export function NowEmpty({ children }: { children: ReactNode }) {
-  return <p className="label-13 m-0 border-t border-gray-alpha-200 px-4 py-5 text-center text-gray-900">{children}</p>
+  return <p className="text-[13px]/4 m-0 border-t border-border px-4 py-5 text-center text-muted-foreground">{children}</p>
 }
 
 /** `count` rows of Skeleton blocks (a poster, two lines) where a card's rows will be; the list is `aria-busy`. */
@@ -146,7 +150,7 @@ export function NowSkeletonRows({ count = 3 }: { count?: number }) {
   return (
     <ul aria-busy="true" className="m-0 list-none p-0">
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} aria-hidden className="flex items-center gap-3 border-t border-gray-alpha-200 px-4 py-2">
+        <li key={i} aria-hidden className="flex items-center gap-3 border-t border-border px-4 py-2">
           <PosterSkeleton size="xs" />
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Skeleton width={`${50 + ((i * 17) % 30)}%`} height={14} />
@@ -164,12 +168,12 @@ export function NowSkeletonRows({ count = 3 }: { count?: number }) {
  */
 export function NowTitle({ name, what }: { name: string; what?: string }) {
   return (
-    <span className="label-14 flex min-w-0 items-baseline gap-1.5">
+    <span className="text-sm flex min-w-0 items-baseline gap-1.5">
       <b className="min-w-0 truncate font-medium">{name}</b>
       {what ? (
         <>
           {' '}
-          <span className="label-13 max-w-[60%] shrink-0 truncate text-gray-900">{what}</span>
+          <span className="text-[13px]/4 max-w-[60%] shrink-0 truncate text-muted-foreground">{what}</span>
         </>
       ) : null}
     </span>

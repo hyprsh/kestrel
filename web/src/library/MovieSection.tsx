@@ -32,17 +32,17 @@ function stateLine(v: Version, dl: SlotDownloads | null, now: number): { text: s
   const state = dl ? 'downloading' : dotState(v.state, v.long_missing)
   if (dl) {
     const text = `Downloading${dl.pct !== null ? ` ${dl.pct}%` : ''}${dl.eta !== null ? ` · ${span(dl.eta * 1000)} left` : ''}`
-    return { text, tone: 'text-blue-900', state: 'downloading' }
+    return { text, tone: 'text-blue-700 dark:text-blue-400', state: 'downloading' }
   }
   if (v.file) return { text: `Have${v.file.quality ? ` · ${qualityName(v.file.quality)}` : ''}`, tone: '', state: 'filled' }
   if (state === 'wanted' || state === 'long_missing') {
     const d = days(v.wanted_since, now)
     const what = state === 'long_missing' ? 'Long Missing' : 'Wanted'
     const text = `${what}${d >= 1 ? ` ${plural(d, 'day')}` : ''}${v.next_search_at ? ` · next search ${until(v.next_search_at, now)}` : ''}`
-    return { text, tone: state === 'long_missing' ? 'text-red-900' : 'text-amber-900', state }
+    return { text, tone: state === 'long_missing' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400', state }
   }
   const text = state ? stateName[state] : 'No Version'
-  return { text, tone: 'text-gray-900', state }
+  return { text, tone: 'text-muted-foreground', state }
 }
 
 export function MovieSection({
@@ -71,7 +71,7 @@ export function MovieSection({
   return (
     <section aria-label="Versions" className="mt-6 flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <h3 className="heading-16 flex-1">Versions</h3>
+        <h3 className="text-base font-semibold tracking-tight flex-1">Versions</h3>
         {free && (
           <Button variant="tertiary" size="small" prefix={<Plus aria-hidden className="size-4" />} onClick={() => setAdding(true)}>
             Add Version
@@ -126,18 +126,18 @@ function VersionCard({
       aria-label={name}
       id={`version-${v.slot}`}
       data-current={marked ? '' : undefined}
-      className={`flex min-w-0 flex-col gap-3 rounded-lg p-4 shadow-border max-sm:gap-2.5 max-sm:p-3.5 ${marked ? 'ring-2 ring-blue-700' : ''}`}
+      className={`flex min-w-0 flex-col gap-3 rounded-lg p-4 ring-1 ring-foreground/10 max-sm:gap-2.5 max-sm:p-3.5 ${marked ? 'ring-2 ring-ring' : ''}`}
     >
       <span className="flex items-baseline gap-2">
-        <span className="heading-16">{name}</span>
-        <span className="label-13 min-w-0 flex-1 truncate text-gray-900">{profileName(v.profile)}</span>
+        <span className="text-base font-semibold tracking-tight">{name}</span>
+        <span className="text-[13px]/4 min-w-0 flex-1 truncate text-muted-foreground">{profileName(v.profile)}</span>
         <OriginalOfferTag version={v} />
         <ReportTag version={v} />
-        {phone && <span className="label-13 text-gray-900 tabular-nums">{sizeText}</span>}
+        {phone && <span className="text-[13px]/4 text-muted-foreground tabular-nums">{sizeText}</span>}
       </span>
-      <span className={`label-14 max-sm:label-13 ${line.tone}`}>{summary}</span>
+      <span className={`text-sm max-sm:text-[13px]/4 ${line.tone}`}>{summary}</span>
       {!phone && (
-        <span title={f?.path ?? grab?.release_name ?? fileName} className={`truncate text-gray-900 ${f || grab ? 'label-12-mono' : 'label-13'}`}>
+        <span title={f?.path ?? grab?.release_name ?? fileName} className={`truncate text-muted-foreground ${f || grab ? 'font-mono text-xs' : 'text-[13px]/4'}`}>
           {fileName}
         </span>
       )}
@@ -149,7 +149,7 @@ function VersionCard({
           phone={phone}
           onFileDetails={() => setDetails(true)}
           onDeleteFiles={() => setDeleting(true)}
-          trailing={phone ? undefined : <span className="label-13 text-gray-900 tabular-nums">{sizeText}</span>}
+          trailing={phone ? undefined : <span className="text-[13px]/4 text-muted-foreground tabular-nums">{sizeText}</span>}
         />
       </div>
       <DeleteFile versionId={v.id} file={v.file} asking={deleting} onClose={() => setDeleting(false)} />

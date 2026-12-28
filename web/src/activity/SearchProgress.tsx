@@ -71,7 +71,7 @@ function SearchPassRow({ pass: p, indexers, onOpenTitle }: { pass: Pass; indexer
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-medium">{name}</span>
         {nowText && (
-          <span className="truncate text-gray-900">
+          <span className="truncate text-muted-foreground">
             {c && onOpenTitle ? (
               <Link as="button" onClick={() => onOpenTitle(c.title_id)}>
                 {nowText}
@@ -85,8 +85,8 @@ function SearchPassRow({ pass: p, indexers, onOpenTitle }: { pass: Pass; indexer
           <Progress value={phase.done} max={Math.max(phase.total, 1)} type="success" height={6} aria-label="Search progress" className="min-w-24 flex-1" />
           <span className="shrink-0 tabular-nums">{count}</span>
         </span>
-        <span className="text-gray-900">{releases}</span>
-        {waiting && <span className="text-amber-900">{waiting}</span>}
+        <span className="text-muted-foreground">{releases}</span>
+        {waiting && <span className="text-amber-700 dark:text-amber-400">{waiting}</span>}
       </div>
     </div>
   )
