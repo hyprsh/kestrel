@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { createRef } from 'react'
-import { CommandMenu, CommandMenuInput } from './CommandMenu'
+import { CommandMenu, CommandMenuInput, CommandMenuItem, CommandMenuList } from './CommandMenu'
 
 const open = (onClose = mock()) => {
   render(
@@ -77,6 +77,36 @@ describe('CommandMenu on a phone', () => {
     expect(screen.getByRole('combobox')).toHaveFocus()
     fireEvent.touchMove(rows, { touches: [{ clientX: 103, clientY: 220 }] })
     expect(screen.getByRole('combobox')).not.toHaveFocus()
+  })
+
+  // iOS sends no click after a held move, so the menu makes it, and holds the touchend so that no second one can follow.
+  it('opens the row under a tap that moved a little, once, and not after a swipe', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    const picked = mock()
+    render(
+      <CommandMenu label="Commands" query="" onQueryChange={mock()} onClose={mock()} inputRef={createRef()}>
+        <CommandMenuInput />
+        <CommandMenuList>
+          <CommandMenuItem keepOpen onSelect={picked}>
+            Alien
+          </CommandMenuItem>
+        </CommandMenuList>
+      </CommandMenu>,
+    )
+    const row = screen.getByText('Alien')
+    const gesture = (...ys: number[]) => {
+      fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 200 }] })
+      for (const clientY of ys) fireEvent.touchMove(row, { touches: [{ clientX: 100, clientY }] })
+      return fireEvent.touchEnd(row)
+    }
+    expect(gesture()).toBe(true)
+    expect(picked).toHaveBeenCalledTimes(0)
+    expect(gesture(202)).toBe(false)
+    expect(picked).toHaveBeenCalledTimes(1)
+    expect(gesture(230, 201)).toBe(true)
+    expect(picked).toHaveBeenCalledTimes(1)
   })
 
   it('takes the whole screen back once the field loses focus, whatever height iOS still reports', () => {
