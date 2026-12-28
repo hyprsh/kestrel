@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { cardLadder, fromGb, moved, qualityLabel, sameLadder, sizeFacts, sizeRange, toGb, upgradeFact, type ProfileOverlay } from './ladder'
 
 const GB = 1024 ** 3

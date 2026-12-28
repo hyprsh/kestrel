@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { queueItem } from '../test/queue'
 import { cell, episode, episodeFile } from '../test/series'
 import { cellText, expandCodes, grabOf, grabsByEpisode } from './cellDetail'

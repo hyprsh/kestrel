@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { dayName } from './TitleBadges'
 import { monitoringChip } from './KestrelChips'
 import type { TitleDetail, TitleRow } from '../api/queries'

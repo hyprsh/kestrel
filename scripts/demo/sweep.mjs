@@ -1,8 +1,8 @@
-// node sweep.mjs <out dir> [screen…] [--dark]
+// bun sweep.mjs <out dir> [screen…] [--dark]
 // Shoots every screen of the demo Kestrel at a phone (390x844) and a desktop (1440x900) width
 // as <screen>-390.png and <screen>-1440.png (<screen>-390-dark.png with --dark), prints one line
 // per screen and exits 1 when a page scrolls sideways. Start the demo first (demo.sh start).
-// Naming screens shoots only those; `node sweep.mjs --list` prints the names.
+// Naming screens shoots only those; `bun sweep.mjs --list` prints the names.
 import { mkdirSync } from 'node:fs'
 import { open, wait } from './lib.mjs'
 
@@ -98,7 +98,7 @@ if (argv.includes('--list')) {
 const dark = argv.includes('--dark')
 const [out, ...names] = argv.filter((a) => a !== '--dark')
 if (!out) {
-  console.error('usage: node sweep.mjs <out dir> [screen…] [--dark]   (--list names the screens)')
+  console.error('usage: bun sweep.mjs <out dir> [screen…] [--dark]   (--list names the screens)')
   process.exit(2)
 }
 const unknown = names.filter((n) => !(n in screens))
