@@ -2,9 +2,9 @@
 // Imports with retry and discard, and the stream's `activity` frames.
 import { queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePluginInstances } from './queries'
-import type { components } from './schema.gen'
 import { discardGrab, getGrabsSummary, getGrabSteps, listGrabs, listQueue, retryImport, unblock } from '@contract/acquire.ts'
 import type { Query, Reply } from '@contract/route.ts'
+import type { getActivity } from '@contract/system.ts'
 import { grabFields } from './queue'
 import { call } from './v2'
 
@@ -18,7 +18,7 @@ const entry = (g: Raw, stalled: Stall | null = null) => {
 
 /** A Grab of Activity's lists: stalled, or finished. */
 export type GrabEntry = ReturnType<typeof entry>
-type ActivitySnapshot = components['schemas']['ActivitySnapshot']
+type ActivitySnapshot = Reply<typeof getActivity>
 
 /**
  * The background work running now, as the stream's `activity` frames put it in the cache

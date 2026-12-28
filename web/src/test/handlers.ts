@@ -1,3 +1,4 @@
+import { getSiloSettings, listRequests } from '@contract/requests.ts'
 import { getSearchStatus } from '@contract/acquire.ts'
 import { listOffers } from '@contract/acquire.ts'
 import { listQueue } from '@contract/acquire.ts'
@@ -61,7 +62,7 @@ export const handlers = [
   on(listPlugins, ({ response }) => response(200).json({ items: [sabnzbd], next_cursor: null })),
   on(listPluginInstances, ({ response }) => response(200).json({ items: [], next_cursor: null })),
   on(getMe, ({ response }) => response(200).json({ username: 'admin', role: 'admin', method: 'session', proxy_user: null, from_config_file: false })),
-  http.get('/settings/silo', ({ response }) => response(200).json({ watch_ahead: false, instance: null, from_config_file: false })),
+  on(getSiloSettings, ({ response }) => response(200).json({ watch_ahead: false, instance: null, from_config_file: false })),
   on(getApiKey, ({ response }) => response(200).json({ prefix: null, created_at: null, from_environment: false })),
   on(getSetup, ({ response }) =>
     response(200).json({
@@ -91,7 +92,7 @@ export const handlers = [
     return response(200).json({ from: q.get('from') ?? '', to: q.get('to') ?? '', items: [], undated: [] })
   }),
   on(listRecentlyAdded, ({ response }) => response(200).json({ items: [], total: 0 })),
-  http.get('/requests', ({ response }) => response(200).json({ items: [], next_cursor: null, total: 0 })),
+  on(listRequests, ({ response }) => response(200).json({ items: [], next_cursor: null, total: 0 })),
   on(getSearchStatus, ({ response }) => response(200).json({ due: { versions: 0, episodes: 0, upgrades: 0 }, pass: null, next_pass_at: null, last_pass: null, upgrades_per_pass: 5, indexers: [] })),
   on(listJobs, ({ response }) => response(200).json({ items: [] })),
   on(getAttention, ({ response }) => response(200).json({ count: 0, severity: null, rows: [], long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } })),

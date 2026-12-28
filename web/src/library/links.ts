@@ -1,8 +1,9 @@
 /** Where a Title lives on the metadata sites. Pure, so any screen that knows an id can link it. */
 
-import type { components } from '../api/schema.gen'
+import type { getTitle } from '@contract/library.ts'
+import type { Reply } from '@contract/route.ts'
 
-type Kind = components['schemas']['TitleKind']
+type Kind = Reply<typeof getTitle>['kind']
 
 export const tmdbUrl = (kind: Kind, id: number) => `https://www.themoviedb.org/${kind === 'movie' ? 'movie' : 'tv'}/${id}`
 

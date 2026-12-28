@@ -2,9 +2,10 @@
 
 import { Link } from '../components/Link'
 import { Fragment } from 'react'
-import type { components } from '../api/schema.gen'
+import type { getTitle } from '@contract/library.ts'
+import type { Reply } from '@contract/route.ts'
 
-type Rating = components['schemas']['Rating']
+type Rating = Reply<typeof getTitle>['ratings'][number]
 
 const sourceNames: Record<string, string> = { tmdb: 'TMDB' }
 

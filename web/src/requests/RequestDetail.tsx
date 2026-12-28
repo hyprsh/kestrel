@@ -56,7 +56,7 @@ export function RequestDetail({ id, onOpenTitle, onClose }: { id: number; onOpen
             <dd>{v}</dd>
           </div>
         ))}
-        <dt className="text-muted-foreground">Slots</dt>
+        <dt className="text-muted-foreground">Versions</dt>
         <dd>
           <RequestSlots request={r} align="start" />
         </dd>

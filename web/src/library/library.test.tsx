@@ -5,9 +5,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { detail, fakeLibrary, row, movieFile } from '../test/library'
-import { fakeRequests, request } from '../test/requests'
+import { fakeRequests, oneRequest, request } from '../test/requests'
 import { server } from '../test/server'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
@@ -301,7 +300,7 @@ describe('the Library detail pane', () => {
     fakeRequests(items)
     server.use(
       on(getTitle, ({ response }) => response(200).json(detail(rows()[0], { requests: [{ id: 5, source: 'silo', requester_name: 'Anna', created_at: '2026-10-01T10:00:00Z' }] }))),
-      http.get('/requests/{id}', ({ params, response }) => response(200).json(items.find((x) => x.id === Number(params.id))!)),
+      oneRequest(items),
     )
     await openLibrary()
     const pane = await screen.findByRole('region', { name: /paddington/i })

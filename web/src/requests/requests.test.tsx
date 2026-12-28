@@ -1,11 +1,12 @@
+import { getRequest, listRequests } from '@contract/requests.ts'
+import { on } from '../test/v2'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
 import { fakeLibrary, row } from '../test/library'
-import { http } from '../test/handlers'
-import { fakeRequests, request } from '../test/requests'
+import { fakeRequests, rawRequest, request } from '../test/requests'
 import { server } from '../test/server'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
@@ -85,11 +86,11 @@ describe('the Requests screen', () => {
     let release = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
     server.use(
-      http.get('/requests', async ({ request: r, response }) => {
+      on(listRequests, async ({ request: r, response }) => {
         const from = Number(new URL(r.url).searchParams.get('cursor') ?? 0)
         if (from > 0) await gate
         const to = from + 50
-        return response(200).json({ items: items.slice(from, to), next_cursor: to < items.length ? String(to) : null, total: items.length })
+        return response(200).json({ items: items.slice(from, to).map(rawRequest), next_cursor: to < items.length ? String(to) : null, total: items.length })
       }),
     )
     renderApp()
@@ -144,9 +145,11 @@ describe('the Requests screen', () => {
   describe('a Request’s own address', () => {
     const one = (items: ReturnType<typeof request>[]) =>
       server.use(
-        http.get('/requests/{id}', ({ params, response }) => {
+        on(getRequest, ({ params, response }) => {
           const r = items.find((x) => x.id === Number(params.id))
-          return r ? response(200).json(r) : response('default').json({ type: 'about:blank', title: 'not found', status: 404, code: 'not_found' }, { status: 404 })
+          return r
+            ? response(200).json(rawRequest(r))
+            : response('default').json({ type: 'about:blank', title: 'not found', status: 404, code: 'not_found', detail: 'no such Request' }, { status: 404 })
         }),
       )
 
