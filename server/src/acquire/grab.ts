@@ -60,7 +60,7 @@ export interface GrabDeps {
   store: Store
   history: History
   indexers: Pick<Indexers, 'fetch'>
-  downloads: Pick<Downloads, 'add'>
+  downloads: Pick<Downloads, 'add' | 'remove'>
   cache: Cache
   blocked: (release: Entry['release']) => boolean
   now: () => number
@@ -154,7 +154,7 @@ export function createSender({ store, history, indexers, downloads, cache, block
       // The verdict is the chosen Release's; the indexer is the one that delivered it.
       const verdict = o.entry.candidate.verdicts[o.resolution]!
       const at = now()
-      const id = db.transaction(() => {
+      const record = db.transaction(() => {
         const row = db
           .query(
             `INSERT INTO grabs (title_id, version_id, release_guid, release_name, indexer_id, indexer_name, size, published_at, score, parsed, verdict, overridden, is_upgrade,
@@ -186,7 +186,15 @@ export function createSender({ store, history, indexers, downloads, cache, block
         const id = Number(row.lastInsertRowid)
         for (const episode of o.episodes) db.query('INSERT INTO grab_episodes (grab_id, episode_id) VALUES (?, ?)').run(id, episode)
         return id
-      })()
+      })
+      let id: number
+      try {
+        id = record()
+      } catch (error) {
+        // A job with no Grab would be followed by nothing and sent again by the next search.
+        await downloads.remove(job.instanceId, job.clientId, true).catch(() => {})
+        throw error
+      }
 
       const chosen = o.by === 'by_hand' ? 'chosen by hand' : o.by === 'by_rss' ? 'RSS: a new Release matched what the Version is missing' : 'chosen by a search'
       history.record({

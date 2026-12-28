@@ -21,7 +21,7 @@ async function start() {
   const call = await app.admin()
   await call('PATCH', '/settings/version-defaults', { movie: { hd: 'hd-primary' } })
   for (const [plugin_id, config] of [
-    ['newznab', { url: providers.url, api_key: 'k' }],
+    ['newznab', { url: providers.url, api_key: 'k', search_gap_seconds: 0 }],
     ['sabnzbd', { url: `${providers.url}/sab/`, api_key: 'k' }],
   ] as const) {
     const made = await call('POST', '/plugin-instances', { plugin_id, name: plugin_id, config })
@@ -87,6 +87,16 @@ describe('the acquire API', () => {
     expect(providers.added).toEqual([bluray])
     expect(store.db.query('SELECT count(*) AS n FROM grabs').get()).toEqual({ n: 1 })
     expect((await call('POST', '/wanted/search', undefined)).status).toBe(202)
+  })
+
+  test('counts Search now as the Version’s search', async () => {
+    const { call, store } = await start()
+    const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
+    await call('POST', `/titles/${movie.id}/versions/hd/search`, {})
+    await until(
+      async () => store.db.query<{ fresh: number }, []>('SELECT fresh FROM search_state').get()!.fresh,
+      (fresh) => fresh === 0,
+    )
   })
 
   test('refuses what it cannot find', async () => {

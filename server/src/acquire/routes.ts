@@ -128,7 +128,8 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
     if (episodeIds?.some((id) => !episodes.some((e) => e.id === id && (season === undefined || e.season === season)))) {
       throw invalidFields([{ field: 'episode_ids', code: 'unknown', message: 'The Series has no such episode' }])
     }
-    return { season, episodeIds }
+    // An episode names its season.
+    return { season: season ?? (episodeIds?.length === 1 ? episodes.find((e) => e.id === episodeIds[0])!.season : undefined), episodeIds }
   }
 
   /** What acquire refuses, as the API says it. */
@@ -170,7 +171,6 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
             : episodesOf(p, subject.episodes).map((e) => ({ episode: { season: e.season, episode: e.number }, ...e.cells[resolution]! }))
           return {
             id: entry.id,
-            guid: release.guid,
             name: release.title,
             indexer: release.indexerName,
             indexer_id: release.indexerId,

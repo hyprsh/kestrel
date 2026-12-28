@@ -60,7 +60,7 @@ function episodeTitle(orig: ParsedRelease, p: ParsedRelease, subject: Subject): 
 }
 
 /** The titles a parsed name carries. */
-export const titlesOf = (p: ParsedRelease): string[] => [...p.titles, ...(p.series?.allTitles ?? [])]
+export const titlesOf = (p: ParsedRelease): string[] => [...p.titles, ...(p.series?.allTitles ?? []), ...(p.series?.titleWithoutYear ? [p.series.titleWithoutYear] : [])]
 
 /**
  * Why a Release found for the Series is probably another show. `orig` is the name as parsed and `p` the same with a daily

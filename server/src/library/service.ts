@@ -121,7 +121,6 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
 
   const titleMonitored = (t: TitleRecord, anyMonitored: boolean) => (t.kind === 'series' ? t.series_monitor !== 'none' || anyMonitored : t.monitored === 1)
 
-  /** The rows of GET /titles, read in one go rather than per Title. */
   /** The Versions, and their episodes, that an active Grab is fetching. */
   function grabbed(titleId?: number): { versions: Set<number>; episodes: Set<string> } {
     const found = all<{ version_id: number; episode_id: number | null }>(
@@ -152,6 +151,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
     )
   }
 
+  /** The rows of GET /titles, read in one go rather than per Title. */
   function rows(filter: Filter): TitleRow[] {
     const at = now()
     const text = filter.text?.toLowerCase()

@@ -35,6 +35,8 @@ export function createSweep({ schedule, search, indexers, history, now }: SweepD
     for (const [titleId, own] of Map.groupBy(due, (d) => d.titleId)) {
       signal?.throwIfAborted()
       const fresh = own.every((d) => d.fresh)
+      // Asked before every Title, so that the budget stop leaves the rest due.
+      if (!fresh && !indexers.canSweep()) return
       const why = upgrade ? 'due: its next Upgrade search came' : fresh ? 'new: the first search of a Version just added' : 'due: its next search time came'
       const at = now()
       try {
@@ -54,6 +56,11 @@ export function createSweep({ schedule, search, indexers, history, now }: SweepD
       } catch (error) {
         signal?.throwIfAborted()
         console.warn(`acquire: the search for Title ${titleId} failed: ${error}`)
+        // Backs off, so that a Title whose search breaks is not tried every pass.
+        for (const d of own) {
+          if (upgrade) schedule.searchedUpgrade(d.versionId, at, true)
+          else schedule.searchedMissing(d.versionId, titleId, at, true)
+        }
       }
     }
   }

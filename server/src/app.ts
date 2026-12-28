@@ -302,10 +302,11 @@ export function createApp({
   for (const loop of acquire.loops) jobs.add(loop)
   // What makes something due, or gives the download client work, is followed at once.
   history.onRecord((event) => {
-    if (['title_added', 'version_added', 'monitoring'].includes(event.kind)) jobs.kick('search')
+    if (['title_added', 'version_added', 'version_changed', 'monitoring'].includes(event.kind)) jobs.kick('search')
     if (event.kind === 'grab') jobs.kick('downloads')
     if (event.kind === 'grab_completed') jobs.kick('import')
-    if (event.kind.startsWith('trash')) acquire.rescored()
+    const rules = event.kind === 'settings_changed' && (event.data as { keys?: string[] } | undefined)?.keys?.some((k) => /^(language_region|profiles)\./.test(k))
+    if (event.kind.startsWith('trash') || rules) acquire.rescored()
   })
   jobs.add(updates.loop)
   jobs.add(refresher.loop)

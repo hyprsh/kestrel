@@ -40,7 +40,7 @@ export async function startAcquire(priorities: number[] = [1]) {
   for (const [i, priority] of priorities.entries()) instances.create({ pluginId: `fake${i}`, name: `Indexer ${i}`, priority, config: { api_key: 'k' } })
   const profiles = createProfiles({ store: app.store, history, snapshot: embeddedSnapshot })
   const added: string[] = []
-  const client_ = { items: [] as Item[], removed: [] as string[] }
+  const client_ = { items: [] as Item[], removed: [] as string[], fail: false }
   const switches = { paused: false }
   const made = createAcquire({
     store: app.store,
@@ -49,7 +49,11 @@ export async function startAcquire(priorities: number[] = [1]) {
     downloads: {
       add: async ({ name }) => (added.push(name), { instanceId: 1, clientId: `job-${added.length}`, category: 'movies' }),
       list: async () => client_.items.map((item) => ({ instanceId: 1, item })),
-      remove: async (_, id) => (client_.removed.push(id), null),
+      remove: async (_, id) => {
+        if (client_.fail) throw new Error('the download client cannot be reached')
+        client_.removed.push(id)
+        return null
+      },
     },
     profiles,
     library: createLibrary({ store: app.store, history, profiles }),

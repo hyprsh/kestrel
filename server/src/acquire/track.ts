@@ -51,7 +51,7 @@ export interface TrackDeps {
   downloads: Pick<Downloads, 'list' | 'remove'>
   blockGrab: (grabId: number, reason: string) => boolean
   /** Looks for the next best Release for what the Grab was for. Call it while the Grab's row is still there. */
-  retry: (grab: Tracked, why: string) => void
+  retry: (grab: Tracked, why: string, canceled?: boolean) => void
   now: () => number
 }
 
@@ -215,10 +215,12 @@ export function createTracking({ store: { db }, history, downloads, blockGrab, r
     const g = get(grabId)
     if (!g || g.state === 'imported' || g.state === 'failed') return false
     const why = blocklist ? 'canceled by hand and blocklisted' : 'canceled by hand'
-    if (blocklist) blockGrab(g.id, 'canceled and blocklisted')
     // The job goes first, so that a client that cannot be reached leaves everything as it was.
     const left = await removeJob(g)
-    if (blocklist) retry(g, `${g.release_name} was canceled and blocklisted`)
+    if (blocklist) {
+      blockGrab(g.id, 'canceled and blocklisted')
+      retry(g, `${g.release_name} was canceled and blocklisted`, true)
+    }
     await drop(g, why, blocklist, left)
     return true
   }

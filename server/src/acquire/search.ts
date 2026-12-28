@@ -53,6 +53,8 @@ export interface Outcome {
   searched: number[]
   /** Whether the indexers (or the cache) were asked. */
   asked: boolean
+  /** Whether that reached the indexers. */
+  queried: boolean
   grabbed: Sent[]
   failures: Failure[]
   /** Every Release the search saw. */
@@ -197,7 +199,7 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
    * left something with nothing to grab, and what `decide` plans from each is grabbed at once.
    */
   async function run(titleId: number, versionIds: number[], { scope = {}, upgrade = false, fromCache = false, how = {}, why }: SearchOptions = {}): Promise<Outcome> {
-    const out: Outcome = { searched: [], asked: false, grabbed: [], failures: [], entries: [], wanted: [], errors: [] }
+    const out: Outcome = { searched: [], asked: false, queried: false, grabbed: [], failures: [], entries: [], wanted: [], errors: [] }
     let subject = subjectOf(titleId)
     if (!subject) return out
     const isSeries = subject.title.kind === 'series'
@@ -217,6 +219,7 @@ export function createSearch({ store: { db }, indexers, gather, send, cache, pla
     for (const group of groups()) {
       let found = fromCache ? (cache.answer(titleId, group)?.filter((e) => !blocked(e.release)) ?? null) : null
       if (!found) {
+        out.queried = true
         const asked = await ask(subject, scope, left, group, how)
         merge(out.failures, asked.failures)
         found = asked.entries

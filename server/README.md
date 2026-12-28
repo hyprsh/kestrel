@@ -2,7 +2,7 @@
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates, the Library, Import, health, statistics and the update check. It does not search or download on its own yet; the Go server is still
+TRaSH updates, the Library, Import, search and downloads, health, statistics and the update check. There is no web app for it yet; the Go server is still
 Kestrel.
 
 ```sh

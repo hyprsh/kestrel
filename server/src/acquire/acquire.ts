@@ -9,15 +9,15 @@ import { createDue } from '../library/due.ts'
 import type { Profiles, Resolution } from '../profiles/service.ts'
 import { createBlocklist } from './blocklist.ts'
 import { createCooldown } from './cooldown.ts'
+import { isNarrow, type Scope } from './episodes.ts'
 import { createFacts } from './facts.ts'
 import { createGather } from './gather.ts'
 import { createSender, ReleaseExpired } from './grab.ts'
-import type { Scope } from './episodes.ts'
 import { createImporting, type Retry } from './importing.ts'
 import { createOffers } from './offers.ts'
 import { createBlocked, createCache } from './releases.ts'
 import { createRss } from './rss.ts'
-import { createSearch } from './search.ts'
+import { createSearch, type Outcome } from './search.ts'
 import { createSubjects } from './subject.ts'
 import { createSweep } from './sweep.ts'
 import { createTracking, type Tracked } from './track.ts'
@@ -70,10 +70,28 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     return { episodeIds: rows.map((r) => r.id), season: other === undefined ? season : undefined }
   }
 
+  /**
+   * Counts a completed search that asked the indexers, from another trigger than the sweep, as the Version's search, so
+   * that the sweep does not ask again. A narrowed one counts for the seasons it looked at.
+   */
+  function markSearched(versionId: number, titleId: number, at: number, out: Outcome, scope: Scope, upgrade: boolean): void {
+    // One made while Grabs are paused could grab nothing, so it does not count.
+    if (!out.queried || upgrade || grabsPaused() || out.errors.length || out.failures.length) return
+    const seasons = isNarrow(scope) ? [...new Set(out.wanted.flatMap((v) => v.units.map((u) => u.season)))] : undefined
+    schedule.searchedMissing(versionId, titleId, at, false, seasons)
+  }
+
   /** Takes the next best Release from what the last search saw. One that finds nothing leaves the Version Wanted. */
-  const retry: Retry = ({ id, titleId, versionId, upgrade }, why) => {
+  const retry: Retry = ({ id, titleId, versionId, upgrade }, why, canceled) => {
     const scope = scopeOf(id)
-    const run = withTrigger({ kind: 'retry', actor: null, via: null }, () => searches.search(titleId, [versionId], { scope, fromCache: true, upgrade, why, how: { signal: stopped.signal } }))
+    const run = withTrigger({ kind: 'retry', actor: null, via: null }, async () => {
+      const at = now()
+      let out = await searches.search(titleId, [versionId], { scope, fromCache: true, upgrade, why, how: { signal: stopped.signal } })
+      // A person who canceled asked for the next best: where the last search has none left, the indexers are asked.
+      if (canceled && !out.grabbed.length && !out.queried) out = await searches.search(titleId, [versionId], { scope, upgrade, why, how: { manual: true, signal: stopped.signal } })
+      markSearched(versionId, titleId, at, out, scope, upgrade)
+      return out
+    })
       .then((out) => {
         for (const error of out.errors) console.warn(`acquire: retry of Version ${versionId}: ${error}`)
       })
@@ -110,11 +128,11 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     history,
     downloads,
     blockGrab,
-    retry: (g, why) => {
+    retry: (g, why, canceled) => {
       if (g.title_id === null || g.version_id === null) return
       // A canceled Release that was blocklisted waits like a rejected one; a failed download does not.
-      if (g.state !== 'failed' && why.includes('canceled') && !cooldown.note(g.version_id)) return
-      retry({ id: g.id, titleId: g.title_id, versionId: g.version_id, upgrade: g.is_upgrade === 1 }, why)
+      if (canceled && !cooldown.note(g.version_id)) return
+      retry({ id: g.id, titleId: g.title_id, versionId: g.version_id, upgrade: g.is_upgrade === 1 }, why, canceled)
     },
     now,
   })
@@ -156,22 +174,22 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
   /** Search now: the automatic search for one Version, started by hand and run in the background. */
   function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean): void {
     // Not a sweep, so the 80 % budget stop does not apply. The Log names whoever asked.
+    const at = now()
+    const say = (result: string) => history.record({ kind: 'search', titleId, versionId, message: `Searched by hand: ${result}`, reason: 'by hand: Search now' })
     const run = searches
       .search(titleId, [versionId], { scope, upgrade, why: 'by hand: Search now', how: { manual: true, signal: stopped.signal } })
       .then((out) => {
+        markSearched(versionId, titleId, at, out, scope, upgrade)
         const grabbed = out.grabbed.length
         const nothing = upgrade ? (out.asked ? 'no better Release found' : 'nothing to upgrade') : 'nothing to grab'
         const failed = out.errors.length ? `; ${out.errors.length} could not be sent: ${out.errors[0]}` : ''
-        history.record({
-          kind: 'search',
-          titleId,
-          versionId,
-          message: `Searched by hand: ${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? 's' : ''}` : nothing}${grabsPaused() && !grabbed ? ' while Grabs are paused' : ''}${failed}`,
-          reason: 'by hand: Search now',
-        })
+        const silent = out.failures.length ? `; ${out.failures.length} indexer${out.failures.length > 1 ? 's' : ''} did not answer` : ''
+        say(`${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? 's' : ''}` : nothing}${grabsPaused() && !grabbed ? ' while Grabs are paused' : ''}${silent}${failed}`)
       })
       .catch((error) => {
-        if (!stopped.signal.aborted) console.warn(`acquire: Search now for Version ${versionId}: ${error}`)
+        if (stopped.signal.aborted) return
+        console.warn(`acquire: Search now for Version ${versionId}: ${error}`)
+        say(`failed: ${error instanceof Error ? error.message : error}`)
       })
       .finally(() => running.delete(run))
     running.add(run)

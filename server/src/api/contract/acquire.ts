@@ -13,7 +13,6 @@ const scopeFields = { season: s.optional(s.int({ min: 0 })), episode_ids: s.opti
 const found = s.object({
   /** Names the Release for a Grab or a block, for as long as the search results are held (6 h). */
   id: s.string(),
-  guid: s.string(),
   name: s.string(),
   indexer: s.string(),
   indexer_id: s.int(),

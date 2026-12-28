@@ -7,7 +7,9 @@ const transliterate = (s: string) =>
   s
     .replace(/[äöüÄÖÜßøØœŒæÆ]/g, (c) => plain[c]!)
     .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+    // Only Latin letters lose their marks: in other scripts they make another word.
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC')
 
 /** The names an indexer is searched for as text: each as written, then transliterated, without repeats. */
 export function searchTitles(...names: string[]): string[] {

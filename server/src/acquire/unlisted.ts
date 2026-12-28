@@ -30,11 +30,9 @@ export function planUnlisted(input: Input, subject: Subject, scope: Scope, now: 
   const found = new Map<string, { season: number; episode: number }>()
   for (const c of input.candidates) {
     const u = unlisted(subject, c.parsed, now)
-    if (!u) continue
-    if (u.why !== 'qualifies') {
-      c.unqualified = true
-      continue
-    }
+    // Set both ways: the candidate may be a cached one, judged when the episodes were others.
+    c.unqualified = !!u && u.why !== 'qualifies'
+    if (!u || c.unqualified) continue
     if (scope.episodeIds?.length || !inScope({ season: scope.season }, { id: 0, season: u.season })) continue
     for (const episode of u.numbers) found.set(`${u.season}:${episode}`, { season: u.season, episode })
   }

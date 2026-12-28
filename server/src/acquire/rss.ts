@@ -132,9 +132,14 @@ export function createRss({ store: { db }, indexers, searches, cache, subjectOf,
     const errors: unknown[] = []
     for (const [titleId, own] of releases.length ? match(releases) : []) {
       signal?.throwIfAborted()
-      const done = await searches.queued(titleId, () => forTitle(titleId, own, signal))
-      grabbed.push(...done.grabbed)
-      errors.push(...done.errors)
+      try {
+        const done = await searches.queued(titleId, () => forTitle(titleId, own, signal))
+        grabbed.push(...done.grabbed)
+        errors.push(...done.errors)
+      } catch (error) {
+        signal?.throwIfAborted()
+        errors.push(error)
+      }
     }
     return { grabbed, failures, errors }
   }
