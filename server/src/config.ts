@@ -12,6 +12,10 @@ export interface Config {
   configFile: string
   tmdbApiKey: string
   tvdbApiKey: string
+  /** KESTREL_TMDB_API_URL, KESTREL_TMDB_IMAGE_URL and KESTREL_TVDB_API_URL point at stand-ins; "" is the real service. */
+  tmdbApiUrl: string
+  tmdbImageUrl: string
+  tvdbApiUrl: string
   umask: number
 }
 
@@ -27,6 +31,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   const umask = /^0*[0-7]{1,3}$/.test(env.UMASK || '002') ? parseInt(env.UMASK || '002', 8) : NaN
   if (Number.isNaN(umask)) throw new Error(`UMASK: ${JSON.stringify(env.UMASK)} is not an octal mode`)
+  const url = (name: string) => {
+    const value = env[name]?.trim() ?? ''
+    if (value && !/^https?:$/.test(URL.parse(value)?.protocol ?? '')) throw new Error(`${name}: ${JSON.stringify(value)} is not an http or https URL`)
+    return value
+  }
   const prefix = (env.KESTREL_BASE_URL ?? '').replace(/^\/+|\/+$/g, '')
   return {
     port,
@@ -37,6 +46,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     configFile: env.KESTREL_CONFIG_FILE?.trim() ?? '',
     tmdbApiKey: env.KESTREL_TMDB_API_KEY?.trim() ?? '',
     tvdbApiKey: env.KESTREL_TVDB_API_KEY?.trim() ?? '',
+    tmdbApiUrl: url('KESTREL_TMDB_API_URL'),
+    tmdbImageUrl: url('KESTREL_TMDB_IMAGE_URL'),
+    tvdbApiUrl: url('KESTREL_TVDB_API_URL'),
     umask,
   }
 }

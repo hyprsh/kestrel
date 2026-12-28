@@ -31,7 +31,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | # | Piece | Folders | From Go | Needs |
 |---|---|---|---|---|
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
-| 6 | Library: lookup, add, Titles, Versions, episodes, monitoring, refresh, upcoming | `library/` | `library` | 1, 3 |
+| 6 | Library, what is left: metadata refresh with the poster sweep, upcoming, Placeholder Episodes | `library/` | `library` | 1, 3 |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
 | 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
 | 9 | Adoption | `adoption/` | `imports/adopt*` | 6, 8 |
@@ -42,7 +42,11 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Pieces 1 to 4 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, and the plugins with indexers and downloads. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - The health warning for a login header from an untrusted address is part of 11.
-- Not read yet: `KESTREL_TMDB_API_URL`, `KESTREL_TMDB_IMAGE_URL` and `KESTREL_TVDB_API_URL` come with 6, and `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
+- Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
+- Left by 6 for the pieces that own them:
+  - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, and a Movie Version showing `downloading`, and cancelling the active downloads of a removed Title or Version.
+  - Import (8): moving a Title to another Root folder, deleting files with a Title or Version, re-scoring files when a Profile is switched, and a file's quality, languages and Custom Formats.
+  - Requests and Reports (10): who asked for a Title and which files are reported.
 - Left by 3 for the pieces that own them:
   - Import (8): re-score stored files when the TRaSH data, a Profile or the Primary Language changes, and say so in the TRaSH update's Log entry. Count the files below their cutoff in `/profiles/details`.
   - Adoption (9): file an SD file under the Any Profile.

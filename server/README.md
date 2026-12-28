@@ -1,8 +1,9 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles and
-TRaSH updates. It does nothing with media yet; the Go server is still Kestrel.
+stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
+TRaSH updates and the start of the Library. It does not search or download on its own yet; the Go server is still
+Kestrel.
 
 ```sh
 bun install
@@ -14,7 +15,8 @@ bun run build      # dist/kestrel, one executable
 ```
 
 It reads `KESTREL_PORT`, `KESTREL_BASE_URL`, `KESTREL_CONFIG_DIR`, `KESTREL_DATA_DIR` (where the Root folders start
-out), `KESTREL_API_KEY`, `KESTREL_CONFIG_FILE`, `KESTREL_TMDB_API_KEY`, `KESTREL_TVDB_API_KEY` and `UMASK`.
+out), `KESTREL_API_KEY`, `KESTREL_CONFIG_FILE`, `KESTREL_TMDB_API_KEY`, `KESTREL_TVDB_API_KEY` and `UMASK`, and
+the three provider URLs under Metadata.
 `kestrel reset-password [--password-stdin]` sets a new admin password while the server runs.
 
 ## API
@@ -115,10 +117,16 @@ foreign keys to plugin instances and Profiles, and no Slots. A Title has at most
 belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off). A Profile's height range and
 backing TRaSH profiles are worked out from its recipe, not stored.
 
+## Library
+
+`src/library/` keeps the Titles: lookup, add, the HD and UHD Versions, episodes and monitoring. `rules.ts` holds when
+something counts as released, what state a Version is in and what a monitoring mode covers; nothing of that is stored.
+Refreshing metadata, the upcoming list and Placeholder Episodes are not ported yet, and no search runs.
+
 ## Metadata
 
-`src/metadata/` talks to TMDB and TheTVDB and caches posters. Nothing serves it yet; only its keys can be set
-(`/settings/metadata`). The release build passes the project's keys (`--define KESTREL_EMBEDDED_TMDB_KEY` and
+`src/metadata/` talks to TMDB and TheTVDB and caches posters. `KESTREL_TMDB_API_URL`, `KESTREL_TMDB_IMAGE_URL` and
+`KESTREL_TVDB_API_URL` point it at stand-ins. Its keys are set at `/settings/metadata`. The release build passes the project's keys (`--define KESTREL_EMBEDDED_TMDB_KEY` and
 `..._TVDB_KEY`, see `keys.ts`).
 
 ## Plugins, indexers and downloads
