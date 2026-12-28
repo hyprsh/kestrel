@@ -42,13 +42,16 @@ The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. Th
 | `server/`      | The server, see its [README](server/README.md). `src/api/contract/` is the API contract, `trash/` the bundled TRaSH snapshot (MIT).                     |
 | `web/`         | The React + Vite + Tailwind web app (shadcn on Base UI). Its API calls are typed from the contract. The server build puts `web/dist` inside.            |
 | `silo-plugin/` | The Silo plugin, see its [README](silo-plugin/README.md).                                                                                               |
+| `Dockerfile`   | The image: the server and web app as one executable on Alpine, with `ffprobe`. `docker/entrypoint.sh` drops to `PUID` and `PGID`.                       |
 | `docs/guide/`  | The user guides: Markdown that GitHub renders, with their screenshots in `images/`. The docs site shows them, with `CHANGELOG.md` and this file.        |
 | `docs-site/`   | The Starlight docs site: its config, home page and the script that brings in the Markdown.                                                              |
 | `scripts/`     | Dev-only tools: the commit header and compose checks, the TRaSH snapshot refresh and the demo: fake providers, seed data and a headless-browser driver. |
 
 ## Releases
 
-There is no release build on this branch yet: the image and the Silo plugin's release come with the switch (`docs/PLAN.md`). The [docs workflow](.github/workflows/docs.yml) publishes the docs site to GitHub Pages when a release is published; run it by hand (`workflow_dispatch`) for a docs-only fix.
+Publishing a `vX.Y.Z` GitHub release starts the [release workflow](.github/workflows/release.yml). It pushes `ghcr.io/hyprsh/kestrel` for amd64 and arm64, tagged `X.Y.Z`, `X.Y`, `X` and `latest`, and attaches the three Silo plugin binaries, `checksums.txt`, `silo-repository.json` and the third-party notices to the release. To cut one, put its notes at the top of `CHANGELOG.md`, merge that, and publish with `gh release create vX.Y.Z --target <merge SHA> --notes-file <notes>`. The image carries the project's TMDB and TheTVDB keys, from the repository secrets `TMDB_API_KEY` and `TVDB_API_KEY`.
+
+Every push to `main` publishes `ghcr.io/hyprsh/kestrel:edge` ([edge workflow](.github/workflows/edge.yml)). The [docs workflow](.github/workflows/docs.yml) publishes the docs site to GitHub Pages when a release is published; run it by hand (`workflow_dispatch`) for a docs-only fix.
 
 Once a day, unless Settings > General > Updates > "Check GitHub daily" is off, Kestrel asks GitHub (unauthenticated) for the latest release and the published security advisories of `hyprsh/kestrel`. A newer release shows in Health and About. An advisory whose vulnerable range covers the running version raises the "Security fix available" Warning in Needs attention. `dev` and `edge` builds never compare versions. Publish a GHSA to announce a security fix.
 

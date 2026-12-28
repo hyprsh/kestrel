@@ -1,0 +1,123 @@
+name: Release
+
+# Publishing a vX.Y.Z GitHub release starts this. It pushes the image and attaches the Silo plugin binaries,
+# checksums.txt, silo-repository.json and the notices to the release, with build-provenance attestations for them.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version from the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tags: ${{ steps.version.outputs.tags }}
+    steps:
+      - id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "$TAG is not vX.Y.Z"; exit 1; }
+          IFS=. read -r major minor patch <<< "${TAG#v}"
+          echo "version=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
+          echo "tags=$major.$minor.$patch $major.$minor $major latest" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: version
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ github.sha }}
+      tags: ${{ needs.version.outputs.tags }}
+    secrets:
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      TVDB_API_KEY: ${{ secrets.TVDB_API_KEY }}
+
+  # `--aot` only compiles for the platform it runs on. The names are the ones silo-repository.json links.
+  plugin:
+    name: Silo plugin ${{ matrix.platform }}
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - platform: linux-amd64
+            runner: ubuntu-latest
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: darwin-arm64
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      # Silo's host is Go, so the plugin's host test is too.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: silo-plugin/hostcheck/go.mod
+          cache-dependency-path: silo-plugin/hostcheck/go.sum
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - name: Build and run under Silo's host
+        working-directory: silo-plugin
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          bun run build --define PLUGIN_VERSION="\"$VERSION\""
+          bun run hostcheck:run
+          cp dist/kestrel-silo "dist/kestrel-silo-$PLATFORM"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-silo-${{ matrix.platform }}
+          path: silo-plugin/dist/kestrel-silo-${{ matrix.platform }}
+          if-no-files-found: error
+
+  assets:
+    name: Release assets
+    needs: [version, plugin]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: kestrel-silo-*
+          path: assets
+          merge-multiple: true
+      - name: Checksums, silo-repository.json and notices
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          (cd assets && sha256sum kestrel-silo-* > checksums.txt)
+          cd silo-plugin
+          bun run generate
+          bun scripts/repository.ts "$VERSION" > ../assets/silo-repository.json
+          cp ../server/THIRD_PARTY_NOTICES.md ../assets/
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: assets/*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" assets/* --clobber

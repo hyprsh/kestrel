@@ -223,7 +223,7 @@ know what comes with it:
 - It only builds for the platform it runs on: an arm64 and an x64 image each need a builder of their own.
 - Built-in objects are read-only, which some packages do not survive. CI runs the tests compiled to catch that early.
 - A type error fails the build.
-- On Alpine the executable needs `libstdc++` and `libgcc`, which the base image lacks.
+- On Alpine the executable needs `libstdc++` and `libgcc`, which the base image lacks. The `Dockerfile` adds them.
 
 A build from source calls itself `dev`, which is never offered an update or warned about an advisory. A release names
 itself, and an edge build its commit too:

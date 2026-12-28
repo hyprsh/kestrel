@@ -1,0 +1,6 @@
+.git
+.dev
+**/node_modules
+**/dist
+silo-plugin/src/gen
+docs
