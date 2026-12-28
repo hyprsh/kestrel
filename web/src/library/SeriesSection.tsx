@@ -61,7 +61,7 @@ const filterOfParam = (v: string | null): EpisodeFilter =>
  * season has the name, a cell per Version (with that Version's menu for the season) and its ⋯ menu, and opens
  * in place to its episodes, a cell per Version each (EpisodeRows.tsx). While episodes are ticked, their floating bar shows.
  * One filter above the table (All, Wanted, Downloading, Not aired, with whole-Series counts) lists only the seasons with a matching
- * episode and shows only matching episodes in the open ones. What opens by itself is up to Settings' seasons_open (nothing, by default).
+ * episode and shows only matching episodes in the open ones. What opens by itself is up to Settings' seasons_open (nothing, by default); a phone ignores it and shows the one season picked (SeasonPicker.tsx).
  * The open seasons live in the address bar ("?open=5,3", or the old "?season=2"), as does the found episode (episodeView.ts) and the
  * filter ("?show=wanted"). The Versions come from the Title, at most four.
  */

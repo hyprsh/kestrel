@@ -33,6 +33,7 @@ export const TitleDetail = forwardRef<
   }
 >(function TitleDetail({ row, onEscape, onManualSearch }, ref) {
   const { data, isError } = useTitle(row.id);
+  const phone = usePhone();
   return (
     <section
       ref={ref}
@@ -46,9 +47,11 @@ export const TitleDetail = forwardRef<
       }}
       className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none sm:px-8 sm:py-6"
     >
+      {/* A phone's heading is over the artwork, so until that is drawn the name is said here. */}
+      {phone && !data && <h1 className="sr-only">{row.title}</h1>}
       {isError ? (
         // Clear of the Back button a phone lays over the page.
-        <div className="max-sm:pt-14">
+        <div className="max-sm:pt-[calc(env(safe-area-inset-top)+3.5rem)]">
           <Note variant="error" size="small">
             Could not load this Title.
           </Note>
@@ -236,7 +239,8 @@ function Body({
     />
   );
   return (
-    <div className="@container">
+    // No container on a phone: in some browsers it would hold the floating "…" menu, and nothing there asks its width.
+    <div className={phone ? undefined : "@container"}>
       {phone ? (
         <>
           <div data-muted={muted ? "" : undefined}>

@@ -212,7 +212,7 @@ describe("the Library on a phone", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Heat" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { name: "Heat" })).toHaveLength(1); // the TitleBar's, not a second one
+    expect(screen.getAllByRole("heading", { name: "Heat" })).toHaveLength(1); // the artwork's, not a second one
     expect(
       screen.queryByRole("listbox", { name: /library/i }),
     ).not.toBeInTheDocument();

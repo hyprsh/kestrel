@@ -376,7 +376,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       setTitleOpen(place.screen === "library" && isTitleId(place.section));
       setManual(place.search);
       setEpisodeView(
-        place.season === null && !place.slot
+        place.season === null && !place.slot && !place.open
           ? noEpisodeView
           : {
               titleId:
@@ -386,6 +386,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
               season: place.season,
               episode: place.episode,
               slot: place.slot,
+              open: place.open,
             },
       );
       setSettingsSection(place.screen === "settings" ? place.section : "");

@@ -296,6 +296,58 @@ describe("row actions on the Title page, on a phone", () => {
     expect(new URLSearchParams(location.search).get("open")).toBe("1");
   });
 
+  it("leaves the page where it is scrolled when a season is picked", async () => {
+    series();
+    const calls: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    // scrollIntoView would move the whole page, not only the picker's row.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      calls.push(this);
+    };
+    try {
+      const pane = await openTitle(/breaking bad/i);
+      await userEvent.click(
+        await within(pane).findByRole(
+          "button",
+          { name: "Season 1" },
+          { timeout: 5000 },
+        ),
+      );
+      expect(calls.filter((el) => el.closest("[aria-label='Season']"))).toEqual(
+        [],
+      );
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("keeps the picked season over Back from a manual search", async () => {
+    series();
+    const pane = await openTitle(/breaking bad/i);
+    await userEvent.click(
+      await within(pane).findByRole(
+        "button",
+        { name: "Season 1" },
+        { timeout: 5000 },
+      ),
+    );
+    await userEvent.click(
+      within(pane).getByRole("button", { name: "Season 1 Actions" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Manual Search (HD)…" }),
+    );
+    await screen.findByRole("heading", { name: "Manual search" });
+    history.back();
+    expect(
+      await screen.findByRole(
+        "button",
+        { name: "Season 1", pressed: true },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows the season a link names", async () => {
     series();
     history.replaceState(null, "", "/library?open=1");

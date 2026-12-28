@@ -1,4 +1,5 @@
 // chrome: domain-visual
+import { useEffect, useRef } from "react";
 import { Button } from "../components/Button";
 import { seasonName } from "./episodes";
 
@@ -12,8 +13,21 @@ export function SeasonPicker({
   picked: number;
   onPick: (season: number) => void;
 }) {
+  // The picked season's button is brought into the row. Only the row scrolls: scrollIntoView would move the page too.
+  const row = useRef<HTMLDivElement>(null);
+  const pressed = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const box = row.current;
+    const button = pressed.current;
+    if (!box || !button) return;
+    const a = box.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    if (b.left < a.left) box.scrollLeft += b.left - a.left;
+    else if (b.right > a.right) box.scrollLeft += b.right - a.right;
+  }, [picked]);
   return (
     <div
+      ref={row}
       role="group"
       aria-label="Season"
       // Room for the focus ring, which the sideways scroll would otherwise clip.
@@ -27,12 +41,7 @@ export function SeasonPicker({
           aria-pressed={n === picked}
           onClick={() => onPick(n)}
           className="h-11 min-w-11 shrink-0 rounded-full"
-          ref={
-            n === picked
-              ? (el) =>
-                  el?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
-              : undefined
-          }
+          ref={n === picked ? pressed : undefined}
         >
           {n === 0 ? "Specials" : `S${n}`}
         </Button>
