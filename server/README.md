@@ -176,8 +176,9 @@ acceptable Release replaces its files, whatever the Score: the Import and the se
 `src/adoption/` takes over files already on disk, which is how an existing install moves over. `POST /adoption/scan`
 builds one stored plan and writes nothing else (`planner.ts`): each entry of a Root folder is matched by ID tag or name,
 and each video in it becomes the file of the HD or UHD Version, by what the probe says. A new Version with an SD file
-goes under the Any Profile. An ID tag TMDB does not know leaves the entry to be
-chosen by hand. Of two files for one Version the higher Score wins and the other stays where it is. A file that would
+goes under the Any Profile. A file of a resolution with
+no enabled Profile stays where it is, and an entry with no other file is skipped. An ID tag TMDB does not know leaves the
+entry to be chosen by hand. Of two files for one Version the higher Score wins and the other stays where it is. A file that would
 replace one the Version holds starts unticked, and only the files held at the scan are replaced. `POST /adoption/commit`
 renames the ticked files under the fixed names and writes one Title at a time (`adoption.ts`); a row that fails gets its
 renames undone. A new Version is not searched on add, and its first Upgrade search waits 30 days. What is monitored but

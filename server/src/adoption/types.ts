@@ -9,7 +9,7 @@ export type PlanState = 'idle' | 'scanning' | 'planned' | 'committing'
 export type RowStatus = 'matched' | 'needs_choice' | 'skipped'
 export type SkipReason = 'invalid' | 'no_video' | 'no_enabled_profile' | 'not_on_tvdb'
 export type Action = 'create' | 'fill' | 'replace'
-export type Left = 'duplicate' | 'path_occupied' | 'unmatched'
+export type Left = 'duplicate' | 'path_occupied' | 'unmatched' | 'no_enabled_profile'
 export type Source = 'tag' | 'name' | 'chosen'
 export type Outcome = 'adopted' | 'failed' | 'skipped' | 'not_chosen' | 'unticked'
 export type Filter = 'all' | 'needs_choice' | 'matched' | 'duplicate' | 'replacement' | 'skipped'
@@ -66,7 +66,7 @@ export interface PlanFile {
   /** A Series file's episodes; empty for a Movie file. */
   episodes: Place[]
   releaseName: string
-  /** null for a file that is left in place as unmatched. */
+  /** null for a file that is left in place as unmatched or for want of a Profile. */
   parsed: ParsedRelease | null
   probe: Info | null
   misfit: boolean
