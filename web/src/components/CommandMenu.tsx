@@ -97,13 +97,17 @@ export function CommandMenu({
   }, [popup])
 
   // With the keyboard up, iOS scrolls the page behind on a swipe over the rows, not the rows. So the first swipe closes
-  // the keyboard, and the list then scrolls as usual.
+  // the keyboard, and the list then scrolls as usual. A tap moves a little too, and iOS sends no click after a move that
+  // was held, so for such a tap the menu makes the click.
   useEffect(() => {
     if (!popup) return
     let from: { x: number; y: number } | undefined
     let held = false
+    let moved = false
+    let swiped = false
     // Decided as the finger lands: the field loses focus in the middle of the gesture that closes the keyboard.
     const start = (e: TouchEvent) => {
+      moved = swiped = false
       const at = e.touches?.[0]
       from = at && { x: at.clientX, y: at.clientY }
       const view = window.visualViewport
@@ -113,18 +117,27 @@ export function CommandMenu({
     }
     const swipe = (e: TouchEvent) => {
       if (!held) return
-      // Every move is held, or iOS starts scrolling the page. But a tap moves a little too, and closing the keyboard in the
-      // middle of one loses it.
+      // Every move is held, or iOS starts scrolling the page.
       e.preventDefault()
+      moved = true
       const at = e.touches?.[0]
       if (from && at && Math.hypot(at.clientX - from.x, at.clientY - from.y) < 10) return
+      swiped = true
       popup.focus({ preventScroll: true })
+    }
+    const end = (e: TouchEvent) => {
+      if (!held || !moved || swiped || e.touches?.length) return
+      // So that no click of the browser's own can follow and open the row a second time.
+      e.preventDefault()
+      ;(e.target as Element).closest<HTMLElement>('[role="option"], button, a')?.click()
     }
     popup.addEventListener('touchstart', start, { passive: true })
     popup.addEventListener('touchmove', swipe, { passive: false })
+    popup.addEventListener('touchend', end, { passive: false })
     return () => {
       popup.removeEventListener('touchstart', start)
       popup.removeEventListener('touchmove', swipe)
+      popup.removeEventListener('touchend', end)
     }
   }, [popup, inputRef])
 
