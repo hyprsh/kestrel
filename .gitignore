@@ -12,7 +12,4 @@ node_modules/
 /dist/
 /release-assets/
 
-# VitePress docs site output and cache
-/web/docs-site/.vitepress/dist/
-/web/docs-site/.vitepress/cache/
 __pycache__/
