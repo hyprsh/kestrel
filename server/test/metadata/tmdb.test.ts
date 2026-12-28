@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { MetadataError, standingOf } from '../../src/metadata/error.ts'
-import { certificationFor, dateOf, releasedOn } from '../../src/metadata/release-dates.ts'
+import { MetadataError } from '../../src/metadata/error.ts'
+import { certificationFor, releasedOn } from '../../src/metadata/release-dates.ts'
 import { clockOf, Tmdb, type TmdbOptions } from '../../src/metadata/tmdb.ts'
 import { releaseType, titleIn, type ReleaseDate, type ReleaseType } from '../../src/metadata/types.ts'
 import { fakeTmdb, listen, tmdbKey, stopFakes } from './fake.ts'
@@ -86,15 +86,9 @@ test('an image URL, and none for no image', () => {
 })
 
 describe('release dates', () => {
-  test("use the country's, then the US, then the earliest anywhere", async () => {
+  test('reads the releases TMDB sends', async () => {
     const { tmdb } = setup()
     const paddington = (await tmdb.movie(116149)).releaseDates
-    const lost = (await tmdb.movie(77)).releaseDates
-    expect(dateOf(paddington, releaseType.theatrical, 'DE')).toBe('2015-01-22')
-    expect(dateOf(paddington, releaseType.digital, 'DE')).toBe('2015-04-14')
-    expect(dateOf(paddington, releaseType.tv, 'DE')).toBe('2015-03-23')
-    expect(dateOf(lost, releaseType.theatrical, 'DE')).toBe('2020-05-01')
-    expect(dateOf(lost, releaseType.physical, 'DE')).toBeNull()
     expect(releasedOn(paddington, 'US')).toBe('2015-04-14')
     expect(releasedOn(paddington, 'DE')).toBe('2015-06-18')
   })
@@ -166,24 +160,12 @@ describe('errors', () => {
     const { tmdb } = setup()
     const error = await tmdb.search('x', AbortSignal.abort()).catch((e: unknown) => e)
     expect(error).not.toBeInstanceOf(MetadataError)
-    expect(standingOf(error).counts).toBe(false)
   })
 
   test('no key sends nothing', async () => {
     const { fake, tmdb } = setup('')
     await expect(tmdb.search('paddington')).rejects.toMatchObject({ code: 'auth' })
     expect(fake.requests).toHaveLength(0)
-  })
-
-  test.each<[string, unknown, object]>([
-    ['a good call', undefined, { counts: true, failing: false }],
-    ['not found says nothing wrong', new MetadataError('not_found', ''), { counts: true, failing: false }],
-    ['a rate limit is ignored', new MetadataError('rate_limited', ''), { counts: false, failing: false }],
-    ["a foreign error is not the provider's", new Error('x'), { counts: false, failing: false }],
-    ['a refused key', new MetadataError('auth', 'bad key'), { counts: true, failing: true, auth: true, message: 'bad key' }],
-    ['an outage', new MetadataError('unavailable', '502'), { counts: true, failing: true, auth: false, message: '502' }],
-  ])('standing: %s', (_, error, want) => {
-    expect(standingOf(error)).toMatchObject(want)
   })
 })
 

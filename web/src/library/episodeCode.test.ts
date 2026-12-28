@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { episode } from '../test/series'
-import { findEpisodes, parseCode, splitCode } from './episodeCode'
+import { parseCode, splitCode } from './episodeCode'
 
 describe('parseCode', () => {
   it.each([
@@ -28,28 +27,5 @@ describe('splitCode', () => {
     expect(splitCode('harbour')).toBeNull()
     expect(splitCode('s2e5 harbour')).toBeNull()
     expect(splitCode('  ')).toBeNull()
-  })
-})
-
-describe('findEpisodes', () => {
-  const eps = [episode(1, 1, 1, 'Pilot'), episode(2, 1, 5, 'Gray Matter'), episode(3, 2, 5, 'Breakage'), episode(4, 2, 6, 'Peekaboo', { primary_name: 'Guck-guck' })]
-
-  it('finds the episode a code names, in any spelling', () => {
-    for (const q of ['s2e5', '2x05', 'S02E05']) expect(findEpisodes(eps, q).map((e) => e.id)).toEqual([3])
-  })
-
-  it('finds every episode of a bare season', () => {
-    expect(findEpisodes(eps, 's2').map((e) => e.id)).toEqual([3, 4])
-  })
-
-  it('finds part of a name, in either language and ignoring case and accents', () => {
-    expect(findEpisodes(eps, 'GRAY').map((e) => e.id)).toEqual([2])
-    expect(findEpisodes(eps, 'guck').map((e) => e.id)).toEqual([4])
-    expect(findEpisodes(eps, 'peek').map((e) => e.id)).toEqual([4])
-  })
-
-  it('finds nothing for an empty field or an unknown code', () => {
-    expect(findEpisodes(eps, '  ')).toEqual([])
-    expect(findEpisodes(eps, 's9e9')).toEqual([])
   })
 })

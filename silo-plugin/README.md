@@ -31,6 +31,9 @@ uses (Apache-2.0, see `proto/silo/LICENSE`).
 
 ## What Silo does, and what breaks if it changes
 
+- Silo can cancel or decline a request whose `Fulfill` errored after Kestrel
+  created its Request, and tells nobody, so Kestrel keeps a Request no one wants
+  (checked at d31eecb).
 - No AutoMTLS and no broker multiplexing. The plugin refuses AutoMTLS.
 - Silo hands over a `RuntimeHost` address on the broker stream. Kestrel calls
   nothing on it, so dialling back is not written.

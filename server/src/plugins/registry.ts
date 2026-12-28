@@ -15,4 +15,3 @@ export const builtins = (): Registry => createRegistry<Plugin>([sabnzbd, newznab
 
 export const isIndexer = (plugin: Plugin): plugin is Indexer => plugin.manifest.contract === 'indexer.v1'
 export const isDownloadClient = (plugin: Plugin): plugin is DownloadClient => plugin.manifest.contract === 'download_client.v1'
-export const isMediaServer = (plugin: Plugin): plugin is MediaServer => plugin.manifest.contract === 'media_server.v1'

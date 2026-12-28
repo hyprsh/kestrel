@@ -27,13 +27,6 @@ function label(r: Rating, withVotes = true): string {
 
 export const rated = (ratings: Rating[]) => ratings.filter((r) => label(r) !== '')
 
-/** The ratings as one line of text ("TMDB 8.4 (21k)"), '' when there are none; for places that take a string. */
-export function ratingsText(ratings: Rating[]): string {
-  return rated(ratings)
-    .map((r) => label(r))
-    .join(' · ')
-}
-
 /**
  * The ratings inline, each linking to the Title at its source in a new tab.
  * `lead` puts a " · " in front, to continue a metadata line; `compact` leaves out the vote count (the tooltip has it).

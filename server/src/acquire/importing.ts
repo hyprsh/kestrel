@@ -244,5 +244,3 @@ export function createImporting({ store: { db }, history, downloads, blocklist, 
 
   return { dueImports, noteChecking, recordImport }
 }
-
-export type Importing = ReturnType<typeof createImporting>

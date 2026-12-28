@@ -10,10 +10,10 @@ import { parseQuality as qualityOf } from './quality.ts'
 import { parseSeries, parseSeriesPath, releaseGroupSeries as seriesGroup } from './series.ts'
 import type { Kind, ParsedRelease, SeriesInfo } from './types.ts'
 
-export { byName, distinct, ENGLISH, FRENCH, GERMAN, isoOf, lang, languageByIso, languageByName, ORIGINAL, UNKNOWN } from './language.ts'
+export { isoOf, lang, languageByIso, languageByName, ORIGINAL, UNKNOWN } from './language.ts'
 export { MAX_NAME_LENGTH } from './movie.ts'
 export * from './titles.ts'
-export { isMovieExt, isSeriesExt, pathExtension, qualities } from './quality.ts'
+export { qualities } from './quality.ts'
 export type * from './types.ts'
 
 // Names come from outside and a running RegExp cannot be stopped, so every way in

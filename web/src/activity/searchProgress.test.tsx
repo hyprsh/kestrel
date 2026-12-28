@@ -78,3 +78,31 @@ describe('the search lines between passes', () => {
     expect(screen.queryByText(/Last pass/)).not.toBeInTheDocument()
   })
 })
+
+describe('the gap between search requests', () => {
+  const indexer = (name: string, waiting_ms: number): SearchStatus['indexers'][number] => ({
+    instance_id: name.length,
+    name,
+    search_used: 10,
+    search_max: null,
+    held: null,
+    held_until: null,
+    gap_ms: 2000,
+    gap_widened: false,
+    waiting_until: new Date(Date.now() + waiting_ms).toISOString(),
+  })
+
+  it('says which indexer a running search is waiting for, and how long', () => {
+    render(<SearchProgress status={status({ pass: passOf({ done: 3, total: 12 }), indexers: [indexer('NZBgeek', 4_200), indexer('Alpha', -1_000)] })} />)
+
+    const row = screen.getByLabelText('Search pass')
+    expect(row).toHaveTextContent('Waiting for NZBgeek, 4 s')
+    expect(row).not.toHaveTextContent('Waiting for Alpha')
+  })
+
+  it('shows no waiting line while no request waits', () => {
+    render(<SearchProgress status={status({ pass: passOf({ done: 3, total: 12 }), indexers: [indexer('NZBgeek', -1_000)] })} />)
+
+    expect(screen.getByLabelText('Search pass')).not.toHaveTextContent('Waiting for')
+  })
+})

@@ -147,17 +147,6 @@ export function shownSlots(r: TitleRow, grabs: readonly QueueItem[]) {
   return slotVersions(r).map((v) => (v.state === 'wanted' && grabs.some((g) => g.slot === v.slot && filling(g)) ? { ...v, state: 'downloading' } : { ...v, state: shownState(v.state, r.monitored) }))
 }
 
-/** The grid's poster badge: Long Missing, or how far a Grab has got. */
-export function posterBadge(r: TitleRow, grabs: readonly QueueItem[]): { label: string; tone: 'error' | 'info' } | null {
-  const [g] = grabs
-  if (g) {
-    const pct = g.phase === 'downloading' ? percent(g.bytes_total, g.bytes_left) : null
-    return { label: pct === null ? progress(g)[0].toUpperCase() + progress(g).slice(1) : `${pct}%`, tone: 'info' }
-  }
-  if (kept(r).some((x) => x.v.long_missing)) return { label: 'Long Missing', tone: 'error' }
-  return null
-}
-
 /** The queue's Grabs by Title, for the rows to look up. */
 export function grabsByTitle(queue: readonly QueueItem[] | undefined): Map<number, QueueItem[]> {
   const out = new Map<number, QueueItem[]>()
