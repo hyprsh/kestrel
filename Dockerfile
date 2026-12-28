@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 
 # 1. The SPA. Build stages run on the build host's architecture; the output is architecture-independent.
-FROM --platform=$BUILDPLATFORM node:26-alpine AS web
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS web
 WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
+COPY web/package.json web/bun.lock web/bunfig.toml ./
+RUN bun install --frozen-lockfile
 COPY web ./
-RUN npm run build
+RUN bun run build
 
 # 2. The binary: CGO_ENABLED=0, cross-compiled, with the SPA embedded.
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build

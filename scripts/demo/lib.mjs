@@ -8,7 +8,7 @@
 //   await h.close()
 //
 // The browser is $DEMO_CHROME if set, else an installed Google Chrome, else
-// Playwright's own Chromium (npx --prefix scripts/demo playwright-core install chromium).
+// Playwright's own Chromium (bun run --cwd scripts/demo playwright-core install chromium).
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'

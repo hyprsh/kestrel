@@ -1,4 +1,4 @@
-// node posters.mjs <out dir> < titles: draws a poster per "kind<TAB>tmdb id<TAB>title<TAB>year"
+// bun posters.mjs <out dir> < titles: draws a poster per "kind<TAB>tmdb id<TAB>title<TAB>year"
 // line (fake.py --titles) as <out dir>/<kind>-<tmdb id>.jpg, 500x750.
 import { readFileSync } from 'node:fs'
 import { launch } from './lib.mjs'

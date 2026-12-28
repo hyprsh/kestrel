@@ -6,7 +6,7 @@
 #   docs-shots.sh [out dir]      default: docs/guide/images
 #
 # Uses the demo's environment (DEMO_PORT, DEMO_FAKE_PORT; see demo.sh) and its tooling:
-# go, node, npm, python3, curl and Google Chrome ($DEMO_CHROME) or Playwright's Chromium.
+# go, bun, python3, curl and Google Chrome ($DEMO_CHROME) or Playwright's Chromium.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -22,15 +22,15 @@ mkdir "$lock" 2>/dev/null || { echo "docs-shots: $lock exists, so another run is
 work=$(mktemp -d "${TMPDIR:-/tmp}/kestrel-docs-shots.XXXXXX")
 trap '"$here/demo.sh" stop >/dev/null 2>&1 || true; rm -rf "$work" "$DEMO_DIR" "$lock"' EXIT
 
-[ -d "$here/node_modules/playwright-core" ] || npm ci --prefix "$here" --no-audit --no-fund --loglevel=error
+[ -d "$here/node_modules/playwright-core" ] || bun install --cwd "$here" --frozen-lockfile
 
 "$here/demo.sh" build . "$work/kestrel"
 
 DEMO_SEED=0 "$here/demo.sh" start "$work/kestrel"
-node "$here/docs-shots.mjs" setup "$work/shots"
+bun "$here/docs-shots.mjs" setup "$work/shots"
 
 "$here/demo.sh" start "$work/kestrel"
-node "$here/docs-shots.mjs" app "$work/shots"
+bun "$here/docs-shots.mjs" app "$work/shots"
 
 # Write a PNG only when its pixels differ from the committed one, so a run on an unchanged UI leaves
 # the tree clean. PNGs with no new shot of that name are removed.
@@ -38,7 +38,7 @@ mkdir -p "$out"
 for old in "$out"/*.png; do
   if [ -e "$old" ] && [ ! -e "$work/shots/$(basename "$old")" ]; then rm -f "$old"; fi
 done
-node "$here/png-sync.mjs" "$work/shots" "$out"
+bun "$here/png-sync.mjs" "$work/shots" "$out"
 large=$(find "$out" -name '*.png' -size +200k)
 [ -z "$large" ] || { echo "docs-shots: over 200 KB, shrink the viewport or the page:" >&2; echo "$large" >&2; exit 1; }
 echo "docs-shots: $(ls "$out"/*.png | wc -l | tr -d " ") images in $out"

@@ -1,5 +1,5 @@
 // The tiles of the Health screen as healthOf makes them: three groups, a detail line each, failing first.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import type { SystemStatus } from '../api/attention'
 import { clockTime } from '../time'
 import { healthOf, sinceOf } from './tiles'

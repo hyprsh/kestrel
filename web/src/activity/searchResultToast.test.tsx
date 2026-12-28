@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { publishSearchFinished, takeFinished, type SearchFinished } from '../live/searchFinished'
 import { searchResultText } from './searchResultToast'
 

@@ -4,16 +4,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && touch dist/.keep",
-    "typecheck": "tsc --noEmit",
+    "build": "bun check && vite build && touch dist/.keep",
+    "typecheck": "bun check",
     "knip": "knip",
-    "fmt": "prettier --write src scripts docs-site --config .prettierrc.json ../scripts/demo",
-    "fmt:check": "prettier --check src scripts docs-site --config .prettierrc.json ../scripts/demo",
-    "chrome": "node scripts/chrome-check.ts",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "fmt": "bun fmt --no-script --config .prettierrc.json src scripts docs-site ../scripts/demo",
+    "fmt:check": "bun fmt --no-script --config .prettierrc.json --check src scripts docs-site ../scripts/demo",
+    "chrome": "bun scripts/chrome-check.ts",
+    "test": "bun test --parallel ./src ./scripts",
+    "test:watch": "bun test --watch ./src ./scripts",
     "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.gen.ts",
-    "docs:build": "vitepress build docs-site && node scripts/docs-anchors.ts docs-site/.vitepress/dist /kestrel/",
+    "docs:build": "vitepress build docs-site && bun scripts/docs-anchors.ts docs-site/.vitepress/dist /kestrel/",
     "docs:dev": "vitepress dev docs-site"
   },
   "dependencies": {
@@ -32,10 +32,12 @@
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
+    "@mswjs/interceptors": "0.45.8",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
+    "@types/bun": "1.5",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -45,12 +47,13 @@
     "msw": "^3.0.3",
     "openapi-msw": "^2.1.0",
     "openapi-typescript": "^7.13.0",
-    "prettier": "3.9.9",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "vite": "^8.3.4",
     "vitepress": "1.6.4",
-    "vitest": "^5.0.5",
     "vue": "3.5.44"
-  }
+  },
+  "trustedDependencies": [
+    "@hyprsh/design"
+  ]
 }

@@ -1,4 +1,4 @@
-// node shot.mjs <out.png> [title] [--full] [--dark] [--width N] [--height N]
+// bun shot.mjs <out.png> [title] [--full] [--dark] [--width N] [--height N]
 // One screenshot of the demo Kestrel: the Library, or the Title whose row contains
 // [title]. Also prints the page's text, to find what to click next.
 import { open } from './lib.mjs'
@@ -8,7 +8,7 @@ const flag = (name) => argv.includes(name)
 const num = (name, def) => (argv.includes(name) ? Number(argv[argv.indexOf(name) + 1]) : def)
 const [out, title] = argv.filter((a, i) => !a.startsWith('--') && !['--width', '--height'].includes(argv[i - 1]))
 if (!out) {
-  console.error('usage: node shot.mjs <out.png> [title] [--full] [--dark] [--width N] [--height N]')
+  console.error('usage: bun shot.mjs <out.png> [title] [--full] [--dark] [--width N] [--height N]')
   process.exit(2)
 }
 const h = await open({

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { libraryQualifiers } from './filter'
 import { slotNamesOf } from './slots'
 import { slotRecord } from '../test/slots'
