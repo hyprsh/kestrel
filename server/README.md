@@ -2,7 +2,7 @@
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates and the Library. It does not search or download on its own yet; the Go server is still
+TRaSH updates, the Library and Import. It does not search or download on its own yet; the Go server is still
 Kestrel.
 
 ```sh
@@ -13,6 +13,8 @@ bun run test:aot   # the same tests, compiled ahead of time, as CI runs them
 bun run check      # types, lint, format
 bun run build      # dist/kestrel, one executable
 ```
+
+Import needs `ffprobe` on the `PATH`.
 
 It reads `KESTREL_PORT`, `KESTREL_BASE_URL`, `KESTREL_CONFIG_DIR`, `KESTREL_DATA_DIR` (where the Root folders start
 out), `KESTREL_API_KEY`, `KESTREL_CONFIG_FILE`, `KESTREL_TMDB_API_KEY`, `KESTREL_TVDB_API_KEY` and `UMASK`, and
@@ -103,7 +105,8 @@ version_defaults:
 
 The `trash` loop (`src/scoring/updates.ts`) asks GitHub once a day for TRaSH's newest set, and `POST /trash/update` asks
 now. A set is taken whole or not at all: it is refused if it does not load or if a Profile in use would lose its TRaSH
-profile. The last set is kept in the database, and a restart uses it unless the binary bundles a newer one.
+profile. The last set is kept in the database, and a restart uses it unless the binary bundles a newer one. Stored files
+are re-scored under a new set before it is kept, and the same happens when a Profile or the Primary Language changes.
 
 ## Database
 
@@ -131,6 +134,21 @@ left alone. The loop has no "Run now", since it works at most once a day. `upcom
 `src/acquire/` has the seam to Import so far: `dueImports` and `recordImport`, the Blocklist, the cooldown between the
 retries rejected Imports start, and cancelling the downloads of a removed Title or Version, which a download client that
 cannot be reached stops. Nothing searches or grabs.
+
+## Import
+
+`src/imports/` puts finished downloads into the Library and changes the files already there. `src/probe/` reads them with
+`ffprobe`.
+
+- `loop.ts` is the `import` loop: it takes the due Grabs from acquire, imports them (`import.ts`) under the fixed names
+  (`naming.ts`) and hands each outcome back. An Import can always be run again: a run that died is finished by the next.
+- `organise.ts` renames after a refresh, moves a Title to another Root folder and deletes files. These and Imports take
+  turns per Title.
+- `rescore.ts` scores stored files from the parse and probe kept at Import, and marks the ones a Profile no longer
+  accepts as misfits.
+- `cleanup.ts` is Clean up: `/cleanup/preview` lists the Unmanaged files in Title folders and `/cleanup/run` deletes them.
+- `refresher.ts` tells the media servers which Title folders changed, and records each in the feed behind
+  `/folder-changes`.
 
 ## Metadata
 
