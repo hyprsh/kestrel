@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { unlistedOf } from '../../src/library/rules.ts'
+import { createLibrary } from '../../src/library/service.ts'
 import { fakeTmdb, fakeTvdb, stopFakes, tmdbKey, tvdbKey } from '../metadata/fake.ts'
 import { startApp } from '../support.ts'
 
@@ -115,6 +116,48 @@ describe('refresh', () => {
     ).toEqual([1, 2, 3, 4])
   })
 
+  test('with new seasons off, a season found by a refresh stays unmonitored as it fills up', async () => {
+    const { db, series, episode, refresh } = await start()
+    db.run('UPDATE titles SET monitor_new_seasons = 0 WHERE id = ?', [series])
+    // As the refresh that first saw season 2 left it, before TheTVDB listed its last episode.
+    db.run('DELETE FROM episodes WHERE title_id = ? AND season = 2 AND number = 3', [series])
+    db.run('UPDATE episodes SET monitored = 0 WHERE title_id = ? AND season = 2', [series])
+    db.run('UPDATE seasons SET monitored = 0 WHERE title_id = ? AND number = 2', [series])
+    await refresh(series)
+    expect(episode(2, 3).monitored).toBe(0)
+  })
+
+  test('a Placeholder Episode that a Grab is fetching stays', async () => {
+    const { app, store, series, db, episode, refresh } = await start()
+    createLibrary({ store, history: app.history, profiles: {} as never }).addPlaceholders(series, [{ season: 1, number: 4 }])
+    db.run(
+      `INSERT INTO grabs (id, title_id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_job_id, state, created_at, updated_at)
+       VALUES (1, ?, 'g', 'r', 'i', 1, 0, 0, '{}', '{}', 'j', 'downloading', 0, 0)`,
+      [series],
+    )
+    db.run('INSERT INTO grab_episodes (grab_id, episode_id) VALUES (1, ?)', [episode(1, 4).id])
+    await refresh(series)
+    expect(episode(1, 4).placeholder_at).not.toBeNull()
+  })
+
+  test('a refresh asked for by hand is reported even when it could write nothing', async () => {
+    const { db, call, series, refresh } = await start()
+    db.run('UPDATE titles SET tmdb_id = 999999 WHERE id = ?', [series])
+    await refresh(series)
+    const [event] = (await call('GET', `/events?routine=true&kind=title_refreshed`)).body.items
+    expect(event.message).toContain('no longer has')
+  })
+
+  test('the changes feed is asked for at most 14 days', async () => {
+    const { pass, tmdb } = await start()
+    await pass()
+    const asked = new URL(
+      tmdb.requests.find((r) => r.startsWith('/3/movie/changes'))!,
+      'http://x',
+    ).searchParams
+    expect((Date.parse(asked.get('end_date')!) - Date.parse(asked.get('start_date')!)) / 86_400_000).toBeLessThanOrEqual(14)
+  })
+
   test('a frozen Title and one gone upstream keep what is stored', async () => {
     const { db, call, movie, series, refreshed, pass } = await start()
     await call('PATCH', `/titles/${movie}`, { metadata_frozen: true })
@@ -186,6 +229,13 @@ describe('Upcoming', () => {
       { title: 'Breaking Bad', reason: 'no_air_date', episodes: 2 },
       { title: 'Paddington', reason: 'no_release_date', episodes: null, versions: { hd: { state: 'unreleased' } } },
     ])
+  })
+
+  test('an announced Series whose only monitored episodes were chosen by hand is listed', async () => {
+    const { call, db, series } = await start()
+    db.run("UPDATE titles SET tvdb_status = 'upcoming', series_monitor = 'none' WHERE id = ?", [series])
+    db.run('DELETE FROM episodes WHERE title_id = ? AND air_date IS NULL', [series])
+    expect((await call('GET', '/upcoming')).body.undated).toMatchObject([{ title_id: series, reason: 'announced' }])
   })
 
   test('recently added counts the files of one Grab as one Import', async () => {

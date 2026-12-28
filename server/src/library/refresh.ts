@@ -14,8 +14,9 @@ const hour = 60 * 60 * 1000
 const day = 24 * hour
 /** How stale a Title may get before it is refreshed whether or not a change is reported (TMDB's terms: under six months). */
 const fullRefreshAfter = 30 * day
-/** How far back TMDB's changes feed reaches. */
-const changesWindow = 14 * day
+/** How far back the changes feeds are asked. */
+// The query runs to tomorrow, and TMDB takes at most 14 days of it.
+const changesWindow = 13 * day
 /** How many Titles refresh at once. */
 const workers = 2
 /** The settings key holding when the last daily pass ran. */
@@ -39,37 +40,47 @@ export function createRefresher({ library, tmdb, tvdb, posters, history, profile
   const running = new Set<Promise<void>>()
   const waiting: number[] = []
 
-  /** Refreshes one Title. A frozen one, and one the provider no longer has, keeps what is stored. */
-  async function one({ id, kind, tmdbId, tvdbId }: Ref, signal: AbortSignal): Promise<void> {
-    let written: boolean
+  const report = (id: number, message: (title: string) => string) =>
+    history.record({ kind: 'title_refreshed', titleId: id, message: message(library.detail(id).title), reason: 'a metadata refresh ran' })
+
+  /** Refreshes one Title and says why nothing was written, if so: a frozen Title and one gone upstream keep what is stored. */
+  async function one({ id, kind, tmdbId, tvdbId }: Ref, signal: AbortSignal): Promise<string | null> {
     try {
+      let written: boolean
       if (kind === 'movie') {
         written = library.refreshMovie(id, await tmdb.movie(tmdbId, signal))
       } else {
         const details = await tmdb.series(tmdbId, signal)
         written = library.refreshSeries(id, details, await seriesIn(tvdb, tvdbId!, profiles.primaryLanguage(), signal))
       }
+      if (!written) return 'it is frozen or was removed'
     } catch (error) {
       if (!(error instanceof MetadataError) || error.code !== 'not_found') throw error
       console.warn(`title ${id} is gone upstream: ${error.message}`)
-      return
+      return 'the metadata provider no longer has it'
     }
-    if (!written) return
-    const { title } = library.detail(id)
-    history.record({ kind: 'title_refreshed', titleId: id, message: `Refreshed "${title}" from the metadata providers`, reason: 'its metadata was refreshed' })
+    report(id, (title) => `Refreshed "${title}" from the metadata providers`)
+    return null
   }
 
-  const attempt = (ref: Ref, signal: AbortSignal) =>
-    one(ref, signal).catch((error) => {
-      if (!signal.aborted) console.warn(`refreshing title ${ref.id} failed:`, error instanceof Error ? error.message : error)
-    })
+  const failed = (id: number, error: unknown) => {
+    const why = error instanceof Error ? error.message : String(error)
+    console.warn(`refreshing title ${id} failed:`, why)
+    return why
+  }
+
+  /** One asked for by hand: it is reported whatever happens, so that whoever asked sees it end. */
+  async function byHand(id: number, signal: AbortSignal): Promise<void> {
+    const ref = library.refreshable().find((r) => r.id === id)
+    const why = ref ? await one(ref, signal).catch((error) => failed(id, error)) : 'it is frozen'
+    // Removed meanwhile, there is nothing left to say it about.
+    if (why && !signal.aborted && library.has(id)) report(id, (title) => `Could not refresh "${title}": ${why}`)
+  }
 
   function drain(): void {
     while (running.size < workers && waiting.length && !stopping.signal.aborted) {
       const id = waiting.shift()!
-      const ref = library.refreshable().find((r) => r.id === id)
-      if (!ref) continue
-      const task: Promise<void> = withTrigger({ kind: 'job', actor: null, via: 'refresh' }, () => attempt(ref, stopping.signal)).finally(() => {
+      const task: Promise<void> = withTrigger({ kind: 'job', actor: null, via: 'refresh' }, () => byHand(id, stopping.signal)).finally(() => {
         running.delete(task)
         drain()
       })
@@ -97,7 +108,8 @@ export function createRefresher({ library, tmdb, tvdb, posters, history, profile
     await Promise.all(
       Array.from({ length: Math.min(workers, due.length) }, async () => {
         while (next < due.length && !pass.signal.aborted) {
-          await attempt(due[next++]!, pass.signal)
+          const ref = due[next++]!
+          await one(ref, pass.signal).catch((error) => pass.signal.aborted || failed(ref.id, error))
           pass.progress(++done, due.length)
         }
       }),
@@ -109,7 +121,7 @@ export function createRefresher({ library, tmdb, tvdb, posters, history, profile
 
   return {
     loop,
-    /** Refreshes a Title in the background. A frozen one is left alone. */
+    /** Refreshes a Title in the background. */
     enqueue(id: number): void {
       if (!waiting.includes(id)) waiting.push(id)
       drain()

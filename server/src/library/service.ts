@@ -746,7 +746,8 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     const known = new Map(all<{ number: number; monitored: number }>('SELECT number, monitored FROM seasons WHERE title_id = ?', t.id).map((s) => [s.number, s.monitored === 1]))
     const options = { newSeasons: t.monitor_new_seasons === 1, specials: t.monitor_specials === 1 }
     // A monitored season takes its new episodes monitored whatever the mode, since it may have been chosen by hand.
-    const added = fresh.filter((f) => !matched.has(f)).map((f) => ({ ...f, on: known.get(f.season) || monitors(t.series_monitor!, options, f.season, f.aired, at, !known.has(f.season)) }))
+    // With new seasons off, only those do: a season that arrived unmonitored stays so while TheTVDB fills it.
+    const added = fresh.filter((f) => !matched.has(f)).map((f) => ({ ...f, on: known.get(f.season) || monitors(t.series_monitor!, options, f.season, f.aired, at, !known.get(f.season)) }))
     // A season has to be there before an episode moves or is added to it.
     const versions = versionsOf(t.id)
     for (const season of new Set(fresh.map((f) => f.season))) {
@@ -822,6 +823,8 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     return new Map(found.map((r) => [r.tmdb_id, r.id]))
   }
 
+  const has = (id: number) => one('SELECT 1 FROM titles WHERE id = ?', id) !== null
+
   /** What the poster cache needs. */
   function poster(id: number): { kind: Kind; tmdbId: number; posterPath: string | null } {
     const t = title(id)
@@ -842,6 +845,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     monitorSeason,
     monitorEpisodes,
     inLibrary,
+    has,
     poster,
     refreshable,
     refreshMovie,

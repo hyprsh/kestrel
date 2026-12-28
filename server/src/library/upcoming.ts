@@ -189,14 +189,15 @@ export function createUpcoming({ store: { db }, profiles, now = Date.now }: { st
     }
   }
 
-  /** A Series with monitored episodes that have no air date, or one TheTVDB has announced and lists none of yet. */
+  /** A Series with monitored episodes that have no air date, or one TheTVDB marks as upcoming. */
   function seriesUndated(titles: Map<number, TitleRecord>, versions: Map<number, VersionRecord[]>, at: number, undated: Upcoming['undated']): void {
     const dateless = `air_date IS NULL AND season > 0 AND placeholder_at IS NULL AND monitored = 1`
     const counts = new Map(all<{ titleId: number; n: number }>(`SELECT title_id AS titleId, count(*) AS n FROM episodes WHERE ${dateless} GROUP BY title_id`).map((r) => [r.titleId, r.n]))
+    const chosen = new Set(all<{ titleId: number }>('SELECT DISTINCT title_id AS titleId FROM episodes WHERE monitored = 1').map((r) => r.titleId))
     for (const t of titles.values()) {
       if (t.kind !== 'series') continue
       const count = counts.get(t.id)
-      const announced = t.tvdb_status === 'upcoming' && t.series_monitor !== 'none'
+      const announced = t.tvdb_status === 'upcoming' && (t.series_monitor !== 'none' || chosen.has(t.id))
       if (!count && !announced) continue
       const own = versions.get(t.id) ?? []
       let states: Versions
