@@ -1,7 +1,8 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, accounts and part of the settings. It does nothing with media yet; the Go server is still Kestrel.
+stream, accounts, part of the settings, and release parsing and scoring, which nothing calls yet. It does nothing with
+media yet; the Go server is still Kestrel.
 
 ```sh
 bun install
@@ -48,6 +49,31 @@ To let the Config File declare something, add a `configSection()` to the list `c
 (`src/settings/sections.ts` has the first ones). It gets the value already checked against its schema, runs in one
 transaction with every other section, and throws to stop the start. A secret is named as `<field>_env` and read with
 `secretFrom()`. A write to what the file declares is refused with `configFile.refuse()`.
+
+## Release names and scoring
+
+`src/release` reads names as Radarr (Movies) and Sonarr (series) do, and `src/scoring` scores them against TRaSH's
+Custom Formats as `internal/scoring` does. Tests replay the data under `internal/*/testdata`, and CI diffs every answer
+against the Go code:
+
+```sh
+go run server/test/parity/dump.go > /tmp/go.json   # both from the repository root
+bun server/test/parity/compare.ts /tmp/go.json
+```
+
+The patterns in `src/release/patterns.gen.ts` are written from the Go parser by `go run server/test/parity/extract.go`,
+and `src/scoring/trash.gen.ts`, which compiles TRaSH's files in, by `bun scripts/gen-trash.ts`.
+
+Run `bun fmt` on `patterns.gen.ts` after writing it. A name over 512 characters is not read at all, and the few
+patterns that backtrack for seconds in `RegExp` run on `src/release/engine.ts`, which has a deadline.
+
+Matching differs from Go:
+
+- After heavy backtracking `RegExp` answers "no match" without saying so. A negated condition then holds, where Go skips
+  a condition that timed out. None of TRaSH's patterns is known to get there.
+- Names with the letter `İ`, full-width digits or characters outside the Basic Multilingual Plane (emoji) can read
+  differently.
+- A .NET-only construct that TRaSH does not use today (`\p{L}`, `(?s)`, `\z`) rejects the snapshot.
 
 ## Database
 
