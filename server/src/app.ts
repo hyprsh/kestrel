@@ -1,3 +1,5 @@
+import { createAdoption } from './adoption/adoption.ts'
+import { adoptionHandlers } from './adoption/routes.ts'
 import { apiRoot, type Resource } from './api/contract/route.ts'
 import { getStream } from './api/contract/stream.ts'
 import { openapi } from './api/openapi.ts'
@@ -127,7 +129,7 @@ export function createApp({
     for (const [resource, id] of changedBy(event)) stream.changed(resource, id)
   })
   stream.snapshot('jobs', () => jobList(jobs))
-  stream.snapshot('activity', () => activity(jobs))
+  stream.snapshot('activity', () => activity(jobs, adoption))
 
   const dataDir = config.dataDir ?? '/data'
   const documents = createDocuments(store)
@@ -259,6 +261,18 @@ export function createApp({
     if (!acquire.blockGrab(grabId, reason)) throw new Error('the Grab is gone')
   })
   const cleanup = createCleanup(imports)
+  const adoption = createAdoption({
+    store,
+    context: imports,
+    library,
+    rescorer,
+    profiles,
+    tmdb,
+    tvdb,
+    roots: () => rootFolders(documents, dataDir),
+    // The posters are a nicety: one that fails to download is tried again when it is first asked for.
+    adopted: (ids) => Promise.allSettled(ids.map((id) => library.poster(id)).map((p) => posters.ensure(p.kind, p.tmdbId, p.posterPath))),
+  })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
@@ -297,7 +311,7 @@ export function createApp({
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
 
   const all = [
-    ...systemHandlers({ version, commit, baseUrl: config.baseUrl, history, jobs }),
+    ...systemHandlers({ version, commit, baseUrl: config.baseUrl, history, jobs, adoption }),
     handle(getStream, ({ request, noTimeout }) => {
       noTimeout()
       return stream.response(request)
@@ -342,6 +356,7 @@ export function createApp({
     }),
     ...updatesHandlers({ version, commit, releases, trash: updates, configFile, kick: () => jobs.kick('updates') }),
     ...importsHandlers({ library, organiser, cleanup, feed }),
+    ...adoptionHandlers({ adoption, baseUrl: config.baseUrl, has: library.has }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard
@@ -380,8 +395,9 @@ export function createApp({
     history,
     jobs,
     stream,
+    adoption,
     async stop(): Promise<void> {
-      await Promise.all([jobs.stop(), refresher.stop()])
+      await Promise.all([jobs.stop(), refresher.stop(), adoption.stop()])
       await media.stop()
       stream.close()
       await server.stop()

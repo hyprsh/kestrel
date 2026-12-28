@@ -1,3 +1,4 @@
+import { adoptionProgress } from './adoption.ts'
 import { route } from './route.ts'
 import * as s from './schema.ts'
 
@@ -22,7 +23,7 @@ export const activity = s.object({
   running: s.array(s.string()),
   passes: s.array(s.object({ name: s.string(), started_at: s.instant() })),
   /** The Adoption scan or commit running now. */
-  adoption: s.nullable(s.record()),
+  adoption: s.nullable(adoptionProgress),
 })
 
 export const getSystem = route({ method: 'GET', path: '/system', operationId: 'getSystem', summary: 'Version and API major of this instance', public: 'until_setup', response: system })

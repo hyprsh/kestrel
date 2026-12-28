@@ -1,0 +1,45 @@
+import { expect, test } from 'bun:test'
+import { join } from 'node:path'
+import { files, write } from '../imports/harness.ts'
+import { start } from './harness.ts'
+
+const folder = 'Breaking Bad (2008) {tvdb-81189}'
+
+test('a Series folder is adopted by episode, leaving what names none', async () => {
+  const h = await start()
+  h.episode('Breaking Bad (2008)/Season 1/Breaking.Bad.S01E01.1080p.mkv')
+  h.episode('Breaking Bad (2008)/Season 1/Breaking.Bad.S01E02E03.1080p.mkv', { minutes: 90 })
+  h.episode('Breaking Bad (2008)/Season 1/Breaking.Bad.S01E09.1080p.mkv')
+  write(join(h.tv, 'Breaking Bad (2008)/Season 1/Breaking.Bad.S01E01.1080p.de.srt'))
+  await h.scan()
+  const row = await h.rowOf('Breaking Bad (2008)')
+  expect(row).toMatchObject({ kind: 'series', status: 'matched', match: { tmdb_id: 1396, tvdb_id: 81189, source: 'name', folder } })
+  expect(row.files.map((f: any) => [f.left, f.episodes.map((e: any) => e.number), f.profile_key])).toEqual([
+    [null, [1], 'hd-primary'],
+    [null, [2, 3], 'hd-primary'],
+    ['unmatched', [], null],
+  ])
+  expect((await h.commit('future')).result).toMatchObject({ adopted: 1, failed: 0 })
+  const made = files(join(h.tv, folder))
+  expect(made.map((f) => f.split(' - ').slice(0, 2).join(' - '))).toEqual(expect.arrayContaining(['Season 01/Breaking Bad (2008) - S01E01', 'Season 01/Breaking Bad (2008) - S01E02-E03']))
+  expect(made).toHaveLength(3)
+  expect(files(join(h.tv, 'Breaking Bad (2008)'))).toEqual(['Season 1/Breaking.Bad.S01E09.1080p.mkv'])
+  const [title] = await h.titles()
+  const detail = (await h.call('GET', `/titles/${title.id}`)).body
+  expect(detail.series_monitor).toBe('future')
+  expect(detail.versions.hd.coverage.filled).toBe(3)
+
+  // A second file for a held episode is offered unticked.
+  h.episode(`${folder}/Season 01/Breaking.Bad.S01E01.720p.mkv`, { height: 720, width: 1280 })
+  await h.scan()
+  const again = await h.rowOf(folder)
+  expect(again.match.title_id).toBe(title.id)
+  expect(again.files).toMatchObject([{ action: 'replace', ticked: false }])
+})
+
+test('a Series TheTVDB does not have is skipped', async () => {
+  const h = await start()
+  h.episode('Orphan Show {tmdb-9001}/S01E01.mkv')
+  await h.scan()
+  expect(await h.rowOf('{tmdb-9001}')).toMatchObject({ status: 'skipped', skip_reason: 'not_on_tvdb' })
+})
