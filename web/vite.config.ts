@@ -13,7 +13,7 @@ const prePaintTheme = (): Plugin => ({
   ],
 })
 
-// The built index.html uses relative asset URLs and a <base href> that the Go
+// The built index.html uses relative asset URLs and a <base href> that the
 // server rewrites to KESTREL_BASE_URL, so the same build works under any prefix.
 export default defineConfig({
   base: './',
@@ -42,8 +42,7 @@ export default defineConfig({
     },
   },
   server: {
-    // Both servers listen on 7676: `make dev-api` runs the Go one, `bun run dev` in server/ the TypeScript one.
-    // Neither serves the whole app while it moves from the first to the second.
+    // `make dev-api` runs the server on 7676.
     // Host is left as the browser sent it, so that it matches Origin, which the server checks on writes.
     proxy: {
       '/api': { target: 'http://localhost:7676', changeOrigin: false },

@@ -15,9 +15,9 @@
 # start in the same worktree find the same run; stop only stops that one. Set any of the three to
 # override; `demo.sh port` prints the Kestrel port the other commands would use. DEMO_SEED=0 starts
 # without the seed, on a fresh instance that shows the setup wizard. DEMO_TITLES=4000 grows the seeded
-# Library to that many Titles (seed_big.py: a realistic mix, written straight into SQLite, for
-# measuring). Logs are in $DEMO_DIR/logs. Needs go, bun, python3 and curl, and `bun install --cwd
-# scripts/demo` once for the posters.
+# Library to that many Titles (seed_big.ts: a realistic mix, written straight into SQLite, for
+# measuring). Logs are in $DEMO_DIR/logs. Needs Bun 1.5, python3 (the fakes) and curl, and
+# `bun install --cwd scripts/demo` once for the posters.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -84,7 +84,7 @@ build() {
   local web=$src/web
   (cd "$web" && bun install --frozen-lockfile >/dev/null 2>&1) || die "bun install failed in $web"
   (cd "$web" && bun run build >/dev/null)
-  (cd "$src" && CGO_ENABLED=0 go build -o "$out" ./cmd/kestrel)
+  (cd "$src/server" && bun run build --outfile "$out" >/dev/null)
   echo "built $out"
 }
 
@@ -101,11 +101,10 @@ start() {
     ! curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/" || die "port $p is taken; stop what holds it or set DEMO_PORT / DEMO_FAKE_PORT"
   done
   rm -rf "$dir"
-  mkdir -p "$dir/config" "$dir/data/media" "$dir/posters" "$dir/logs" "$dir/bin"
+  mkdir -p "$dir/config" "$dir/data/media" "$dir/posters" "$dir/logs"
   touch "$dir/.kestrel-demo"
 
   python3 -I "$here/fake.py" --titles | bun "$here/posters.mjs" "$dir/posters"
-  (cd "$repo" && go build -o "$dir/bin/parse" ./scripts/demo/parse)
 
   nohup python3 -I "$here/fake.py" --port "$fport" --posters "$dir/posters" \
     </dev/null >"$dir/logs/fake.log" 2>&1 &
@@ -123,10 +122,9 @@ start() {
     echo "Kestrel on http://127.0.0.1:$port, not seeded (setup wizard), fake on $fake, logs in $dir/logs"
     return
   fi
-  python3 -I "$here/seed.py" --kestrel "http://127.0.0.1:$port" --db "$dir/config/kestrel.db" \
-    --media "$dir/data/media" --fake "$fake" --parse "$dir/bin/parse"
+  bun "$here/seed.ts" --kestrel "http://127.0.0.1:$port" --db "$dir/config/kestrel.db" --media "$dir/data/media" --fake "$fake"
   if [ -n "${DEMO_TITLES:-}" ]; then
-    python3 -I "$here/seed_big.py" --db "$dir/config/kestrel.db" --media "$dir/data/media" --titles "$DEMO_TITLES"
+    bun "$here/seed_big.ts" --db "$dir/config/kestrel.db" --media "$dir/data/media" --titles "$DEMO_TITLES"
   fi
   echo "Kestrel on http://127.0.0.1:$port (demo / demo-password-123), fake on $fake, logs in $dir/logs"
 }

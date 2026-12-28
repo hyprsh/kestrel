@@ -21,7 +21,7 @@ import (
 
 // Benchmarks of the hot read paths on a big Library: `go test ./internal/api -run '^$' -bench Scale -benchtime 20x`.
 // scaleTitles Titles are written straight into SQLite: three Movies to one Series, most with files, some Wanted, some
-// not monitored, the Series with 2 to 6 Seasons of 6 to 12 episodes (the shape scripts/demo/seed_big.py makes).
+// not monitored, the Series with 2 to 6 Seasons of 6 to 12 episodes (the shape scripts/demo/seed_big.ts makes).
 const scaleTitles = 4000
 
 const probeJSON = `{"Size":8589934592,"Duration":3000000000000,"HasVideo":true,"Width":1920,"Height":1080,"VideoCodec":"h264","HDR":"","Audio":[{"Index":1,"Codec":"dts","Channels":6,"Profile":"DTS","Language":"eng","Default":true}]}`

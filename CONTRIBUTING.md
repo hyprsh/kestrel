@@ -10,7 +10,7 @@ Needs Go, Bun 1.5 and `make`. Docker is only for the image and the compose check
 
 ```sh
 make help          # list every command
-make dev-api       # Go server on :7676, config in .dev/config
+make dev-api       # TypeScript server on :7676, config in .dev/server
 make dev-web       # Vite dev server with hot reload; proxies /api to :7676
 make test          # Go tests (race detector) and SPA tests
 make generate      # regenerate code from api/openapi.yaml and the SQL
@@ -26,7 +26,7 @@ make docs-shots    # regenerate the screenshots in docs/guide/images from the de
 
 Run `make dev-api` and `make dev-web` in two terminals, then open the Vite URL.
 
-Without a TMDB key, search and add answer `502 upstream_unavailable`. For development set `KESTREL_TMDB_API_KEY`. A release build embeds the project's keys at link time: `make build TMDB_API_KEY=... TVDB_API_KEY=...` (or `--build-arg TMDB_API_KEY=...` for `make docker`'s Dockerfile). The default build embeds none.
+Without a TMDB key, search and add answer `502 upstream_unavailable`. For development set `KESTREL_TMDB_API_KEY`. A Go release build embeds the project's keys at link time: `make build TMDB_API_KEY=... TVDB_API_KEY=...` (or `--build-arg TMDB_API_KEY=...` for `make docker`'s Dockerfile). The default build embeds none.
 
 To see a change with realistic data, no keys and no network, run Kestrel against the fakes in `scripts/demo` (TMDB, TheTVDB, a Newznab indexer and SABnzbd, seeded with a Library); the comment at the top of `scripts/demo/demo.sh` says how.
 

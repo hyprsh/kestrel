@@ -52,8 +52,8 @@ build: web-build ## Build bin/kestrel (CGO_ENABLED=0) with the SPA embedded
 build-silo: ## Build bin/kestrel-silo, the Silo request_router.v1 plugin (same version as Kestrel)
 	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o bin/kestrel-silo ./cmd/kestrel-silo
 
-dev-api: ## Run the Go server on :7676 with a local config dir in .dev/config
-	KESTREL_CONFIG_DIR=$(CURDIR)/.dev/config KESTREL_DATA_DIR=$(CURDIR)/.dev/data go run ./cmd/kestrel
+dev-api: ## Run the server on :7676 with a local config dir in .dev/server
+	cd server && KESTREL_DATA_DIR=$(CURDIR)/.dev/data bun run dev
 
 dev-web: ## Run the Vite dev server (proxies /api to :7676, so run `make dev-api` too)
 	cd web && bun run dev
