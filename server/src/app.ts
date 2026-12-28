@@ -6,6 +6,7 @@ import { apiRoutes, type Guard, handle, type Handler } from './api/router.ts'
 import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
 import { createAccounts } from './auth/accounts.ts'
+import { createAcquire } from './acquire/acquire.ts'
 import { reverseProxy, trusts } from './auth/proxy.ts'
 import { authHandlers } from './auth/routes.ts'
 import { completeSetup, setupCompleted, setupState } from './auth/setup.ts'
@@ -144,6 +145,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     return [...folders.movies, ...folders.series]
   }
   const indexers = createIndexers({ instances, store, history })
+  // A download client may never delete in or above where the Library lives.
   const downloads = createDownloads({ instances, keep: roots })
   const enabled = (contract: ContractId) => instances.enabled(contract).map(({ id, name }) => ({ id, name }))
   // One cheap lookup of a title that has always existed: The Matrix and Breaking Bad. A provider without a key is not in
@@ -209,6 +211,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     return { count: rows.length, severity: rows[0]?.severity ?? null }
   })
 
+  const acquire = createAcquire({ store, history, downloads })
+
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
     configFile.apply(
@@ -254,7 +258,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, settled: (titleId) => issues.clear(gone(titleId)) }),
+    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, settled: (titleId) => issues.clear(gone(titleId)) }),
     ...healthHandlers({
       version,
       startedAt: Date.now(),
