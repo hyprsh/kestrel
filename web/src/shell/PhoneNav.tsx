@@ -1,5 +1,5 @@
-// The shell on a phone: a bottom tab bar in place of the icon rail, and the More sheet that holds
-// the rest of the rail (Settings, Log, the theme, signing out) and the version with its status dot.
+// The shell on a phone: a bottom tab bar in place of the sidebar, and the More sheet that holds
+// the rest of the sidebar (Settings, Log, the theme, signing out) and the version with its status dot.
 import { TabBar } from "../components/TabBar";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { Entity } from "../components/Entity";

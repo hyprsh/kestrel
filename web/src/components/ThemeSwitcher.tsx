@@ -1,10 +1,9 @@
-// System, light or dark: three radios, or one button that cycles through them.
+// System, light or dark: three radios, or one sidebar item that cycles through them.
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "./Button";
+import { SidebarItem } from "../shell/SidebarItem";
 import { applyTheme, type Theme } from "./themeScript";
-import { Tooltip } from "./Tooltip";
 
 const options = [
   { value: "system", label: "System", Icon: Monitor },
@@ -17,16 +16,9 @@ type Props = {
   storageKey: string;
   value: Theme;
   onChange: (theme: Theme) => void;
-  tooltipPosition?: "right";
 };
 
-export function ThemeSwitcher({
-  variant,
-  storageKey,
-  value,
-  onChange,
-  tooltipPosition,
-}: Props) {
+export function ThemeSwitcher({ variant, storageKey, value, onChange }: Props) {
   const name = `theme-${useId()}`;
   const first = useRef(true);
   // Nothing changes on mount: the page was painted with the saved choice. After that a pick applies and is kept.
@@ -57,16 +49,11 @@ export function ThemeSwitcher({
     );
     const { label, Icon } = options[at];
     return (
-      <Tooltip text={`Theme: ${label}`} position={tooltipPosition}>
-        <Button
-          variant="tertiary"
-          svgOnly
-          aria-label={`Theme: ${label}`}
-          onClick={() => onChange(options[(at + 1) % options.length].value)}
-        >
-          <Icon aria-hidden />
-        </Button>
-      </Tooltip>
+      <SidebarItem
+        label={`Theme: ${label}`}
+        icon={<Icon />}
+        onClick={() => onChange(options[(at + 1) % options.length].value)}
+      />
     );
   }
   return (

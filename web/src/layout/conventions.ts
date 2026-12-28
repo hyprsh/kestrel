@@ -30,7 +30,7 @@
 //   SectionBlock.tsx      static section with a title and count  <SectionBlock title="Downloading" count={3}>{rows}</SectionBlock>
 //   SidePanel.tsx         SidePanel, FilterChips, SidePanelViews  <SidePanel title width actions filter controls chips views footer>{body}</SidePanel>
 //                         and SidePanelView: the column right of  chips={<FilterChips chips={filterChips(query, onQuery, qualifiers)} />}
-//                         the rail that holds a screen's name,    views={<SidePanelViews><NavItem trailing onClick>Errors</NavItem></SidePanelViews>}
+//                         the sidebar that holds a screen's name,    views={<SidePanelViews><NavItem trailing onClick>Errors</NavItem></SidePanelViews>}
 //                         filter, Filter and Sort, chips, views,
 //                         body and footer. A phone's top header
 //   StatCard.tsx          StatCard, StatStrip, StatTile: a       <StatCard title meta aside>{chart}</StatCard>  <StatStrip label><StatTile label>{figure}</StatTile></StatStrip>
@@ -39,7 +39,7 @@
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
 // THE SIDE PANEL (the full-width top bar is gone)
-// Each screen has a SidePanel beside the rail, and the main content runs the full height of the window. The panel is
+// Each screen has a SidePanel beside the sidebar, and the main content runs the full height of the window. The panel is
 // the old top bar: the screen renders it as the first child of its own row, content after it. Its rules:
 //   - The title is the screen name, in the panel's h1 (`text-xl`) and its accessible name. A screen has one panel, and
 //     no other heading above its content. A screen without a panel (Overview, Requests, Adoption, Clean up) has a plain h1 in `text-xl`
@@ -62,7 +62,7 @@
 //     footer do not show: the screen renders its content after the panel.
 //   - The panel takes children, not className or style, like every piece. Its keyboard behaviour stays with the screen
 //     that owns the state: j/k, `/` and Escape are the screen's, the panel only holds the controls.
-//   - The rail and the command menu (the rail's search button, ⌘K) are the Shell's and do not move into a panel.
+//   - The sidebar and the command menu (its Search or add item, ⌘K) are the Shell's and do not move into a panel.
 //
 // WHAT THE CHECK FORBIDS
 // `bun run lint` runs `bun run --cwd web chrome` (web/scripts/chromeCheck.ts) over the SPA source. This
