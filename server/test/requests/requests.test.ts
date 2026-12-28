@@ -118,4 +118,29 @@ describe('requests', () => {
     expect((await call('PATCH', '/settings/silo', { instance: 'nothing' })).status).toBe(422)
     expect((await call('GET', '/settings/silo')).body).toEqual({ watch_ahead: false, instance: null, from_config_file: false })
   })
+
+  test('a Title already here gets what it lacks: every episode for the whole Series, and monitoring for a Movie', async () => {
+    const { call, store } = await start()
+    const added = await call('POST', '/titles', { kind: 'series', tmdb_id: 1396 })
+    store.db.run('UPDATE episodes SET monitored = 0 WHERE season = 2 AND number = 1')
+    const off = () => store.db.query<{ n: number }, []>('SELECT count(*) AS n FROM episodes WHERE season > 0 AND monitored = 0').get()!.n
+    // No seasons named, as null, is the whole Series.
+    const whole = await call('POST', '/requests', { ...series, seasons: null })
+    expect([whole.body.title_id, off()]).toEqual([added.body.id, 0])
+
+    const film = await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })
+    await call('PATCH', `/titles/${film.body.id}`, { monitored: false })
+    await call('POST', '/requests', movie)
+    expect((await call('GET', `/titles/${film.body.id}`)).body.monitored).toBe(true)
+  })
+
+  test('an empty list of seasons is the whole Series, and a rejection names no Title', async () => {
+    const { call } = await start()
+    const whole = await call('POST', '/requests', { ...series, seasons: [] })
+    expect(whole.body).toMatchObject({ outcome: 'accepted', seasons: [] })
+    expect((await call('GET', `/titles/${whole.body.title_id}`)).body.series_monitor).toBe('all')
+    await call('PATCH', '/profiles/4k-original', { enabled: false })
+    const rejected = await call('POST', '/requests', { ...series, source_request_id: '9', resolutions: [{ resolution: 'uhd', profile_key: '4k-original' }] })
+    expect(rejected.body).toMatchObject({ outcome: 'rejected', title_id: null })
+  })
 })

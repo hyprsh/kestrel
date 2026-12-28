@@ -21,7 +21,14 @@ export function quietRows(requests: Pick<Requests, 'quiet'>, now: () => number =
       count: 1,
       subject: { title_id: request.title_id, version_id: null, grab_id: null, plugin_instance_id: null },
       actions: [
-        { key: 'open', label: 'Show the Request', method: 'GET', path: `/requests?q=${encodeURIComponent(`status:open source:silo "${request.title ?? ''}"`)}`, body: null, confirm: null },
+        {
+          key: 'open',
+          label: 'Show the Request',
+          method: 'GET',
+          path: `/requests?q=${encodeURIComponent(`status:open source:silo "${(request.title ?? '').replaceAll('"', '')}"`)}`,
+          body: null,
+          confirm: null,
+        },
         {
           key: 'end',
           label: 'End Request',

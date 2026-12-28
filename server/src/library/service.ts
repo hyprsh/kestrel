@@ -909,7 +909,7 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
   }
 
   /** The Title with either provider id, or null. */
-  function find(kind: Kind, tmdbId?: number, tvdbId?: number | null): number | null {
+  function find(kind: Kind, tmdbId?: number | null, tvdbId?: number | null): number | null {
     return one<{ id: number }>('SELECT id FROM titles WHERE kind = ? AND (tmdb_id = ? OR tvdb_id = ?) ORDER BY tmdb_id IS ? DESC', kind, tmdbId || null, tvdbId || null, tmdbId || null)?.id ?? null
   }
 

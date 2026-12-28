@@ -19,14 +19,16 @@ export function createSiloSettings(documents: Documents, instances: ReturnType<t
 
   function save(next: SiloSettings, reason?: string): void {
     const bad = (message: string) => invalidFields([{ field: 'instance', code: 'invalid', message }])
+    const before = get()
     if (next.instance === null) {
       if (next.watch_ahead) throw bad('Name the Silo instance whose playback history Watch-ahead reads')
-    } else {
+      // One renamed or removed since does not stop Watch-ahead from being switched off.
+    } else if (next.instance !== before.instance || (next.watch_ahead && !before.watch_ahead)) {
       const found = instances.list().find((i) => i.name === next.instance)
       if (!found) throw bad('There is no plugin instance of that name')
       if (found.pluginId !== 'silo') throw bad('That plugin instance is not a Silo media server')
     }
-    const changed = changedKeys(key, get(), next)
+    const changed = changedKeys(key, before, next)
     if (!changed.length) return
     documents.put(key, next)
     recordChange(history, changed, reason)
@@ -36,11 +38,11 @@ export function createSiloSettings(documents: Documents, instances: ReturnType<t
     get,
     patch(change: Partial<SiloSettings>): void {
       const before = get()
-      save({ watch_ahead: change.watch_ahead ?? before.watch_ahead, instance: change.instance === undefined ? before.instance : change.instance || null })
+      save({ watch_ahead: change.watch_ahead ?? before.watch_ahead, instance: change.instance === undefined ? before.instance : change.instance?.trim() || null })
     },
     /** The Config File's `silo`. */
     section: configSection('silo', schema.object({ watch_ahead: schema.boolean(), instance: schema.optional(schema.string()) }), (declared) =>
-      save({ watch_ahead: declared.watch_ahead, instance: declared.instance || null }, 'declared in the Config File'),
+      save({ watch_ahead: declared.watch_ahead, instance: declared.instance?.trim() || null }, 'declared in the Config File'),
     ),
   }
 }

@@ -66,4 +66,17 @@ describe('reports', () => {
     const made = job(() => reports.submit({ ...report, source_ref: 'r2', title: { kind: 'series', tmdb_id: 1396 }, target: 'episode', season: 1, episode: 2 }))
     expect(made.report).toMatchObject({ target: 'episode', season: 1, episode: 2 })
   })
+
+  test('an older post of the same name on the Blocklist does not stand for the one reported', async () => {
+    const { file, reports, job, acquire, store, version } = await withFile()
+    store.db.run(
+      `INSERT INTO grabs (id, version_id, title_id, release_name, release_guid, published_at, size, protocol, indexer_id, indexer_name, state, created_at, updated_at, score, parsed, verdict, client_instance_id, client_job_id)
+       VALUES (1, ${version}, 1, '${bluray}', 'new', 1700000000000, 10, 'usenet', 1, 'i', 'imported', 1, 1, 0, '{}', '{}', 1, 'j')`,
+    )
+    file(bluray, 0)
+    store.db.run('UPDATE files SET grab_id = 1')
+    store.db.run(`INSERT INTO blocklist (release_name, indexer_id, guid, published_at, size, reason, created_at) VALUES ('${bluray}', 1, 'old', 1, 10, 'r', 1)`)
+    job(() => reports.submit(report))
+    expect(acquire.blocklist.list()).toHaveLength(2)
+  })
 })

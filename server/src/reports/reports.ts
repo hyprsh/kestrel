@@ -50,7 +50,7 @@ const unsupported = (detail: string) => new Problem(422, 'unsupported_target', d
 const searching = 'Searching for another release.'
 const notFoundYet = 'No other acceptable release found yet; Kestrel keeps looking.'
 const notSearched = 'Kestrel searches for another release once the Title is monitored and nothing is downloading for it.'
-const blockedNote = (lead: string, blocked: string[], then: string) => `${lead}Blocklisted ${blocked.join(', ')}. ${then}`
+const blockedNote = (lead: string, blocked: string[], then: string) => `${lead}${blocked.length ? `Blocklisted ${blocked.join(', ')}. ` : ''}${then}`
 
 export interface ReportsDeps {
   store: Store
@@ -112,8 +112,10 @@ export function createReports({ store: { db }, library, acquire, now = Date.now 
       db.query<Episode, (number | string)[]>(`SELECT id, season, number FROM episodes WHERE title_id = ? AND ${clause}`).all(titleId, ...args)
     let found: Episode[] = []
     if (r.target === 'season') found = where('season = ?', r.season!)
-    else if ((r.numbering || 'tvdb') === 'tvdb' && r.episode != null) found = where('season = ? AND number = ?', r.season!, r.episode)
+    else if (r.numbering === 'tvdb' && r.episode != null) found = where('season = ? AND number = ?', r.season!, r.episode)
     else if (r.episode_tvdb_id) found = where('tvdb_id = ?', r.episode_tvdb_id)
+    // Unnumbered, the numbers are taken as TheTVDB's once no id says otherwise.
+    else if (!r.numbering && r.episode != null) found = where('season = ? AND number = ?', r.season!, r.episode)
     else if (r.episode_air_date) {
       found = where('air_date = ?', r.episode_air_date)
       if (found.length > 1) found = []

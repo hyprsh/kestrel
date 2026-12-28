@@ -48,7 +48,7 @@ interface Row {
 const reasonLabels = { not_on_tvdb: 'Not found on TheTVDB', unknown_title: 'Unknown title', no_enabled_profile: 'No enabled Profile' }
 
 /** How a source is named in the Log and the UI. */
-export const sourceName = (source: string) => (source === 'plex_watchlist' ? 'Watchlist' : source.charAt(0).toUpperCase() + source.slice(1))
+export const sourceName = (source: string) => source.charAt(0).toUpperCase() + source.slice(1)
 
 export function stateOf(r: RequestView): State {
   if (r.outcome === 'rejected') return 'rejected'
@@ -277,7 +277,9 @@ export function createRequests({ store: { db }, history, library, profiles, docu
   }
 
   /** A new Request, or the one stored under this source and source_request_id. `watchAhead` is what was asked, or the source's default. */
-  async function submit(body: Create, watchAhead: boolean): Promise<{ request: RequestView; created: boolean }> {
+  async function submit(sent: Create, watchAhead: boolean): Promise<{ request: RequestView; created: boolean }> {
+    // An empty list of seasons asks for the whole Series, as leaving it out does.
+    const body = { ...sent, seasons: sent.seasons?.length ? sent.seasons : undefined }
     const prior = bySource(body.source, body.source_request_id)
     if (prior?.outcome === 'accepted') return { request: view(prior), created: false }
     validate(body)
@@ -286,7 +288,7 @@ export function createRequests({ store: { db }, history, library, profiles, docu
     const asked = given.length ? given : resolutions.filter((r) => profiles.defaults()[kind][r]).map((resolution) => ({ resolution, profile_key: null }))
     if (!asked.length) throw invalidFields([{ field: 'resolutions', code: 'required', message: 'Ask for HD, UHD or both' }])
     const unaccepted = asked.map((a) => ({ resolution: a.resolution, profile: a.profile_key ?? null, versionId: null }))
-    const reject = (rejected: NonNullable<RequestView['reject_reason']>, name: string, titleId: number | null) =>
+    const reject = (rejected: NonNullable<RequestView['reject_reason']>, name: string, titleId: null) =>
       store({ body, name, titleId, rejected, versions: unaccepted, seasons: body.seasons ?? [], watchAhead: false })
 
     let id = library.find(kind, tmdb_id, tvdb_id)
@@ -324,13 +326,13 @@ export function createRequests({ store: { db }, history, library, profiles, docu
 
     const missing = asked.filter((a) => !existing?.versions[a.resolution])
     const chosen = choose(kind, missing)
-    if (!chosen) return reject('no_enabled_profile', name, id)
+    if (!chosen) return reject('no_enabled_profile', name, null)
 
     const from = sourceName(body.source)
     // The Log's entries for what the Request adds and monitors name the Request, not whoever sent it.
     const titleId = withTrigger({ kind: 'request', actor: null, via: from }, () => {
       if (existing) return extend(existing, chosen, seasons)
-      const folder = pickRootFolder(rootFolders(documents, dataDir), kind, body.root_folder)
+      const folder = pickRootFolder(rootFolders(documents, dataDir), kind, body.root_folder ?? undefined)
       if (!folder) throw invalidFields([{ field: 'root_folder', code: 'invalid', message: `That is not one of the ${kind === 'movie' ? 'Movie' : 'Series'} Root folders` }])
       const choices = { versions: Object.fromEntries(chosen), rootFolder: folder }
       if (found!.kind === 'movie') return library.addMovie({ ...choices, details: found!.details })
@@ -347,24 +349,34 @@ export function createRequests({ store: { db }, history, library, profiles, docu
     return store({ body, name: detail.title, titleId, rejected: null, versions, seasons: seasons ?? [], watchAhead: ahead })
   }
 
-  /** Adds what a Title already here lacks: Versions, and monitoring for the seasons asked for. */
+  /** The seasons of a Series with an episode that is not monitored. */
+  const partlyOff = (titleId: number) =>
+    db
+      .query<{ season: number }, [number]>('SELECT DISTINCT season FROM episodes WHERE title_id = ? AND monitored = 0')
+      .all(titleId)
+      .map((e) => e.season)
+
+  /** Adds what a Title already here lacks: Versions, and monitoring for what is asked for. */
   function extend(before: TitleDetail, chosen: Map<Resolution, string>, seasons: number[] | undefined): number {
     const id = before.id
     for (const [resolution, profile] of chosen) library.putVersion(id, resolution, profile)
-    if (before.kind !== 'series') return id
-    const off = db
-      .query<{ number: number }, [number]>('SELECT number FROM seasons WHERE title_id = ? AND monitored = 0')
-      .all(id)
-      .map((s) => s.number)
-    let added: number[] = []
-    if (!seasons) {
-      if (before.series_monitor !== 'all') library.patch(id, { series_monitor: 'all' })
-      added = off.filter((n) => n !== 0)
-    } else {
-      added = seasons.filter((n) => off.includes(n))
-      for (const season of added) library.monitorSeason(id, season, true)
+    if (before.kind !== 'series') {
+      if (!before.monitored) library.patch(id, { monitored: true })
+      return id
     }
-    if (added.length) for (const v of Object.values(before.versions)) if (v) library.requestSeasonSearch(v.id, added)
+    const off = partlyOff(id)
+    const added = seasons ? seasons.filter((n) => off.includes(n)) : off.filter((n) => n !== 0)
+    if (!seasons && before.series_monitor !== 'all') {
+      // The mode is applied to every episode, so Specials asked for earlier are turned on again.
+      const specials = db
+        .query<{ id: number }, [number]>('SELECT id FROM episodes WHERE title_id = ? AND season = 0 AND monitored = 1')
+        .all(id)
+        .map((e) => e.id)
+      library.patch(id, { series_monitor: 'all' })
+      if (specials.length) library.monitorEpisodes(id, specials, true)
+    }
+    for (const season of added) library.monitorSeason(id, season, true)
+    if (added.length) for (const v of Object.values(library.detail(id).versions)) if (v) library.requestSeasonSearch(v.id, added)
     return id
   }
 
@@ -467,7 +479,7 @@ export function createRequests({ store: { db }, history, library, profiles, docu
 
     /** Adds a season to a Watch-ahead Request. Monitoring comes first, so that a pass cut short is redone. */
     addSeason(requestId: number, titleId: number, season: number): void {
-      if (db.query('SELECT 1 FROM seasons WHERE title_id = ? AND number = ? AND monitored = 0').get(titleId, season)) {
+      if (partlyOff(titleId).includes(season)) {
         library.monitorSeason(titleId, season, true)
         for (const v of Object.values(library.detail(titleId).versions)) if (v) library.requestSeasonSearch(v.id, [season])
       }

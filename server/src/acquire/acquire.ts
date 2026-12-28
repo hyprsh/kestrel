@@ -174,7 +174,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
   const byHand = { said: 'Searched by hand', why: 'by hand: Search now' }
 
   /** Search now: the automatic search for one Version, started by hand (or by a Report) and run in the background. */
-  function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean, { said, why } = byHand, finished?: (out: Outcome) => void): void {
+  function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean, { said, why } = byHand, finished?: (grabbed: string[]) => void): void {
     // Not a sweep, so the 80 % budget stop does not apply. The Log names whoever asked.
     const at = now()
     const say = (result: string) => history.record({ kind: 'search', titleId, versionId, message: `${said}: ${result}`, reason: why })
@@ -182,7 +182,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       .search(titleId, [versionId], { scope, upgrade, why, how: { manual: true, signal: stopped.signal } })
       .then((out) => {
         markSearched(versionId, titleId, at, out, scope, upgrade)
-        finished?.(out)
+        finished?.(out.grabbed.map((s) => s.releaseName))
         const grabbed = out.grabbed.length
         const nothing = upgrade ? (out.asked ? 'no better Release found' : 'nothing to upgrade') : 'nothing to grab'
         const failed = out.errors.length ? `; ${out.errors.length} could not be sent: ${out.errors[0]}` : ''
@@ -193,6 +193,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
         if (stopped.signal.aborted) return
         console.warn(`acquire: Search now for Version ${versionId}: ${error}`)
         say(`failed: ${error instanceof Error ? error.message : error}`)
+        finished?.([])
       })
       .finally(() => running.delete(run))
     running.add(run)
@@ -207,7 +208,10 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     const g = file.grab_id === null ? null : grab(file.grab_id)
     const releaseName = g?.release_name ?? file.release_name
     const guid = g?.release_guid ?? ''
-    const listed = db.query("SELECT 1 FROM blocklist WHERE release_name = ?1 OR (?2 != '' AND guid = ?2 AND indexer_id IS ?3)").get(releaseName, guid, g?.indexer_id ?? null)
+    // Already listed only if that entry keeps this very Release away: the same name posted another time does not.
+    const listed = g
+      ? blocked({ indexerId: g.indexer_id!, guid, title: releaseName, publishDate: g.published_at, size: g.size } as Parameters<typeof blocked>[0])
+      : !!db.query('SELECT 1 FROM blocklist WHERE release_name = ? AND indexer_id IS NULL AND published_at = 0 AND size = 0').get(releaseName)
     if (!listed) {
       blocklist.block({ releaseName, indexerId: g?.indexer_id ?? null, guid, publishedAt: g?.published_at ?? 0, size: g?.size ?? 0, reason, titleId, versionId, grabId: g?.id })
     }
@@ -222,7 +226,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
   function startUpgradeSearch(versionId: number, titleId: number, scope: Scope, finished: (grabbed: string[]) => void): boolean {
     if (!searches.upgradable(titleId, versionId, scope)) return false
     const reported = { said: 'Searched for a replacement', why: 'a Report named the file' }
-    searchNow(versionId, titleId, scope, true, reported, (out) => finished(out.grabbed.map((s) => s.releaseName)))
+    searchNow(versionId, titleId, scope, true, reported, finished)
     return true
   }
 
