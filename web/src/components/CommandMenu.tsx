@@ -92,10 +92,12 @@ export function CommandMenu({
   useEffect(() => {
     if (!popup) return
     const swipe = (e: TouchEvent) => {
-      const covered = parseFloat(popup.style.getPropertyValue('--covered-bottom')) > 0
-      if (!covered || e.target === inputRef.current) return
+      const view = window.visualViewport
+      // More than a browser's own bars take: a keyboard. However far iOS has scrolled the page by then.
+      const keyboard = view?.scale === 1 && document.documentElement.clientHeight - view.height > 150
+      if (!keyboard || e.target === inputRef.current) return
       e.preventDefault()
-      inputRef.current?.blur()
+      popup.focus({ preventScroll: true })
     }
     popup.addEventListener('touchmove', swipe, { passive: false })
     return () => popup.removeEventListener('touchmove', swipe)
@@ -191,6 +193,8 @@ export const CommandMenuInput = forwardRef(function CommandMenuInput(
   ref: Ref<HTMLInputElement>,
 ) {
   const menu = useMenu()
+  // A phone on its side has the whole screen and no backdrop to tap, so it gets the button even where one is not wanted.
+  const sideways = window.matchMedia?.('(height <= 500px)').matches
   return (
     <div className={cn('flex shrink-0 items-center gap-3 border-b px-4 py-3', action && 'pt-[max(12px,env(safe-area-inset-top))] pr-2')}>
       {prefix && <span className="inline-flex shrink-0 items-center text-muted-foreground">{prefix}</span>}
@@ -218,7 +222,7 @@ export const CommandMenuInput = forwardRef(function CommandMenuInput(
         onChange={(e) => menu.setQuery(e.target.value)}
         className="h-7 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
       />
-      {!hideClose && (
+      {(!hideClose || sideways) && (
         <button
           type="button"
           aria-label="Close"

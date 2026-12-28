@@ -50,7 +50,9 @@ describe('CommandMenu on a phone', () => {
   it('closes the keyboard on a swipe over the rows, which iOS would otherwise scroll the page behind', () => {
     const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 })
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
-    spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800)
+    spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    // iOS has scrolled the page by the keyboard's height, so nothing reads as covered below.
+    viewport.offsetTop = 400
     open()
     const field = screen.getByRole('combobox')
     expect(field).toHaveFocus()
@@ -58,7 +60,8 @@ describe('CommandMenu on a phone', () => {
     expect(fireEvent.touchMove(field)).toBe(true)
     expect(field).toHaveFocus()
     expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(false)
-    expect(field).not.toHaveFocus()
+    // Focus stays in the dialog, so a hardware keyboard's Escape still works.
+    expect(screen.getByRole('dialog', { name: 'Commands' })).toHaveFocus()
   })
 
   it('leaves a swipe alone while nothing is covered', () => {
@@ -66,4 +69,16 @@ describe('CommandMenu on a phone', () => {
     expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(true)
     expect(screen.getByRole('combobox')).toHaveFocus()
   })
+})
+
+it('shows Close on a phone on its side, where there is no backdrop to tap', () => {
+  const real = window.matchMedia
+  window.matchMedia = ((q: string) => ({ matches: q === '(height <= 500px)' })) as typeof window.matchMedia
+  render(
+    <CommandMenu label="Commands" query="" onQueryChange={() => {}} onClose={() => {}} inputRef={createRef<HTMLInputElement>()}>
+      <CommandMenuInput hideClose />
+    </CommandMenu>,
+  )
+  window.matchMedia = real
+  expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
 })

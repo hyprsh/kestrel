@@ -12,12 +12,12 @@
 
 /* The command menu is the whole screen on a phone, on its side too, and a dialog anywhere else. */
 @custom-variant sheet {
-  @media (max-width: 639px), (max-height: 500px) {
+  @media (width < 640px), (height <= 500px) {
     @slot;
   }
 }
 @custom-variant dialog {
-  @media (min-width: 640px) and (min-height: 501px) {
+  @media (width >= 640px) and (height > 500px) {
     @slot;
   }
 }
