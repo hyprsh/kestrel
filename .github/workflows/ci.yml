@@ -32,6 +32,6 @@ jobs:
       - run: make test-web web-build
       - run: bun install --frozen-lockfile && bun check && bun test --aot && bun run build
         working-directory: server
-      # the TypeScript parser and scoring prototype answers as the Go code does
-      - run: go run prototype/release-scoring/gen/dump.go > "$RUNNER_TEMP/go.json"
-      - run: bun prototype/release-scoring/compare.ts "$RUNNER_TEMP/go.json"
+      # the TypeScript parser and scoring engine answer as the Go code does
+      - run: go run server/test/parity/dump.go > "$RUNNER_TEMP/go.json"
+      - run: bun server/test/parity/compare.ts "$RUNNER_TEMP/go.json"
