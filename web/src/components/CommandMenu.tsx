@@ -65,14 +65,18 @@ export function CommandMenu({
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  // iOS lays the on-screen keyboard over the page without resizing it: a phone's sheet takes what is left in view.
+  // iOS lays the on-screen keyboard over the page without resizing it: a phone's sheet keeps its content to what is left in
+  // view. The sheet itself stays full screen, so that a height iOS reports wrongly costs only blank space.
   const [popup, setPopup] = useState<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     const view = window.visualViewport
     if (!popup || !view) return
     const fit = () => {
-      popup.style.setProperty('--visible-height', `${view.height}px`)
-      popup.style.setProperty('--visible-top', `${view.offsetTop}px`)
+      // A pinch zoom shrinks the view too, and there the rest is reached by panning.
+      const zoomed = view.scale !== 1
+      const top = zoomed ? 0 : view.offsetTop
+      popup.style.setProperty('--covered-top', `${top}px`)
+      popup.style.setProperty('--covered-bottom', `${zoomed ? 0 : Math.max(0, popup.offsetHeight - top - view.height)}px`)
     }
     fit()
     view.addEventListener('resize', fit)
@@ -142,7 +146,7 @@ export function CommandMenu({
             initialFocus={inputRef}
             finalFocus={false}
             onKeyDown={keys}
-            className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 max-sm:inset-x-0 max-sm:top-(--visible-top,0px) max-sm:h-(--visible-height,100dvh) max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none sm:max-h-[min(680px,calc(100dvh-8rem))] sm:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
+            className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 max-sm:inset-0 max-sm:pt-(--covered-top) max-sm:pb-(--covered-bottom) max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none sm:max-h-[min(680px,calc(100dvh-8rem))] sm:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
           >
             {children}
             <div className="sr-only" aria-live="polite" aria-atomic="true">
