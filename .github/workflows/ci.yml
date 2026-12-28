@@ -5,7 +5,7 @@ name: CI
 # plugin does the same and runs under Silo's host. `bun run check` runs the rest.
 on:
   push:
-    branches: [main, rewrite]
+    branches: [main]
   pull_request:
 
 permissions:

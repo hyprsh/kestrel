@@ -2,9 +2,9 @@
 
 One app for a household that finds, downloads and files movies and series, in place of Radarr and Sonarr.
 
-It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a Silo plugin in `silo-plugin/`. It was rewritten from Go on the `rewrite` branch, while `main` keeps the Go version.
+It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a Silo plugin in `silo-plugin/`. It was rewritten from Go; the Go version is on the `go-legacy` branch.
 
-## The rewrite
+## Stack and conventions
 
 - Bun 1.5 is the package manager and the runtime, everywhere. No npm, npx or Node commands.
 - Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
@@ -12,7 +12,7 @@ It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a S
 - The web app is shadcn on Base UI, preset `b1VlIttI`: components in `web/src/components`, theme tokens in `web/src/theme.css`.
 - The docs site is Starlight, in `docs-site/`.
 - CI is one job: the web tests and build, the server's type check, tests and build, and the Silo plugin's type check, tests and host test. `bun run check` runs the rest.
-- Rewrite work goes to the `rewrite` branch: branch from it and open pull requests into it. `main` stays releasable for fixes to the Go version until the switch.
+- Branch from `main` and open pull requests into it. Every push to `main` publishes the `:edge` image.
 - No ADRs. The one custom skill is `verify`, in `.claude/skills/`. What was decided goes in this file or beside the code it is about.
 
 ## Commands
