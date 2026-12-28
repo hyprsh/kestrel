@@ -1,4 +1,4 @@
-import { DestructiveActionModal, Modal, Note, Select } from '@hyprsh/design'
+import { Note, Select } from '@hyprsh/design'
 import { useState, type ReactNode } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
 import { useAddVersion, useRemoveTitle } from '../api/versions'
@@ -7,6 +7,8 @@ import { slotDefault, useSlotNames } from './slots'
 import { ApiError } from '../api/queries'
 import { Button } from '../components/Button'
 import { Checkbox } from '../components/Checkbox'
+import { DestructiveActionModal } from '../components/DestructiveActionModal'
+import { Modal } from '../components/Modal'
 
 /**
  * Asks before removing, in a modal that closes on confirm: the caller reports the outcome as a Toast.

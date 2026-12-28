@@ -1,11 +1,12 @@
 // The shell on a phone: a bottom tab bar in place of the icon rail, and the More sheet that holds
 // the rest of the rail (Settings, Log, the theme, signing out) and the version with its status dot.
-import { Drawer, Entity, TabBar, ThemeSwitcher } from '@hyprsh/design'
+import { Entity, TabBar, ThemeSwitcher } from '@hyprsh/design'
 import { Ellipsis, LogOut, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { THEME_KEY, type Theme } from '../theme'
 import { ServerStatus } from './ServerStatus'
 import { Separator } from '../components/ui/separator'
+import { Drawer } from '../components/Drawer'
 
 export type Tab = { key: string; label: string; icon: ReactNode; badge?: number; badgeTone?: 'error' | 'warning'; badgeLabel?: string }
 

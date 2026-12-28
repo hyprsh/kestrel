@@ -1,9 +1,10 @@
 // Running one action the server built for an Attention row: a GET opens an SPA path, anything
 // else is the run-action mutation, behind a confirm dialog when the action has one. The row in
 // Needs attention and the Shell's ProjectBanner both run actions through this.
-import { DestructiveActionModal, useToasts } from '@hyprsh/design'
+import { useToasts } from '@hyprsh/design'
 import { useState } from 'react'
 import { useRunAction, type ActionResult, type AttentionAction } from '../api/attention'
+import { DestructiveActionModal } from '../components/DestructiveActionModal'
 
 export type ActionOutcome = ActionResult & { label: string }
 

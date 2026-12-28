@@ -1,4 +1,4 @@
-import { Input, Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle, Note, Select } from '@hyprsh/design'
+import { Note, Select } from '@hyprsh/design'
 import { useEffect, useState } from 'react'
 import { useBulkTitles } from '../api/bulk'
 import { ApiError, type Profile, type TitleRow } from '../api/queries'
@@ -7,6 +7,8 @@ import { plural } from '../format'
 import { useReport } from '../toasts'
 import { Checkbox } from '../components/Checkbox'
 import { Toggle } from '../components/Toggle'
+import { Input } from '../components/Input'
+import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } from '../components/Modal'
 
 /** The file name the label shows in: `Title (Year) {tmdb-693134} - [Label][Bluray-1080p]-Group.mkv` (ADR 0003, ADR 0024). */
 const previewName = (label: string, resolution: number) => `… {tmdb-693134} - [${label.trim() || 'Label'}][Bluray-${resolution}p]…`

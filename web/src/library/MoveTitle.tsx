@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useMoveTitle } from '../api/titleActions'
 import { useSettings, type TitleDetail } from '../api/queries'
 import { useReport } from '../toasts'
-import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle, Note, RadioGroup, RadioGroupItem } from '@hyprsh/design'
+import { Note, RadioGroup, RadioGroupItem } from '@hyprsh/design'
+import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } from '../components/Modal'
 
 /**
  * "Move" (in the Title actions' "…" menu): puts the Title in another of its

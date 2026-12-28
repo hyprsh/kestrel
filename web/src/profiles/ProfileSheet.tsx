@@ -1,4 +1,4 @@
-import { DestructiveActionModal, Entity, Input, Note, Select, Sheet } from '@hyprsh/design'
+import { Entity, Note, Select } from '@hyprsh/design'
 import { useState, type ReactNode } from 'react'
 import type { ProfileDetail } from '../api/downloads'
 import { ApiError, useDeleteProfile, usePatchProfile, type Profile, type ProfilePatch } from '../api/queries'
@@ -9,6 +9,9 @@ import { fromGb, moved, qualityLabel, sameLadder, toGb, type Kind, type ProfileO
 import { Button } from '../components/Button'
 import { Checkbox } from '../components/Checkbox'
 import { Toggle } from '../components/Toggle'
+import { DestructiveActionModal } from '../components/DestructiveActionModal'
+import { Input } from '../components/Input'
+import { Sheet } from '../components/Sheet'
 
 /** What a Primary-Language Profile does with a Release that has the Original Language but no Primary-Language audio. */
 const originalChoices: { value: Profile['original_language']; label: string }[] = [
@@ -112,8 +115,8 @@ function overlayOf(d: Draft, start: Draft, detail: ProfileDetail): { overlay: Pr
  */
 export function ProfileSheet({ profile: p, detail, declared, onClose }: { profile: Profile; detail?: ProfileDetail; declared: boolean; onClose: () => void }) {
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} modal>
-      <Sheet.Content side="right" className="w-[92%] max-w-[440px]!" aria-label={`Edit ${p.name}`}>
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <Sheet.Content className="w-[92%] max-w-[440px]" aria-label={`Edit ${p.name}`}>
         <Sheet.Header>
           <Sheet.Title>{p.name}</Sheet.Title>
         </Sheet.Header>

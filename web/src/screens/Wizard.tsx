@@ -1,4 +1,4 @@
-import { Fieldset, Input, Link, Note } from '@hyprsh/design'
+import { Fieldset, Link, Note } from '@hyprsh/design'
 import { Check } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { ApiError, useCompleteSetup, useCreateAccount, usePluginInstances, usePlugins, useProfiles, useSetup, useSettings } from '../api/queries'
@@ -18,6 +18,7 @@ import { KestrelLogo } from '../ui'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Separator } from '../components/ui/separator'
+import { Input } from '../components/Input'
 
 const MIN_PASSWORD = 8
 

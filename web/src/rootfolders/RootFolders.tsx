@@ -1,10 +1,11 @@
-import { Entity, Input, Note } from '@hyprsh/design'
+import { Entity, Note } from '@hyprsh/design'
 import { MiddlePath } from '../layout/MiddlePath'
 import { SkeletonForm } from '../loading'
 import { useState, type FormEvent } from 'react'
 import { ApiError, usePatchSettings, useSettings, type Settings } from '../api/queries'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
+import { Input } from '../components/Input'
 
 type Kind = 'movies' | 'series'
 type Folders = Settings['root_folders']

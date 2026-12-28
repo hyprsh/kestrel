@@ -1,4 +1,4 @@
-import { Input, Note, Select, SettingRow } from '@hyprsh/design'
+import { Note, Select, SettingRow } from '@hyprsh/design'
 import { ApiError, usePatchSettings, useSettings, type Settings, type SettingsPatch } from '../api/queries'
 import { manualSearchSortLabels } from '../library/bits'
 import { SettingsBlock, SettingsCard } from '../layout/SettingsPage'
@@ -7,6 +7,7 @@ import { startedInBackground, useReport } from '../toasts'
 import { useDraftForm } from './draft'
 import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
+import { Input } from '../components/Input'
 
 type Language = Settings['language_region']['primary_language']
 type Display = Settings['display']

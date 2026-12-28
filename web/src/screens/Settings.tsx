@@ -1,4 +1,4 @@
-import { Entity, Input, NavItem, NavList, Note, StatusDot, Snippet, SettingRow, Textarea, TitleBar, Code } from '@hyprsh/design'
+import { Entity, NavItem, NavList, Note, StatusDot, Snippet, SettingRow, TitleBar, Code } from '@hyprsh/design'
 import { ArrowDownToLine, BadgeCheck, ChevronRight, Folder, Info, Search, Shield, SlidersHorizontal, Tv, User } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
@@ -25,6 +25,7 @@ import { useSectionLines, usePageSummaries, type Line } from '../settings/status
 import { SkeletonForm } from '../loading'
 import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
+import { Input, Textarea } from '../components/Input'
 
 /** A sub-section: what was once a section of its own. Its id stays the anchor ("#settings-<id>", "/settings/<id>"); `rows` are the titles of the Rows in it, for "Find a setting". */
 type Part = { id: string; title: string; rows: string[] }
@@ -346,7 +347,7 @@ function FindField({ value, onChange, onEnter }: { value: string; onChange: (v: 
       placeholder="Find a setting"
       type="search"
       prefix={<Search aria-hidden className="size-4" />}
-      prefixStyling={false}
+
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
