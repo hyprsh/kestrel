@@ -1,5 +1,6 @@
 // chrome: layout
-import { NavList, Pill } from '@hyprsh/design'
+import { NavList } from '../components/NavList'
+import { Pill } from '../components/Pill'
 import { X } from 'lucide-react'
 import { createContext, useContext, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
@@ -18,7 +19,7 @@ export const SidePanelPhoneContext = createContext<ReactNode>(null)
 /**
  * The side panel of a screen: on a desktop the column right of the rail that holds what the full-width top bar once did.
  * The screen renders it as the first child of its own row, with its content after it. On a phone the same props become the
- * screen's top header (sticky and opaque, clear of the status bar, like the design's TitleBar): the name with Health and the actions, and under them the filter field with the controls as icons.
+ * screen's top header (sticky and opaque, clear of the status bar, like the TitleBar): the name with Health and the actions, and under them the filter field with the controls as icons.
  *
  * Top to bottom: the header (`title` as the h1, then `actions`, the icon buttons: a "…" menu, at most one primary "+"),
  * the `filter` field at full width, `controls` (a FilterButton, a SortButton) on a row, `chips` (FilterChips), `views`
@@ -126,7 +127,7 @@ export function FilterChips({ chips }: { chips: readonly FilterChip[] }) {
 
 /**
  * The "Views" section of a panel: a short list of named pages or presets of the screen (Log's Errors, Upcoming's This week). Its
- * rows are the design's `NavItem` with an `icon`, `current`, an `onClick` and a `trailing` count (a number joins the row's name).
+ * rows are `NavItem`s with an `icon`, `current`, an `onClick` and a `trailing` count (a number joins the row's name).
  */
 export function SidePanelViews({ children }: { children: ReactNode }) {
   return (

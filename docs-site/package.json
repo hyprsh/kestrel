@@ -1,0 +1,22 @@
+{
+  "name": "kestrel-docs",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "scripts": {
+    "dev": "bun --bun astro dev",
+    "build": "bun --bun astro build",
+    "preview": "bun --bun astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.3",
+    "starlight-links-validator": "0.27.2"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}

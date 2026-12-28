@@ -1,4 +1,11 @@
-import { Button, Entity, Input, NavItem, NavList, Note, StatusDot, Snippet, SettingRow, Textarea, TitleBar, Toggle, Code } from '@hyprsh/design'
+import { NavItem, NavList } from '../components/NavList'
+import { TitleBar } from '../components/TitleBar'
+import { Entity } from '../components/Entity'
+import { Snippet } from '../components/Snippet'
+import { SettingRow } from '../components/SettingRow'
+import { Code } from '../components/Code'
+import { Note } from '../components/Note'
+import { StatusDot } from '../components/StatusDot'
 import { ArrowDownToLine, BadgeCheck, ChevronRight, Folder, Info, Search, Shield, SlidersHorizontal, Tv, User } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
@@ -23,6 +30,9 @@ import { DisplayRows, LanguageRows, SetupRow, UpdatesRow } from '../settings/Gen
 import { DraftProvider, guardLeave, useDraftForm } from '../settings/draft'
 import { useSectionLines, usePageSummaries, type Line } from '../settings/status'
 import { SkeletonForm } from '../loading'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
+import { Input, Textarea } from '../components/Input'
 
 /** A sub-section: what was once a section of its own. Its id stays the anchor ("#settings-<id>", "/settings/<id>"); `rows` are the titles of the Rows in it, for "Find a setting". */
 type Part = { id: string; title: string; rows: string[] }
@@ -279,7 +289,7 @@ function PhonePage({ page, onBack, view }: { page: Page; onBack: () => void; vie
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div id={`settings-${page.id}-bar`} className="contents">
-        <TitleBar hideFrom={false} back={{ onClick: onBack }} title={page.title} />
+        <TitleBar always back={{ onClick: onBack }} title={page.title} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto tab-clear p-4">{view}</div>
     </div>
@@ -344,7 +354,7 @@ function FindField({ value, onChange, onEnter }: { value: string; onChange: (v: 
       placeholder="Find a setting"
       type="search"
       prefix={<Search aria-hidden className="size-4" />}
-      prefixStyling={false}
+
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -561,7 +571,7 @@ function ApiKeyRow() {
           {shown ? (
             <div className="flex flex-col gap-2">
               <p className="copy-13 text-gray-900">This is the only time the key is shown. Copy it now.</p>
-              <Snippet prompt={false} text={shown} />
+              <Snippet text={shown} />
               <Button size="small" variant="primary" onClick={() => setShown(null)} className="self-start">
                 Done
               </Button>

@@ -4,7 +4,7 @@
 //   - an effect the screen shows in place: nothing;
 //   - any failure: `failed`, never silent.
 // The words of TRaSH's own Toasts live in trash/toasts.ts and follow the same shape.
-import { useToasts } from '@hyprsh/design'
+import { useToasts } from './components/Toast'
 import { useOpenPlace } from './place'
 
 /** "Updating from TRaSH in the background": the words of a Toast for work that went to a background job. */

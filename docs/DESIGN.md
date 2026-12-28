@@ -1,6 +1,6 @@
 # Design
 
-The web UI is moving to shadcn on Base UI, preset `b1VlIttI`, and its look and feel may change. Until then it is built on `@hyprsh/design`, and the rules of that layout are at the top of `web/src/layout/conventions.ts`, enforced by `make lint-web`.
+The web UI is moving to shadcn on Base UI, preset `b1VlIttI`, and its look and feel may change. Moved components are in `web/src/components`; search, filtering and charts still use `@hyprsh/design`. The layout rules are at the top of `web/src/layout/conventions.ts`, enforced by `make lint-web`.
 
 ## Judgement calls
 

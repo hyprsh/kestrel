@@ -1,7 +1,9 @@
-import { Button, Note, SettingRow } from '@hyprsh/design'
+import { SettingRow } from '../components/SettingRow'
+import { Note } from '../components/Note'
 import { ApiError } from '../api/queries'
 import { useApplySlotPreset, useSlotPresets, type SlotPreset } from '../api/slots'
 import { SettingsCard } from '../layout/SettingsPage'
+import { Button } from '../components/Button'
 
 /** "Standard: Movies HD, Series HD · Remux: Movies 4K Remux, Series none (off for new Titles)". */
 const describe = (p: SlotPreset) =>

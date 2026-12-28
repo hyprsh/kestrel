@@ -1,10 +1,14 @@
 // The shell on a phone: a bottom tab bar in place of the icon rail, and the More sheet that holds
 // the rest of the rail (Settings, Log, the theme, signing out) and the version with its status dot.
-import { Drawer, Entity, Separator, TabBar, ThemeSwitcher } from '@hyprsh/design'
+import { TabBar } from '../components/TabBar'
+import { ThemeSwitcher } from '../components/ThemeSwitcher'
+import { Entity } from '../components/Entity'
 import { Ellipsis, LogOut, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { THEME_KEY, type Theme } from '../theme'
 import { ServerStatus } from './ServerStatus'
+import { Separator } from '../components/ui/separator'
+import { Drawer } from '../components/Drawer'
 
 export type Tab = { key: string; label: string; icon: ReactNode; badge?: number; badgeTone?: 'error' | 'warning'; badgeLabel?: string }
 
@@ -25,7 +29,7 @@ export function PhoneTabBar({
   onSearch: () => void
 }) {
   return (
-    <TabBar label="Screens" value={moreActive ? undefined : screen} onChange={onSelect} minimizeOnScroll accessory={{ label: 'Search or Add', icon: <Search />, onClick: onSearch }}>
+    <TabBar label="Screens" value={moreActive ? undefined : screen} onChange={onSelect} accessory={{ label: 'Search or Add', icon: <Search />, onClick: onSearch }}>
       {tabs.map((t) => (
         <TabBar.Item key={t.key} value={t.key} label={t.label} icon={t.icon} badge={t.badge} badgeTone={t.badgeTone} badgeLabel={t.badgeLabel} />
       ))}
@@ -73,7 +77,7 @@ export function MoreSheet({
         <Separator />
         <div className="flex items-center justify-between gap-3 px-2 py-1">
           <span className="label-14">Theme</span>
-          <ThemeSwitcher variant="radios" attribute="class" storageKey={THEME_KEY} value={theme} onChange={onTheme} />
+          <ThemeSwitcher variant="radios" storageKey={THEME_KEY} value={theme} onChange={onTheme} />
         </div>
         {onLogout && (
           <Entity as="button" left={<LogOut />} onClick={onLogout}>

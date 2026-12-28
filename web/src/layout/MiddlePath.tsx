@@ -1,5 +1,5 @@
 // chrome: layout
-import { Code } from '@hyprsh/design'
+import { Code } from '../components/Code'
 
 /** A path as the folder it ends in and the way to it: "/data/media/movies-family" is "/data/media" and "/movies-family". */
 export function splitPath(path: string): { head: string; tail: string } {

@@ -1,7 +1,8 @@
 // How far a search pass has got, drawn like a download row: a poster, what is searched now, a Progress bar with the
 // count and the time left, and the Releases checked and Grabs so far. Between passes, what waits and how the last one went.
 // Activity's Searching stage, the Search job on Health and the "Search all Wanted" Toast all read it.
-import { Link, Progress } from '@hyprsh/design'
+import { Link } from '../components/Link'
+import { Progress } from '../components/Progress'
 import type { SearchStatus } from '../api/search'
 import { plural } from '../format'
 import { TitlePoster } from '../poster'

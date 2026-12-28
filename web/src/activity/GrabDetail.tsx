@@ -1,6 +1,8 @@
 // A History row opened in place: what happened to the Grab step by step, the files it made, and what can be done next.
 // chrome: domain-visual
-import { Button, Note, Skeleton, StatusDot, termText } from '@hyprsh/design'
+import { termText } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { StatusDot } from '../components/StatusDot'
 import { useDownloadClient, useGrabSteps, useRemoveFromBlocklist, type GrabEntry, type GrabSteps } from '../api/activity'
 import { useSearchNow } from '../api/grabs'
 import { useSearchStatus } from '../api/search'
@@ -17,6 +19,8 @@ import { cx } from '../ui'
 import { plural } from '../format'
 import { failureText, hhmm } from './words'
 import { whyText } from '../log/sentence'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
 
 type Dot = 'neutral' | 'info' | 'success' | 'error'
 type Step = { dot: Dot; when: string; text: string; tone?: 'red' }

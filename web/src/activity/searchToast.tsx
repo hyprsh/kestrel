@@ -1,7 +1,8 @@
 // The Toast of a search this tab started ("Search all Wanted", the Search job's Run now): one Toast that follows
 // the pass live from the `search` status, then turns into a short summary. A pass the Search loop starts on its own
 // shows none. The Toast's body reads the status itself, so it updates in place and a Toast the user dismissed stays gone.
-import { Progress, useToasts } from '@hyprsh/design'
+import { Progress } from '../components/Progress'
+import { useToasts } from '../components/Toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import { useJobs } from '../api/jobs'

@@ -9,9 +9,9 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 - Bun 1.5 is the package manager and the runtime, everywhere. No npm, npx or Node commands.
 - New server code is TypeScript. Use Bun's own tools (`bun test`, `bun check`, `bun lint`, `bun fmt`, `bun:sqlite`) before adding a package.
 - It is a clean break, not a drop-in replacement: the API, database schema and config may be redesigned. How existing installs move over is not decided.
-- The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
+- The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change. Moved parts are in `web/src/components`; the rest still uses `@hyprsh/design`.
 - The docs move to Starlight and stay in this repo.
-- CI is one job: the Go build and tests, the web tests and build, and the Silo plugin's type check and host test. `make check` runs the rest.
+- CI is one job: the Go build and tests, the web tests and build, the type check and tests in `server/`, and the Silo plugin's type check and host test. `make check` runs the rest.
 - Rewrite work goes to the `rewrite` branch: branch from it and open pull requests into it. `main` stays releasable for fixes to the Go version until the switch.
 - No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
 
@@ -19,6 +19,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 - Install with `bun install --cwd web`, and `bun install --cwd scripts/demo` for the demo
 - Run: `make dev-api` and `make dev-web` in two terminals
+- The TypeScript server is in `server/`; its commands are in `server/README.md`. `make` does not run them yet
 - Check: `make check` (commit generated output first: the drift check fails on uncommitted changes). `make help` lists the narrower targets
 - One Go test: `go test ./internal/<module> -run <name>`
 - With realistic data and no keys: `scripts/demo/demo.sh`, described at its top. After a change under `web/src`, also run `bun scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots

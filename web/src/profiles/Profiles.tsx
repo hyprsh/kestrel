@@ -1,4 +1,5 @@
-import { Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { SkeletonRows } from '../loading'
 import { ApiError, useProfiles, type Profile } from '../api/queries'
 import { declaresSlots, useSlots, usePatchSlot } from '../api/slots'

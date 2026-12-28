@@ -1,12 +1,13 @@
 // chrome: domain-visual
 // The Kestrel block of a Title's header: one row of chips after the overview. Slot chips come from TitleBadges; this file holds the others,
 // each a small button whose popover says its full sentence: monitoring and the Cutoff, the release, and who requested the Title (a link to their Request).
-import { Button, ButtonLink, Popover } from '@hyprsh/design'
 import type { MouseEvent } from 'react'
 import type { TitleDetail, TitleRow } from '../api/queries'
 import { placePath, useOpenPlace } from '../place'
 import { sourceName } from '../requests/source'
 import { isMonitored, useMonitoringText } from './MonitorButton'
+import { Button, ButtonLink } from '../components/Button'
+import { Popover } from '../components/Popover'
 
 const chipClass = 'label-12 shrink-0 bg-gray-100 px-2 whitespace-nowrap'
 
@@ -15,7 +16,7 @@ export function SentenceChip({ text, sentence, name }: { text: string; sentence:
   return (
     <Popover
       trigger={
-        <Button variant="tertiary" size="tiny" shape="rounded" title={sentence} aria-label={`${name}: ${sentence}`} className={chipClass}>
+        <Button variant="tertiary" size="tiny" title={sentence} aria-label={`${name}: ${sentence}`} className={chipClass}>
           {text}
         </Button>
       }
@@ -60,7 +61,6 @@ export function RequestChips({ title }: { title: TitleDetail }) {
         href={`.${path}`}
         variant="tertiary"
         size="tiny"
-        shape="rounded"
         title={sentence}
         aria-label={`Request: ${sentence}`}
         className={chipClass}

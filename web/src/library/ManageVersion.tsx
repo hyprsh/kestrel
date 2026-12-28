@@ -1,10 +1,15 @@
-import { Button, Checkbox, DestructiveActionModal, Modal, Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useState, type ReactNode } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
 import { useAddVersion, useRemoveTitle } from '../api/versions'
 import { useReport } from '../toasts'
 import { slotDefault, useSlotNames } from './slots'
 import { ApiError } from '../api/queries'
+import { Button } from '../components/Button'
+import { Checkbox } from '../components/Checkbox'
+import { DestructiveActionModal } from '../components/DestructiveActionModal'
+import { Modal } from '../components/Modal'
 
 /**
  * Asks before removing, in a modal that closes on confirm: the caller reports the outcome as a Toast.
@@ -21,7 +26,7 @@ export function RemoveConfirm({ what, onConfirm, onCancel, children }: { what: s
       description={
         <div className="flex flex-col gap-3">
           {children}
-          <Checkbox checked={deleteFiles} onChange={(e) => setDeleteFiles(e.target.checked)}>
+          <Checkbox checked={deleteFiles} onChange={setDeleteFiles}>
             Also delete files
           </Checkbox>
         </div>

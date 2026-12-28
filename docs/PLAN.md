@@ -5,9 +5,46 @@ Kestrel is being rewritten in TypeScript on Bun. This is what comes later, and w
 ## The rewrite
 
 - A clean break: the API, database schema and config may be redesigned.
-- How existing installs move over (an import tool or a fresh start) is not decided.
+- Existing installs start fresh and Adopt the files on disk. There is no database import tool.
 - Rewrite work collects on the `rewrite` branch.
 - The web UI moves to shadcn on Base UI, the docs to Starlight, and CI is cut to a minimum.
+
+## The new API
+
+The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path and shape unless this list changes it, so the web app and the Silo plugin move over mostly by renaming.
+
+- **Base** `/api/v2`, and `api_major` is 2, so a client can tell the two servers apart.
+- **Contract in TypeScript.** `server/src/api/contract/` declares each route with its request and response schemas. The server validates against them, the web app and the Silo plugin import their types, and `openapi.json` for outside scripts is generated from them. No hand-written spec and no committed generated code.
+- **Unchanged conventions:** `snake_case`, integer ids, RFC 3339 UTC times, every field present (`null` for none), `application/problem+json` with a stable `code`, cursor paging, the session cookie, `X-Api-Key` and the one event stream.
+- **No Slots.** A Title has `versions.hd` and `versions.uhd`, each a Version or `null`. `PUT /titles/{id}/versions/{resolution}` adds one or switches its Profile and `DELETE` removes it. Releases, search, file deletion and the Original Offer move under that path. `/versions/{id}` and `/slots` go.
+- **Version defaults.** `/settings/version-defaults` holds the Profile a new Movie or Series gets for HD and for UHD, or off.
+- **Requests and Reports** name `resolutions` instead of Slots.
+- **Settings** are one document per section: `GET` and `PATCH /settings/{section}`. The download client's live status moves to `GET /downloads`.
+- **File names** carry no label, so renaming a Slot's files goes.
+
+## Port order
+
+Each piece ports the Go tests that describe its behaviour to `bun test` and keeps to its own folders under `server/src/`. A piece adds its routes to its own contract file and its loops to the job runner.
+
+| # | Piece | Folders | From Go | Needs |
+|---|---|---|---|---|
+| 1 | HTTP core and API contract: routing, validation, problems, events log, job runner, event stream | `api/`, `jobs/`, `history/` | `api`, `jobs`, `history`, `api/openapi.yaml` | server skeleton |
+| 2 | Accounts and settings: setup, login, API key, proxy login, settings, Config File, backups | `auth/`, `settings/` | `api/auth.go`, `settings`, `configfile` | 1 |
+| 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
+| 4 | Plugins: contracts, instances, SABnzbd, Newznab, Plex, Jellyfin and Silo adapters, indexer budgets | `plugins/`, `indexers/`, `downloads/` | `plugin`, `indexers`, `downloads` | 1 |
+| 6 | Library: lookup, add, Titles, Versions, episodes, monitoring, refresh, upcoming | `library/` | `library` | 1, 3 |
+| 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
+| 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
+| 9 | Adoption | `adoption/` | `imports/adopt*` | 6, 8 |
+| 10 | Requests, Reports and Watch-ahead | `requests/`, `reports/` | `requests`, `reports`, `watchahead` | 6, 7 |
+| 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
+| 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
+
+- 1 goes first. 3 can run beside it.
+- After 1: 2 and 4 run in parallel.
+- After 3, 4: 6. After 6: 7 and 8 in parallel, and 11 at any time after 4.
+- After 7 and 8: 9 and 10 in parallel.
+- The web app moves to the new API area by area once 1 has merged. Docker releases wait.
 
 ## Wanted, not built yet
 

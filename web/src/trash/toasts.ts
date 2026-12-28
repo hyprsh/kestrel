@@ -1,7 +1,7 @@
 // The words of TRaSH's background work as Toasts, shared by the button that starts an update and
 // the host that reports how any pass ended. The shared wording and the link to Activity live in ../toasts.
 import { useEffect, useRef } from 'react'
-import { useToasts } from '@hyprsh/design'
+import { useToasts } from '../components/Toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { useJobs, type Job } from '../api/jobs'
 import { startedInBackground } from '../toasts'

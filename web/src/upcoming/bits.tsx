@@ -1,10 +1,11 @@
 // The Slot chips of a Title with no date yet, and the markers of an episode.
-import { Badge, Button } from '@hyprsh/design'
 import type { QueueItem } from '../api/queue'
 import type { UpcomingItem, UpcomingSlot } from '../api/upcoming'
 import { SlotPills } from '../library/SlotPills'
 import { useSlotNames } from '../library/slots'
 import { entryChips, standing } from './state'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
 
 const markerLabel = { series_premiere: 'Series premiere', season_premiere: 'Season premiere', season_finale: 'Season finale', special: 'Special' } as const
 

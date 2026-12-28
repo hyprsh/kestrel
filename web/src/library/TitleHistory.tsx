@@ -2,7 +2,8 @@
 // A Title's History: one collapsed row under the Versions ("History", "17 events · last: Grabbed S05E09–E10 for Standard, 4 h ago", and
 // an Open in Log link) that opens in place to the newest events (icon, what, why · who, when) with a way on to the Log. Routine events
 // (searches, download progress) stay in the Log.
-import { Link, termText } from '@hyprsh/design'
+import { termText } from '@hyprsh/design'
+import { Link } from '../components/Link'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useEvents } from '../api/log'

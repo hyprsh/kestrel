@@ -5,9 +5,39 @@ Kestrel has two kinds of settings:
 - **Bootstrap settings** are environment variables. They say where Kestrel listens and keeps its files. [Environment variables](#environment-variables) lists them.
 - **Everything else** lives in the database and is set in the UI, under Settings.
 
-Most people only need the `compose.yaml` from [Getting started](getting-started.md) and the UI. [Customizing](customizing.md) says what you can change there.
+Most people only need the `compose.yaml` from [Getting started](getting-started.md) and the UI. [Settings in the app](#settings-in-the-app) says what you can change there.
 
 If you want Kestrel set up the same way every time, a [Config File](#the-config-file) declares the account, Profiles, download client, indexers and more. Whatever it declares, the UI shows read-only.
+
+## Settings in the app
+
+Kestrel works with the answers you gave in the setup screen. To change something, open Settings; "Find a setting" at the top of its list finds one by name.
+
+| I want to…                                          | Do this                                                                                                           |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Keep 1080p and 4K of some Titles                    | Add a 4K Slot, with the 4K Profile as its default ([Versions](concepts.md#slot)). Turn it on when you add a Title. |
+| Keep the dub and the Original Language side by side | Add a Slot whose default is HD Original ([Versions](concepts.md#slot)).                                            |
+| Keep a Remux next to a smaller file                 | Add a Remux Slot, with a Remux Profile as its default ([Versions](concepts.md#slot)).                              |
+| Get one Title in its Original Language              | On its page, open a Version's **...** menu and choose **Switch Profile…**, such as HD Original.                   |
+| Get an old Title that never had an HD Release       | **Switch Profile…** to Any.                                                                                       |
+| Stop Kestrel replacing files that are good enough   | Set a Cutoff on the Profile ([Quality](concepts.md#profile)).                                                       |
+| Keep files from getting too large                   | Set the size limits on the Profile ([Quality](concepts.md#profile)).                                                |
+| Keep kids' Titles in their own folder               | Add a second root folder and choose it when you add a Title ([Folders](#folders-and-indexers)).                                |
+| Use a paid indexer only as a fallback               | Give it a higher priority number ([Indexers](#folders-and-indexers)).                                                         |
+| Stop downloads for a while                          | Switch off **Grab automatically** in Settings > Downloads > Automatic Grabs.                                      |
+| Let friends ask for Titles                          | Switch on Plex sign-in ([Requests](#requesters-plex-sign-in)).                                                                   |
+
+### Folders and indexers
+
+- **Root folders** (Settings > Library): a list for Movies and one for Series. **Make Default** chooses the one new Titles start with, and **Move…** in a Title's **...** menu moves it. Keep every root folder on the same mount as your downloads, or Imports can't hardlink.
+- **Indexers** (Settings > Downloads): indexers with the same priority are asked together, lowest number first, and the next priority is asked only for what the earlier ones left. Each can have [limits](troubleshooting.md#an-indexers-daily-limit).
+- **Media servers** (Settings > Media servers): Jellyfin, Plex and Silo are asked to refresh after an Import. All are optional.
+- **TRaSH** (Settings > Slots & Profiles): **Check TRaSH daily and update automatically** and **Update from TRaSH**.
+- **Display** (Settings > General): season order, how Manual search sorts and how Upcoming starts, for the whole household.
+
+### What you can't change
+
+The naming scheme, Custom Formats and their Scores, the download client (SABnzbd), the kind of indexer (Newznab; no torrents), the Primary Languages on offer (English, German and French) and any Profile outside a recipe TRaSH backs.
 
 ## Environment variables
 
@@ -250,8 +280,6 @@ List every Profile you have, under a key of your choosing: lower-case letters an
 | `default_movies`    | Ignored: the defaults for new Titles belong to the Slots (see `slots`). Kestrel logs a warning at startup naming each Profile that still sets it.                                                                                                                               |
 | `default_series`    | Ignored, like `default_movies`.                                                                                                                                                                                                                                                 |
 
-A file written for a Kestrel older than 0.12 may need changes: see [Slots, Upgrading](slots.md#upgrading).
-
 The rules of Settings > Slots & Profiles hold across the set:
 
 - A Profile the file leaves out is disabled and kept, never deleted, and Kestrel logs one line at startup naming each. If a Version uses it or a Slot names it as its default (the file's Slots, else the saved ones), startup fails naming the Profile instead. Move the Versions or the default first, or keep the Profile in the file.
@@ -273,7 +301,7 @@ A list of the library's Slots, in order. Declared, it names every Slot at once, 
 | `default_series`    | Optional. The same for a new Series.                                                                                                                |
 | `on_for_new_titles` | Optional, default `false`. Whether a new Title gets a Version in this Slot.                                                                         |
 
-The rules of the Slot endpoints hold ([Slots](slots.md) explains them): at most four Slots, at least one, at least one on for new Titles, and a default Profile that is enabled. Slots are applied before `profiles`, so one file can move a default to another Profile and switch the old one off.
+The rules of the Slot endpoints hold ([Slot](concepts.md#slot) explains them): at most four Slots, at least one, at least one on for new Titles, and a default Profile that is enabled. Slots are applied before `profiles`, so one file can move a default to another Profile and switch the old one off.
 
 - **Renaming.** An entry with an `id` whose `label` changed renames the Slot, as Edit in Settings does: its files are renamed at startup, and the old label stays recognised as an alias. An entry with no `id` that matches no label is a new Slot.
 - **Dropping.** A Slot that is in the database but missing from the file is removed at startup if no Version uses it. If Versions do, startup fails with an error naming the Slot and how many Versions it holds, so Kestrel never deletes files because a line went missing. Empty the Slot first (Settings > Slots & Profiles > Slots > Delete), or keep it in the file.

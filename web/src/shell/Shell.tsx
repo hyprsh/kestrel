@@ -1,7 +1,11 @@
 // The Geist shell: a thin icon rail, and beside it each screen's SidePanel (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from '../activity/running'
-import { Button, Rail, Separator, StatusDot, ThemeSwitcher, TitleBar, useToasts } from '@hyprsh/design'
+import { Rail } from '../components/Rail'
+import { ThemeSwitcher } from '../components/ThemeSwitcher'
+import { TitleBar } from '../components/TitleBar'
+import { StatusDot } from '../components/StatusDot'
+import { useToasts } from '../components/Toast'
 import { Activity as ActivityIcon, CalendarClock, Eraser, FolderInput, HeartPulse, Inbox, Info, LibraryBig, ListPlus, Plus, ScrollText, Search, Settings } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -29,6 +33,8 @@ import { SidePanelPhoneContext } from '../layout/SidePanel'
 import { BlockingBanner } from './BlockingBanner'
 import { MoreSheet, PhoneTabBar, type Tab } from './PhoneNav'
 import { HealthButton } from './HealthButton'
+import { Button } from '../components/Button'
+import { Separator } from '../components/ui/separator'
 
 // Each screen is its own chunk, so a cold load fetches the shell and the screen it opens at; the tab bar's screens follow when the browser is idle.
 const lazyScreens = {
@@ -428,7 +434,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
               <div className="flex min-w-0 flex-1 flex-col">
                 {phone && !panelScreens.includes(screen) && (
                   <TitleBar
-                    hideFrom={false}
+                    always
                     title={current.label}
                     actions={
                       <>
@@ -568,7 +574,7 @@ function AppRail({
       <RailRunning running={running} onOpen={onOpenRunning} />
       {/* Applies the choice to <html> and saves it; the command menu's "Switch theme" moves it through the same value. */}
       <HealthButton tooltipPosition="right" active={screen === 'health'} />
-      <ThemeSwitcher variant="cycle" attribute="class" storageKey={THEME_KEY} value={theme} onChange={onTheme} tooltipPosition="right" />
+      <ThemeSwitcher variant="cycle" storageKey={THEME_KEY} value={theme} onChange={onTheme} tooltipPosition="right" />
       {/* Last of the bottom group, below Health and the theme switcher. */}
       <Rail.Item value="settings" label="Settings" icon={<Settings />} />
     </Rail>
@@ -591,8 +597,8 @@ const runningTip = (running: Running[]) => running.map((r) => (r.now ? `${r.name
 function RunningIndicator({ running, onOpen, phone = false }: { running: Running[]; onOpen: () => void; phone?: boolean }) {
   if (running.length === 0) return null
   return (
-    <Button variant="tertiary" size="small" className="min-w-0 [&_span]:truncate" onClick={onOpen} title={runningTip(running)} prefix={<StatusDot state="info" label={false} aria-hidden />}>
-      {runningLabel(running, phone)}
+    <Button variant="tertiary" size="small" className="min-w-0 shrink" onClick={onOpen} title={runningTip(running)} prefix={<StatusDot state="info" label={false} aria-hidden />}>
+      <span className="truncate">{runningLabel(running, phone)}</span>
     </Button>
   )
 }

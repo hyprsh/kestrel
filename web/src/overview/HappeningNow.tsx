@@ -2,7 +2,7 @@
 // card: the rows the server raised, with the actions it built, then the groups (an Adoption plan, Originals available), one
 // slim line each. Nothing here knows a kind of row; it draws message, severity and buttons. Long Missing is not here: the
 // Searching card's Wanted line counts it and opens the Library on it.
-import { Button, DotsMenu, Icon, MenuItem, Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { ClipboardList, Languages, OctagonAlert, TriangleAlert } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAttention, type ActionResult, type AttentionRow } from '../api/attention'
@@ -20,6 +20,8 @@ import { SearchingCard, wantedLinePath } from './SearchingCard'
 import { wantedVersions } from './wanted'
 import type { OverviewNav } from './nav'
 import { firstFive, ViewAllHere } from './Section'
+import { Button } from '../components/Button'
+import { DotsMenu, MenuItem } from '../components/Menu'
 
 /**
  * The rows on show: five, or all of them once expanded. Blocking rows always show, so a
@@ -225,7 +227,7 @@ function AdoptionPlanRow({ adoption, onOpen, nav, index }: { adoption: Adoption;
       data-adoption-plan
       index={index}
       nav={nav}
-      icon={<Icon icon={ClipboardList} color="var(--amber-900)" />}
+      icon={<ClipboardList aria-hidden className="size-4 text-amber-600 dark:text-amber-400" />}
       actions={
         <Button variant="tertiary" size="small" onClick={onOpen}>
           Review the Adoption Plan
@@ -260,7 +262,7 @@ function OriginalsGroupRow({
         data-originals
         index={index}
         nav={nav}
-        icon={<Icon icon={Languages} color="var(--gray-900)" />}
+        icon={<Languages aria-hidden className="size-4 text-muted-foreground" />}
         actions={
           <Button variant="tertiary" size="small" aria-label={title} aria-expanded={open} onClick={onToggle}>
             {open ? 'Hide' : 'Show'}
@@ -300,7 +302,13 @@ function Row({ row, onOpen, nav, index }: { row: AttentionRow; onOpen: (path: st
       <Line
         index={index}
         nav={nav}
-        icon={<Icon icon={blocking ? OctagonAlert : TriangleAlert} color={blocking ? 'var(--red-900)' : 'var(--amber-900)'} label={blocking ? 'Blocking' : 'Warning'} />}
+        icon={
+          blocking ? (
+            <OctagonAlert role="img" aria-label="Blocking" className="size-4 text-destructive" />
+          ) : (
+            <TriangleAlert role="img" aria-label="Warning" className="size-4 text-amber-600 dark:text-amber-400" />
+          )
+        }
         actions={actions}
       >
         {message(row.message)}

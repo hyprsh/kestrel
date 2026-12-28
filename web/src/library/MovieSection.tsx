@@ -2,7 +2,6 @@
 // What a Movie adds to its Title page: its Versions as cards, two to a row (one to a row on a phone), one per Slot. A card says the Slot
 // with its Profile, what the Version holds (the file's quality and audio, or the download or Wanted state), the file's name (the release
 // being fetched, or the last search) in mono, then its main action, the size and the ⋯ menu. An Original Offer is a tag on the card.
-import { Button } from '@hyprsh/design'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
@@ -23,6 +22,7 @@ import { useTitleDownloads, type SlotDownloads } from './TitleDownloads'
 import { OriginalOfferTag, ReportTag } from './VersionCards'
 import { VersionActions, type Version } from './VersionActions'
 import { lastSearchText } from './WantedLine'
+import { Button } from '../components/Button'
 
 /** Whole days since an instant (0 when there is none). */
 const days = (since: string | null, now: number) => (since ? Math.max(0, Math.floor((now - new Date(since).getTime()) / 86_400_000)) : 0)

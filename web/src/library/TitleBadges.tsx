@@ -1,5 +1,4 @@
 // The Title page's status badges: what is missing, downloading and coming, from data the page already has.
-import { Badge } from '@hyprsh/design'
 import { useSetMovieMonitored } from '../api/titleActions'
 import { placePath, useOpenPlace } from '../place'
 import { ago, span, useNow } from '../time'
@@ -16,6 +15,7 @@ import { foundText } from './WantedLine'
 import { slotsOf, useSlotNames } from './slots'
 import { MonitoringChip, RequestChips, SentenceChip } from './KestrelChips'
 import { downloadsOf, useTitleDownloads } from './TitleDownloads'
+import { Badge } from '../components/Badge'
 
 const day = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' })
 const dayYear = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })

@@ -1,4 +1,6 @@
-import { Button, DestructiveActionModal, DotsMenu, Entity, MenuItem, Note, Select, Sheet, Toggle } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useState } from 'react'
 import { useStatus } from '../api/attention'
 import { useDownloadsStatus, useReorderInstances, useTestInstance } from '../api/downloads'
@@ -8,6 +10,11 @@ import { SkeletonRows } from '../loading'
 import { plural } from '../format'
 import { useReport } from '../toasts'
 import { InstanceForm } from './InstanceForm'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
+import { DestructiveActionModal } from '../components/DestructiveActionModal'
+import { Sheet } from '../components/Sheet'
+import { DotsMenu, MenuItem } from '../components/Menu'
 
 const contract = 'indexer.v1'
 
@@ -186,8 +193,8 @@ export function IndexerSection() {
         </>
       )}
 
-      <Sheet open={editing !== null && !!formManifest} onOpenChange={(o) => !o && close()} modal>
-        <Sheet.Content side="right" aria-label={editingRow ? `Edit ${editingRow.name}` : 'Add an indexer'}>
+      <Sheet open={editing !== null && !!formManifest} onOpenChange={(o) => !o && close()}>
+        <Sheet.Content aria-label={editingRow ? `Edit ${editingRow.name}` : 'Add an indexer'}>
           <Sheet.Header>
             <Sheet.Title>{editingRow ? editingRow.name : 'Add an indexer'}</Sheet.Title>
           </Sheet.Header>

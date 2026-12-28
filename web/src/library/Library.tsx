@@ -1,4 +1,8 @@
-import { Button, EmptyState, KeyboardInput, Note, parseQuery, Skeleton, TitleBar } from '@hyprsh/design'
+import { parseQuery } from '@hyprsh/design'
+import { TitleBar } from '../components/TitleBar'
+import { KeyboardInput } from '../components/KeyboardInput'
+import { EmptyState } from '../components/EmptyState'
+import { Note } from '../components/Note'
 import { Plus } from 'lucide-react'
 import { lazy, Suspense, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useProfiles, useTitles, type TitleRow } from '../api/queries'
@@ -29,6 +33,8 @@ import { grabsByTitle } from './rowState'
 import { TitleDetail, TitlePending, type ManualSearchTarget } from './TitleDetail'
 import { TitleRows } from './TitleRows'
 import { useEpisodeResults, type EpisodeHit } from './useEpisodeResults'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
 
 // Manual search is reached from a Title's page only, so its page is fetched when one opens.
 const ManualSearchRoute = lazy(() => import('./ManualSearchRoute').then((m) => ({ default: m.ManualSearchRoute })))
@@ -331,7 +337,7 @@ export function Library({
   if (phone && titleOpen)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        {!searching && <TitleBar hideFrom={false} back={{ onClick: onCloseTitle }} title={current?.title} />}
+        {!searching && <TitleBar always back={{ onClick: onCloseTitle }} title={current?.title} />}
         {titlePage(onCloseTitle)}
       </div>
     )

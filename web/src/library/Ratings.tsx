@@ -1,6 +1,6 @@
 /** A Title's audience ratings from ratings sources (today TMDB's), as "TMDB 8.4 (21k)". */
 
-import { Link } from '@hyprsh/design'
+import { Link } from '../components/Link'
 import { Fragment } from 'react'
 import type { components } from '../api/schema.gen'
 

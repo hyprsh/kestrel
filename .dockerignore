@@ -3,6 +3,8 @@
 bin
 node_modules
 web/node_modules
+docs-site
 web/dist/*
 !web/dist/.keep
 docs
+server
