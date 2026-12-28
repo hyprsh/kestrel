@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { components } from '../api/schema.gen'
-import { Button, Popover, StatusDot } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
 import { cx } from '../ui'
 import { dotOf, size, type Dot } from './bits'
 import { baseName } from './cellDetail'
 import type { MediaFacts } from './media'
 import { ReleaseFacts, type Row } from './ReleaseFacts'
 import { lastSearchLine } from './WantedLine'
+import { Button } from '../components/Button'
+import { Popover } from '../components/Popover'
 
 type EpisodeCell = components['schemas']['EpisodeCell']
 type EpisodeFile = components['schemas']['EpisodeFile']

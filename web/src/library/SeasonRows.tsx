@@ -1,5 +1,4 @@
 // chrome: domain-visual
-import { Badge } from '@hyprsh/design'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Episode } from '../api/queries'
@@ -14,6 +13,7 @@ import { seasonName, seasonRow, slotTally, tallyCount, type SlotTally } from './
 import { combinedState, type Combined, type SlotInfo } from './slots'
 import { seasonAir } from './seasonAir'
 import { gridOf } from './tableGrid'
+import { Badge } from '../components/Badge'
 
 /** A Version's row of a season in words, for the row's name: "Standard 8 of 10, 2 downloading, 6 not aired". */
 function say(t: SlotTally, name: string): string {

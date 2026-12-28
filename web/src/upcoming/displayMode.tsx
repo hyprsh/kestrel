@@ -1,8 +1,8 @@
 // Upcoming's Display (Agenda or Month). The household's "Upcoming starts on" is where it starts; this browser's own last choice, kept
 // in localStorage like the column widths and the theme so it survives a reload, wins over it. A phone has no Month.
-import { Menu, MenuItem } from '@hyprsh/design'
 import { useCallback, useState } from 'react'
 import { useDisplay } from '../display/useDisplay'
+import { Menu, MenuItem } from '../components/Menu'
 
 export type DisplayMode = 'agenda' | 'month'
 const KEY = 'kestrel.upcoming.display'

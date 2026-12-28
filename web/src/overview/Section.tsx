@@ -1,6 +1,6 @@
 // How many rows an Overview card shows: five, or three in the compact lists, and a way to expand a card that has no screen of
 // its own. The cap is fixed (not fitted to the window), so the cards further down stay in view.
-import { ShowMore } from '@hyprsh/design'
+import { ShowMore } from '../components/ShowMore'
 
 const LIMIT = 5
 // The three lists under Happening now are compact: three rows each.
@@ -23,7 +23,7 @@ export const firstThree = <T,>(items: T[]): T[] => items.slice(0, LIST)
 export function ViewAllHere({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
   return (
     <div className="mt-2">
-      <ShowMore noBorder expanded={open} moreLabel={`View All ${count}`} lessLabel="Show Fewer" onClick={onToggle} />
+      <ShowMore expanded={open} moreLabel={`View All ${count}`} lessLabel="Show Fewer" onClick={onToggle} />
     </div>
   )
 }

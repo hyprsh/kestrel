@@ -1,11 +1,13 @@
 // The popover of one Slot on a Library row: the Slot's name and Profile, where it stands in a line, what it holds (a Movie's
 // file, a download's release, a Series' episode count) and a link that opens the Title at that Slot. A pointer that can hover
 // opens it by hovering and a click goes straight to the Title; a touch screen opens it with a tap.
-import { Button, Popover, Skeleton } from '@hyprsh/design'
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useTitle } from '../api/queries'
 import { StateDot } from '../ui/slotState'
 import { size } from './bits'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
+import { Popover } from '../components/Popover'
 
 export type RowSlotInfo = {
   /** "4K · UHD-2160p". */
@@ -71,7 +73,7 @@ export function RowSlotPopover({ info, trigger, onOpen, file }: { info: RowSlotI
             setOpen(true)
           }
         }}
-        initialFocusRef={keep as RefObject<HTMLElement>}
+        keepFocus={keep}
         label={info.heading}
         position="bottom-start"
         width={300}

@@ -1,8 +1,9 @@
-import { Button, Modal } from '@hyprsh/design'
 import type { TitleDetail } from '../api/queries'
 import { size } from './bits'
 import { importedOn, EndOfPath } from './EpisodeFilePopover'
 import { ReleaseFacts, type Row } from './ReleaseFacts'
+import { Button } from '../components/Button'
+import { Modal } from '../components/Modal'
 
 type File = NonNullable<TitleDetail['versions'][number]['file']>
 
@@ -15,7 +16,7 @@ export function MovieFileDetails({ name, file: f, onClose }: { name: string; fil
   return (
     <Modal
       open
-      size="medium"
+
       title={`${name} File Details`}
       onClose={onClose}
       actions={

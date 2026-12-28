@@ -5,7 +5,14 @@ import { usePreviewCleanup, useRunCleanup, type CleanupCategory, type CleanupPre
 import { ApiError } from '../api/queries'
 import { bytesText } from '../format'
 import { PanelContent, SidePanel } from '../layout/SidePanel'
-import { Button, Checkbox, Code, Collapse, DestructiveActionModal, Entity, EmptyState, Note } from '@hyprsh/design'
+import { Code } from '../components/Code'
+import { Collapse } from '../components/Collapse'
+import { Entity } from '../components/Entity'
+import { EmptyState } from '../components/EmptyState'
+import { Note } from '../components/Note'
+import { Button } from '../components/Button'
+import { Checkbox } from '../components/Checkbox'
+import { DestructiveActionModal } from '../components/DestructiveActionModal'
 
 const labels: Record<CleanupCategory['key'], string> = {
   junk: 'Junk (.nfo, .sfv, .txt, .url, .exe, Thumbs.db, .DS_Store)',

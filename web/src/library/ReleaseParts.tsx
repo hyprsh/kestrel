@@ -1,6 +1,8 @@
 // The parts of Manual search that show one Release: the Best fit card, a row's opened detail, what a grab turns a row into
 // (a download, or a failure), and the confirm for a grab that overrides a rejection or replaces files.
-import { Badge, Button, Entity, Link, Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalSubtitle, ModalTitle, Progress, Skeleton } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
+import { Link } from '../components/Link'
+import { Progress } from '../components/Progress'
 import { CircleX, Download, TriangleAlert } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { useGrabStatus, type Release } from '../api/grabs'
@@ -11,6 +13,10 @@ import { size } from './bits'
 import { audioFormat, qualityName } from './media'
 import { ReleaseFacts, type Facts, type Row } from './ReleaseFacts'
 import { ageLong, coverLines, coverRange, deltaText, fillsReplaces, fitsProfile, grabState, heldScores, rejectionAdvice, rejectionBlocked, score, signed, sizeLine, whyLine } from './releaseView'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
+import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalSubtitle, ModalTitle } from '../components/Modal'
 
 /** What became of a Release grabbed in this search. */
 export type GrabEntry = { status: 'pending' } | { status: 'sent'; grabId: number; fills: string[]; at: number } | { status: 'failed'; message: string }

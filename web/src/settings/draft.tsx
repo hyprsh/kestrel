@@ -1,6 +1,9 @@
 // The Settings page's draft: forms keep their edits here until the one Save bar saves them (or Discard drops them).
-import { ActionBar, Button, Modal, useToasts } from '@hyprsh/design'
+import { ActionBar } from '@hyprsh/design'
+import { useToasts } from '../components/Toast'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Button } from '../components/Button'
+import { Modal } from '../components/Modal'
 
 type Entry = { names: string[]; save: () => Promise<boolean>; discard: () => void }
 

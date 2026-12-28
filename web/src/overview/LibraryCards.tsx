@@ -1,6 +1,6 @@
 // "Library quality" (one 100% bar per Slot, in one hue from dark to light) and "Storage" (one bar per Root folder, and how fast
 // the Library grows).
-import { Progress } from '@hyprsh/design'
+import { Progress } from '../components/Progress'
 import type { Stats } from '../api/stats'
 import { bytesText, plural } from '../format'
 import { useSlotNames } from '../library/slots'
@@ -12,8 +12,6 @@ import { usedPercent } from './Tiles'
 
 const classes = ['Remux / BluRay', 'WEB-DL', 'WEBRip / lower'] as const
 const names = ['Remux or BluRay', 'WEB-DL', 'WEBRip or lower']
-// The chart-seq steps of mark.quality, darkest (best) first.
-const scales = ['seq-5', 'seq-3', 'seq-1'] as const
 
 const pct = (n: number, total: number) => `${Math.round((n / total) * 100)}%`
 
@@ -42,10 +40,9 @@ export function QualityCard({ stats }: { stats: Stats }) {
                   aria-label={`${label}: ${counts.map((n, i) => `${pct(n, q.files)} ${names[i]}`).join(', ')}`}
                   max={q.files}
                   height={12}
-                  gap
                   segments={counts.map((n, i) => ({
                     value: n,
-                    scale: scales[i],
+                    className: mark.quality[i],
                     ariaLabel: `${names[i]}: ${n} (${pct(n, q.files)})`,
                     tooltip: (
                       <span className="flex items-center gap-2">
@@ -93,7 +90,7 @@ export function StorageCard({ stats }: { stats: Stats }) {
                 </span>
                 <span className="whitespace-nowrap text-gray-900 tabular-nums">{`${bytesText(d.free_bytes)} free of ${bytesText(d.total_bytes)}`}</span>
               </div>
-              <Progress value={used} height={8} colors={{ 0: 'var(--gray-1000)', 80: 'var(--amber-700)', 95: 'var(--red-700)' }} aria-label={`${d.path}: ${used}% used`} />
+              <Progress value={used} height={8} type={used >= 95 ? 'error' : used >= 80 ? 'warning' : 'default'} aria-label={`${d.path}: ${used}% used`} />
             </div>
           )
         })

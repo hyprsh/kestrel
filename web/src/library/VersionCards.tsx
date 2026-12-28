@@ -2,7 +2,7 @@
 // A Series' Version cards, above the season table (VersionTable.tsx). A card says the Slot with its Profile, one line of state
 // ("Downloading S05E09–E10 · 40% · 13 min left", "6 Wanted · next search in 1 d"), a bar of the Version's episodes with their count,
 // and its actions (VersionActions.tsx). An Original Offer is a tag, and so are the Version's open Reports.
-import { Pill, Popover } from '@hyprsh/design'
+import { Pill } from '../components/Pill'
 import { Flag, Languages } from 'lucide-react'
 import { plural } from '../format'
 import { usePhone } from '../responsive'
@@ -15,6 +15,7 @@ import { useSlotNames } from './slots'
 import type { SlotDownloads } from './TitleDownloads'
 import { VersionActions, type Version, type VersionProps } from './VersionActions'
 import { lastSearchText } from './WantedLine'
+import { Popover } from '../components/Popover'
 
 /** A Series Version's episodes in words: what it is downloading, or "6 Wanted · next search in 1 d". Empty for a Version that has everything. */
 function seriesState(v: Version, dl: SlotDownloads | null, now: number): { text: string; tone: string } {

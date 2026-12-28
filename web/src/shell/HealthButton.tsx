@@ -1,8 +1,11 @@
-import { Button, Rail, StatusDot, Tooltip } from '@hyprsh/design'
+import { Rail } from '../components/Rail'
+import { StatusDot } from '../components/StatusDot'
 import { HeartPulse } from 'lucide-react'
 import { useSystem } from '../api/queries'
 import { useVerdict } from '../health/problems'
 import { useOpenPlace } from '../place'
+import { Button } from '../components/Button'
+import { Tooltip } from '../components/Tooltip'
 
 /**
  * Kestrel's health as an icon button with a status dot, in step with the Health screen's verdict: green when all checks are
