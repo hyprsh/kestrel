@@ -4,7 +4,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import type { Store } from '../db/store.ts'
 import type { Context } from '../imports/context.ts'
-import { exists, extension, extraDirs, extraRx, multiPart, sampleRx, stemOf, subtitleOf, videoExts } from '../imports/files.ts'
+import { exists, extension, extraDirs, isExtra, multiPart, sampleRx, stemOf, subtitleOf, videoExts } from '../imports/files.ts'
 import { fitOf, originalCode, score, takesClass } from '../imports/fit.ts'
 import { episodeFileName, type FileFacts, movieFileName, movieFolder, type NamedTitle, NamingError, seasonFolder, seriesFolder, subtitleFileName } from '../imports/naming.ts'
 import type { TitleRecord, VersionRecord } from '../library/records.ts'
@@ -86,7 +86,7 @@ function findVideos(entry: Entry, held: Set<string>): { videos: string[]; anyHel
         continue
       }
       const stem = stemOf(found.name)
-      if (!videoExts.has(extension(found.name)) || sampleRx.test(stem) || extraRx.test(stem)) continue
+      if (!videoExts.has(extension(found.name)) || sampleRx.test(stem) || isExtra(stem)) continue
       if (held.has(path)) anyHeld = true
       else videos.push(path)
     }

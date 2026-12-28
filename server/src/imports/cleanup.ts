@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { notFound } from '../api/problem.ts'
 import type { Context } from './context.ts'
-import { extension, extraDirs, extraRx, isInside, sampleRx, stemOf, subtitleOf, textSubExts, videoExts } from './files.ts'
+import { extension, extraDirs, isExtra, isInside, sampleRx, stemOf, subtitleOf, textSubExts, videoExts } from './files.ts'
 import { codeOfIso } from './languages.ts'
 
 export const categories = ['junk', 'samples', 'orphaned_subtitles', 'empty_folders', 'other_language_subtitles', 'artwork', 'extras', 'unmanaged_videos'] as const
@@ -70,7 +70,7 @@ function scan(root: string, held: Set<string>, wanted: string[]): [Category, str
     if (junkExts.has(ext) || junkNames.has(name)) out.push(['junk', path])
     else if (videoExts.has(ext)) {
       if (above.some((d) => sampleRx.test(d)) || sampleRx.test(stem)) out.push(['samples', path])
-      else if (above.some((d) => extraDirs.has(d.toLowerCase())) || extraRx.test(stem)) out.push(['extras', path])
+      else if (above.some((d) => extraDirs.has(d.toLowerCase())) || isExtra(stem)) out.push(['extras', path])
       else out.push(['unmanaged_videos', path])
     } else if (subtitleExts.has(ext)) {
       const of = videos.filter((v) => dirname(v) === dirname(path) && path.startsWith(`${stemOf(v)}.`))

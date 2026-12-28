@@ -10,7 +10,14 @@ export const videoExts = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.wmv'
 export const textSubExts = new Set(['.srt', '.ass', '.ssa', '.vtt', '.smi'])
 
 export const sampleRx = /(^|[^a-z0-9])samples?([^a-z0-9]|$)/i
-export const extraRx = /[-._ ](trailer|featurette|interview|behindthescenes|deleted)([-._ ]|$)/i
+const extraRx = /[-._ ](trailer|featurette|interview|behindthescenes|deleted)([-._ ]|$)/i
+const extraSuffixRx = /[^ .]-(trailer|featurette|interview|behindthescenes|deleted)$/i
+/** `S01E02`, `1x02` or a date. */
+const episodeRx = /s\d+[ ._-]?e\d+|(^|[ ._[(-])\d{1,2}x\d{2}(?!\d)|(19|20)\d\d[ ._-]\d\d[ ._-]\d\d(?!\d)/i
+/** Whether a video's name marks it a bonus clip. A title may hold the same words: an episode's, so there only the
+ * suffix counts, or a Movie's, which stands before its year. */
+export const isExtra = (stem: string) => (episodeRx.test(stem) ? extraSuffixRx.test(stem) : extraRx.test(stem.replace(/^.*?[ ._(](19|20)\d\d(?![\dxp])/i, '')))
+
 const partRx = /[-._ [(](cd|dis[ck]|part|pt)[-._ ]?(\d+)([-._ \])]|$)/i
 const archiveRx = /(\.(rar|7z|zip|r\d{2,})|-missing\.txt)$/i
 export const extraDirs = new Set(['extras', 'extra', 'featurettes', 'featurette', 'behind the scenes', 'deleted scenes', 'interviews', 'trailers', 'scenes', 'shorts', 'other', 'bonus'])
@@ -80,7 +87,7 @@ export function selectFiles(source: string): Selection {
       const stem = stemOf(entry.name)
       if (archiveRx.test(entry.name)) selection.archives = true
       else if (videoExts.has(ext)) {
-        if (!sampleRx.test(stem) && !extraRx.test(stem)) videos.push({ path, size: statSync(path).size })
+        if (!sampleRx.test(stem) && !isExtra(stem)) videos.push({ path, size: statSync(path).size })
       } else if (textSubExts.has(ext)) selection.subs.push(subtitleOf(path))
     }
   }
