@@ -223,5 +223,37 @@ export function createTracking({ store: { db }, history, downloads, blockGrab, r
     return true
   }
 
-  return { poll, downloading, active, cancel, cancelDownloads }
+  const stalledRow = (id: number) => {
+    const g = get(id)
+    return g && g.state === 'importing' && g.stalled_since !== null ? g : null
+  }
+
+  /** The finished downloads whose Import waits for something to be fixed, longest first. */
+  const stalled = () => db.query<Tracked, []>("SELECT * FROM grabs WHERE state = 'importing' AND stalled_since IS NOT NULL ORDER BY stalled_since, id").all()
+
+  /** Makes a stalled Import due now; false for a Grab that is not stalled. */
+  function retryImport(grabId: number): boolean {
+    if (!stalledRow(grabId)) return false
+    db.query('UPDATE grabs SET next_import_at = ?, updated_at = ? WHERE id = ?').run(now(), now(), grabId)
+    return true
+  }
+
+  /** Gives up on a stalled Import: the job goes, nothing is blocklisted and the Version is Wanted again. */
+  async function discard(grabId: number): Promise<boolean> {
+    const g = stalledRow(grabId)
+    if (!g) return false
+    const left = await removeJob(g)
+    db.query("UPDATE grabs SET state = 'failed', failure = 'discarded', stalled_reason = NULL, stalled_since = NULL, next_import_at = NULL, updated_at = ? WHERE id = ?").run(now(), grabId)
+    history.record({
+      kind: 'grab_failed',
+      titleId: g.title_id ?? undefined,
+      versionId: g.version_id ?? undefined,
+      grabId,
+      message: `Discarded the stalled Import of ${g.release_name}${left}`,
+      reason: `discarded: the Import was stalled (${g.stalled_reason}) and was given up on by hand`,
+    })
+    return true
+  }
+
+  return { poll, downloading, active, cancel, cancelDownloads, stalled, retryImport, discard }
 }

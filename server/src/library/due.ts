@@ -173,7 +173,21 @@ export function createDue({ store: { db }, profiles, now = Date.now }: { store: 
     db.query('UPDATE search_state SET last_upgrade_at = ?, next_upgrade_at = ? WHERE version_id = ?').run(at, at + (failed ? retryAfterMs : upgradeEveryMs), versionId)
   }
 
-  return { missing, upgrades, searchedMissing, searchedUpgrade }
+  /** Makes every Wanted row, of these Titles or of all, due now; how many Versions that is per Title. */
+  function searchWanted(titleIds?: number[]): Map<number, number> {
+    const at = now()
+    const found = rows(at).filter((r) => r.since !== null && (!titleIds || titleIds.includes(r.titleId)))
+    for (const r of found) db.query('UPDATE search_state SET next_missing_at = ? WHERE id = ?').run(at, r.state.id)
+    return new Map([...Map.groupBy(found, (r) => r.titleId)].map(([id, own]) => [id, new Set(own.map((r) => r.state.version_id)).size]))
+  }
+
+  /** Makes due now what was searched since `since`, while nothing could be grabbed. */
+  function searchedSince(since: number): void {
+    searchWanted()
+    db.query('UPDATE search_state SET next_upgrade_at = ? WHERE last_upgrade_at >= ?').run(now(), since)
+  }
+
+  return { missing, upgrades, searchedMissing, searchedUpgrade, searchWanted, searchedSince }
 }
 
 export type Schedule = ReturnType<typeof createDue>

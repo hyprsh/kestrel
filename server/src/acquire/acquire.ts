@@ -6,11 +6,11 @@ import { withTrigger } from '../history/trigger.ts'
 import type { Indexers } from '../indexers/indexers.ts'
 import type { Loop } from '../jobs/runner.ts'
 import { createDue } from '../library/due.ts'
-import type { Profiles } from '../profiles/service.ts'
+import type { Profiles, Resolution } from '../profiles/service.ts'
 import { createBlocklist } from './blocklist.ts'
 import { createCooldown } from './cooldown.ts'
 import { createGather } from './gather.ts'
-import { createSender } from './grab.ts'
+import { createSender, ReleaseExpired } from './grab.ts'
 import type { Scope } from './episodes.ts'
 import { createImporting, type Retry } from './importing.ts'
 import { createBlocked, createCache } from './releases.ts'
@@ -126,6 +126,42 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     { name: 'search', run: (pass) => sweep(pass.signal), everyMs: 5 * 60_000, runnable: true, trigger: { kind: 'sweep', actor: null, via: 'search' } },
   ]
 
+  /** The Title and resolution a Version is, or null when there is no such Version. */
+  const versionOf = (versionId: number) => db.query<{ titleId: number; resolution: Resolution }, [number]>('SELECT title_id AS titleId, resolution FROM versions WHERE id = ?').get(versionId)
+
+  /** Search now: the automatic search for one Version, started by hand and run in the background. */
+  function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean): void {
+    // Not a sweep, so the 80 % budget stop does not apply. The Log names whoever asked.
+    const run = searches
+      .search(titleId, [versionId], { scope, upgrade, why: 'by hand: Search now', how: { manual: true, signal: stopped.signal } })
+      .then((out) => {
+        const grabbed = out.grabbed.length
+        const nothing = upgrade ? (out.asked ? 'no better Release found' : 'nothing to upgrade') : 'nothing to grab'
+        const failed = out.errors.length ? `; ${out.errors.length} could not be sent: ${out.errors[0]}` : ''
+        history.record({
+          kind: 'search',
+          titleId,
+          versionId,
+          message: `Searched by hand: ${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? 's' : ''}` : nothing}${grabsPaused() && !grabbed ? ' while Grabs are paused' : ''}${failed}`,
+          reason: 'by hand: Search now',
+        })
+      })
+      .catch((error) => {
+        if (!stopped.signal.aborted) console.warn(`acquire: Search now for Version ${versionId}: ${error}`)
+      })
+      .finally(() => running.delete(run))
+    running.add(run)
+  }
+
+  /** Puts a Release a search listed on the Blocklist. */
+  function blockRelease(versionId: number, releaseId: string, reason: string): void {
+    const version = versionOf(versionId)
+    const entry = cache.get(releaseId)
+    if (!version || entry?.titleId !== version.titleId) throw new ReleaseExpired()
+    const r = entry.release
+    blocklist.block({ releaseName: r.title, indexerId: r.indexerId, guid: r.guid, publishedAt: r.publishDate, size: r.size, reason, titleId: version.titleId, versionId })
+  }
+
   /** Cancels what searching runs in the background and waits for it. */
   async function stop(): Promise<void> {
     stopped.abort()
@@ -145,6 +181,14 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     active: tracking.active,
     cancel: tracking.cancel,
     cancelDownloads: tracking.cancelDownloads,
+    stalled: tracking.stalled,
+    retryImport: tracking.retryImport,
+    discard: tracking.discard,
+    versionOf,
+    searchNow,
+    blockRelease,
+    searchWanted: schedule.searchWanted,
+    searchedSince: schedule.searchedSince,
     loops,
     rescored,
     stop,

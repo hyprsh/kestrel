@@ -7,6 +7,8 @@ import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
 import { createAccounts } from './auth/accounts.ts'
 import { createAcquire } from './acquire/acquire.ts'
+import { createPause, pauseSection } from './acquire/pause.ts'
+import { acquireHandlers } from './acquire/routes.ts'
 import { authHandlers } from './auth/routes.ts'
 import { completeSetup, setupState } from './auth/setup.ts'
 import type { Config } from './config.ts'
@@ -116,11 +118,16 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   // A download client may never delete in or above where the Library lives.
   const downloads = createDownloads({ instances, keep: () => Object.values(rootFolders(documents, dataDir)).flat() })
   const indexers = createIndexers({ instances, store, history })
-  const acquire = createAcquire({ store, history, downloads, indexers, profiles, library })
+  // Switching Pause Grabs off makes due again what was searched while it was on.
+  const pause = createPause(documents, (since) => {
+    acquire.searchedSince(since)
+    jobs.kick('search')
+  })
+  const acquire = createAcquire({ store, history, downloads, indexers, profiles, library, grabsPaused: pause.paused })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
-    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances)], env)
+    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances), pauseSection(pause, history)], env)
   })
   // What an earlier file declared goes back to the UI.
   if (!configFile.declares('plugin_instances')) instances.undeclare()
@@ -161,6 +168,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
     ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire }),
+    ...acquireHandlers({ store, acquire, pause, history, configFile, kickSearch: () => jobs.kick('search') }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard
