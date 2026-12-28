@@ -35,7 +35,7 @@ export function HealthButton({ tooltipPosition, active }: { tooltipPosition: 'ri
   // In the rail it is an item of the rail, so the arrow keys and the current mark treat it like the screens.
   if (tooltipPosition === 'right') return <Rail.Item label={label} icon={icon} current={active} onClick={() => openPlace('/health')} />
   return (
-    <Tooltip text={label} position={tooltipPosition}>
+    <Tooltip describe={false} text={label} position={tooltipPosition}>
       <Button svgOnly variant={active ? 'secondary' : 'tertiary'} aria-label={label} aria-current={active ? 'page' : undefined} onClick={() => openPlace('/health')}>
         {icon}
       </Button>

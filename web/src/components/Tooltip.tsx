@@ -23,9 +23,10 @@ export function Tooltip({ text, position = 'top', describe = true, children }: P
         closeOnClick={false}
         render={trigger}
         aria-describedby={open && describe ? id : undefined}
-        // Touch has no hover: a tap opens and closes it.
+        // Touch has no hover: a tap opens and closes it. Not where it only repeats the name: there the tap acts, and the
+        // label would linger over what it opened.
         onPointerDown={(e) => (touched.current = e.pointerType === 'touch')}
-        onClick={() => setOpen((was) => (touched.current ? !was : false))}
+        onClick={() => setOpen((was) => (touched.current && describe ? !was : false))}
       />
       <Base.Portal>
         <Base.Positioner side={position} sideOffset={6} className="isolate z-(--z-tooltip)">

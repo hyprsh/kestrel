@@ -1,4 +1,5 @@
-// The strip of icon-only destinations at the side of the app, from `sm` up. TabBar is its counterpart on a phone.
+// The strip of icon-only destinations at the side of the app, from `sm` up. TabBar is its counterpart on a phone. A phone
+// on its side is wide enough for it, so it keeps clear of the camera cutout.
 import { createContext, useContext, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { NavBadge } from './NavBadge'
 import { Tooltip } from './Tooltip'
@@ -58,7 +59,12 @@ function Nav({ label, value, onChange, children }: { label: string; value?: stri
     items[(to + items.length) % items.length].focus()
   }
   return (
-    <nav ref={ref} aria-label={label} onKeyDown={onKeyDown} className="sticky top-0 box-border hidden h-dvh w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar py-3 sm:flex">
+    <nav
+      ref={ref}
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="sticky top-0 box-border hidden h-dvh w-[calc(4rem+env(safe-area-inset-left,0px))] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar py-3 pl-[env(safe-area-inset-left,0px)] sm:flex"
+    >
       <Ctx.Provider value={{ value, select: onChange }}>{children}</Ctx.Provider>
     </nav>
   )

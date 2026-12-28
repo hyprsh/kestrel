@@ -27,7 +27,7 @@ export function IconAction({
   onClick: () => void
 }) {
   return (
-    <Tooltip text={disabled && reason ? `${label}: ${reason}` : label}>
+    <Tooltip text={disabled && reason ? `${label}: ${reason}` : label} describe={!!(disabled && reason)}>
       <Button svgOnly variant={variant} size={size} aria-label={label} disabled={disabled} tabIndex={tabIndex} onFocus={onFocus} onClick={onClick}>
         <Icon aria-hidden className={size === 'tiny' ? 'size-3.5' : 'size-4'} />
       </Button>
