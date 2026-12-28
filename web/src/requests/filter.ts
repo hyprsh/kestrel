@@ -1,7 +1,7 @@
 // The Requests screen's qualifiers (status:, requester:, source:) and how a parsed filter becomes
 // the GET /requests parameters. The grammar is the design's (parseQuery).
 import type { RequestFilter } from '../api/requests'
-import { valuesOf, type Query } from '@hyprsh/design'
+import { valuesOf, type Query } from '../filter/query'
 import type { Facet } from '../filter/qualifiers'
 
 const states = ['open', 'completed', 'rejected'] as const

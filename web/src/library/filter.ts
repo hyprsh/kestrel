@@ -3,7 +3,7 @@
 // tabs above the list are `is:` written for you: a tab sets the one `is:` term, All takes it out.
 import type { TitleRow } from '../api/queries'
 import { foldText, matchFolded, type FoldedText } from '../fuzzy'
-import { parseQuery, withoutTerm, withValue, type Query, type Term } from '@hyprsh/design'
+import { parseQuery, withoutTerm, withValue, type Query, type Term } from '../filter/query'
 import { kindQualifier, slotQualifier, type Facet } from '../filter/qualifiers'
 import { slotNamesOf, type SlotNames } from './slots'
 import { shownState } from '../ui/slotState'

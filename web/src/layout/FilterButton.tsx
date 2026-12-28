@@ -1,5 +1,5 @@
 // chrome: layout
-import { parseQuery, termText, withoutTerm, withoutValue, withValue, type Term } from '@hyprsh/design'
+import { parseQuery, termText, withoutTerm, withoutValue, withValue, type Term } from '../filter/query'
 import { ArrowUpDown, Minus, MinusCircle, SlidersHorizontal } from 'lucide-react'
 import { Fragment, useRef, type ReactNode } from 'react'
 import { usePhone } from '../responsive'
@@ -39,7 +39,7 @@ export function FilterButton({ count, label = 'Filter', children }: { count: num
   )
 }
 
-/** The query with `value` taken out of the excluded `name:` terms (`-slot:4k`), which the design's withoutValue leaves alone. */
+/** The query with `value` taken out of the excluded `name:` terms (`-slot:4k`), which withoutValue leaves alone. */
 export function withoutExcluded(text: string, name: string, value: string, qualifiers: readonly Facet[]): string {
   const terms = parseQuery(text, qualifiers).terms
   const i = terms.findIndex((t: Term) => t.name === name && t.excluded && t.values.includes(value))
@@ -162,7 +162,7 @@ export function FacetFilterButton({
                       {isExcluded && <span className="sr-only">, excluded</span>}
                     </MenuItem>
                     {f.excludable && !isExcluded && (
-                      // The design's rows hide their suffix from assistive tech, so the ⊖ is mouse-only: this item is the keyboard and screen-reader way
+                      // The menu's rows hide their suffix from assistive tech, so the ⊖ is mouse-only: this item is the keyboard and screen-reader way
                       // to the same action. It sits after its row, out of sight until focused (arrow down from the row).
                       <MenuItem className="sr-only focus:not-sr-only" onSelect={exclude}>
                         {`Exclude ${label}`}

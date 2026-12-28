@@ -2,7 +2,7 @@
 // It stays live through the stream: the queue from `queue` frames, the stalled and finished Grabs from the `grab` hints,
 // the search pass from `search` frames.
 // chrome: domain-visual
-import { parseQuery, valuesOf } from '@hyprsh/design'
+import { parseQuery, valuesOf } from '../filter/query'
 import { EntityList } from '../components/Entity'
 import { EmptyState } from '../components/EmptyState'
 import { Note } from '../components/Note'

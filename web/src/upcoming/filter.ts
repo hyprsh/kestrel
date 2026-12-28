@@ -1,6 +1,6 @@
 // Upcoming's qualifiers (kind:, is:, slot:) and how a query narrows the entries. The grammar is the design's (parseQuery).
 // Values of one qualifier are alternatives; an excluded value (`-is:imported`) drops what it names.
-import { parseQuery } from '@hyprsh/design'
+import { parseQuery } from '../filter/query'
 import type { UpcomingItem, UpcomingSlot } from '../api/upcoming'
 import { matchText } from '../fuzzy'
 import { kindQualifier, slotQualifier, type Facet } from '../filter/qualifiers'

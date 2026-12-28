@@ -1,6 +1,6 @@
 // The Log: what Kestrel did, as a strip of the last days over one card of events as sentences, filtered by one field of
 // qualifiers (kind:, slot:, title:, routine:) and free text; and the Blocklist view, where an entry can be removed.
-import { parseQuery, withValue } from '@hyprsh/design'
+import { parseQuery, withValue } from '../filter/query'
 import { NavItem } from '../components/NavList'
 import { Entity } from '../components/Entity'
 import { Pager } from '../components/Pager'
@@ -393,7 +393,7 @@ function Events({
       onView={filterTo}
       qualifiers={qualifiers}
       filtered
-      onFilter={<FilterBar id="log-filter" label="Filter the Log" placeholder="Filter, e.g. kind:errors  /" value={query} onChange={filterTo} qualifiers={qualifiers} menus={false} />}
+      onFilter={<FilterBar id="log-filter" label="Filter the Log" placeholder="Filter, e.g. kind:errors  /" value={query} onChange={filterTo} qualifiers={qualifiers} />}
       blocklist={{ showing: false }}
       onBlocklist={onBlocklist}
       follow={[follow, setFollow]}

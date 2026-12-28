@@ -7,7 +7,7 @@ import { kindQualifier } from './qualifiers'
 
 function Bar({ start = '' }: { start?: string }) {
   const [q, setQ] = useState(start)
-  return <FilterBar id="f" label="Filter things" value={q} onChange={setQ} qualifiers={[kindQualifier()]} menus={false} />
+  return <FilterBar id="f" label="Filter things" value={q} onChange={setQ} qualifiers={[kindQualifier()]} />
 }
 
 describe('FilterBar', () => {
@@ -28,6 +28,16 @@ describe('FilterBar', () => {
     field.focus()
     await userEvent.keyboard('{Escape}')
     expect(field).toHaveValue('')
+    expect(field).toHaveFocus()
+  })
+})
+
+describe('FilterBar suggestions', () => {
+  it('completes a qualifier and then its value', async () => {
+    render(<Bar />)
+    const field = screen.getByRole('combobox', { name: 'Filter things' })
+    await userEvent.type(field, 'ki{Enter}mo{Tab}')
+    expect(field).toHaveValue('kind:movie')
     expect(field).toHaveFocus()
   })
 })

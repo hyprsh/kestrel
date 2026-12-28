@@ -2,7 +2,7 @@
 // structured GET /events parameters. The grammar is the design's (parseQuery).
 import type { LogFilter } from '../api/log'
 import type { TitleRow } from '../api/queries'
-import { parseQuery, termText, valuesOf, type Query } from '@hyprsh/design'
+import { parseQuery, termText, valuesOf, type Query } from '../filter/query'
 import { slotQualifier, type Facet } from '../filter/qualifiers'
 import type { SlotNames } from '../library/slots'
 import { kindNames } from './sentence'
