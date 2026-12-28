@@ -1,5 +1,5 @@
-// The client of the TypeScript server's API, typed from its contract. It takes over client.ts, which still speaks to the
-// Go server, area by area.
+// The client of the TypeScript server's API, typed from its contract. Only About's notices still go through client.ts, to
+// the Go server's route.
 import { apiRoot, type Body, type Params, type Query, type Reply, type Route } from '@contract/route.ts'
 import { failure } from './errors'
 

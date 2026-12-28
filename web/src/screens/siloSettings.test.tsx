@@ -118,6 +118,18 @@ describe('Silo settings', () => {
     expect(actionBar()).toBeInTheDocument() // the draft is kept
   })
 
+  it('says why the server refused a save', async () => {
+    fakeSiloSettings()
+    const detail = 'silo is declared in the Config File: change it there and restart Kestrel'
+    server.use(on(patchSiloSettings, ({ response }) => response('default').json({ ...problem(409, 'config_file'), detail }, { status: 409 })))
+    renderCard()
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'Watch-ahead for Series requested in Silo' }))
+    await userEvent.click(within(actionBar()).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+  })
+
   it('is read-only, with the declared note, while the Config File declares it', async () => {
     fakeSiloSettings({ watch_ahead: true, instance: 'Living room Silo', from_config_file: true })
     renderCard()
