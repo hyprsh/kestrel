@@ -13,13 +13,14 @@ It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a S
 - The docs site is Starlight, in `docs-site/`.
 - CI is one job: the web tests and build, the server's type check, tests and build, and the Silo plugin's type check, tests and host test. `bun run check` runs the rest.
 - Rewrite work goes to the `rewrite` branch: branch from it and open pull requests into it. `main` stays releasable for fixes to the Go version until the switch.
-- No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
+- No ADRs. The one custom skill is `verify`, in `.claude/skills/`. What was decided goes in this file or beside the code it is about.
 
 ## Commands
 
 - Install with `bun install`: one workspace and lockfile for every package
 - Run: `bun run dev:api` and `bun run dev:web` in two terminals
 - Check: `bun run check`. `bun run` lists the narrower scripts; the server's commands are in `server/README.md`
+- Before pushing, run the `verify` skill (`.claude/skills/verify/SKILL.md`)
 - One server test: `bun test <file> -t <name>` in `server/`
 - With realistic data and no keys: `scripts/demo/demo.sh`, described at its top, and `bun test ./scripts/demo` for the seed. After a change under `web/src`, also run `bun scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots
 
