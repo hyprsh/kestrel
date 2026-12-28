@@ -298,6 +298,36 @@ describe("the Library on a phone", () => {
     );
   });
 
+  it("keeps the posters under a sort, and filters the list from a row's link", async () => {
+    history.replaceState(null, "", "/library?q=sort%3Aname");
+    fakeLibrary([
+      row(1, "Paddington", "Paddington", {
+        slots: {
+          hd: {
+            version_id: 1,
+            profile: "hd-primary",
+            state: "wanted",
+            long_missing: false,
+          },
+        },
+      }),
+    ]);
+    renderApp();
+    const wanted = await screen.findByRole("region", { name: /^Wanted/ });
+    await userEvent.click(
+      within(wanted).getByRole("button", { name: "Open All Wanted" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: /^Wanted/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("combobox", { name: "Filter the Library" }),
+    ).toHaveValue("sort:name is:wanted");
+    expect(screen.getByRole("listbox", { name: /library/i })).toHaveFocus();
+  });
+
   it("shows the filter field with icon-only Filter and Sort buttons on one line, and no count line", async () => {
     fakeLibrary(rows());
     const list = await openLibrary();

@@ -8,7 +8,7 @@ import { PosterRow, type PosterItem } from "../layout/PosterRow";
 import { filterLibrary, withTab } from "./filter";
 import { stateLine } from "./rowState";
 
-/** How many posters a row holds; See All has the rest. */
+/** How many posters a row holds; the list has the rest. */
 const LIMIT = 10;
 
 export function LibraryRows({
@@ -18,6 +18,7 @@ export function LibraryRows({
   grabs,
   now,
   onOpenTitle,
+  query,
   onQuery,
 }: {
   all: TitleRow[];
@@ -26,23 +27,24 @@ export function LibraryRows({
   grabs: Map<number, QueueItem[]>;
   now: number;
   onOpenTitle: (row: TitleRow) => void;
+  /** The Library's query, which holds at most a sort while these show. */
+  query: string;
   onQuery: (query: string) => void;
 }) {
   const grabbing = useMemo(() => new Set(grabs.keys()), [grabs]);
   const rows = (["downloading", "wanted"] as const).map((tab) => {
-    const query = withTab("", tab, qualifiers);
+    const filtered = withTab(query, tab, qualifiers);
     return {
       title: tab === "downloading" ? "Downloading" : "Wanted",
-      query,
+      query: filtered,
       titles: filterLibrary(
         all,
-        parseQuery(query, qualifiers),
+        parseQuery(withTab("", tab, qualifiers), qualifiers),
         profiles,
         grabbing,
       ),
     };
   });
-  const recent = [...all].sort((a, b) => b.added_at.localeCompare(a.added_at));
   const open = (id: number) => {
     const row = all.find((r) => r.id === id);
     if (row) onOpenTitle(row);
@@ -77,7 +79,7 @@ export function LibraryRows({
       )}
       <PosterRow
         title="Recently added"
-        items={recent
+        items={all
           .slice(0, LIMIT)
           .map((r) => item(r, r.year ? String(r.year) : ""))}
         onOpenTitle={open}

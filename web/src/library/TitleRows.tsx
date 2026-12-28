@@ -40,6 +40,7 @@ function useWindowedRows(
   index: number,
   phone: boolean,
   topOffset: number,
+  keepsPlace: boolean,
 ) {
   const virtualizer = useVirtualizer({
     count,
@@ -54,11 +55,12 @@ function useWindowedRows(
       height: typeof window === "undefined" ? 0 : window.innerHeight,
     },
   });
-  // The first row needs no scrolling to until the cursor has been elsewhere, and doing so would pass what is above the list.
-  const moved = useRef(false);
+  // A list that keeps its own place (scrollMemory) does not scroll to the cursor it opens with.
+  const opened = useRef<number | null>(keepsPlace ? index : null);
   useEffect(() => {
-    if (index > 0) moved.current = true;
-    if (index >= 0 && index < count && moved.current)
+    if (opened.current === index) return;
+    opened.current = null;
+    if (index >= 0 && index < count)
       virtualizer.scrollToIndex(index, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
@@ -81,6 +83,7 @@ export function TitleRows({
   listRef,
   onPick,
   header,
+  scrollMemory,
   lead,
   navOffset = 0,
   activeId,
@@ -102,6 +105,8 @@ export function TitleRows({
   /** The scroller, which holds the listbox (EntityList takes no ref). */
   listRef: RefObject<HTMLDivElement | null>;
   onPick: (row: TitleRow) => void;
+  /** Where the list was scrolled to, kept by the caller while the list is away (a phone's Title page) and put back. */
+  scrollMemory?: RefObject<number>;
   /** Scrolls above the list and is no part of it (a phone's poster rows). */
   header?: ReactNode;
   /** Rows above the Titles in the same listbox (the Episode and Season results of the filter). */
@@ -118,7 +123,7 @@ export function TitleRows({
   /** Last in the scroller, so a sticky ActionBar for the ticked Titles rests at its foot. */
   foot?: ReactNode;
 }) {
-  // Where the Titles start in the scroller: below the Episode results (the `lead` rows) the filter finds.
+  // Where the Titles start in the scroller: below the `header` and the Episode results (the `lead` rows) the filter finds.
   const [topOffset, setTopOffset] = useState(0);
   const { virtualizer, items, total } = useWindowedRows(
     rows.length,
@@ -126,6 +131,7 @@ export function TitleRows({
     index,
     phone,
     topOffset,
+    scrollMemory !== undefined,
   );
   useLayoutEffect(() => {
     const scroller = listRef.current;
@@ -145,13 +151,27 @@ export function TitleRows({
       above;
     setTopOffset((t) => (Math.abs(t - top) > 1 ? top : t));
   });
+  useEffect(() => {
+    const scroller = listRef.current;
+    if (!scroller || !scrollMemory) return;
+    const saved = scrollMemory.current;
+    // A frame later, so that it wins over the scroll to the cursor's row that the screen's keys do on opening.
+    const frame = requestAnimationFrame(() => (scroller.scrollTop = saved));
+    const save = () => (scrollMemory.current = scroller.scrollTop);
+    scroller.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", save);
+    };
+  }, [listRef, scrollMemory]);
   const drawn = items ? items.map((v) => v.index) : rows.map((_, i) => i);
   const firstDrawn = drawn[0] ?? 0;
   const lastDrawn = drawn[drawn.length - 1] ?? -1;
   const startPad = items && items.length > 0 ? items[0].start - topOffset : 0;
   const endPad =
     items && items.length > 0
-      ? Math.max(0, total - items[items.length - 1].end)
+      ? // An item's end counts what is above the list; the total does not.
+        Math.max(0, total + topOffset - items[items.length - 1].end)
       : 0;
   return (
     <div

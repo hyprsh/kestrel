@@ -79,7 +79,8 @@ const noHits: EpisodeHit[] = [];
  * them together, and Escape clears the ticks.
  *
  * On a phone the list and the Title page are two screens: tapping a Title opens its page full screen (`titleOpen`,
- * kept by the Shell in the address bar so Back returns to the list), the SidePanel is the list screen's header and
+ * kept by the Shell in the address bar so Back returns to the list), the SidePanel is the list screen's header, rows of
+ * posters (./LibraryRows.tsx) lead the list until it is filtered or ticked, and
  * the rows show tick boxes once Select Titles in the "…" menu asks for them.
  */
 export function Library({
@@ -118,6 +119,8 @@ export function Library({
   const profiles = useProfiles().data;
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
+  // A phone's list is away while a Title page is open; Back returns to the same place in it.
+  const scrollMemory = useRef(0);
 
   const all = useMemo(() => titles.data ?? [], [titles.data]);
   const slots = useSlotNames();
@@ -341,6 +344,17 @@ export function Library({
     episodeView?.setView({ titleId: r.id, season: null, episode: null, slot });
     if (phone) onOpenTitle(r.id);
   };
+  // Sorting keeps a phone's poster rows; a filter or ticking takes them away, to leave the list.
+  const leads =
+    phone &&
+    all.length > 0 &&
+    !selection.active &&
+    parsed.text === "" &&
+    parsed.terms.every((term) => term.name === "sort");
+  useEffect(() => {
+    // Tick boxes are asked for from the header, so show the top of the list they appear on.
+    if (selection.active && listRef.current) listRef.current.scrollTop = 0;
+  }, [selection.active]);
   const items = (
     <TitleRows
       rows={rows}
@@ -354,7 +368,7 @@ export function Library({
       listRef={listRef}
       onPick={pick}
       header={
-        phone && query === "" && !selection.active && all.length > 0 ? (
+        leads ? (
           <LibraryRows
             all={all}
             profiles={profiles ?? []}
@@ -362,10 +376,17 @@ export function Library({
             grabs={grabs}
             now={now}
             onOpenTitle={pick}
-            onQuery={onQuery}
+            query={query}
+            onQuery={(q) => {
+              // The rows go away with the filter, the pressed button among them.
+              if (listRef.current) listRef.current.scrollTop = 0;
+              onQuery(q);
+              focusList();
+            }}
           />
         ) : undefined
       }
+      scrollMemory={phone ? scrollMemory : undefined}
       lead={
         <EpisodeHitRows
           hits={hits}
