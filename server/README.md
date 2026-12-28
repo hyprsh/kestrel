@@ -126,6 +126,12 @@ something counts as released, what state a Version is in and what a monitoring m
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
 left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. Nothing searches yet, so nothing adds a Placeholder Episode.
 
+## Acquire
+
+`src/acquire/` has the seam to Import so far: `dueImports` and `recordImport`, the Blocklist, the cooldown between the
+retries rejected Imports start, and cancelling the downloads of a removed Title or Version, which a download client that
+cannot be reached stops. Nothing searches or grabs.
+
 ## Metadata
 
 `src/metadata/` talks to TMDB and TheTVDB and caches posters. `KESTREL_TMDB_API_URL`, `KESTREL_TMDB_IMAGE_URL` and

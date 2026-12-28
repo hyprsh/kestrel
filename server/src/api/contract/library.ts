@@ -249,7 +249,13 @@ export const patchTitle = route({
   response: titleDetail,
 })
 
-export const removeTitle = route({ method: 'DELETE', path: '/titles/:id', operationId: 'removeTitle', summary: 'Remove a Title from the Library; its files stay on disk', params: id })
+export const removeTitle = route({
+  method: 'DELETE',
+  path: '/titles/:id',
+  operationId: 'removeTitle',
+  summary: 'Remove a Title from the Library and cancel its downloads; its files stay on disk',
+  params: id,
+})
 
 export const refreshTitle = route({
   method: 'POST',
@@ -276,7 +282,7 @@ export const removeVersion = route({
   method: 'DELETE',
   path: '/titles/:id/versions/:resolution',
   operationId: 'removeVersion',
-  summary: 'Stop keeping the HD or UHD Version; its files stay on disk',
+  summary: 'Stop keeping the HD or UHD Version and cancel its downloads; its files stay on disk',
   params: versionParams,
 })
 
