@@ -1,4 +1,4 @@
-// `node scripts/docs-anchors.ts <built site dir> <base path>`: fails on a broken internal link or anchor.
+// `bun scripts/docs-anchors.ts <built site dir> <base path>`: fails on a broken internal link or anchor.
 import { checkLinks, readPages } from './docsAnchors.ts'
 
 const [dir, base = '/'] = process.argv.slice(2)

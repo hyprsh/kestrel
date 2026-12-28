@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
 import { blockedEntry, fakeGrabs, fakeSteps, grabEntry, stepsOf } from '../test/grabs'
 import { http } from '../test/handlers'

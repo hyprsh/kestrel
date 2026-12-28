@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import { matchText, rank } from './fuzzy'
 
 const names = (query: string, texts: string[]) => rank(query, texts, (t) => [t]).map((r) => r.item)

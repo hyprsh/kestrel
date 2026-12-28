@@ -16,7 +16,7 @@
 # override; `demo.sh port` prints the Kestrel port the other commands would use. DEMO_SEED=0 starts
 # without the seed, on a fresh instance that shows the setup wizard. DEMO_TITLES=4000 grows the seeded
 # Library to that many Titles (seed_big.py: a realistic mix, written straight into SQLite, for
-# measuring). Logs are in $DEMO_DIR/logs. Needs go, node, npm, python3 and curl, and `npm ci --prefix
+# measuring). Logs are in $DEMO_DIR/logs. Needs go, bun, python3 and curl, and `bun install --cwd
 # scripts/demo` once for the posters.
 set -euo pipefail
 
@@ -80,13 +80,10 @@ build() {
     src=$tmp
   fi
   echo "building $ref into $out"
-  # Install only when web/node_modules is missing or older than the lockfile: npm ci deletes node_modules
-  # first, which breaks a dev server or test run that is using the shared one.
+  # bun install leaves an up-to-date node_modules alone, so a dev server or test run using it carries on.
   local web=$src/web
-  if [ ! -d "$web/node_modules" ] || [ "$web/package-lock.json" -nt "$web/node_modules/.package-lock.json" ]; then
-    (cd "$web" && npm ci --no-audit --no-fund --loglevel=error >/dev/null)
-  fi
-  (cd "$web" && npm run build --loglevel=error >/dev/null)
+  (cd "$web" && bun install --frozen-lockfile >/dev/null 2>&1) || die "bun install failed in $web"
+  (cd "$web" && bun run build >/dev/null)
   (cd "$src" && CGO_ENABLED=0 go build -o "$out" ./cmd/kestrel)
   echo "built $out"
 }
@@ -95,7 +92,7 @@ start() {
   local bin=${1:?usage: demo.sh start <binary>}
   [ -x "$bin" ] || die "$bin is not an executable; build one with demo.sh build"
   bin=$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")
-  [ -d "$here/node_modules/playwright-core" ] || die "run npm ci --prefix scripts/demo first"
+  [ -d "$here/node_modules/playwright-core" ] || die "run bun install --cwd scripts/demo first"
   if [ -e "$dir" ] && [ ! -f "$dir/.kestrel-demo" ] && [ -n "$(ls -A "$dir")" ]; then
     die "$dir exists and is not a demo dir; set DEMO_DIR to another path"
   fi
@@ -107,7 +104,7 @@ start() {
   mkdir -p "$dir/config" "$dir/data/media" "$dir/posters" "$dir/logs" "$dir/bin"
   touch "$dir/.kestrel-demo"
 
-  python3 -I "$here/fake.py" --titles | node "$here/posters.mjs" "$dir/posters"
+  python3 -I "$here/fake.py" --titles | bun "$here/posters.mjs" "$dir/posters"
   (cd "$repo" && go build -o "$dir/bin/parse" ./scripts/demo/parse)
 
   nohup python3 -I "$here/fake.py" --port "$fport" --posters "$dir/posters" \
