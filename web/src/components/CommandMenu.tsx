@@ -48,8 +48,13 @@ export function CommandMenu({
   const [list, setList] = useState<HTMLDivElement | null>(null)
   const seen = useRef('')
   const listId = useId()
-  // Where focus goes back to; read before the field takes it.
+  // Focus goes back to whatever had it, even if Tab cannot reach it. Read before the field takes it, and given back
+  // at once on closing, so that a screen the menu opened can still take focus after.
   const [before] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+  useLayoutEffect(() => {
+    inputRef.current?.focus()
+    return () => before?.focus({ preventScroll: true })
+  }, [before, inputRef])
 
   const options = () => Array.from(list?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? [])
 
@@ -107,7 +112,7 @@ export function CommandMenu({
             aria-label={label}
             aria-modal="true"
             initialFocus={inputRef}
-            finalFocus={() => (before?.isConnected ? before : true)}
+            finalFocus={false}
             onKeyDown={keys}
             className="fixed top-[min(15vh,120px)] left-1/2 z-(--z-modal) flex w-160 max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 max-sm:inset-0 max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none sm:max-h-[min(680px,calc(100dvh-8rem))] sm:has-[.cmd-level]:h-[min(680px,calc(100dvh-8rem))]"
           >
@@ -189,7 +194,15 @@ export function CommandMenuList({ empty, loading, loadingLabel = 'Searching…',
   const menu = useMenu()
   const q = menu.query.trim()
   return (
-    <div ref={menu.list} id={menu.listId} role="listbox" aria-label="Results" aria-busy={loading || undefined} className="min-h-0 flex-1 scroll-p-2 overflow-y-auto overscroll-contain p-2">
+    <div
+      ref={menu.list}
+      id={menu.listId}
+      role="listbox"
+      aria-label="Results"
+      tabIndex={-1}
+      aria-busy={loading || undefined}
+      className="min-h-0 flex-1 scroll-p-2 overflow-y-auto overscroll-contain p-2"
+    >
       {children}
       {loading ? (
         <div aria-live="polite" className="flex min-h-9 items-center gap-3 px-2.5 text-sm text-muted-foreground">

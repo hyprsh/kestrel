@@ -113,7 +113,7 @@ export function ActionBar({ open, selection, label, tone, secondaryActions = [],
         className="pointer-events-none sticky bottom-[calc(max(var(--tab-bar-height,0px),env(safe-area-inset-bottom,0px))+8px)] z-1 m-2 mb-[calc(max(var(--tab-bar-height,0px),env(safe-area-inset-bottom,0px))+8px)] flex justify-center"
       >
         <div
-          className={`pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-1 rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-foreground/10 animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none ${narrow ? 'w-full' : ''}`}
+          className={`pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center justify-center gap-1 rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-foreground/10 animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none ${narrow ? 'w-full' : ''}`}
         >
           {selection ? (
             <span className="flex shrink-0 items-center gap-1 pl-3 text-sm font-medium tabular-nums">
@@ -131,7 +131,8 @@ export function ActionBar({ open, selection, label, tone, secondaryActions = [],
             </span>
           )}
           {!narrow && selectAll.map(quiet)}
-          <div className="ml-auto flex items-center gap-1">
+          {/* Wide, every button wraps in the bar; narrow, the few left stay together at its end. */}
+          <div className={narrow ? 'ml-auto flex items-center gap-1' : 'contents'}>
             {folded.length > 0 && (
               <DotsMenu aria-label="More Actions" position="top-end">
                 {folded.map((a) => (

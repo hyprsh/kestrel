@@ -125,6 +125,7 @@ export function QueryInput({ id, value, onChange, qualifiers, shortcut, onKeyDow
             value={value}
             role="combobox"
             autoComplete="off"
+            autoCapitalize="off"
             spellCheck={false}
             aria-keyshortcuts={shortcut}
             aria-autocomplete="list"
