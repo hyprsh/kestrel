@@ -6,17 +6,52 @@ import type { Outcome, Search } from './search.ts'
 import type { SearchLog } from './searchlog.ts'
 
 /** Keeps the Upgrade sweep from searching a whole library in one pass; the rest follow on later passes. */
-const upgradesPerPass = 5
+export const upgradesPerPass = 5
+
+/** The pass running now, through the Versions it found due and then its Upgrade searches. */
+export interface SweepPass {
+  startedAt: number
+  /** The Wanted Versions it has got through, of `total`. */
+  done: number
+  total: number
+  current: (ReturnType<SweepDeps['describe']> & { resolution: 'hd' | 'uhd' | null; season: number | null }) | null
+  releasesSeen: number
+  grabbed: number
+  upgradesDone: number
+  upgradesTotal: number
+}
+
+export interface LastPass {
+  finishedAt: number
+  searched: number
+  grabbed: number
+  releasesSeen: number
+  upgrades: number
+  durationMs: number
+}
 
 export interface SweepDeps {
-  schedule: Schedule
+  schedule: Pick<Schedule, 'missing' | 'upgrades' | 'searchedMissing' | 'searchedUpgrade'>
   search: Search['search']
   indexers: Pick<Indexers, 'canSweep' | 'enabledCount'>
   logSearch: SearchLog
+  /** What the status shows of the Title being searched. */
+  describe: (titleId: number) => { title_id: number; title: string; has_poster: boolean }
+  resolutionOf: (versionId: number) => 'hd' | 'uhd' | null
+  /** Told when the status moved. */
+  changed: () => void
   now: () => number
 }
 
-export function createSweep({ schedule, search, indexers, logSearch, now }: SweepDeps) {
+export function createSweep({ schedule, search, indexers, logSearch, describe, resolutionOf, changed, now }: SweepDeps) {
+  // What the last pass found due and has not searched yet; `missing` holds each Version's Wanted episodes.
+  let missingDue = new Map<number, number>()
+  let upgradeDue = new Set<number>()
+  let pass: SweepPass | null = null
+  let last: LastPass | null = null
+  let searched = 0
+  let upgraded = 0
+
   /** The Log's line for each Version the indexers were asked about. */
   function note(titleId: number, out: Outcome, upgrade: boolean, why: string): void {
     for (const versionId of out.searched) {
@@ -43,6 +78,9 @@ export function createSweep({ schedule, search, indexers, logSearch, now }: Swee
       if (!fresh && !indexers.canSweep()) return
       const why = upgrade ? 'due: its next Upgrade search came' : fresh ? 'new: the first search of a Version just added' : 'due: its next search time came'
       const at = now()
+      const [season, other] = new Set(own.flatMap((d) => d.seasons ?? []))
+      if (pass) pass.current = { ...describe(titleId), resolution: own.length === 1 ? resolutionOf(own[0]!.versionId) : null, season: other === undefined ? (season ?? null) : null }
+      changed()
       try {
         const out = await search(
           titleId,
@@ -53,6 +91,14 @@ export function createSweep({ schedule, search, indexers, logSearch, now }: Swee
         for (const error of out.errors) console.warn(`acquire: a Grab for Title ${titleId} could not be sent: ${error}`)
         if (out.asked) note(titleId, out, upgrade, why)
         const failed = out.errors.length > 0 || out.failures.length > 0
+        if (pass) {
+          pass.releasesSeen += out.entries.length
+          pass.grabbed += out.grabbed.length
+        }
+        for (const versionId of out.searched) {
+          if (upgrade) upgraded += upgradeDue.delete(versionId) ? 1 : 0
+          else searched += missingDue.delete(versionId) ? 1 : 0
+        }
         for (const versionId of out.searched) {
           if (upgrade) schedule.searchedUpgrade(versionId, at, failed)
           else schedule.searchedMissing(versionId, titleId, at, failed)
@@ -62,28 +108,62 @@ export function createSweep({ schedule, search, indexers, logSearch, now }: Swee
         console.warn(`acquire: the search for Title ${titleId} failed: ${error}`)
         // Backs off, so that a Title whose search breaks is not tried every pass.
         for (const d of own) {
+          if (upgrade) upgradeDue.delete(d.versionId)
+          else missingDue.delete(d.versionId)
           if (upgrade) schedule.searchedUpgrade(d.versionId, at, true)
           else schedule.searchedMissing(d.versionId, titleId, at, true)
         }
       }
+      if (pass) {
+        pass.current = null
+        if (upgrade) pass.upgradesDone += own.length
+        else pass.done += own.length
+      }
+      changed()
     }
   }
 
   /** One pass. A searched Version moves its next search out, so a second pass finds nothing to do. */
-  return async function sweep(signal?: AbortSignal): Promise<void> {
+  async function run(signal?: AbortSignal): Promise<void> {
+    const startedAt = now()
     const missing = schedule.missing()
-    await searchDue(
-      missing.filter((d) => d.fresh),
-      false,
-      signal,
-    )
-    // Where no indexer may be asked, what is due stays due.
-    if (!indexers.canSweep()) return
-    await searchDue(
-      missing.filter((d) => !d.fresh),
-      false,
-      signal,
-    )
-    await searchDue(schedule.upgrades(upgradesPerPass), true, signal)
+    missingDue = new Map(missing.map((d) => [d.versionId, d.episodes ?? 0]))
+    pass = { startedAt, done: 0, total: missing.length, current: null, releasesSeen: 0, grabbed: 0, upgradesDone: 0, upgradesTotal: 0 }
+    searched = upgraded = 0
+    changed()
+    try {
+      await searchDue(
+        missing.filter((d) => d.fresh),
+        false,
+        signal,
+      )
+      // Where no indexer may be asked, what is due stays due.
+      if (indexers.canSweep()) {
+        await searchDue(
+          missing.filter((d) => !d.fresh),
+          false,
+          signal,
+        )
+      }
+      // All of them, to count what waits; the pass searches the first few. Read after the searches above, which take time.
+      const upgrades = schedule.upgrades(Number.MAX_SAFE_INTEGER)
+      upgradeDue = new Set(upgrades.map((d) => d.versionId))
+      if (!indexers.canSweep()) return
+      pass.upgradesTotal = Math.min(upgrades.length, upgradesPerPass)
+      await searchDue(upgrades.slice(0, upgradesPerPass), true, signal)
+    } finally {
+      const finishedAt = now()
+      last = { finishedAt, searched, grabbed: pass.grabbed, releasesSeen: pass.releasesSeen, upgrades: upgraded, durationMs: finishedAt - startedAt }
+      pass = null
+      changed()
+    }
   }
+
+  const status = () => ({
+    due: { versions: missingDue.size, episodes: [...missingDue.values()].reduce((a, b) => a + b, 0), upgrades: upgradeDue.size },
+    pass: pass && { ...pass },
+    last,
+  })
+
+  return { run, status }
 }

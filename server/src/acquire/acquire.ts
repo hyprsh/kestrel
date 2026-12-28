@@ -36,10 +36,12 @@ export interface AcquireDeps {
     monitorEpisodes(titleId: number, episodeIds: number[], change: { uhd: boolean }): void
   }
   grabsPaused?: () => boolean
+  /** Told when the search status moved. */
+  searchMoved?: () => void
   now?: () => number
 }
 
-export function createAcquire({ store, history, downloads, indexers, profiles, library, grabsPaused = () => false, now = Date.now }: AcquireDeps) {
+export function createAcquire({ store, history, downloads, indexers, profiles, library, grabsPaused = () => false, searchMoved = () => {}, now = Date.now }: AcquireDeps) {
   const { db } = store
   const blocklist = createBlocklist({ store, history, now })
   const cooldown = createCooldown({ store, now })
@@ -146,7 +148,19 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
   const syncRss = createRss({ store, indexers, searches, cache, subjectOf, noteOffers: offers.note, blocked, markReleaseSeen: library.markReleaseSeen, grabsPaused, now })
   const schedule = createDue({ store, profiles, now })
   const logSearch = createSearchLog({ store, history })
-  const sweep = createSweep({ schedule, search: searches.search, indexers, logSearch, now })
+  const sweep = createSweep({
+    schedule,
+    search: searches.search,
+    indexers,
+    logSearch,
+    describe: (titleId) => {
+      const t = db.query<{ title: string; poster_path: string | null }, [number]>('SELECT title, poster_path FROM titles WHERE id = ?').get(titleId)
+      return { title_id: titleId, title: t?.title ?? '', has_poster: !!t?.poster_path }
+    },
+    resolutionOf: (versionId) => db.query<{ resolution: 'hd' | 'uhd' }, [number]>('SELECT resolution FROM versions WHERE id = ?').get(versionId)?.resolution ?? null,
+    changed: searchMoved,
+    now,
+  })
 
   const loops: Loop[] = [
     {
@@ -167,7 +181,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
       runnable: true,
       trigger: { kind: 'rss', actor: null, via: 'rss' },
     },
-    { name: 'search', run: (pass) => sweep(pass.signal), everyMs: 5 * 60_000, runnable: true, trigger: { kind: 'sweep', actor: null, via: 'search' } },
+    { name: 'search', run: (pass) => sweep.run(pass.signal), everyMs: 5 * 60_000, runnable: true, trigger: { kind: 'sweep', actor: null, via: 'search' } },
   ]
 
   /** A Title's HD or UHD Version, or null when it has none. */
@@ -302,6 +316,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     offers,
     blockRelease,
     stillWanted,
+    sweepStatus: sweep.status,
     searchWanted: schedule.searchWanted,
     searchedSince: schedule.searchedSince,
     loops,

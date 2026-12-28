@@ -1,11 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
-import type { components } from '../api/schema.gen'
+import type { SearchStatus } from '../api/search'
 import { lastPassOf, passOf } from '../test/search'
 import { SearchProgress } from './SearchProgress'
-
-type SearchStatus = components['schemas']['SearchStatus']
 
 const status = (over: Partial<SearchStatus> = {}): SearchStatus => ({
   due: { versions: 9, episodes: 0, upgrades: 0 },
@@ -17,7 +15,7 @@ const status = (over: Partial<SearchStatus> = {}): SearchStatus => ({
   ...over,
 })
 
-const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'HD', season: 5, episodes: ['S05E01', 'S05E02'], releases_seen: 12 }
+const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, resolution: 'hd' as const, season: 5 }
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
 
@@ -28,7 +26,7 @@ describe('the search progress row', () => {
 
     const row = screen.getByLabelText('Search pass')
     expect(row).toHaveTextContent('Searching Wanted')
-    expect(row).toHaveTextContent('Now: Breaking Bad · S05 · HD · 12 releases')
+    expect(row).toHaveTextContent('Now: Breaking Bad · S05 · HD')
     expect(within(row).getByRole('progressbar', { name: 'Search progress' })).toBeInTheDocument()
     expect(row).toHaveTextContent('4 of 12 Wanted · about 8 min left')
     expect(row).toHaveTextContent('418 releases checked · 1 Grab so far')
@@ -43,18 +41,6 @@ describe('the search progress row', () => {
     expect(screen.getByLabelText('Search pass')).not.toHaveTextContent('left')
   })
 
-  it('leaves the count off the Now line until a Release is checked', () => {
-    render(<SearchProgress status={status({ pass: passOf({ current: { ...current, releases_seen: 0 } }) })} />)
-
-    expect(screen.getByLabelText('Search pass')).not.toHaveTextContent('HD · 0 release')
-  })
-
-  it('leaves the count off the Now line until a Release is checked', () => {
-    render(<SearchProgress status={status({ pass: passOf({ current: { ...current, releases_seen: 0 } }) })} />)
-
-    expect(screen.getByLabelText('Search pass')).not.toHaveTextContent('HD · 0 release')
-  })
-
   it('has no Now line between items', () => {
     render(<SearchProgress status={status({ pass: passOf({ done: 3, total: 12, current: null }) })} />)
 
@@ -67,12 +53,6 @@ describe('the search progress row', () => {
     const row = screen.getByLabelText('Search pass')
     expect(row).toHaveTextContent('Searching Upgrades')
     expect(row).toHaveTextContent('2 of 5 Upgrades · about')
-  })
-
-  it('names the episodes when a search covers several seasons', () => {
-    render(<SearchProgress status={status({ pass: passOf({ current: { ...current, season: null, episodes: ['S01E01', 'S02E03'] } }) })} />)
-
-    expect(screen.getByLabelText('Search pass')).toHaveTextContent('Now: Breaking Bad · S01E01, S02E03 · HD')
   })
 })
 

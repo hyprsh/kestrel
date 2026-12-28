@@ -74,14 +74,15 @@ function JobRow({ job: j, onOpenTitle }: { job: Job; onOpenTitle?: (id: number) 
   const last: Last = off ? { dot: 'neutral', text: 'off', error: null } : lastRun(j, now, activity?.passes.find((p) => p.name === j.name)?.started_at)
   // The Search loop also shows what waits and how the last pass went, and queues every Wanted Version.
   const pipeline = j.name === 'search' ? search : undefined
-  const runNow = () =>
+  const runNow = () => {
     // A search started here is followed in one live Toast instead of a "started" one.
-    j.name === 'search'
-      ? void report(
-          run.mutateAsync(j.name).then(() => watch('Search started')),
-          { failed: `Could not run ${about.label}` },
-        )
-      : void report(run.mutateAsync(j.name), { started: `${about.label} started`, failed: `Could not run ${about.label}` })
+    if (j.name !== 'search') return void report(run.mutateAsync(j.name), { started: `${about.label} started`, failed: `Could not run ${about.label}` })
+    const follow = watch()
+    void report(
+      run.mutateAsync(j.name).then(() => follow('Search started')),
+      { failed: `Could not run ${about.label}` },
+    )
+  }
   return (
     <li className="border-b border-border px-4 py-2.5 text-[13px] last:border-b-0">
       <div className={`flex flex-col gap-1.5 ${COLUMNS}`}>

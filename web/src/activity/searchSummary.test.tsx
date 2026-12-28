@@ -1,10 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
-import type { components } from '../api/schema.gen'
+import type { SearchStatus } from '../api/search'
 import { lastPassOf, passOf } from '../test/search'
 import { SearchSummary } from './SearchSummary'
-
-type SearchStatus = components['schemas']['SearchStatus']
 
 const status = (over: Partial<SearchStatus> = {}): SearchStatus => ({
   due: { versions: 0, episodes: 0, upgrades: 0 },

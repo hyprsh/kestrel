@@ -15,10 +15,12 @@ export function useSearchAll() {
     /** True while a pass runs or this one is being queued. */
     blocked: running || searchAll.isPending,
     why: running ? 'A search pass is running' : undefined,
-    run: () =>
+    run: () => {
+      const follow = watch()
       searchAll.mutate(undefined, {
-        onSuccess: (versions) => watch(`${versions} Wanted ${versions === 1 ? 'Version' : 'Versions'} queued for a search`),
+        onSuccess: (versions) => follow(`${versions} Wanted ${versions === 1 ? 'Version' : 'Versions'} queued for a search`),
         onError: (e) => toasts.error(`Search all Wanted failed: ${e.message}`),
-      }),
+      })
+    },
   }
 }

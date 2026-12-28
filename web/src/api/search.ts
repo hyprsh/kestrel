@@ -1,18 +1,12 @@
 // The search pipeline: GET /search/status, kept live by the stream's `search` frames.
 import { useQuery } from '@tanstack/react-query'
-import { api } from './client'
-import type { components } from './schema.gen'
+import { getSearchStatus } from '@contract/acquire.ts'
+import type { Reply } from '@contract/route.ts'
+import { call } from './v2'
 
-export type SearchStatus = components['schemas']['SearchStatus']
+export type SearchStatus = Reply<typeof getSearchStatus>
 
-/** Still the Go server's: nothing keeps it live until Activity moves. */
+/** Kept live by the stream's `search` hints, one per Title; a running pass is also asked for its indexers' waits. */
 export function useSearchStatus() {
-  return useQuery({
-    queryKey: ['search'],
-    queryFn: async (): Promise<SearchStatus> => {
-      const { data, error } = await api.GET('/search/status')
-      if (!data) throw error
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['search'], queryFn: () => call(getSearchStatus), refetchInterval: (q) => (q.state.data?.pass ? 2000 : false) })
 }

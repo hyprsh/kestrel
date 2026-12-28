@@ -1,3 +1,4 @@
+import { getSearchStatus } from '@contract/acquire.ts'
 import { on } from '../test/v2'
 import { searchAllWanted } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
@@ -5,7 +6,6 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { lastPassOf, passOf } from '../test/search'
 import { server } from '../test/server'
 import { findToast, toastRegion } from '../test/toasts'
@@ -31,7 +31,7 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 const frame = (over: Record<string, unknown>) =>
   act(async () => {
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({ due: { versions: 12, episodes: 0, upgrades: 0 }, pass: null, next_pass_at: null, last_pass: null, upgrades_per_pass: 5, indexers: [], ...over }),
       ),
     )

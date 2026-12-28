@@ -1,4 +1,6 @@
 import * as contract from '../api/contract/acquire.ts'
+import type { Indexers } from '../indexers/indexers.ts'
+import { upgradesPerPass } from './sweep.ts'
 import type { Query } from '../api/contract/route.ts'
 import { pauseGrabs } from '../api/contract/settings.ts'
 import type { SearchFinished } from '../api/contract/stream.ts'
@@ -34,6 +36,9 @@ export interface AcquireRoutesDeps {
   kickSearch: () => void
   /** Wakes the Import loop. */
   kickImport: () => void
+  /** When the next search pass starts; null while one runs and before the loops start. */
+  nextSearchAt: () => number | null
+  indexers: Pick<Indexers, 'statuses'>
   stream: Pick<Stream, 'send'>
 }
 
@@ -78,7 +83,7 @@ export function offerView(o: ReturnType<Acquire['offers']['list']>[number]) {
   }
 }
 
-export function acquireHandlers({ store, acquire, pause, history, configFile, kickSearch, kickImport, stream }: AcquireRoutesDeps): Handler[] {
+export function acquireHandlers({ store, acquire, pause, history, configFile, kickSearch, kickImport, nextSearchAt, indexers, stream }: AcquireRoutesDeps): Handler[] {
   const { db } = store
   const grabs = (where: string, ...args: (number | string | null)[]) =>
     db
@@ -274,6 +279,48 @@ export function acquireHandlers({ store, acquire, pause, history, configFile, ki
       const versions = [...acquire.searchWanted().values()].reduce((a, b) => a + b, 0)
       kickSearch()
       return { versions }
+    }),
+    handle(contract.getSearchStatus, () => {
+      const { due, pass, last } = acquire.sweepStatus()
+      const next = nextSearchAt()
+      return {
+        due,
+        pass: pass && {
+          started_at: iso(pass.startedAt),
+          done: pass.done,
+          total: pass.total,
+          current: pass.current,
+          releases_seen: pass.releasesSeen,
+          grabbed: pass.grabbed,
+          upgrades_done: pass.upgradesDone,
+          upgrades_total: pass.upgradesTotal,
+        },
+        next_pass_at: next === null ? null : iso(next),
+        last_pass: last && {
+          finished_at: iso(last.finishedAt),
+          searched: last.searched,
+          grabbed: last.grabbed,
+          releases_seen: last.releasesSeen,
+          upgrades: last.upgrades,
+          duration_ms: last.durationMs,
+        },
+        upgrades_per_pass: upgradesPerPass,
+        indexers: indexers.statuses().map((b) => {
+          // The worst first: a pause outlasts a backoff, and both outlast the 80 % stop's day.
+          const held = b.searchPausedUntil ? ('request_limit' as const) : b.backoffUntil ? ('backing_off' as const) : b.sweepsStopped ? ('budget' as const) : null
+          return {
+            instance_id: b.instanceId,
+            name: b.name,
+            search_used: b.searchUsed,
+            search_max: b.searchMax || null,
+            gap_ms: b.gapMs,
+            gap_widened: b.widened,
+            waiting_until: b.waitUntil ? iso(b.waitUntil) : null,
+            held,
+            held_until: b.searchPausedUntil ? iso(b.searchPausedUntil) : b.backoffUntil ? iso(b.backoffUntil) : null,
+          }
+        }),
+      }
     }),
     handle(contract.listQueue, () => {
       const byId = new Map(grabs("WHERE g.state NOT IN ('imported', 'failed')").map((g) => [g.id, g]))

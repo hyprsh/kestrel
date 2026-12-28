@@ -557,6 +557,15 @@ export function createIndexers({ instances, store: { db }, history, now = Date.n
       return status(indexerId, 0, perDay, 0).grabsPaused
     },
 
+    /** Each enabled indexer's budget and pauses, for the search status. */
+    statuses(): (IndexerStatus & { instanceId: number; name: string })[] {
+      return enabled().map((instance) => {
+        const connection = connectionOf(instance)
+        const found = status(instance.id, numberOf(connection, 'api_requests_per_day'), numberOf(connection, 'grabs_per_day'), rules.searchGapMs(instance))
+        return { instanceId: instance.id, name: instance.name, ...found }
+      })
+    },
+
     /** An indexer's budget and pauses, from its api_requests_per_day, grabs_per_day and search gap settings. */
     status,
   }

@@ -19,6 +19,7 @@ import { useReport } from '../toasts'
 import { span, useNow } from '../time'
 import { cx } from '../ui'
 import { passLines, gapWaitLine, whereOf } from './SearchProgress'
+import { slotNames } from '../library/slots'
 import { SlotTag } from '../library/SlotPills'
 import { speed, stuckText, whatOf } from './words'
 import { Button } from '../components/Button'
@@ -63,7 +64,7 @@ export function SearchPassRow({ pass: p, indexers = [] }: { pass: Pass; indexers
   const { phase, name, releases } = passLines(p, now)
   const waiting = gapWaitLine(indexers, now)
   const c = p.current
-  const where = c ? [whereOf(c), c.slot].filter(Boolean).join(' · ') : null
+  const where = c ? [whereOf(c), c.resolution && slotNames.name(c.resolution)].filter(Boolean).join(' · ') : null
   const bar = <PassBar phase={phase} />
   return (
     <Entity aria-label="Search pass" left={<Search aria-hidden className="size-5 text-muted-foreground" />} right={phone ? undefined : bar}>

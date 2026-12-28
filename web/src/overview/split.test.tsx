@@ -1,3 +1,4 @@
+import { getSearchStatus } from '@contract/acquire.ts'
 import { on } from '../test/v2'
 import { searchVersion } from '@contract/acquire.ts'
 import { versionNumber } from '../test/grabs'
@@ -6,7 +7,6 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { fakeLibrary, row, type FixtureRow } from '../test/library'
 import { fakeQueue, queueItem } from '../test/queue'
 import { passOf } from '../test/search'
@@ -27,7 +27,7 @@ const wanted = (id: number, title: string, days: number, over: Partial<FixtureRo
 
 const status = (over: Record<string, unknown> = {}) =>
   server.use(
-    http.get('/search/status', ({ response }) =>
+    on(getSearchStatus, ({ response }) =>
       response(200).json({ due: { versions: 0, episodes: 0, upgrades: 0 }, pass: null, next_pass_at: null, last_pass: null, upgrades_per_pass: 5, indexers: [], ...over }),
     ),
   )
@@ -176,7 +176,7 @@ describe('Happening now, split in two cards', () => {
   it('shows the running pass above the Wanted list, with the Wanted count', async () => {
     fakeLibrary([wanted(1, 'Paddington 2', 3)])
     status({
-      pass: passOf({ done: 1, total: 4, releases_seen: 37, current: { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: '4K', season: 5, episodes: [], releases_seen: 12 } }),
+      pass: passOf({ done: 1, total: 4, releases_seen: 37, current: { title_id: 7, title: 'Breaking Bad', has_poster: false, resolution: 'uhd', season: 5 } }),
     })
     renderApp()
 

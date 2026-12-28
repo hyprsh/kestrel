@@ -1,6 +1,7 @@
 // The Searching card on the Overview: the running search pass (or the one that has just finished) and, under it, what is
 // still Wanted: one quiet line with how many are Wanted and how many of those are Long Missing, which opens the Library on
 // them, then the Long Missing Versions first and the ones Wanted longest, each with a Search now button.
+import { slotNames } from '../library/slots'
 import { Progress } from '../components/Progress'
 import { Search, X } from 'lucide-react'
 import { passResult, phaseOf, whereOf } from '../activity/SearchProgress'
@@ -89,7 +90,7 @@ function PassRow({ pass, nav, index, onOpenTitle }: { pass: Pass; nav: OverviewN
   const phase = phaseOf(pass)
   const c = pass.current
   const where = c ? whereOf(c) : null
-  const now = c ? [`${c.title}${where ? ` ${where}` : ''}`, c.slot].filter(Boolean).join(' · ') : null
+  const now = c ? [`${c.title}${where ? ` ${where}` : ''}`, c.resolution && slotNames.name(c.resolution)].filter(Boolean).join(' · ') : null
   return (
     <NowRow navIndex={index} current={index === nav.sel} onSelect={() => nav.select(index)} onOpen={() => c && onOpenTitle(c.title_id)}>
       <span className="text-sm min-w-0 truncate">
