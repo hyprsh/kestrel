@@ -145,8 +145,13 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
     { name: 'search', run: (pass) => sweep(pass.signal), everyMs: 5 * 60_000, runnable: true, trigger: { kind: 'sweep', actor: null, via: 'search' } },
   ]
 
-  /** The Title and resolution a Version is, or null when there is no such Version. */
-  const versionOf = (versionId: number) => db.query<{ titleId: number; resolution: Resolution }, [number]>('SELECT title_id AS titleId, resolution FROM versions WHERE id = ?').get(versionId)
+  /** A Title's HD or UHD Version, or null when it has none. */
+  const versionOf = (titleId: number, resolution: Resolution) =>
+    db
+      .query<{ titleId: number; resolution: Resolution; versionId: number }, [number, string]>(
+        'SELECT title_id AS titleId, resolution, id AS versionId FROM versions WHERE title_id = ? AND resolution = ?',
+      )
+      .get(titleId, resolution)
 
   /** Search now: the automatic search for one Version, started by hand and run in the background. */
   function searchNow(versionId: number, titleId: number, scope: Scope, upgrade: boolean): void {
@@ -174,7 +179,7 @@ export function createAcquire({ store, history, downloads, indexers, profiles, l
 
   /** Puts a Release a search listed on the Blocklist. */
   function blockRelease(versionId: number, releaseId: string, reason: string): void {
-    const version = versionOf(versionId)
+    const version = db.query<{ titleId: number }, [number]>('SELECT title_id AS titleId FROM versions WHERE id = ?').get(versionId)
     const entry = cache.get(releaseId)
     if (!version || entry?.titleId !== version.titleId) throw new ReleaseExpired()
     const r = entry.release

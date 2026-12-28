@@ -4,8 +4,9 @@ import * as s from './schema.ts'
 const kind = s.oneOf('movie', 'series')
 const resolution = s.oneOf('hd', 'uhd')
 const id = s.object({ id: s.int() })
-const version = s.object({ id: s.int() })
-const release = s.object({ id: s.int(), release_id: s.string() })
+/** A Title's Version: `id` is the Title's. */
+const version = s.object({ id: s.int(), resolution })
+const release = s.object({ id: s.int(), resolution, release_id: s.string() })
 const episodeRef = s.object({ season: s.int(), episode: s.int() })
 const scopeFields = { season: s.optional(s.int({ min: 0 })), episode_ids: s.optional(s.array(s.int(), { max: 2000 })) }
 
@@ -41,7 +42,7 @@ const found = s.object({
 
 export const listReleases = route({
   method: 'GET',
-  path: '/versions/:id/releases',
+  path: '/titles/:id/versions/:resolution/releases',
   operationId: 'listReleases',
   summary: 'Search every indexer now and list what they offer for a Version, best first',
   params: version,
@@ -54,7 +55,7 @@ export const listReleases = route({
 
 export const grabRelease = route({
   method: 'POST',
-  path: '/versions/:id/releases/:release_id/grab',
+  path: '/titles/:id/versions/:resolution/releases/:release_id/grab',
   operationId: 'grabRelease',
   summary: 'Grab a Release a search listed; `override` takes it despite rejections that allow it',
   params: release,
@@ -65,7 +66,7 @@ export const grabRelease = route({
 
 export const blockRelease = route({
   method: 'POST',
-  path: '/versions/:id/releases/:release_id/block',
+  path: '/titles/:id/versions/:resolution/releases/:release_id/block',
   operationId: 'blockRelease',
   summary: 'Put a Release a search listed on the Blocklist',
   params: release,
@@ -74,7 +75,7 @@ export const blockRelease = route({
 
 export const searchVersion = route({
   method: 'POST',
-  path: '/versions/:id/search',
+  path: '/titles/:id/versions/:resolution/search',
   operationId: 'searchVersion',
   summary: 'Search now: grab the best Release for what the Version is missing, or with `upgrade` for a better one; runs in the background and says in the Log what came of it',
   params: version,
@@ -231,7 +232,7 @@ export const listOffers = route({
 
 export const acceptOffer = route({
   method: 'POST',
-  path: '/versions/:id/original-offer/accept',
+  path: '/titles/:id/versions/:resolution/original-offer/accept',
   operationId: 'acceptOriginalOffer',
   summary: "Grab the Releases of a Version's Original Offer",
   params: version,
@@ -240,7 +241,7 @@ export const acceptOffer = route({
 
 export const dismissOffer = route({
   method: 'POST',
-  path: '/versions/:id/original-offer/dismiss',
+  path: '/titles/:id/versions/:resolution/original-offer/dismiss',
   operationId: 'dismissOriginalOffer',
   summary: "Dismiss a Version's Original Offer until a better Release is found",
   params: version,

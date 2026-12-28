@@ -43,17 +43,16 @@ describe('the acquire API', () => {
   test('lists Releases, grabs one, shows it in the queue and cancels it onto the Blocklist', async () => {
     const { call, providers } = await start()
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
-    const version = movie.versions.hd.id
 
-    const found = await call('GET', `/versions/${version}/releases`)
+    const found = await call('GET', `/titles/${movie.id}/versions/hd/releases`)
     expect(found.status).toBe(200)
     expect(found.body.items.map((i: { name: string }) => i.name)).toEqual([bluray, web])
     expect(found.body.items[0]).toMatchObject({ fits: 'this_version', rejections: [], series: null, covers: [{ episode: null, state: 'wanted', file_score: null }] })
 
-    const grabbed = await call('POST', `/versions/${version}/releases/${found.body.items[1].id}/grab`, {})
+    const grabbed = await call('POST', `/titles/${movie.id}/versions/hd/releases/${found.body.items[1].id}/grab`, {})
     expect(grabbed.status).toBe(201)
     expect(providers.added).toEqual([web])
-    expect((await call('POST', `/versions/${version}/releases/${found.body.items[1].id}/grab`, {})).status).toBe(409)
+    expect((await call('POST', `/titles/${movie.id}/versions/hd/releases/${found.body.items[1].id}/grab`, {})).status).toBe(409)
     expect((await call('GET', `/titles/${movie.id}`)).body.versions.hd.state).toBe('downloading')
 
     const queue = await call('GET', '/queue')
@@ -77,7 +76,7 @@ describe('the acquire API', () => {
     const { app, call, providers, store } = await start()
     expect((await call('PATCH', '/settings/pause-grabs', { paused: true })).body).toEqual({ paused: true, from_config_file: false })
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
-    expect((await call('POST', `/versions/${movie.versions.hd.id}/search`, {})).status).toBe(202)
+    expect((await call('POST', `/titles/${movie.id}/versions/hd/search`, {})).status).toBe(202)
     const searched = () => call('GET', '/events?routine=true').then((r) => r.body.items.map((e: { message: string }) => e.message) as string[])
     await until(searched, (messages) => messages.includes('Searched by hand: nothing to grab while Grabs are paused'))
     expect(providers.added).toEqual([])
@@ -92,13 +91,13 @@ describe('the acquire API', () => {
 
   test('refuses what it cannot find', async () => {
     const { call } = await start()
-    expect((await call('GET', '/versions/99/releases')).status).toBe(404)
+    expect((await call('GET', '/titles/99/versions/hd/releases')).status).toBe(404)
     expect((await call('GET', '/grabs/99')).status).toBe(404)
     expect((await call('POST', '/grabs/99/cancel', {})).status).toBe(404)
     expect((await call('POST', '/grabs/99/discard', undefined)).status).toBe(404)
     expect((await call('DELETE', '/blocklist/99')).status).toBe(404)
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
-    const gone = await call('POST', `/versions/${movie.versions.hd.id}/releases/nothing/grab`, {})
+    const gone = await call('POST', `/titles/${movie.id}/versions/hd/releases/nothing/grab`, {})
     expect([gone.status, gone.body.code]).toEqual([409, 'release_expired'])
   })
 })
@@ -107,8 +106,8 @@ describe('Needs attention and bulk changes', () => {
   test('one row per reason Imports stall, with a way to retry or discard them', async () => {
     const { call, store, providers } = await start()
     const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
-    const found = await call('GET', `/versions/${movie.versions.hd.id}/releases`)
-    await call('POST', `/versions/${movie.versions.hd.id}/releases/${found.body.items[0].id}/grab`, {})
+    const found = await call('GET', `/titles/${movie.id}/versions/hd/releases`)
+    await call('POST', `/titles/${movie.id}/versions/hd/releases/${found.body.items[0].id}/grab`, {})
     store.db.run("UPDATE grabs SET state = 'importing', stalled_reason = 'disk full', stalled_since = 1000")
 
     const attention = (await call('GET', '/attention')).body

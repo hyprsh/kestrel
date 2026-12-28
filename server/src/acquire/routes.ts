@@ -112,8 +112,8 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
     return found
   }
 
-  const versionOf = (id: number) => {
-    const found = acquire.versionOf(id)
+  const versionOf = ({ id, resolution }: { id: number; resolution: 'hd' | 'uhd' }) => {
+    const found = acquire.versionOf(id, resolution)
     if (!found) throw notFound('no such Version')
     return found
   }
@@ -155,7 +155,7 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
   return [
     handle(contract.listReleases, async ({ params, query, noTimeout }) => {
       noTimeout()
-      const { titleId, resolution } = versionOf(params.id)
+      const { titleId, resolution } = versionOf(params)
       const scope = scopeOf(titleId, query.season, query.episode_id === undefined ? undefined : [query.episode_id])
       const { items, failures, subject } = await answered(acquire.releases(titleId, resolution, scope))
       const version = subject.versions.find((v) => v.resolution === resolution)!
@@ -204,24 +204,24 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
     handle(
       contract.grabRelease,
       async ({ params, body }) => {
-        const { titleId, resolution } = versionOf(params.id)
+        const { titleId, resolution } = versionOf(params)
         const sent = await answered(acquire.grab(titleId, resolution, params.release_id, body.override))
         return { grab_id: sent.id }
       },
       ['queue'],
     ),
     handle(contract.blockRelease, ({ params, body }) => {
-      versionOf(params.id)
+      const { versionId } = versionOf(params)
       try {
-        acquire.blockRelease(params.id, params.release_id, body.reason?.trim() || 'blocklisted by hand')
+        acquire.blockRelease(versionId, params.release_id, body.reason?.trim() || 'blocklisted by hand')
       } catch (error) {
         if (error instanceof ReleaseExpired) throw new Problem(409, 'release_expired', 'The search results are gone; search again')
         throw error
       }
     }),
     handle(contract.searchVersion, ({ params, body }) => {
-      const { titleId } = versionOf(params.id)
-      acquire.searchNow(params.id, titleId, scopeOf(titleId, body.season, body.episode_ids), !!body.upgrade)
+      const { titleId, versionId } = versionOf(params)
+      acquire.searchNow(versionId, titleId, scopeOf(titleId, body.season, body.episode_ids), !!body.upgrade)
     }),
     handle(contract.searchAllWanted, () => {
       const versions = [...acquire.searchWanted().values()].reduce((a, b) => a + b, 0)
@@ -290,7 +290,7 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
     handle(
       contract.acceptOffer,
       async ({ params }) => {
-        const accepted = await answered(acquire.offers.accept(params.id))
+        const accepted = await answered(acquire.offers.accept(versionOf(params).versionId))
         if (!accepted) throw notFound('the Version has no Original Offer')
         return { grab_ids: accepted.grabbed, failed: accepted.failed }
       },
@@ -299,7 +299,7 @@ export function acquireHandlers({ store: { db }, acquire, pause, history, config
     handle(
       contract.dismissOffer,
       ({ params }) => {
-        if (!acquire.offers.dismiss(params.id)) throw notFound('the Version has no Original Offer')
+        if (!acquire.offers.dismiss(versionOf(params).versionId)) throw notFound('the Version has no Original Offer')
       },
       ['attention'],
     ),
