@@ -2,17 +2,17 @@ import { searchVersion } from '@contract/acquire.ts'
 import { versionNumber } from '../test/grabs'
 import { on } from '../test/v2'
 import { getTitle } from '@contract/library.ts'
+import type { Reply } from '@contract/route.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
 import { mapVersions, detail, fakeLibrary, row } from '../test/library'
 import { fakeSeries, seriesRow } from '../test/series'
 import { server } from '../test/server'
 
-type LastSearch = components['schemas']['LastSearch']
+type LastSearch = NonNullable<NonNullable<Reply<typeof getTitle>['versions']['hd']>['last_search']>
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
 

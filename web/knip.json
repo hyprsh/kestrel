@@ -5,9 +5,6 @@
     "src/**/*.test.{ts,tsx}",
     "scripts/*.test.ts"
   ],
-  "ignore": [
-    "src/api/schema.gen.ts"
-  ],
   "ignoreDependencies": [
     "jsdom"
   ],

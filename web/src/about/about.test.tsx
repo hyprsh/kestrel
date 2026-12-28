@@ -1,12 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { HttpResponse } from 'msw'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
-import { getAbout } from '@contract/updates.ts'
+import { getAbout, getNotices } from '@contract/updates.ts'
 import { on } from '../test/v2'
 import type { Reply } from '@contract/route.ts'
 
@@ -47,7 +45,7 @@ describe('About', () => {
           }),
         ),
       ),
-      http.get('/about/notices', () => HttpResponse.text('# Third-party notices\n\nRadarr and Sonarr')),
+      on(getNotices, ({ response }) => response(200).json({ markdown: '# Third-party notices\n\nRadarr and Sonarr' })),
     )
     // "/about" is Settings' About page.
     history.replaceState(null, '', '/about')

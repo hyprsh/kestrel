@@ -29,3 +29,10 @@ export const about = s.object({
 })
 
 export const getAbout = route({ method: 'GET', path: '/about', operationId: 'getAbout', summary: 'About Kestrel', response: about })
+export const getNotices = route({
+  method: 'GET',
+  path: '/about/notices',
+  operationId: 'getNotices',
+  summary: 'The third-party licences and attributions',
+  response: s.object({ markdown: s.string() }),
+})

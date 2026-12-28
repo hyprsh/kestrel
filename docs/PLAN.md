@@ -42,8 +42,6 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Pieces 1 to 4 and 6 to 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, Import, Adoption, Requests with Reports and Watch-ahead, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
-- Left by 11 for the pieces that own them:
-  - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
 - Left by 7:
   - Switch over (12), if the web app still wants them: `next_search_at` on a Version,
     one Log entry for a bulk change (each Title writes its own now), a Log entry of its own for pausing and resuming Grabs (it reads "Settings changed"),
@@ -52,7 +50,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
   platform) with `silo-repository.json`, give it `cmd/kestrel-silo`'s place, and rewrite the guide's "Silo requests and
   Slots" for HD and UHD.
-- The web app uses the new API, all but About's notices, and the demo runs on the new server, which serves the app's
+- The web app uses the new API, and the demo runs on the new server, which serves the app's
   build. Docker releases wait.
 - Not ported with the web app's Library: "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page
   (the API does not say whether a file is below the Cutoff), the time of the next search (`next_search_at` above), and what

@@ -12,10 +12,9 @@ help: ## List the dev commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
 
 # Tools are pinned in go.mod (`tool` directives) and web/package.json, so nothing needs a global install.
-generate: ## Regenerate Go (oapi-codegen, sqlc) and TypeScript (openapi-typescript) code from the spec and SQL
+generate: ## Regenerate Go (oapi-codegen, sqlc) code from the spec and SQL
 	go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
 	go tool sqlc generate
-	cd web && bun run generate
 
 generate-check: generate ## Fail if generated code differs from what is committed
 	git diff --exit-code -- . ':!web/dist'
