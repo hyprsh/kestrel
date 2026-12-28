@@ -197,7 +197,12 @@ export function MonthView({ label, month: shown, onMonthChange, entries, onDayOp
                 >
                   <span
                     aria-hidden
-                    className={cn('flex size-6 items-center justify-center rounded-full text-xs tabular-nums', !narrow && 'self-start', isToday && 'font-bold ring-2 ring-foreground ring-inset')}
+                    className={cn(
+                      'flex size-6 items-center justify-center rounded-full text-xs tabular-nums',
+                      !narrow && 'self-start',
+                      isToday && 'font-bold ring-2 ring-foreground ring-inset',
+                      narrow && key === selected && 'bg-primary text-primary-foreground',
+                    )}
                   >
                     {d.getDate()}
                   </span>

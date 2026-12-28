@@ -45,6 +45,9 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
   const root = useRef<HTMLDivElement>(null)
   const plot = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
+  // A tap's click lands on whatever is under the finger once it lifts, which can be the tooltip it just pinned.
+  const tapped = useRef<{ t: number; x: number; y: number } | null>(null)
+  const tipBox = useRef<HTMLDivElement>(null)
   const n = data.length
 
   useEffect(() => {
@@ -66,7 +69,12 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
     const away = (e: Event) => {
       if (e.target instanceof Node && !root.current?.contains(e.target)) setPicked(null)
     }
-    const escape = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setPicked(null)
+    const escape = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      // Focus inside the tooltip goes back to its column, not to the page.
+      if (tipBox.current?.contains(document.activeElement)) plot.current?.querySelector<HTMLElement>(`[data-index="${pinned}"]`)?.focus({ preventScroll: true })
+      setPicked(null)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('focusin', away)
     document.addEventListener('keydown', escape)
@@ -113,13 +121,21 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
     focusColumn(i)
   }
 
-  // Every nth label, counted back from the last, so that they don't collide.
-  const chars = Math.max(1, ...data.map((d) => d.label.length))
-  const every = width > 0 ? Math.max(1, Math.ceil((chars * 7 + 8) / (width / n))) : 1
+  // Every nth label, counted back from the last, each kept inside the plot: one that would then touch its neighbour is
+  // dropped.
+  const textWidth = Math.max(1, ...data.map((d) => d.label.length)) * 7
+  const slotWidth = width / n
+  const every = Math.max(1, Math.ceil((textWidth + 8) / slotWidth))
+  const xLabels: { at: number; left: number }[] = []
+  for (let i = n - 1; width > 0 && i >= 0; i -= every) {
+    const left = Math.max(0, Math.min((i + 0.5) * slotWidth - textWidth / 2, width - textWidth))
+    if (!xLabels[0] || left + textWidth + 8 <= xLabels[0].left) xLabels.unshift({ at: i, left })
+  }
   const gutter = Math.max(...ticks.map((t) => short.format(t).length)) * 7 + 12
 
-  const opener = (d: Column, s: Series | undefined, props: Record<string, unknown>, children?: ReactNode) => (
+  const opener = (d: Column, s: Series | undefined, props: Record<string, unknown>, children?: ReactNode, key?: string) => (
     <button
+      key={key}
       type="button"
       {...props}
       onClick={() => {
@@ -132,7 +148,7 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
   )
 
   const rows = (
-    <table aria-label={label} className={table ? 'w-full text-xs tabular-nums [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-right [&_th]:px-2 [&_th]:py-1.5 [&_tr]:border-b' : 'sr-only'}>
+    <table aria-label={label} className="w-full text-xs tabular-nums [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-right [&_th]:px-2 [&_th]:py-1.5 [&_tr]:border-b">
       <thead>
         <tr>
           <th scope="col" className="text-left">
@@ -197,7 +213,10 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
                 pickAt(e)
               }}
               onPointerMove={(e) => dragging.current && pickAt(e)}
-              onPointerUp={() => (dragging.current = false)}
+              onPointerUp={(e) => {
+                if (dragging.current && e.pointerType !== 'mouse') tapped.current = { t: Date.now(), x: e.clientX, y: e.clientY }
+                dragging.current = false
+              }}
               onPointerCancel={() => (dragging.current = false)}
             >
               {ticks.map((t) => (
@@ -241,9 +260,8 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
                     )}
                     {parts(d).length > 0 && (
                       <div className="pointer-events-none absolute inset-y-0 left-1/2 w-6 max-w-full -translate-x-1/2">
-                        {stack.map((p) =>
-                          opener(d, p.s, {
-                            key: p.s.key,
+                        {stack.map((p) => {
+                          const props = {
                             'data-column': i,
                             tabIndex: -1,
                             'aria-label': partName(d, p.s),
@@ -253,31 +271,39 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
                               !pick && p.height >= 8 && 'pointer-events-auto',
                             ),
                             style: { bottom: p.bottom, height: p.height },
-                          }),
-                        )}
+                          }
+                          return opener(d, p.s, props, undefined, p.s.key)
+                        })}
                       </div>
                     )}
                   </div>
                 )
               })}
             </div>
-            <div aria-hidden className="mt-2 flex h-4 text-xs text-muted-foreground tabular-nums">
-              {data.map((d, i) => (
-                <span key={d.label} className="relative min-w-0 flex-1">
-                  {(n - 1 - i) % every === 0 && <span className={cn('absolute top-0 whitespace-nowrap', i === 0 ? 'left-0' : i === n - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2')}>{d.label}</span>}
+            <div aria-hidden className="relative mt-2 h-4 text-xs text-muted-foreground tabular-nums">
+              {xLabels.map(({ at, left }) => (
+                <span key={data[at]!.label} className="absolute top-0 text-center whitespace-nowrap" style={{ left, width: textWidth }}>
+                  {data[at]!.label}
                 </span>
               ))}
             </div>
           </div>
         </div>
       )}
-      {rows}
+      {/* A table keeps its own size whatever it is given, so the box around it is what is hidden. */}
+      <div className={table ? undefined : 'sr-only'}>{rows}</div>
       {tip && (
         // Hidden from assistive technology until pinned: the column's name carries the same figures.
         <div
           aria-hidden={pinned === null || undefined}
           role={pinned !== null ? 'group' : undefined}
           aria-label={pinned !== null ? tip.label : undefined}
+          ref={tipBox}
+          onClickCapture={(e) => {
+            const tap = tapped.current
+            tapped.current = null
+            if (tap && Date.now() - tap.t < 800 && Math.abs(e.clientX - tap.x) < 12 && Math.abs(e.clientY - tap.y) < 12) e.stopPropagation()
+          }}
           onPointerDown={(e) => e.preventDefault()}
           className={cn(
             'absolute top-0 z-(--z-tooltip) min-w-35 -translate-x-1/2 rounded-2xl bg-popover px-3 py-2 text-xs shadow-lg ring-1 ring-foreground/10',
@@ -295,7 +321,7 @@ export function ColumnChart({ series, data, height, valueFormatter, onOpen, 'ari
               </>
             )
             return pinned !== null && parts(tip).includes(s) ? (
-              opener(tip, s, { key: s.key, className: 'flex w-full items-center gap-2 underline touch:min-h-11', 'aria-label': partName(tip, s) }, cells)
+              opener(tip, s, { className: 'flex w-full items-center gap-2 underline touch:min-h-11', 'aria-label': partName(tip, s) }, cells, s.key)
             ) : (
               <div key={s.key} className="flex items-center gap-2">
                 {cells}

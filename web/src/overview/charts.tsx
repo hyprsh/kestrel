@@ -8,12 +8,11 @@ import type { ReactNode } from 'react'
 
 /**
  * The colour classes of the marks: imported and failed take the success and error tones (as ColumnChart
- * does), one series takes `chart-series`, and Library quality takes the `chart-seq` ramp from its darkest (best) step.
+ * does), and Library quality takes the `chart-seq` ramp from its darkest (best) step.
  */
 export const mark = {
   imported: 'bg-[var(--green-700)]',
   failed: 'bg-[var(--red-800)]',
-  blue: 'bg-[var(--chart-series)]',
   quality: ['bg-[var(--chart-seq-5)]', 'bg-[var(--chart-seq-3)]', 'bg-[var(--chart-seq-1)]'],
 } as const
 

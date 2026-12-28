@@ -9,8 +9,7 @@
 // needs a piece to look different, change the piece or add another; do not pass styling in.
 //
 // Components (buttons, toggles, badges and the like) are shadcn on Base UI, in src/components/ (generated parts in
-// src/components/ui/). They are built from chrome, so the check skips that directory. Screens not yet moved still
-// use @hyprsh/design.
+// src/components/ui/). They are built from chrome, so the check skips that directory.
 //
 // THE PIECES
 // One file per piece, except where noted: a file that exports two pieces lists both.

@@ -1,5 +1,5 @@
 // The download client: its name and connection state, how fast and how long it downloaded, and the speed over the range
-// as columns, the same ones as the Grabs chart in the design's single-series colour.
+// as columns, the same ones as the Grabs chart in the primary colour.
 import { ColumnChart } from '../components/ColumnChart'
 import type { Stats } from '../api/stats'
 import { StatCard } from '../layout/StatCard'

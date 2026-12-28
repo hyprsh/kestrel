@@ -139,8 +139,8 @@
 }
 
 /*
- * The screens that still use @hyprsh/design components read its tokens. They get the preset's values here, so the whole
- * app has one look while it moves over. Delete this block with the last of those components.
+ * The text styles and colour names still come from @hyprsh/design (geist.css). Its tokens get the preset's values here,
+ * so the whole app has one look. Delete this block with that import.
  */
 :root,
 .light,

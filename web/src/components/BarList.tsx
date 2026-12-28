@@ -65,7 +65,7 @@ export function BarList({ items, unit, mono, columns, labelHeader, valueHeader, 
             <th scope="col" className="text-left font-medium">
               {labelHeader}
             </th>
-            <th scope="col" className="w-full text-right font-medium">
+            <th scope="col" className="text-right font-medium">
               {valueHeader}
             </th>
             {columns.map((c) => (
@@ -78,22 +78,34 @@ export function BarList({ items, unit, mono, columns, labelHeader, valueHeader, 
         <tbody>
           {items.map((i) => (
             // A press anywhere on the row is the label button's.
-            <tr key={i.key ?? i.label} className="h-9 cursor-pointer hover:bg-muted touch:h-11" onClick={() => onOpen?.(i)}>
-              <th scope="row" className="max-w-40 min-w-20 rounded-l-xl text-left font-normal">
-                <button type="button" className={cn(label, 'max-w-full cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
+            <tr
+              key={i.key ?? i.label}
+              className="h-9 cursor-pointer hover:bg-muted touch:h-11"
+              onClick={(e) => {
+                // A click that ends a text selection is only that.
+                const selection = window.getSelection()
+                if (selection && !selection.isCollapsed && e.currentTarget.contains(selection.anchorNode)) return
+                onOpen?.(i)
+              }}
+            >
+              {/* No width of its own to insist on (max-w-0), so a long name is cut off and the figures keep their room. */}
+              <th scope="row" className="w-2/5 max-w-0 rounded-l-xl text-left font-normal">
+                <button type="button" title={i.label} className={cn(label, 'max-w-full cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
                   {i.label}
                 </button>
-                {columns.map(
-                  (c) =>
-                    c.narrow && (
-                      <span key={c.key} className={cn('mr-2 text-xs whitespace-nowrap text-muted-foreground', under[c.narrow])}>
-                        {c.label} {i.columns?.[c.key]}
-                      </span>
-                    ),
-                )}
+                <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                  {columns.map(
+                    (c) =>
+                      c.narrow && (
+                        <span key={c.key} className={cn('whitespace-nowrap', under[c.narrow])}>
+                          {c.label} {i.columns?.[c.key]}
+                        </span>
+                      ),
+                  )}
+                </span>
               </th>
               <td>
-                <span className="flex min-w-24 items-center gap-3">
+                <span className="flex min-w-16 items-center gap-2">
                   {bar(i)}
                   {value(i)}
                 </span>
