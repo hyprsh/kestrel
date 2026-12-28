@@ -54,3 +54,12 @@ test('a Version with SD and HD episodes goes under Any, whatever the order', asy
   const [title] = await h.titles()
   expect((await h.call('GET', `/titles/${title.id}`)).body.versions.hd).toMatchObject({ profile_key: 'any-primary', coverage: { filled: 2 } })
 })
+
+test('an episode titled like a bonus clip is adopted', async () => {
+  const h = await start()
+  h.episode('Breaking Bad (2008)/Season 1/Breaking Bad (2008) - S01E01 - The Interview [WEBDL-1080p].mkv')
+  h.episode('Breaking Bad (2008)/Season 1/Breaking Bad (2008) - S01E01 - The Interview-trailer.mkv')
+  await h.scan()
+  const row = await h.rowOf('Breaking Bad (2008)')
+  expect(row.files.map((f: any) => f.episodes.map((e: any) => e.number))).toEqual([[1]])
+})
