@@ -19,7 +19,6 @@ bun run test            # server, web app and Silo plugin tests
 bun run check           # every local check; CI runs the tests and the builds
 bun run build           # server/dist/kestrel, one executable with the web app in it
 bun fmt                 # format the whole repository, with bun fmt's default settings
-bun run hooks           # check commit headers on commit (.githooks/commit-msg)
 bun run docs            # check and build the docs site; fails on a dead link or anchor
 bun run docs:dev        # serve the docs site with hot reload
 bun run docs:shots      # regenerate the screenshots in docs/guide/images from the demo
@@ -37,14 +36,14 @@ The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. Th
 
 ## Layout
 
-| Path           | What lives there                                                                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server/`      | The server, see its [README](server/README.md). `src/api/contract/` is the API contract, `trash/` the bundled TRaSH snapshot (MIT).                     |
-| `web/`         | The React + Vite + Tailwind web app (shadcn on Base UI). Its API calls are typed from the contract. The server build puts `web/dist` inside.            |
-| `silo-plugin/` | The Silo plugin, see its [README](silo-plugin/README.md).                                                                                               |
-| `docs/guide/`  | The user guides: Markdown that GitHub renders, with their screenshots in `images/`. The docs site shows them, with `CHANGELOG.md` and this file.        |
-| `docs-site/`   | The Starlight docs site: its config, home page and the script that brings in the Markdown.                                                              |
-| `scripts/`     | Dev-only tools: the commit header and compose checks, the TRaSH snapshot refresh and the demo: fake providers, seed data and a headless-browser driver. |
+| Path           | What lives there                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server/`      | The server, see its [README](server/README.md). `src/api/contract/` is the API contract, `trash/` the bundled TRaSH snapshot (MIT).              |
+| `web/`         | The React + Vite + Tailwind web app (shadcn on Base UI). Its API calls are typed from the contract. The server build puts `web/dist` inside.     |
+| `silo-plugin/` | The Silo plugin, see its [README](silo-plugin/README.md).                                                                                        |
+| `docs/guide/`  | The user guides: Markdown that GitHub renders, with their screenshots in `images/`. The docs site shows them, with `CHANGELOG.md` and this file. |
+| `docs-site/`   | The Starlight docs site: its config, home page and the script that brings in the Markdown.                                                       |
+| `scripts/`     | Dev-only tools: the compose check, the TRaSH snapshot refresh and the demo: fake providers, seed data and a headless-browser driver.             |
 
 ## Releases
 
@@ -57,5 +56,5 @@ Once a day, unless Settings > General > Updates > "Check GitHub daily" is off, K
 - **Contract first.** Declare a route in `server/src/api/contract/`, then answer it ([how](server/README.md)).
 - **Tests at the seams.** Server: `bun test` over HTTP against a real temp-dir SQLite, with fakes for outside services. Web app: `bun test` and Testing Library with MSW handlers typed from the contract (`web/src/test/v2.ts`), so a handler that drifts from it does not compile.
 - **Migrations.** Add `server/src/db/migrations/NNNN_name.sql` and import it in `server/src/db/migrations.ts`, which lists what runs. Migrations only go forward.
-- **Commits** are [Conventional Commits](https://www.conventionalcommits.org/) with all types allowed (`feat fix docs style refactor perf test build ci chore revert`), checked by `scripts/check-commit-header.sh` on each commit after `bun run hooks`. Squash merges take the PR title as the header, so check it with `bun run commit-check`. Only `feat`, `fix` and `perf` reach the changelog.
+- **Commits** are [Conventional Commits](https://www.conventionalcommits.org/) with all types allowed (`feat fix docs style refactor perf test build ci chore revert`). Squash merges take the PR title as the header. Only `feat`, `fix` and `perf` reach the changelog.
 - **Base URL.** `web/index.html` carries `<base href="/" />` and the server rewrites it to `KESTREL_BASE_URL`, so the web app uses relative URLs and the API client resolves against `document.baseURI`.
