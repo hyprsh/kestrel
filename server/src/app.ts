@@ -12,6 +12,7 @@ import { completeSetup, setupState } from './auth/setup.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
 import { createDownloads } from './downloads/downloads.ts'
+import { createIndexers } from './indexers/indexers.ts'
 import { downloadHandlers } from './downloads/routes.ts'
 import { profileHandlers } from './profiles/api.ts'
 import { profileSections } from './profiles/config.ts'
@@ -114,7 +115,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
 
   // A download client may never delete in or above where the Library lives.
   const downloads = createDownloads({ instances, keep: () => Object.values(rootFolders(documents, dataDir)).flat() })
-  const acquire = createAcquire({ store, history, downloads })
+  const indexers = createIndexers({ instances, store, history })
+  const acquire = createAcquire({ store, history, downloads, indexers, profiles, library })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
@@ -190,7 +192,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     jobs,
     stream,
     async stop(): Promise<void> {
-      await Promise.all([jobs.stop(), refresher.stop()])
+      await Promise.all([jobs.stop(), refresher.stop(), acquire.stop()])
       stream.close()
       await server.stop()
     },

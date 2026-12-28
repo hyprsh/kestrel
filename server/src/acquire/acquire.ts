@@ -2,15 +2,28 @@
 import type { Store } from '../db/store.ts'
 import type { Downloads } from '../downloads/downloads.ts'
 import type { History } from '../history/history.ts'
+import { withTrigger } from '../history/trigger.ts'
+import type { Indexers } from '../indexers/indexers.ts'
 import { PluginError } from '../plugins/plugin.ts'
+import type { Profiles } from '../profiles/service.ts'
 import { createBlocklist } from './blocklist.ts'
 import { createCooldown } from './cooldown.ts'
+import { createGather } from './gather.ts'
+import { createSender } from './grab.ts'
 import { createImporting, type Retry } from './importing.ts'
+import { createBlocked, createCache } from './releases.ts'
+import { createSearch } from './search.ts'
+import { createSubjects } from './subject.ts'
+import { createPlaceholders } from './unlisted.ts'
 
 export interface AcquireDeps {
   store: Store
   history: History
-  downloads: Pick<Downloads, 'list' | 'remove'>
+  downloads: Pick<Downloads, 'add' | 'list' | 'remove'>
+  indexers: Indexers
+  profiles: Profiles
+  library: { addPlaceholders(titleId: number, places: { season: number; number: number }[]): void; markReleaseSeen(titleId: number): void }
+  grabsPaused?: () => boolean
   now?: () => number
 }
 
@@ -27,12 +40,40 @@ interface Held {
   client_job_id: string
 }
 
-export function createAcquire({ store, history, downloads, now = Date.now }: AcquireDeps) {
+export function createAcquire({ store, history, downloads, indexers, profiles, library, grabsPaused = () => false, now = Date.now }: AcquireDeps) {
   const { db } = store
   const blocklist = createBlocklist({ store, history, now })
   const cooldown = createCooldown({ store, now })
-  // Nothing searches yet, so a rejected Version waits for it.
-  const retry: Retry = () => {}
+  const cache = createCache(now)
+  const blocked = createBlocked(store)
+  const subjectOf = createSubjects({ store, profiles, now })
+  const searches = createSearch({
+    store,
+    indexers,
+    gather: createGather({ indexers, cache, blocked, markReleaseSeen: library.markReleaseSeen, now }),
+    send: createSender({ store, history, indexers, downloads, cache, blocked, now }),
+    cache,
+    placeholders: createPlaceholders({ library, history }),
+    subjectOf,
+    blocked,
+    grabsPaused,
+    now,
+  })
+
+  /** Retries running, so that shutting down can wait for them. */
+  const running = new Set<Promise<unknown>>()
+  const stopped = new AbortController()
+
+  /** Takes the next best Release from what the last search saw. One that finds nothing leaves the Version Wanted. */
+  const retry: Retry = ({ titleId, versionId, upgrade }, why) => {
+    const run = withTrigger({ kind: 'retry', actor: null, via: 'rejected import' }, () => searches.search(titleId, [versionId], { fromCache: true, upgrade, why, how: { signal: stopped.signal } }))
+      .then((out) => {
+        for (const error of out.errors) console.error(`acquire: retry of Version ${versionId}: ${error}`)
+      })
+      .catch((error) => stopped.signal.aborted || console.error(`acquire: retry of Version ${versionId}: ${error}`))
+      .finally(() => running.delete(run))
+    running.add(run)
+  }
   const importing = createImporting({ store, history, downloads, blocklist, cooldown, retry, now })
 
   const grab = (id: number) => db.query<Held, [number]>('SELECT * FROM grabs WHERE id = ?').get(id)
@@ -88,7 +129,16 @@ export function createAcquire({ store, history, downloads, now = Date.now }: Acq
     for (const g of active) await drop(g, 'its Version was removed')
   }
 
-  return { ...importing, blocklist, blockGrab, cancelDownloads }
+  /** Cancels what searching runs in the background and waits for it. */
+  async function stop(): Promise<void> {
+    stopped.abort()
+    await Promise.all(running)
+  }
+
+  /** Scoring changed: what searches saw was judged by the old rules. */
+  const rescored = () => cache.clear()
+
+  return { ...importing, blocklist, blockGrab, cancelDownloads, search: searches.search, releases: searches.releases, grab: searches.grab, rescored, stop }
 }
 
 export type Acquire = ReturnType<typeof createAcquire>

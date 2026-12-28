@@ -9,7 +9,9 @@ import type { Rejection as ScoringRejection, Verdict } from '../scoring/evaluate
 export const minUpgradeFormatScore = 1
 
 /** `other_resolution`: the Release is for the other Version. Never overridable. */
-export type Rejection = ScoringRejection | 'other_resolution' | 'season_not_listed' | 'episode_not_listed'
+export type Rejection = ScoringRejection | 'other_resolution' | 'season_not_listed' | 'episode_not_listed' | 'year_outside_run' | 'alias_only' | 'episode_title_mismatch'
+
+export type ScoredVerdict = Omit<Verdict, 'rejections'> & { rejections: Rejection[] }
 
 export const overridable = (r: Rejection) => r !== 'blocklisted' && r !== 'other_resolution' && r !== 'season_not_listed'
 
@@ -50,7 +52,7 @@ export interface Candidate {
   /** The resolution class is SD, HD or UHD, so a Profile that does not take it means the Release is for another. */
   classKnown: boolean
   /** The verdict under the Profile of each Version the Title has. */
-  verdicts: Partial<Record<Resolution, Verdict>>
+  verdicts: Partial<Record<Resolution, ScoredVerdict>>
   publishedAt: number
   size: number
   /** Lower wins. */

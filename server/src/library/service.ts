@@ -817,6 +817,9 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     })()
   }
 
+  /** A Release for a Movie with no release date anywhere was seen: from now it counts as released. */
+  const markReleaseSeen = (id: number) => void run('UPDATE titles SET release_seen_at = ? WHERE id = ? AND release_seen_at IS NULL', now(), id)
+
   /** The Title ids of those TMDB ids that are in the Library. */
   function inLibrary(kind: Kind, tmdbIds: number[]): Map<number, number> {
     const found = all<{ tmdb_id: number; id: number }>(`SELECT tmdb_id, id FROM titles WHERE kind = ? AND tmdb_id IN (SELECT value FROM json_each(?))`, kind, JSON.stringify(tmdbIds))
@@ -851,6 +854,7 @@ export function createLibrary({ store: { db }, history, profiles, now = Date.now
     refreshMovie,
     refreshSeries,
     addPlaceholders,
+    markReleaseSeen,
   }
 }
 

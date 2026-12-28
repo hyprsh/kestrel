@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { createAcquire } from '../../src/acquire/acquire.ts'
 import { withTrigger } from '../../src/history/trigger.ts'
+import { createIndexers } from '../../src/indexers/indexers.ts'
+import { createLibrary } from '../../src/library/service.ts'
+import { createInstances } from '../../src/plugins/instances.ts'
+import { builtins } from '../../src/plugins/registry.ts'
+import { createProfiles } from '../../src/profiles/service.ts'
+import { embeddedSnapshot } from '../../src/scoring/snapshot.ts'
 import type { Item } from '../../src/plugins/download-client.ts'
 import { fakeTmdb, stopFakes, tmdbKey } from '../metadata/fake.ts'
 import { startApp } from '../support.ts'
@@ -29,10 +35,19 @@ async function start() {
   const listed = [{ instanceId: 1, item: { clientId: 'job', outputPath: '/done/p', canRemove: true } as Item }]
   const removed: string[] = []
   const state = { at: 1_000_000 }
+  const profiles = createProfiles({ store: app.store, history: app.app.history, snapshot: embeddedSnapshot })
   const made = createAcquire({
     store: app.store,
     history: app.app.history,
-    downloads: { list: async () => listed, remove: async (_, id) => (removed.push(id), null) },
+    downloads: {
+      add: () => Promise.reject(new Error('nothing is grabbed here')),
+      list: async () => listed,
+      remove: async (_, id) => (removed.push(id), null),
+    },
+    // No indexer is set up, so the retry after a rejected Import finds nothing.
+    indexers: createIndexers({ instances: createInstances(app.store, builtins()), store: app.store, history: app.app.history }),
+    profiles,
+    library: createLibrary({ store: app.store, history: app.app.history, profiles }),
     now: () => state.at,
   })
   // As in the import loop, which gives what is recorded its trigger.
