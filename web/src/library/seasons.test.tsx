@@ -17,6 +17,7 @@ import {
   seriesRow,
 } from "../test/series";
 import { actionBar } from "../test/actionBar";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -30,7 +31,7 @@ const renderApp = () =>
 async function openSeries() {
   const state = fakeSeries();
   const view = renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary();
   await screen.findAllByRole("rowgroup", { name: /episodes$/ });
   return { state, view };
 }
@@ -56,9 +57,7 @@ describe("the Seasons at a glance on the Title page", () => {
       episode(5, 2, 2, "Grilled"),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
 
     const region = screen.getByRole("region", { name: "Seasons" });
@@ -158,7 +157,7 @@ describe("the Seasons at a glance on the Title page", () => {
       }),
     ).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(location.pathname + location.search).toBe("/library?open=0"),
+      expect(location.pathname + location.search).toBe("/library/5?open=0"),
     );
   });
 
@@ -170,9 +169,7 @@ describe("the Seasons at a glance on the Title page", () => {
       episode(3, 3, 1, "Later", { versions: filled }),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("button", { name: /^(Season \d+|Specials):/ });
     // Nothing is Wanted: the newest season opens.
     expect(screen.getByRole("button", { name: /^Season 3:/ })).toHaveAttribute(
@@ -208,9 +205,7 @@ describe("the Seasons at a glance on the Title page", () => {
         }),
       );
       renderApp();
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Library" }),
-      );
+      await openFromLibrary();
       await screen.findAllByRole("button", { name: /^Season \d+:/ });
       return screen
         .getAllByRole("button", { name: /^Season \d+:/, expanded: true })
@@ -241,9 +236,7 @@ describe("the Seasons at a glance on the Title page", () => {
     ];
     history.replaceState(null, "", "/library?open=2,3");
     const view = renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("button", { name: /^(Season \d+|Specials):/ });
     expect(
       screen.getAllByRole("button", { name: /^Season \d:/, expanded: true }),
@@ -255,9 +248,7 @@ describe("the Seasons at a glance on the Title page", () => {
     view.unmount();
     history.replaceState(null, "", "/library?season=1");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     expect(
       await screen.findByRole("button", { name: /^Season 1:/, expanded: true }),
     ).toBeInTheDocument();
@@ -286,13 +277,11 @@ describe("the Seasons at a glance on the Title page", () => {
     );
     history.replaceState(null, "", "/library?season=0");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
     await waitFor(() => expect(params().get("season")).toBe("0"));
 
-    await userEvent.click(await screen.findByRole("option", { name: /heat/i }));
+    await openFromLibrary(/heat/i);
 
     await screen.findByRole("heading", { name: "Heat" });
     await waitFor(() => expect(location.search).toBe(""));
@@ -331,9 +320,8 @@ describe("the Seasons at a glance on the Title page", () => {
       ];
       history.replaceState(null, "", address);
       const view = renderApp();
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Library" }),
-      );
+      // A Title's own address opens on its page.
+      if (!address.startsWith("/library/")) await openFromLibrary();
       await screen.findAllByRole("button", { name: /^(Season \d+|Specials):/ });
       return view;
     }
@@ -431,9 +419,7 @@ describe("the Seasons at a glance on the Title page", () => {
       const state = fakeSeries(false);
       state.get().episodes = [episode(2, 1, 1, "Pilot", { versions: filled })];
       renderApp();
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Library" }),
-      );
+      await openFromLibrary();
       await screen.findAllByRole("button", { name: /^(Season \d+|Specials):/ });
       await userEvent.click(
         within(tabs()).getByRole("tab", { name: "Wanted 0" }),
@@ -485,9 +471,7 @@ describe("the Seasons at a glance on the Title page", () => {
       }),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
 
     expect(
@@ -561,9 +545,7 @@ describe("the Seasons at a glance on the Title page", () => {
     ];
     history.replaceState(null, "", "/library?season=1&episode=3");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
     expect(
       within(episodeGrid())
@@ -632,9 +614,7 @@ describe("the Seasons at a glance on the Title page", () => {
       }),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
     const region = screen.getByRole("region", { name: "Seasons" });
 
@@ -691,9 +671,7 @@ describe("the Seasons at a glance on the Title page", () => {
       }),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
     const region = screen.getByRole("region", { name: "Seasons" });
 
@@ -786,9 +764,7 @@ describe("the Seasons at a glance on the Title page", () => {
       episode(2, 1, 2, "Cat", { air_date: "2025-01-05", versions: filled }),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
     const row = screen
       .getByRole("button", { name: /^Season 1:/ })
@@ -822,9 +798,7 @@ describe("the Seasons at a glance on the Title page", () => {
       episode(5, 2, 1, "Later", { air_date: "2999-01-01", versions: none }),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
     const row = screen
       .getByRole("button", { name: /^Season 1:/ })
@@ -866,9 +840,7 @@ describe("the Seasons at a glance on the Title page", () => {
       }),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("rowgroup", { name: /episodes$/ });
     expect(
       screen
@@ -898,9 +870,7 @@ describe("what a season says when some of its episodes are not monitored", () =>
       episode(20, 2, 1, "Off A", { monitored: false, versions: off }),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary();
     await screen.findAllByRole("button", { name: /^(Season \d+|Specials):/ });
     const toggle = async (name: RegExp) =>
       (await screen.findByRole("button", { name })).getAttribute("aria-label");

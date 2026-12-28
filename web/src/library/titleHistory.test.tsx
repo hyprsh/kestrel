@@ -8,6 +8,7 @@ import { server } from "../test/server";
 import type { LogEvent as Event } from "../api/log";
 import { listEvents } from "@contract/events.ts";
 import { on } from "../test/v2";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const event = (
   id: number,
@@ -39,7 +40,7 @@ async function openPaddington() {
       }
     />,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(/paddington/i);
   return await screen.findByRole("region", { name: /paddington/i });
 }
 

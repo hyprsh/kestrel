@@ -25,6 +25,7 @@ import {
   versionNumber,
 } from "../test/grabs";
 import { goTo } from "../test/goTo";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -152,7 +153,7 @@ function fakeSearch(
 /** Opens manual search on the Title page of Paddington; `phone` opens it from the list. */
 async function openManualSearch() {
   renderApp();
-  await goTo("Library");
+  await openFromLibrary(/paddington/i);
   const pane = await screen.findByRole("region", { name: /paddington/i });
   await chooseSearchItem(pane, /manual search/i);
   return screen.findByRole("table", { name: /releases/i });
@@ -922,7 +923,7 @@ describe("manual search", () => {
       }),
     );
     renderApp();
-    await goTo("Library");
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
     await chooseSearchItem(pane, /manual search/i);
 
@@ -942,7 +943,7 @@ describe("manual search", () => {
   it("keeps every part of the screen in shape while the first search runs: Best fit skeleton, counts as dashes, a status with dots", async () => {
     const release = await openHeldSearch(releases(), async () => {
       renderApp();
-      await goTo("Library");
+      await openFromLibrary(/paddington/i);
       await chooseSearchItem(
         await screen.findByRole("region", { name: /paddington/i }),
         /manual search/i,

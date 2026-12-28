@@ -192,10 +192,7 @@ describe("the command menu", () => {
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Library" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("option", { name: /zodiac/i, selected: true }),
+      await screen.findByRole("region", { name: /zodiac/i }),
     ).toBeInTheDocument();
   });
 
@@ -268,10 +265,7 @@ describe("the command menu", () => {
     await userEvent.keyboard("{Enter}"); // the best match is selected
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("option", {
-        name: /breaking bad/i,
-        selected: true,
-      }),
+      await screen.findByRole("region", { name: /breaking bad/i }),
     ).toBeInTheDocument();
   });
 
@@ -311,7 +305,7 @@ describe("the command menu", () => {
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("option", { name: /overboard/i, selected: true }),
+      await screen.findByRole("region", { name: /overboard/i }),
     ).toBeInTheDocument();
   });
 
@@ -372,13 +366,7 @@ describe("the command menu", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(
-      screen.getByRole("heading", { level: 1, name: "Library" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("option", {
-        name: /paddington returns/i,
-        selected: true,
-      }),
+      await screen.findByRole("region", { name: /paddington returns/i }),
     ).toBeInTheDocument();
   });
 

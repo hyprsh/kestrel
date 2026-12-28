@@ -8,6 +8,7 @@ import { fakeQueue, queueItem } from "../test/queue";
 import { fakeSeries } from "../test/series";
 import { openVersionMenu } from "../test/titleHeader";
 import { findToast } from "../test/toasts";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 async function openPaddington(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -17,7 +18,7 @@ async function openPaddington(
     row(2, "Heat", "Heat", { year: 1995 }),
   ]);
   render(<App client={client} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await openFromLibrary(/paddington/i);
   const pane = await screen.findByRole("region", { name: /paddington/i });
   const item = await within(pane).findByRole("listitem", { name: "HD" });
   return { pane, row: item };
@@ -64,9 +65,7 @@ describe("a Title's downloads on its page", () => {
       }),
     ]);
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary(/breaking bad/i);
     const pane = await screen.findByRole("region", { name: /breaking bad/i });
 
     const uhd = await within(pane).findByRole("listitem", { name: "4K" });

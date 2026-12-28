@@ -12,6 +12,7 @@ import { findToast } from "../test/toasts";
 import { getAttention } from "@contract/health.ts";
 import type { Reply } from "@contract/route.ts";
 import type { OriginalOffer } from "../api/offers";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 type Attention = Reply<typeof getAttention>;
 
@@ -339,9 +340,7 @@ describe("the Original Offer indicator on the Title page", () => {
       on(listOffers, ({ response }) => response(200).json({ items: offers })),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
     await within(pane).findByRole("listitem", { name: "HD" });
     return pane;

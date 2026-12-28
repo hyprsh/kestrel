@@ -77,14 +77,11 @@ describe("selecting Titles in the Library", () => {
     expect(box("Zodiac")).not.toBeChecked(); // the boxes stay, empty
   });
 
-  it("keeps the Title pane open beside the ticks, with the actions on a bar over the list", async () => {
+  it("shows the actions on a bar over the list while Titles are ticked", async () => {
     fakeLibrary(rows());
     await openLibrary();
     await userEvent.click(box("Heat"));
     expect(actionBar()).toBeInTheDocument();
-    expect(
-      await screen.findByRole("heading", { name: "Paddington" }),
-    ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Clear Selection" }),
     );

@@ -24,13 +24,15 @@
 //   NowCard.tsx           NowCard, NowBody, NowSub, NowList,      <NowCard title meta aside link>{<NowList><NowRow navIndex current lead right>{lines}</NowRow></NowList>}</NowCard>
 //                         NowRow, NowLine, NowTitle, NowEmpty,
 //                         NowSkeletonRows: the Overview's one card (every section of it) and its hairline rows
+//   PageHeader.tsx        a screen's header inside the frame: the    <PageHeader title={name} parent={{ label: "Library", href: "library", onClick }} actions={...} />
+//                         h1, or a breadcrumb back to its parent
 //   PageSurface.tsx       centred card page (Login)              <PageSurface>{form}</PageSurface>
 //   PosterRow.tsx         Titles as posters in one row that       <PosterRow title="Recently added" items={items} onOpenTitle={open} />
 //                         scrolls sideways (a phone's Overview)
 //   RowList.tsx           RowList, stackedRow, stackedRight: a    <RowList>{<Entity className={stackedRow} rightClassName={stackedRight} />}</RowList>
 //                         list whose rows stack their right content when the list is narrow (container query)
 //   SectionBlock.tsx      static section with a title and count  <SectionBlock title="Downloading" count={3}>{rows}</SectionBlock>
-//   SidePanel.tsx         SidePanel, FilterChips, SidePanelViews  <SidePanel title width actions filter controls chips views footer>{body}</SidePanel>
+//   SidePanel.tsx         SidePanel, FilterChips, SidePanelViews  <SidePanel title actions filter controls chips views footer>{body}</SidePanel>
 //                         and SidePanelView: the column right of  chips={<FilterChips chips={filterChips(query, onQuery, qualifiers)} />}
 //                         the sidebar that holds a screen's name,    views={<SidePanelViews><NavItem trailing onClick>Errors</NavItem></SidePanelViews>}
 //                         filter, Filter and Sort, chips, views,
@@ -38,16 +40,18 @@
 //   StatCard.tsx          StatCard, StatStrip, StatTile: a       <StatCard title meta aside>{chart}</StatCard>  <StatStrip label><StatTile label>{figure}</StatTile></StatStrip>
 //                         dashboard card in the NowCard, and the
 //                         headline figures as one card of cells
+//   TableFrame.tsx        the card around a data table, with a       <TableFrame footer={status}>{table}</TableFrame>
+//                         status line at its foot
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
 // THE SIDE PANEL (the full-width top bar is gone)
-// Each screen has a SidePanel beside the sidebar, and the main content runs the full height of the window. The panel is
+// A screen has a SidePanel beside the sidebar, and the main content runs the full height of the window. The panel is
 // the old top bar: the screen renders it as the first child of its own row, content after it. Its rules:
 //   - The title is the screen name, in the panel's h1 (`text-xl`) and its accessible name. A screen has one panel, and
-//     no other heading above its content. A screen without a panel (Overview, Requests, Adoption, Clean up) has a plain h1 in `text-xl`
+//     no other heading above its content. A screen without a panel (Overview, Requests, Adoption, Clean up, and the desktop Library, which has a PageHeader) has a plain h1 in `text-xl`
 //     at the top of its content, no bar and no border; a phone has the TitleBar instead.
-//   - Width is a token: 380 for the Library (`width="wide"`), 280 for every other screen (the default); SIDE_PANEL_WIDTH.
-//     A screen does not choose another width.
+//   - Width is 280px on every screen that has one; a screen does not choose another. The desktop Library has none: a
+//     PageHeader over the filter and the table in a TableFrame, and a Title on a page of its own.
 //   - `actions` are icon buttons only: a "…" menu (a DotsMenu named "<Screen> actions") and at most one primary "+" (a
 //     svgOnly primary Button named for what it adds, such as "Add Title"). Text buttons live in the body or the content.
 //   - `filter` is the screen's FilterBar, full width, with its id kept (`/` focuses it) and its `?` help. `controls` is the

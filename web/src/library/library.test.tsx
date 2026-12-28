@@ -1,13 +1,14 @@
 import { on } from "../test/v2";
 import { getTitle, listTitles } from "@contract/library.ts";
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
 import { detail, fakeLibrary, row, movieFile } from "../test/library";
 import { fakeRequests, oneRequest, request } from "../test/requests";
 import { server } from "../test/server";
+import { openFromLibrary } from "../test/openFromLibrary";
 
 const renderApp = () =>
   render(
@@ -45,6 +46,7 @@ async function openLibrary() {
   return screen.findByRole("listbox", { name: /library/i });
 }
 
+const theList = () => screen.getByRole("listbox", { name: /library/i });
 const selected = () =>
   within(screen.getByRole("listbox", { name: /library/i })).getByRole(
     "option",
@@ -154,12 +156,12 @@ describe("the Library list", () => {
     await userEvent.keyboard("k"); // clamped at the start
     expect(selected()).toHaveTextContent("Paddington");
 
-    // Enter moves into the detail pane, Escape back to the list.
+    // Enter opens the Title's page, Escape goes back to the list.
     await userEvent.keyboard("{Enter}");
     const pane = await screen.findByRole("region", { name: /paddington/i });
     expect(pane).toHaveFocus();
     await userEvent.keyboard("{Escape}");
-    expect(list).toHaveFocus();
+    await waitFor(() => expect(theList()).toHaveFocus());
     await userEvent.keyboard("j");
     expect(selected()).toHaveTextContent("Heat");
   });
@@ -195,8 +197,11 @@ describe("the Library list", () => {
     expect(list.contains(document.activeElement)).toBe(false);
 
     await userEvent.click(options[2]);
+    const pane = await screen.findByRole("region", { name: /zodiac/i });
+    expect(pane).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(theList()).toHaveFocus());
     expect(selected()).toHaveTextContent("Zodiac");
-    expect(list).toHaveFocus();
   });
 
   it("filters from the keyboard: / focuses the filter, arrows keep moving, Escape clears it", async () => {
@@ -327,7 +332,8 @@ describe("the Library filter", () => {
 describe("the Library detail pane", () => {
   it("shows a Version row per Slot with Profile and status", async () => {
     fakeLibrary(rows());
-    await openLibrary();
+    renderApp();
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
 
     expect(
@@ -344,9 +350,12 @@ describe("the Library detail pane", () => {
 
   it("follows the selection", async () => {
     fakeLibrary(rows());
-    await openLibrary();
+    renderApp();
+    await openFromLibrary(/paddington/i);
     await screen.findByRole("heading", { name: "Paddington" });
-    await userEvent.keyboard("j");
+    // Back on the list the cursor is where it was; the next row opens with Enter.
+    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("j{Enter}");
     expect(
       await screen.findByRole("heading", { name: "Heat" }),
     ).toBeInTheDocument();
@@ -370,7 +379,8 @@ describe("the Library detail pane", () => {
         ),
       ),
     );
-    await openLibrary();
+    renderApp();
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
     const chip = await within(pane).findByRole("link", {
       name: /^Request: Requested by Anna via Silo on Oct 1, 2026/,
@@ -403,7 +413,8 @@ describe("the Library detail pane", () => {
       ),
       oneRequest(items),
     );
-    await openLibrary();
+    renderApp();
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
     await userEvent.click(
       await within(pane).findByRole("link", {
@@ -424,7 +435,8 @@ describe("the Library detail pane", () => {
         response(200).json(detail(rows()[0], { has_poster: true })),
       ),
     );
-    await openLibrary();
+    renderApp();
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
     expect(
       await within(pane).findByRole("img", { name: /poster/i }),
@@ -446,7 +458,8 @@ describe("the Library detail pane", () => {
       imported_at: "2026-10-17T12:00:00Z",
     });
     server.use(on(getTitle, ({ response }) => response(200).json(d)));
-    await openLibrary();
+    renderApp();
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
     // The open row says what the file is, not the release it was grabbed as.
     const hdRow = await within(pane).findByRole("listitem", { name: "HD" });
@@ -484,7 +497,8 @@ describe("the Library detail pane", () => {
       score: null,
     });
     server.use(on(getTitle, ({ response }) => response(200).json(d)));
-    await openLibrary();
+    renderApp();
+    await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
 
     const row = await within(pane).findByRole("listitem", { name: "HD" });
