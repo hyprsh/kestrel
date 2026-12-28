@@ -9,7 +9,7 @@
     "test": "bun test",
     "test:aot": "bun test --aot",
     "check": "bun check && bun lint src test && bun fmt --check src test",
-    "build": "bun build --compile --aot --trim src/main.ts --outfile dist/kestrel"
+    "build": "bun build --compile --aot --trim src/main.ts --asset ../web/dist --outfile dist/kestrel"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

@@ -44,6 +44,7 @@ import { createReleaseCheck } from './updates/releases.ts'
 import { updatesHandlers } from './updates/routes.ts'
 import { diskSpace } from './health/disk.ts'
 import * as s from './api/contract/schema.ts'
+import { webApp } from './web.ts'
 import { createIndexers } from './indexers/indexers.ts'
 import { downloadHandlers } from './downloads/routes.ts'
 import { profileHandlers } from './profiles/api.ts'
@@ -89,6 +90,8 @@ export interface AppOptions {
   prober?: Prober
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource
+  /** The web app's build. `main` passes it; without one only the API is served. */
+  web?: string
   /** GitHub's API, for the update check. `main` passes it; without one GitHub is not asked. */
   github?: string
 }
@@ -131,6 +134,7 @@ export function createApp({
   trash = noTrash,
   github,
   prober = ffprobe,
+  web,
 }: AppOptions) {
   const history = createHistory(store)
   const jobs = createRunner(store)
@@ -457,7 +461,7 @@ export function createApp({
         },
       },
     },
-    fetch: () => new Response('Not found', { status: 404 }),
+    fetch: web === undefined ? () => new Response('Not found', { status: 404 }) : webApp(web, config.baseUrl),
   })
 
   return {
