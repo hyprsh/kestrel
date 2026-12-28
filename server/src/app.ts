@@ -10,6 +10,7 @@ import { authHandlers } from './auth/routes.ts'
 import { completeSetup, setupState } from './auth/setup.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
+import { downloadHandlers } from './downloads/routes.ts'
 import { profileHandlers } from './profiles/api.ts'
 import { profileSections } from './profiles/config.ts'
 import { createProfiles } from './profiles/service.ts'
@@ -20,6 +21,10 @@ import { createHistory, type History, type NewEvent } from './history/history.ts
 import { withTrigger } from './history/trigger.ts'
 import { createRunner, type Runner } from './jobs/runner.ts'
 import { embeddedKeys, type KeyOverrides, Keys, metadataSettingsKey } from './metadata/keys.ts'
+import { pluginSection, testDeclared } from './plugins/config-section.ts'
+import { createInstances } from './plugins/instances.ts'
+import { builtins } from './plugins/registry.ts'
+import { pluginHandlers } from './plugins/routes.ts'
 import { type ConfigFile, createConfigFile } from './settings/config-file.ts'
 import { createDocuments, type Documents } from './settings/documents.ts'
 import { settingsHandlers } from './settings/routes.ts'
@@ -86,13 +91,17 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     embedded: embeddedKeys(),
   })
 
+  const instances = createInstances(store, builtins())
   const updates = createUpdates({ store, history, source: trash, used: () => profiles.used(), kick: () => jobs.kick('trash') })
   const profiles = createProfiles({ store, history, snapshot: updates.current })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
-    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles)], env)
+    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances)], env)
   })
+  // What an earlier file declared goes back to the UI.
+  if (!configFile.declares('plugin_instances')) instances.undeclare()
+  else testDeclared(instances)
   // A file that declares everything leaves the wizard nothing to do.
   if (configFile.path && Object.values(setupState(store, documents).sections).every((state) => state === 'done')) completeSetup(documents)
 
@@ -117,6 +126,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     ...settingsHandlers({ store, documents, history, configFile, keys, dataDir }),
     ...profileHandlers(profiles, configFile, history),
     ...trashHandlers(updates),
+    ...pluginHandlers(instances),
+    ...downloadHandlers(instances, store),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard

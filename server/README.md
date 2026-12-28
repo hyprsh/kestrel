@@ -1,8 +1,8 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, accounts, part of the settings, release parsing and scoring, Profiles and TRaSH updates. It does nothing with
-media yet; the Go server is still Kestrel.
+stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles and
+TRaSH updates. It does nothing with media yet; the Go server is still Kestrel.
 
 ```sh
 bun install
@@ -120,6 +120,14 @@ backing TRaSH profiles are worked out from its recipe, not stored.
 `src/metadata/` talks to TMDB and TheTVDB and caches posters. Nothing serves it yet; only its keys can be set
 (`/settings/metadata`). The release build passes the project's keys (`--define KESTREL_EMBEDDED_TMDB_KEY` and
 `..._TVDB_KEY`, see `keys.ts`).
+
+## Plugins, indexers and downloads
+
+`src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,
+and `instances.ts`, which stores what a household set up. A secret goes in and never comes back out of the API.
+`src/indexers/` searches and Grabs within each indexer's budget, and `src/downloads/` hands jobs to the download client.
+Nothing calls them on its own yet: search, import and health are later pieces. The Config File declares instances as
+`plugin_instances`, a list of `name`, `plugin_id`, `enabled`, `priority` and `config`, with each secret as `<field>_env`.
 
 ## Build
 

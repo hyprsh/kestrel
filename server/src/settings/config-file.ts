@@ -87,6 +87,8 @@ function parse(text: string, fail: (message: string) => Error): Record<string, u
 
 // A misspelt key must not read as a setting left to the UI.
 function unknownKey(json: Record<string, unknown>, value: unknown, path: string): string | null {
+  const items = json.items as Record<string, unknown> | undefined
+  if (items && Array.isArray(value)) return value.reduce<string | null>((found, item, i) => found ?? unknownKey(items, item, `${path}[${i}]`), null)
   const fields = json.properties as Record<string, Record<string, unknown>> | undefined
   if (!fields || typeof value !== 'object' || value === null) return null
   for (const [key, child] of Object.entries(value)) {

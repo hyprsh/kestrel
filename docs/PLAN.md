@@ -31,7 +31,6 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | # | Piece | Folders | From Go | Needs |
 |---|---|---|---|---|
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
-| 4 | Plugins: contracts, instances, SABnzbd, Newznab, Plex, Jellyfin and Silo adapters, indexer budgets | `plugins/`, `indexers/`, `downloads/` | `plugin`, `indexers`, `downloads` | 1 |
 | 6 | Library: lookup, add, Titles, Versions, episodes, monitoring, refresh, upcoming | `library/` | `library` | 1, 3 |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
 | 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
@@ -40,8 +39,8 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Pieces 1 to 3 are built: the HTTP core, accounts with settings, and release parsing with Profiles and TRaSH updates. `server/README.md` says how to add a route and a Config File section.
-- A piece brings its own settings and Config File sections: pausing Grabs, the update check, plugin instances, the Silo router.
+- Pieces 1 to 4 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, and the plugins with indexers and downloads. `server/README.md` says how to add a route and a Config File section.
+- A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - The health warning for a login header from an untrusted address is part of 11.
 - Not read yet: `KESTREL_TMDB_API_URL`, `KESTREL_TMDB_IMAGE_URL` and `KESTREL_TVDB_API_URL` come with 6, and `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
 - Left by 3 for the pieces that own them:

@@ -54,7 +54,7 @@ CREATE TABLE untrusted_proxy_headers (
 -- Plugins -------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE plugin_instances (
-    id               INTEGER PRIMARY KEY,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT, -- never reused: budgets and Grab counts are kept by id
     contract         TEXT    NOT NULL,
     plugin_id        TEXT    NOT NULL,
     name             TEXT    NOT NULL,
