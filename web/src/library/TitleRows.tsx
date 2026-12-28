@@ -6,6 +6,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -53,8 +54,11 @@ function useWindowedRows(
       height: typeof window === "undefined" ? 0 : window.innerHeight,
     },
   });
+  // The first row needs no scrolling to until the cursor has been elsewhere, and doing so would pass what is above the list.
+  const moved = useRef(false);
   useEffect(() => {
-    if (index >= 0 && index < count)
+    if (index > 0) moved.current = true;
+    if (index >= 0 && index < count && moved.current)
       virtualizer.scrollToIndex(index, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
@@ -76,6 +80,7 @@ export function TitleRows({
   phone,
   listRef,
   onPick,
+  header,
   lead,
   navOffset = 0,
   activeId,
@@ -97,6 +102,8 @@ export function TitleRows({
   /** The scroller, which holds the listbox (EntityList takes no ref). */
   listRef: RefObject<HTMLDivElement | null>;
   onPick: (row: TitleRow) => void;
+  /** Scrolls above the list and is no part of it (a phone's poster rows). */
+  header?: ReactNode;
   /** Rows above the Titles in the same listbox (the Episode and Season results of the filter). */
   lead?: ReactNode;
   /** How many options come before the Titles, so `data-nav` numbers keep running. */
@@ -151,6 +158,7 @@ export function TitleRows({
       ref={listRef}
       className="min-h-0 flex-1 overflow-auto p-1.5 dock-clear"
     >
+      {header}
       <Entity.List
         // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no component is one, Select and Combobox are pickers
         role="listbox"

@@ -47,6 +47,7 @@ import {
 } from "./filter";
 import { singleSlot } from "./rowChips";
 import { AddTitle, LibraryMenu, StatusSection } from "./LibraryBar";
+import { LibraryRows } from "./LibraryRows";
 import { scopeCode } from "./scopeCode";
 import { grabsByTitle } from "./rowState";
 import {
@@ -197,7 +198,9 @@ export function Library({
   const searching = search !== null && search.titleId === current?.id;
   // The listbox (EntityList takes no ref), inside the scroller that holds the ref.
   const focusList = () =>
-    listRef.current?.querySelector<HTMLElement>("[role=listbox]")?.focus();
+    listRef.current
+      ?.querySelector<HTMLElement>("[role=listbox]")
+      ?.focus({ preventScroll: true });
   useEffect(focusList, []);
   const keys = !searching && !(phone && titleOpen);
   useListNav(
@@ -350,6 +353,19 @@ export function Library({
       phone={phone}
       listRef={listRef}
       onPick={pick}
+      header={
+        phone && query === "" && !selection.active && all.length > 0 ? (
+          <LibraryRows
+            all={all}
+            profiles={profiles ?? []}
+            qualifiers={qualifiers}
+            grabs={grabs}
+            now={now}
+            onOpenTitle={pick}
+            onQuery={onQuery}
+          />
+        ) : undefined
+      }
       lead={
         <EpisodeHitRows
           hits={hits}

@@ -279,6 +279,25 @@ describe("the Library on a phone", () => {
     ).toBeInTheDocument();
   });
 
+  it("leads with posters of what was added, which give way to the list while filtering", async () => {
+    fakeLibrary(rows());
+    const list = await openLibrary();
+    const recent = await screen.findByRole("region", {
+      name: "Recently added",
+    });
+    expect(within(recent).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getAllByRole("option")).toHaveLength(2); // the whole list follows
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Filter the Library" }),
+      "heat",
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Recently added" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
   it("shows the filter field with icon-only Filter and Sort buttons on one line, and no count line", async () => {
     fakeLibrary(rows());
     const list = await openLibrary();

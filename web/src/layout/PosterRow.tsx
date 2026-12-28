@@ -27,8 +27,8 @@ export function PosterRow({
   /** A grey figure after the title, and in the region's name. */
   count?: number;
   items: PosterItem[];
-  /** The row's place in the screen's j/k selection, under the `ov` scope. */
-  nav: { base: number; sel: number; select: (index: number) => void };
+  /** The row's place in the Overview's j/k selection; a row outside one leaves it out. */
+  nav?: { base: number; sel: number; select: (index: number) => void };
   onOpenTitle: (id: number) => void;
 }) {
   return (
@@ -60,9 +60,9 @@ export function PosterRow({
         {items.map((item, i) => (
           <li
             key={item.key}
-            data-nav={`ov-${nav.base + i}`}
-            aria-current={nav.base + i === nav.sel ? "true" : undefined}
-            onClick={() => nav.select(nav.base + i)}
+            data-nav={nav && `ov-${nav.base + i}`}
+            aria-current={nav && nav.base + i === nav.sel ? "true" : undefined}
+            onClick={() => nav?.select(nav.base + i)}
             className="w-32 shrink-0 snap-start rounded-md aria-[current=true]:bg-foreground/5"
           >
             <button
