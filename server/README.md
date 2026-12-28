@@ -2,8 +2,8 @@
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates, the Library, Import, Adoption, search and downloads, health, statistics and the update check. There is no web app for it yet; the Go server is still
-Kestrel.
+TRaSH updates, the Library, Import, Adoption, search and downloads, health, statistics and the update check. The web app in `web/` is moving over to it area by
+area; until then neither server serves the whole app, and the Go app on `main` is still Kestrel.
 
 ```sh
 bun install

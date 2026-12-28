@@ -17,7 +17,13 @@ const prePaintTheme = (): Plugin => ({
 // server rewrites to KESTREL_BASE_URL, so the same build works under any prefix.
 export default defineConfig({
   base: './',
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // The server's API contract, which the client is typed from.
+      '@contract': fileURLToPath(new URL('../server/src/api/contract', import.meta.url)),
+    },
+  },
   plugins: [react(), tailwindcss(), prePaintTheme()],
   build: {
     rolldownOptions: {
@@ -36,10 +42,12 @@ export default defineConfig({
     },
   },
   server: {
-    // `make dev-api` runs the Go server on 7676.
+    // Both servers listen on 7676: `make dev-api` runs the Go one, `bun run dev` in server/ the TypeScript one.
+    // Neither serves the whole app while it moves from the first to the second.
+    // Host is left as the browser sent it, so that it matches Origin, which the server checks on writes.
     proxy: {
-      '/api': 'http://localhost:7676',
-      '/ping': 'http://localhost:7676',
+      '/api': { target: 'http://localhost:7676', changeOrigin: false },
+      '/ping': { target: 'http://localhost:7676', changeOrigin: false },
     },
   },
 })

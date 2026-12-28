@@ -3,10 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
 import { fakeSetup } from '../test/fakeSetup'
+import { createAccount, getMe } from '@contract/auth.ts'
+import { createPluginInstance, deletePluginInstance, getDownloads, listPluginInstances, listPluginOptions, testPluginConfig, testPluginInstance, updatePluginInstance } from '@contract/plugins.ts'
+import { on } from '../test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -35,26 +37,28 @@ function fakePlugins(opts: { fresh?: boolean; saved?: boolean; declared?: boolea
     last_check: null,
   })
   const result = (config: Record<string, unknown>) =>
-    config.api_key === undefined || config.api_key === 'good-key' ? { ok: true, code: null, message: 'SABnzbd 4.5.1' } : { ok: false, code: 'auth', message: 'SABnzbd rejected the API key' }
+    config.api_key === undefined || config.api_key === 'good-key'
+      ? { ok: true, code: null, message: 'SABnzbd 4.5.1', version: null, latency_ms: 12 }
+      : { ok: false, code: 'auth', message: 'SABnzbd rejected the API key', version: null, latency_ms: 12 }
 
   server.use(
-    http.get('/auth/me', ({ response }) => (signedIn ? response(200).json(me) : response('default').json(problem(401, 'setup_required'), { status: 401 }))),
-    http.post('/setup/account', ({ response }) => {
+    on(getMe, ({ response }) => (signedIn ? response(200).json(me) : response('default').json(problem(401, 'setup_required'), { status: 401 }))),
+    on(createAccount, ({ response }) => {
       signedIn = true
       return response(201).json(me)
     }),
-    http.get('/plugin-instances', ({ response }) => response(200).json({ items: saved ? [instance()] : [], next_cursor: null })),
-    http.post('/plugin-instances/test', async ({ request, response }) => {
+    on(listPluginInstances, ({ response }) => response(200).json({ items: saved ? [instance()] : [], next_cursor: null })),
+    on(testPluginConfig, async ({ request, response }) => {
       const body = (await request.json()) as { config: Record<string, unknown> }
       sent.push({ path: 'test', body })
       return response(200).json(result(body.config))
     }),
-    http.post('/plugin-instances/{id}/test', async ({ request, response }) => {
+    on(testPluginInstance, async ({ request, response }) => {
       const body = (await request.json()) as { config: Record<string, unknown> }
       sent.push({ path: 'test saved', body })
       return response(200).json(result(body.config ?? {}))
     }),
-    http.post('/plugins/{plugin_id}/options/{field}', async ({ request, params, response }) => {
+    on(listPluginOptions, async ({ request, params, response }) => {
       sent.push({ path: `options ${params.field}`, body: await request.json() })
       return response(200).json({
         items: [
@@ -64,12 +68,12 @@ function fakePlugins(opts: { fresh?: boolean; saved?: boolean; declared?: boolea
         ],
       })
     }),
-    http.post('/plugin-instances', async ({ request, response }) => {
+    on(createPluginInstance, async ({ request, response }) => {
       sent.push({ path: 'create', body: await request.json() })
       saved = true
       return response(201).json(instance())
     }),
-    http.patch('/plugin-instances/{id}', async ({ request, response }) => {
+    on(updatePluginInstance, async ({ request, response }) => {
       sent.push({ path: 'patch', body: await request.json() })
       return response(200).json(instance())
     }),
@@ -126,9 +130,7 @@ describe('the wizard SABnzbd section', () => {
   it('shows the server problem when saving is refused', async () => {
     fakePlugins({ fresh: true })
     server.use(
-      http.post('/plugin-instances', ({ response }) =>
-        response('default').json({ ...problem(422, 'validation'), detail: 'only 1 download_client.v1 instance can be enabled at a time' }, { status: 422 }),
-      ),
+      on(createPluginInstance, ({ response }) => response('default').json({ ...problem(422, 'validation'), detail: 'only 1 download_client.v1 instance can be enabled at a time' }, { status: 422 })),
     )
     renderApp()
     await userEvent.type(await screen.findByLabelText('Password'), 'correct horse')
@@ -145,7 +147,7 @@ describe('Settings download client', () => {
   type Live = { state: 'ok' | 'failing'; message?: string | null; version?: string | null; downloading?: number | null; queued?: number | null; free_bytes?: number | null }
   const serveLive = (live: Live | null) =>
     server.use(
-      http.get('/settings/downloads', ({ response }) =>
+      on(getDownloads, ({ response }) =>
         response(200).json({
           download_client: live && {
             instance_id: 7,
@@ -154,6 +156,7 @@ describe('Settings download client', () => {
             message: live.message ?? null,
             version: live.version ?? null,
             checked_at: new Date().toISOString(),
+            bytes_per_second: null,
             downloading: live.downloading ?? null,
             queued: live.queued ?? null,
             free_bytes: live.free_bytes ?? null,
@@ -176,7 +179,7 @@ describe('Settings download client', () => {
 
   it('shows the client with its status, version and when it was checked, and the strip of facts', async () => {
     fakePlugins({ saved: true })
-    serveLive({ state: 'ok', version: '4.3.2', downloading: 2, queued: 1, free_bytes: 1.1 * 1024 ** 4 })
+    serveLive({ state: 'ok', version: '4.3.2', downloading: 2, queued: 1, free_bytes: Math.round(1.1 * 1024 ** 4) })
     const section = await open()
     expect(await section.findByText('SABnzbd')).toBeInTheDocument()
     expect(await section.findByText('Connected · version 4.3.2 · checked just now')).toBeInTheDocument()
@@ -252,7 +255,7 @@ describe('Settings download client', () => {
     serveLive({ state: 'ok' })
     let deleted = false
     server.use(
-      http.delete('/plugin-instances/{id}', ({ response }) => {
+      on(deletePluginInstance, ({ response }) => {
         deleted = true
         return response(204).empty()
       }),

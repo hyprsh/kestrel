@@ -10,6 +10,8 @@ import { fakeQueue, queueItem } from '../test/queue'
 import { passOf } from '../test/search'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
+import { listPluginInstances } from '@contract/plugins.ts'
+import { on } from '../test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -24,7 +26,7 @@ const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
 
 function fakeDownloadClient() {
   server.use(
-    http.get('/plugin-instances', ({ response }) =>
+    on(listPluginInstances, ({ response }) =>
       response(200).json({
         items: [
           {
@@ -298,7 +300,7 @@ describe('Activity', () => {
   it('sends an indexer and a range to the server, and names the indexer on its chip', async () => {
     history.replaceState(null, '', '/activity?q=from:2026-10-02+to:2026-10-31+indexer:3')
     server.use(
-      http.get('/plugin-instances', ({ response }) =>
+      on(listPluginInstances, ({ response }) =>
         response(200).json({
           items: [
             {

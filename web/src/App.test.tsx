@@ -4,9 +4,11 @@ import { HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
 import { App } from './App'
-import { http } from './test/handlers'
 import { server } from './test/server'
 import { themeScript } from './components/themeScript'
+import { getMe } from '@contract/auth.ts'
+import { getSystem } from '@contract/system.ts'
+import { on } from './test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -20,7 +22,7 @@ describe('the app with its own client', () => {
   it('asks for the session once, however many components use it', async () => {
     let asked = 0
     server.use(
-      http.get('/auth/me', ({ response }) => {
+      on(getMe, ({ response }) => {
         asked++
         return response(200).json({ username: 'admin', role: 'admin', method: 'session', proxy_user: null, from_config_file: false })
       }),
@@ -62,7 +64,7 @@ describe('the empty shell', () => {
   })
 
   it('shows Health as a rail button, linking to Health, and not the version', async () => {
-    server.use(http.get('/system', ({ response }) => response(200).json({ version: '9.9.9', commit: '', api_major: 1, base_url: '' })))
+    server.use(on(getSystem, ({ response }) => response(200).json({ version: '9.9.9', commit: '', api_major: 2, base_url: '' })))
     renderApp()
     const pill = await within(await screen.findByRole('navigation')).findByRole('button', { name: /health · all checks ok/i })
     await userEvent.click(pill)
@@ -71,7 +73,7 @@ describe('the empty shell', () => {
   })
 
   it('says so when the server cannot be reached', async () => {
-    server.use(http.get('/system', () => HttpResponse.error()))
+    server.use(on(getSystem, () => HttpResponse.error()))
     renderApp()
     const pill = await within(await screen.findByRole('navigation')).findByRole('button', { name: /offline/i })
     expect(pill).not.toHaveAccessibleName(/health/i)

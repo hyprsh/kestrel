@@ -6,6 +6,8 @@ WORKDIR /src/web
 COPY web/package.json web/bun.lock web/bunfig.toml ./
 RUN bun install --frozen-lockfile
 COPY web ./
+# the API contract the SPA is typed from
+COPY server/src/api/contract ../server/src/api/contract
 RUN bun run build
 
 # 2. The binary: CGO_ENABLED=0, cross-compiled, with the SPA embedded.

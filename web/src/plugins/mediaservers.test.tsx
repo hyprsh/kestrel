@@ -3,13 +3,15 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http, sabnzbd } from '../test/handlers'
+import { sabnzbd } from '../test/handlers'
 import { server } from '../test/server'
+import { listPluginInstances, listPlugins } from '@contract/plugins.ts'
+import { on } from '../test/v2'
+import type { PluginInstance, PluginManifest } from '../api/queries'
 
-type Instance = components['schemas']['PluginInstance']
+type Instance = PluginInstance
 
-const jellyfin: components['schemas']['PluginManifest'] = {
+const jellyfin: PluginManifest = {
   id: 'jellyfin',
   name: 'Jellyfin',
   contract: 'media_server.v1',
@@ -38,8 +40,8 @@ const stored: Instance = {
 describe('Settings media servers', () => {
   const open = async (items: Instance[]) => {
     server.use(
-      http.get('/plugins', ({ response }) => response(200).json({ items: [sabnzbd, jellyfin], next_cursor: null })),
-      http.get('/plugin-instances', ({ response }) => response(200).json({ items, next_cursor: null })),
+      on(listPlugins, ({ response }) => response(200).json({ items: [sabnzbd, jellyfin], next_cursor: null })),
+      on(listPluginInstances, ({ response }) => response(200).json({ items, next_cursor: null })),
     )
     render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))

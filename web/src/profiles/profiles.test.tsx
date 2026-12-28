@@ -11,6 +11,8 @@ import { findToast } from '../test/toasts'
 import { fakeSetup } from '../test/fakeSetup'
 import { seededSlots } from '../test/slots'
 import { actionBar, queryActionBar } from '../test/actionBar'
+import { createAccount as accountRoute, getMe } from '@contract/auth.ts'
+import { on } from '../test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -74,8 +76,8 @@ function fakeProfiles(opts: { fresh?: boolean; groups?: SuggestionGroup[]; warni
   }
   if (opts.fresh) fakeSetup()
   server.use(
-    http.get('/auth/me', ({ response }) => (signedIn ? response(200).json(me) : response('default').json({ ...problem(401, 'setup_required', 'x') }, { status: 401 }))),
-    http.post('/setup/account', ({ response }) => {
+    on(getMe, ({ response }) => (signedIn ? response(200).json(me) : response('default').json({ ...problem(401, 'setup_required', 'x') }, { status: 401 }))),
+    on(accountRoute, ({ response }) => {
       signedIn = true
       return response(201).json(me)
     }),

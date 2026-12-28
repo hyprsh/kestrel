@@ -3,18 +3,21 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
 import { http, newznab, sabnzbd } from '../test/handlers'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
 import { fakeSetup } from '../test/fakeSetup'
+import { createAccount, getMe } from '@contract/auth.ts'
+import { createPluginInstance, deletePluginInstance, getDownloads, listPluginInstances, listPlugins, testPluginConfig, testPluginInstance, updatePluginInstance } from '@contract/plugins.ts'
+import { on } from '../test/v2'
+import type { PluginInstance } from '../api/queries'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
 const me = { username: 'admin', role: 'admin', method: 'session', proxy_user: null, from_config_file: false } as const
 const problem = (status: number, code: string) => ({ type: 'about:blank', title: 'x', status, code, detail: code })
 
-type Instance = components['schemas']['PluginInstance']
+type Instance = PluginInstance
 type Sent = { path: string; body?: unknown }
 
 const stored = (id: number, name: string, over: Partial<Instance> = {}): Instance => ({
@@ -41,42 +44,42 @@ function fakeIndexers(opts: { fresh?: boolean; indexers?: Instance[] } = {}) {
   let nextId = 100
   const result = (config: Record<string, unknown>) =>
     config.api_key === undefined || config.api_key === 'good-key'
-      ? { ok: true, code: null, message: 'NZBgeek (8 categories)' }
-      : { ok: false, code: 'auth', message: 'The indexer rejected the API key' }
+      ? { ok: true, code: null, message: 'NZBgeek (8 categories)', version: null, latency_ms: 12 }
+      : { ok: false, code: 'auth', message: 'The indexer rejected the API key', version: null, latency_ms: 12 }
 
   server.use(
-    http.get('/plugins', ({ response }) => response(200).json({ items: [sabnzbd, newznab], next_cursor: null })),
-    http.get('/auth/me', ({ response }) => (signedIn ? response(200).json(me) : response('default').json(problem(401, 'setup_required'), { status: 401 }))),
-    http.post('/setup/account', ({ response }) => {
+    on(listPlugins, ({ response }) => response(200).json({ items: [sabnzbd, newznab], next_cursor: null })),
+    on(getMe, ({ response }) => (signedIn ? response(200).json(me) : response('default').json(problem(401, 'setup_required'), { status: 401 }))),
+    on(createAccount, ({ response }) => {
       signedIn = true
       return response(201).json(me)
     }),
-    http.get('/plugin-instances', ({ response }) => response(200).json({ items, next_cursor: null })),
-    http.post('/plugin-instances/test', async ({ request, response }) => {
+    on(listPluginInstances, ({ response }) => response(200).json({ items, next_cursor: null })),
+    on(testPluginConfig, async ({ request, response }) => {
       const body = (await request.json()) as { config: Record<string, unknown> }
       sent.push({ path: 'test', body })
       return response(200).json(result(body.config))
     }),
-    http.post('/plugin-instances/{id}/test', async ({ request, response }) => {
+    on(testPluginInstance, async ({ request, response }) => {
       const body = (await request.json()) as { config: Record<string, unknown> }
       sent.push({ path: 'test saved', body })
       return response(200).json(result(body.config ?? {}))
     }),
-    http.post('/plugin-instances', async ({ request, response }) => {
+    on(createPluginInstance, async ({ request, response }) => {
       const body = (await request.json()) as { name: string; enabled?: boolean; priority?: number; config: Record<string, unknown> }
       sent.push({ path: 'create', body })
       const made = stored(nextId++, body.name, { enabled: body.enabled ?? true, priority: body.priority ?? 0, config: body.config as Instance['config'] })
       items = [...items, made]
       return response(201).json(made)
     }),
-    http.patch('/plugin-instances/{id}', async ({ request, params, response }) => {
+    on(updatePluginInstance, async ({ request, params, response }) => {
       const body = (await request.json()) as Partial<Instance>
       sent.push({ path: 'patch', body })
       const id = Number(params.id)
       items = items.map((i) => (i.id === id ? { ...i, ...body, config: { ...i.config, ...body.config } } : i))
       return response(200).json(items.find((i) => i.id === id)!)
     }),
-    http.delete('/plugin-instances/{id}', ({ params, response }) => {
+    on(deletePluginInstance, ({ params, response }) => {
       sent.push({ path: `delete ${params.id}` })
       items = items.filter((i) => i.id !== Number(params.id))
       return response(204).empty()
@@ -142,16 +145,14 @@ describe('the wizard Indexer section', () => {
 
 describe('Settings indexers', () => {
   const serveGrabs = (grabs: Record<number, number>) =>
-    server.use(
-      http.get('/settings/downloads', ({ response }) => response(200).json({ download_client: null, indexers: Object.entries(grabs).map(([id, n]) => ({ instance_id: Number(id), grabs_30d: n })) })),
-    )
+    server.use(on(getDownloads, ({ response }) => response(200).json({ download_client: null, indexers: Object.entries(grabs).map(([id, n]) => ({ instance_id: Number(id), grabs_30d: n })) })))
   const open = async () => {
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Downloads' }))
     return within(await screen.findByRole('region', { name: 'Indexers' }))
   }
-  const check = (over: Partial<NonNullable<Instance['last_check']>> = {}) => ({ at: new Date().toISOString(), ok: true, code: null, message: null, ...over })
+  const check = (over: Partial<NonNullable<Instance['last_check']>> = {}) => ({ at: new Date().toISOString(), ok: true, code: null, message: null, latency_ms: null, ...over })
   const rowNames = (section: ReturnType<typeof within>) => section.getAllByRole('listitem').map((g: HTMLElement) => g.getAttribute('aria-label'))
 
   it("shows the median time an indexer's searches take, not only how long the last Test took", async () => {
@@ -277,7 +278,7 @@ describe('Settings indexers', () => {
 
   it('shows the server problem when a switch is refused', async () => {
     fakeIndexers({ indexers: [stored(1, 'Geek')] })
-    server.use(http.patch('/plugin-instances/{id}', ({ response }) => response('default').json({ ...problem(409, 'declared'), detail: 'The Config File declares this instance' }, { status: 409 })))
+    server.use(on(updatePluginInstance, ({ response }) => response('default').json({ ...problem(409, 'declared'), detail: 'The Config File declares this instance' }, { status: 409 })))
     const section = await open()
     await userEvent.click(await section.findByLabelText('Geek enabled'))
     expect(await findToast('Could not change Geek: The Config File declares this instance')).toBeInTheDocument()
@@ -402,7 +403,7 @@ describe('Settings indexers', () => {
 
   it('shows the server problem when saving is refused', async () => {
     fakeIndexers({ indexers: [] })
-    server.use(http.post('/plugin-instances', ({ response }) => response('default').json({ ...problem(422, 'validation'), detail: 'URL must be an http(s) URL' }, { status: 422 })))
+    server.use(on(createPluginInstance, ({ response }) => response('default').json({ ...problem(422, 'validation'), detail: 'URL must be an http(s) URL' }, { status: 422 })))
     const section = await open()
     await userEvent.click(await section.findByRole('button', { name: 'Add Indexer…' }))
     const form = within(await screen.findByRole('dialog', { name: 'Add an indexer' }))

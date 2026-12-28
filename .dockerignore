@@ -7,5 +7,10 @@ docs-site
 web/dist/*
 !web/dist/.keep
 docs
-server
+server/*
+!server/src
+server/src/*
+!server/src/api
+server/src/api/*
+!server/src/api/contract
 silo-plugin

@@ -3,8 +3,10 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
 import { App } from './App'
-import { http } from './test/handlers'
 import { server } from './test/server'
+import { createApiKey, getApiKey, getMe } from '@contract/auth.ts'
+import { reverseProxy } from '@contract/settings.ts'
+import { on } from './test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -16,19 +18,19 @@ function fakeSecurity(opts: { key?: { prefix: string; created_at: string; from_e
   let proxy: Proxy = { enabled: false, trusted_proxies: [], header: 'Remote-User', ...opts.proxy }
   const saved: Proxy[] = []
   server.use(
-    http.get('/api-key', ({ response }) => response(200).json({ prefix: key?.prefix ?? null, created_at: key?.created_at ?? null, from_environment: key?.from_environment ?? false })),
-    http.post('/api-key', ({ response }) => {
+    on(getApiKey, ({ response }) => response(200).json({ prefix: key?.prefix ?? null, created_at: key?.created_at ?? null, from_environment: key?.from_environment ?? false })),
+    on(createApiKey, ({ response }) => {
       key = { prefix: 'kst_NEWK', created_at: '2026-10-17T12:00:00Z' }
       return response(201).json({ key: 'kst_NEWKEYSHOWNONCE' })
     }),
-    http.get('/settings/reverse-proxy', ({ response }) =>
+    on(reverseProxy.get, ({ response }) =>
       response(200).json({
         ...proxy,
         untrusted: opts.untrusted ? [{ ip: '203.0.113.9', value: 'mallory', count: 3, last_seen: '2026-10-17T11:00:00Z' }] : [],
         from_config_file: opts.proxyDeclared ?? false,
       }),
     ),
-    http.put('/settings/reverse-proxy', async ({ request, response }) => {
+    on(reverseProxy.patch, async ({ request, response }) => {
       proxy = (await request.json()) as Proxy
       saved.push(proxy)
       return response(200).json({ ...proxy, untrusted: [], from_config_file: false })
@@ -130,7 +132,7 @@ describe('Settings > Security', () => {
 
 describe('a proxy-authenticated session', () => {
   it('has no Log Out command', async () => {
-    server.use(http.get('/auth/me', ({ response }) => response(200).json({ username: 'admin', role: 'admin', method: 'proxy', proxy_user: 'alice', from_config_file: false })))
+    server.use(on(getMe, ({ response }) => response(200).json({ username: 'admin', role: 'admin', method: 'proxy', proxy_user: 'alice', from_config_file: false })))
     renderApp()
     await screen.findByRole('button', { name: 'Settings' })
     await userEvent.click(screen.getByRole('button', { name: /^Search or Add \(/ }))
