@@ -29,6 +29,8 @@
 import { Database } from 'bun:sqlite'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import type { getSearchStatus } from '../../server/src/api/contract/acquire.ts'
+import type { Reply } from '../../server/src/api/contract/route.ts'
 import { parse, type Kind } from '../../server/src/release/index.ts'
 import { type Call, grabBluRay } from './grab.ts'
 import { DAY, dayFrom, GB, HOUR, options, random } from './lib.ts'
@@ -72,6 +74,10 @@ await call('PATCH', '/settings/updates', { check_github_updates: false })
 await call('POST', '/plugin-instances', { plugin_id: 'newznab', name: INDEXER, config: { url: `${FAKE}/nzb`, api_key: 'demo-key' } })
 await call('POST', '/plugin-instances', { plugin_id: 'sabnzbd', name: 'SABnzbd', config: { url: `${FAKE}/sab`, api_key: 'demo-key', movie_category: 'movies', tv_category: 'tv' } })
 await call('POST', '/plugin-instances', { plugin_id: 'plex', name: 'Plex', config: { url: `${FAKE}/plex`, token: 'demo-owner-token' } })
+// The other indexers of the statistics, switched off so that they are never asked.
+for (const name of ['NZBgeek', 'DrunkenSlug', 'altHUB', 'NZBPlanet']) {
+  await call('POST', '/plugin-instances', { plugin_id: 'newznab', name, enabled: false, config: { url: `${FAKE}/nzb`, api_key: 'demo-key' } })
+}
 await call('PATCH', '/settings/version-defaults', { movie: { hd: 'hd-primary', uhd: null }, series: { hd: 'hd-primary', uhd: null } })
 await call('POST', '/setup/complete')
 
@@ -85,7 +91,18 @@ const paddington2 = await film(346648)
 const peru = await film(516729)
 const elCamino = await film(559969)
 const saul = (await add({ kind: 'series', tmdb_id: 60059, series_monitor: 'none', versions: { hd: 'hd-primary' } })).id
-await Bun.sleep(2000)
+
+/** Waits out the searches that adding and asking start in the background, so that they do not overwrite what is seeded. */
+async function searchesDone() {
+  const deadline = Date.now() + 180_000
+  for (let quiet = 0; quiet < 5;) {
+    if (Date.now() > deadline) throw new Error('the searches did not finish')
+    await Bun.sleep(1000)
+    const status = await call<Reply<typeof getSearchStatus>>('GET', '/search/status')
+    quiet = status.pass === null && status.due.versions === 0 ? quiet + 1 : 0
+  }
+}
+await searchesDone()
 
 let { db, all, one, run } = open()
 const versions = new Map(all<{ id: number; title_id: number; resolution: string }>('SELECT id, title_id, resolution FROM versions').map((v) => [`${v.title_id} ${v.resolution}`, v.id]))
@@ -172,7 +189,7 @@ for (const file of files) {
     parsed && JSON.stringify(parsed),
     JSON.stringify(probeOf(file)),
     file.score,
-    now - 90 * DAY,
+    now - 60 * DAY,
   )
   fileIds.push(id)
   for (const e of file.episodes) run('INSERT INTO file_episodes (file_id, version_id, episode_id) VALUES (?, ?, ?)', id, file.versionId, e)
@@ -184,7 +201,7 @@ for (const file of files) {
 // it imported, some Wanted, a long gap, a group and the finale), Better Call Saul starts in three days with five episodes
 // still undated, and the films get dates in every state. The Versions were "added" months ago, so one Wanted since a
 // release counts from the release.
-run('UPDATE versions SET added_at = ?', Date.UTC(new Date().getUTCFullYear(), 0, 1))
+run('UPDATE versions SET added_at = ?', now - 300 * DAY)
 run("UPDATE titles SET network = 'AMC', tvdb_status = 'ended', air_time = '21:00', air_timezone = 'America/New_York' WHERE id = ?", breakingBad)
 for (const [n, days] of [-13, -12, -11, -10, -7, -7, -5, -4, -2, -1, 0, 7, 7, 7, 7, 14].entries()) run('UPDATE episodes SET air_date = ? WHERE id = ?', dayFrom(days), episode(5, n + 1))
 run('UPDATE episodes SET air_date = ?, monitored = 1 WHERE id = ?', dayFrom(2), episode(0, 1))
@@ -206,7 +223,7 @@ releaseDates(paddington2, { 3: -150, 4: -100, 5: -10 }) // Wanted since its digi
 releaseDates(peru, { 3: -30, 4: -4, 5: 30 }) // out for four days, Blu-ray still to come
 releaseDates(elCamino, {}) // nothing announced
 
-const indexer = one<{ id: number }>('SELECT id FROM plugin_instances WHERE name = ?', INDEXER).id
+const indexerIds = new Map(all<{ id: number; name: string }>('SELECT id, name FROM plugin_instances').map((i) => [i.name, i.id]))
 const sab = one<{ id: number }>("SELECT id FROM plugin_instances WHERE name = 'SABnzbd'").id
 let jobs = 0
 
@@ -218,7 +235,6 @@ interface SeedGrab {
   at: number
   state: 'imported' | 'failed' | 'importing'
   score?: number
-  /** An indexer other than the Demo Indexer is one since removed from Settings. */
   indexer?: string
   failure?: string
   upgrade?: boolean
@@ -242,7 +258,7 @@ function grab(g: SeedGrab): number {
     g.version,
     `seed-${++jobs}`,
     g.name,
-    name === INDEXER ? indexer : null,
+    indexerIds.get(name)!,
     name,
     Math.round(g.size),
     Math.round(g.at - (took ?? 0)),
@@ -315,8 +331,7 @@ grab({
 })
 
 // ---- the Overview's statistics ----
-// (imported Grabs, failed Grabs, searches, Hit rate, median answer in seconds) per indexer; all but the Demo Indexer have
-// been removed from Settings.
+// (imported Grabs, failed Grabs, searches, Hit rate, median answer in seconds) per indexer.
 const indexers: Record<string, [number, number, number, number, number]> = {
   NZBgeek: [30, 1, 50, 0.81, 0.6],
   DrunkenSlug: [17, 0, 40, 0.74, 0.9],
@@ -421,7 +436,7 @@ for (const [name, [, , searches, hit, answer]] of Object.entries(indexers)) {
     const releases = answered && rnd.next() < hit + 0.1 ? rnd.int(1, 30) : 0
     run(
       'INSERT INTO indexer_searches (indexer_id, indexer_name, at, ok, releases, fit, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      name === INDEXER ? indexer : null,
+      indexerIds.get(name)!,
       name,
       Math.round(now - rnd.between(0, 29.9) * DAY),
       answered ? 1 : 0,
@@ -439,43 +454,6 @@ run(
 )
 run("UPDATE grabs SET import_replaced = replaces_files WHERE state = 'imported'")
 
-// What the last search of each Version without a file found, and the next search a few hours on, past the sweep that runs
-// now: (Version, hours ago, Releases, rejections: [code, detail, count], hours until the next search).
-const lastSearches: [number, number, number, [string, string | undefined, number][], number][] = [
-  [version(paddington2), 2, 23, [['language', 'German', 23]], 4],
-  [
-    version(elCamino),
-    5,
-    11,
-    [
-      ['below_min_score', undefined, 7],
-      ['resolution', undefined, 4],
-    ],
-    19,
-  ],
-  [
-    version(breakingBad, 'uhd'),
-    1,
-    37,
-    [
-      ['below_min_score', undefined, 21],
-      ['resolution', undefined, 9],
-      ['language', 'German', 7],
-    ],
-    3,
-  ],
-]
-for (const [v, ago, releases, reasons, next] of lastSearches) {
-  run('DELETE FROM searches WHERE version_id = ?', v)
-  run(
-    "INSERT INTO searches (version_id, at, releases, outcome, reasons, upgrade) VALUES (?, ?, ?, 'nothing_fit', ?, 0)",
-    v,
-    now - ago * HOUR,
-    releases,
-    JSON.stringify(reasons.map(([code, detail, count]) => ({ code, detail, count }))),
-  )
-  run('UPDATE search_state SET next_missing_at = ? WHERE version_id = ?', now + next * HOUR, v)
-}
 // An Import in progress: Breaking Bad's S05E09-E10 came down as one Grab and the Import is checking its two files.
 const importing = grab({
   title: breakingBad,
@@ -558,6 +536,8 @@ for (const [n, [[id, name], tmdb_id]] of requests.entries()) {
   await call('POST', '/requests', { source: 'plex', source_request_id: `demo-${n}`, requester: { id, name }, title: { kind: 'movie', tmdb_id }, resolutions: [{ resolution: 'hd' }] })
 }
 
+await searchesDone()
+
 // The API stamps them all with now: move them back, and the fulfilled ones' Versions to some hours after the ask.
 ;({ db, all, one, run } = open())
 for (const [n, [, , daysAgo, tookHours]] of requests.entries()) {
@@ -567,6 +547,37 @@ for (const [n, [, , daysAgo, tookHours]] of requests.entries()) {
   if (tookHours !== null) run('UPDATE request_versions SET filled_at = ? WHERE request_id = ?', created + tookHours * HOUR, id)
 }
 
+// What the last search of each Version without a file found, and the next search a few hours on, past the sweep that runs
+// now: (Version, hours ago, Releases, rejections: [code, detail, count], hours until the next search).
+const lastSearches: [number, number, number, [string, string | undefined, number][], number][] = [
+  [version(paddington2), 2, 23, [['language', 'German', 23]], 4],
+  [
+    version(elCamino),
+    5,
+    11,
+    [
+      ['below_min_score', undefined, 7],
+      ['resolution', undefined, 4],
+    ],
+    19,
+  ],
+  [
+    version(breakingBad, 'uhd'),
+    1,
+    37,
+    [
+      ['below_min_score', undefined, 21],
+      ['resolution', undefined, 9],
+      ['language', 'German', 7],
+    ],
+    3,
+  ],
+]
+for (const [v, ago, releases, reasons, next] of lastSearches) {
+  // The rows the searches left, one per Movie and one per episode of a Series.
+  run('UPDATE searches SET at = ?, releases = ?, reasons = ? WHERE version_id = ?', now - ago * HOUR, releases, JSON.stringify(reasons.map(([code, detail, count]) => ({ code, detail, count }))), v)
+  run('UPDATE search_state SET next_missing_at = ? WHERE version_id = ?', now + next * HOUR, v)
+}
 // The Log: a week of events, written as the app records them, oldest first.
 type Grab = { id: number; title_id: number; release_name: string }
 const finished = all<Grab>("SELECT id, title_id, release_name FROM grabs WHERE state != 'importing' ORDER BY id DESC")
