@@ -68,7 +68,7 @@ export function Wizard({ signedIn, onLeave }: { signedIn: boolean; onLeave: () =
         >
           {!signedIn && (
             <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
-              <Input size="small" label="Username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+              <Input size="small" label="Username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
               <Input size="small" label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
               <Input size="small" label="Confirm password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
               {(problem ?? serverProblem) && (
