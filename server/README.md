@@ -1,8 +1,8 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, accounts, part of the settings, the plugins with indexers and downloads, and release parsing and scoring, which
-nothing calls yet. It does nothing with media yet; the Go server is still Kestrel.
+stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles and
+TRaSH updates. It does nothing with media yet; the Go server is still Kestrel.
 
 ```sh
 bun install
@@ -75,6 +75,34 @@ Matching differs from Go:
   differently.
 - A .NET-only construct that TRaSH does not use today (`\p{L}`, `(?s)`, `\z`) rejects the snapshot.
 
+## Profiles and TRaSH updates
+
+`src/profiles` owns the Profiles, the Version defaults and the Primary Language. A fresh install has the six builtin
+Profiles and no Version defaults: setup asks for them. A Profile belongs to HD or UHD; `any` marks an HD one that takes
+SD too.
+
+The Config File declares them as `language_region`, `profiles` and `version_defaults`. `profiles` names every Profile the
+household has, by key, each with `enabled` and `original_language`; one that is not builtin also gives `name`,
+`release_family`, `resolution`, `any` if it takes SD, and `language_rule`. A Profile left out is disabled, and renamed
+after its key if the file gives its name to another. `version_defaults` declares all four: one left out is off.
+
+A Version default that the file's Profiles or Language leave without a fit (disabled, the other resolution, no TRaSH
+profile for the kind) is turned off and logged. An unchanged Profile whose TRaSH profile has gone stays disabled rather
+than stop the start; a new or changed one without a TRaSH profile ends it.
+
+```yaml
+profiles:
+  hd-primary: { enabled: true, original_language: offer }
+  remux-4k: { enabled: true, original_language: reject, name: 4K Remux, release_family: remux-web, resolution: uhd, language_rule: primary }
+version_defaults:
+  movie: { hd: hd-primary, uhd: remux-4k }
+  series: { hd: hd-primary }
+```
+
+The `trash` loop (`src/scoring/updates.ts`) asks GitHub once a day for TRaSH's newest set, and `POST /trash/update` asks
+now. A set is taken whole or not at all: it is refused if it does not load or if a Profile in use would lose its TRaSH
+profile. The last set is kept in the database, and a restart uses it unless the binary bundles a newer one.
+
 ## Database
 
 `<config>/kestrel.db`, through `bun:sqlite`. The schema is `src/db/migrations/0001_init.sql`, with its conventions at
@@ -84,7 +112,8 @@ starts fresh and adopts the files on disk.
 
 Against the Go schema: one account and API key table instead of JSON in settings, every instant in Unix milliseconds,
 foreign keys to plugin instances and Profiles, and no Slots. A Title has at most one HD and one UHD Version. Each Profile
-belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off).
+belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off). A Profile's height range and
+backing TRaSH profiles are worked out from its recipe, not stored.
 
 ## Metadata
 

@@ -46,8 +46,8 @@ describe('a new database', () => {
   test('keeps a Title in HD and UHD, each with a Profile of its resolution', () => {
     const { db, close } = openStore(dir)
     db.run(`
-      INSERT INTO profiles (key, name, resolution, position, language_rule, original_language, min_height, max_height, trash_profile_movies, trash_profile_series)
-        VALUES ('hd', 'HD', 'hd', 0, 'primary', 'offer', 720, 1080, 'm', 's'), ('4k', '4K', 'uhd', 1, 'primary', 'offer', 2160, 2160, 'm', 's');
+      INSERT INTO profiles (key, name, resolution, position, language_rule, original_language)
+        VALUES ('hd', 'HD', 'hd', 0, 'primary', 'offer'), ('4k', '4K', 'uhd', 1, 'primary', 'offer');
       INSERT INTO version_defaults (kind, resolution, profile_key) VALUES ('movie', 'hd', 'hd');
       INSERT INTO titles (id, kind, tmdb_id, title, original_title, primary_title, root_folder, added_at, refreshed_at)
         VALUES (1, 'movie', 1, 'T', 'T', 'T', '/data', 0, 0);

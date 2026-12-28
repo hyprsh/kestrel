@@ -94,36 +94,30 @@ CREATE TABLE indexer_grab_counts (
 -- NULL in an override column means "as TRaSH has it" (for the cutoff and the sizes: no limit). Sizes are bytes, per
 -- Movie or per episode.
 CREATE TABLE profiles (
-    key                  TEXT    PRIMARY KEY,
-    name                 TEXT    NOT NULL UNIQUE,
-    resolution           TEXT    NOT NULL CHECK (resolution IN ('hd', 'uhd')), -- which Version it can be used for
-    position             INTEGER NOT NULL,
-    is_any               INTEGER NOT NULL DEFAULT 0 CHECK (is_any IN (0, 1)),
-    custom               INTEGER NOT NULL DEFAULT 0 CHECK (custom IN (0, 1)),
-    enabled              INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    release_family       TEXT    NOT NULL DEFAULT 'bluray-web' CHECK (release_family IN ('bluray-web', 'remux-web', 'web', 'sqp')),
-    language_rule        TEXT    NOT NULL CHECK (language_rule IN ('primary', 'original', 'en', 'de', 'fr')),
+    key               TEXT    PRIMARY KEY,
+    name              TEXT    NOT NULL UNIQUE,
+    resolution        TEXT    NOT NULL CHECK (resolution IN ('hd', 'uhd')), -- which Version it can be used for
+    position          INTEGER NOT NULL,
+    is_any            INTEGER NOT NULL DEFAULT 0 CHECK (is_any IN (0, 1)),
+    custom            INTEGER NOT NULL DEFAULT 0 CHECK (custom IN (0, 1)),
+    enabled           INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    release_family    TEXT    NOT NULL DEFAULT 'bluray-web' CHECK (release_family IN ('bluray-web', 'remux-web', 'web', 'sqp')),
+    language_rule     TEXT    NOT NULL CHECK (language_rule IN ('primary', 'original', 'en', 'de', 'fr')),
     -- What to do with a Release that only has the Original Language. A new Primary-Language Profile starts at 'offer'.
-    original_language    TEXT    NOT NULL CHECK (original_language IN ('reject', 'offer', 'accept')),
-    original_fallback    INTEGER NOT NULL DEFAULT 0 CHECK (original_fallback IN (0, 1)),
-    min_height           INTEGER NOT NULL CHECK (min_height >= 0),
-    max_height           INTEGER NOT NULL CHECK (max_height <= 2160),
-    trash_profile_movies TEXT    NOT NULL,
-    trash_profile_series TEXT    NOT NULL,
-    movie_qualities      TEXT    CHECK (json_valid(movie_qualities)),
-    series_qualities     TEXT    CHECK (json_valid(series_qualities)),
-    movie_cutoff         TEXT,
-    series_cutoff        TEXT,
-    upgrade_until        INTEGER,
-    min_score            INTEGER,
-    movie_min_size       INTEGER,
-    movie_max_size       INTEGER,
-    episode_min_size     INTEGER,
-    episode_max_size     INTEGER,
-    CHECK (min_height <= max_height),
+    original_language TEXT    NOT NULL CHECK (original_language IN ('reject', 'offer', 'accept')),
+    movie_qualities   TEXT    CHECK (json_valid(movie_qualities)),
+    series_qualities  TEXT    CHECK (json_valid(series_qualities)),
+    movie_cutoff      TEXT,
+    series_cutoff     TEXT,
+    upgrade_until     INTEGER,
+    min_score         INTEGER,
+    movie_min_size    INTEGER,
+    movie_max_size    INTEGER,
+    episode_min_size  INTEGER,
+    episode_max_size  INTEGER,
     CHECK (is_any = 0 OR (release_family = 'bluray-web' AND resolution = 'hd')),
     UNIQUE (key, resolution), -- for the foreign keys that keep a Profile at its own resolution
-    CHECK (language_rule <> 'original' OR (original_language = 'reject' AND original_fallback = 0))
+    CHECK (language_rule <> 'original' OR original_language = 'reject')
 ) STRICT;
 
 -- The Profile a new Title gets for each of its two Versions. No row means that Version is off for new Titles.

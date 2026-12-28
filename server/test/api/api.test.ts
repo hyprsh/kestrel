@@ -150,15 +150,23 @@ describe('the contract', () => {
       '/plugin-instances/{id}/test',
       '/plugins',
       '/plugins/{plugin_id}/options/{field}',
+      '/profiles',
+      '/profiles/details',
+      '/profiles/suggestions',
+      '/profiles/{key}',
       '/settings/display',
+      '/settings/language-region',
       '/settings/metadata',
       '/settings/reverse-proxy',
       '/settings/root-folders',
+      '/settings/trash',
+      '/settings/version-defaults',
       '/setup',
       '/setup/account',
       '/setup/complete',
       '/stream',
       '/system',
+      '/trash/update',
     ])
     expect(body.paths['/echo/{id}'].post.parameters).toContainEqual({ name: 'id', in: 'path', required: true, schema: { type: 'integer' } })
   })

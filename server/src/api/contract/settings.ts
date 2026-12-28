@@ -70,6 +70,16 @@ export const reverseProxy = section(
   s.object({ enabled: s.optional(s.boolean()), trusted_proxies: s.optional(s.array(s.string())), header: s.optional(s.string()) }),
 )
 
+const primaryLanguage = s.oneOf('en', 'de', 'fr')
+export const languageRegion = section(
+  'language-region',
+  'LanguageRegion',
+  'Primary Language and release-date country',
+  s.object({ primary_language: primaryLanguage, release_date_country: s.string(), from_config_file: s.boolean() }),
+  /** A new Language without a country moves the country to the Language's own. */
+  s.object({ primary_language: s.optional(primaryLanguage), release_date_country: s.optional(s.string()) }),
+)
+
 export const metadata = section(
   'metadata',
   'Metadata',

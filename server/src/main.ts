@@ -2,6 +2,7 @@ import { createApp } from './app.ts'
 import { resetPassword } from './auth/reset-password.ts'
 import { loadConfig } from './config.ts'
 import { openStore } from './db/store.ts'
+import { github } from './scoring/github.ts'
 
 try {
   const config = loadConfig(process.env)
@@ -12,7 +13,7 @@ try {
     process.exit(0)
   }
   const store = openStore(config.configDir)
-  const app = createApp({ config, store })
+  const app = createApp({ config, store, trash: github() })
   app.jobs.start()
   console.log(`kestrel started on ${app.server.url.href}, config dir ${config.configDir}`)
 

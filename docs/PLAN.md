@@ -20,6 +20,8 @@ The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path an
 - **Version defaults.** `/settings/version-defaults` holds the Profile a new Movie or Series gets for HD and for UHD, or off.
 - **Requests and Reports** name `resolutions` instead of Slots.
 - **Settings** are one document per section: `GET` and `PATCH /settings/{section}`. The download client's live status moves to `GET /downloads`.
+- **Profiles** say `resolution` (`hd` or `uhd`) and `any`, and have no Slot fields, height range or TRaSH file names. A new one that has an Original-Language choice starts at `offer`.
+- **TRaSH** has its own section, `/settings/trash`, with the daily switch and the commit in use.
 - **File names** carry no label, so renaming a Slot's files goes.
 
 ## Port order
@@ -37,11 +39,15 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Pieces 1 and 2, the HTTP core and accounts with settings, are built. `server/README.md` says how to add a route and a Config File section.
-- Piece 4, the plugins with indexers and downloads, is built.
-- A piece brings its own settings and Config File sections: language, Trash, pausing Grabs, the update check, Version defaults, the Silo router.
+- Pieces 1 to 4 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, and the plugins with indexers and downloads. `server/README.md` says how to add a route and a Config File section.
+- A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - The health warning for a login header from an untrusted address is part of 11.
 - Not read yet: `KESTREL_TMDB_API_URL`, `KESTREL_TMDB_IMAGE_URL` and `KESTREL_TVDB_API_URL` come with 6, and `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
+- Left by 3 for the pieces that own them:
+  - Import (8): re-score stored files when the TRaSH data, a Profile or the Primary Language changes, and say so in the TRaSH update's Log entry. Count the files below their cutoff in `/profiles/details`.
+  - Adoption (9): file an SD file under the Any Profile.
+  - Health (11): the "TRaSH update rejected" Warning. The Log already has the entry.
+  - Update check (11): "Check GitHub for updates" also stops the daily TRaSH check.
 - After 3, 4: 6. After 6: 7 and 8 in parallel, and 11 at any time after 4.
 - After 7 and 8: 9 and 10 in parallel.
 - The web app moves to the new API area by area. Docker releases wait.

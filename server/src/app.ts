@@ -11,6 +11,12 @@ import { completeSetup, setupState } from './auth/setup.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
 import { downloadHandlers } from './downloads/routes.ts'
+import { profileHandlers } from './profiles/api.ts'
+import { profileSections } from './profiles/config.ts'
+import { createProfiles } from './profiles/service.ts'
+import { trashHandlers } from './scoring/api.ts'
+import type { TrashSource } from './scoring/github.ts'
+import { createUpdates } from './scoring/updates.ts'
 import { createHistory, type History, type NewEvent } from './history/history.ts'
 import { withTrigger } from './history/trigger.ts'
 import { createRunner, type Runner } from './jobs/runner.ts'
@@ -36,7 +42,12 @@ export interface AppOptions {
   /** The routes of the pieces built on top, built from the core they record to, kick and stream through. */
   handlers?: (core: Core) => Handler[]
   stream?: StreamOptions
+  /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
+  trash?: TrashSource
 }
+
+const unreachable = () => Promise.reject(new Error('no source of TRaSH data is configured'))
+const noTrash: TrashSource = { latest: unreachable, download: unreachable, commits: unreachable }
 
 export interface Core {
   history: History
@@ -61,7 +72,7 @@ function changedBy(event: NewEvent): [Resource, number | null][] {
 }
 
 /** Builds the modules, wires them and serves. Loops run after `jobs.start()`. */
-export function createApp({ config, store, version = 'dev', commit = '', env = process.env, guard: givenGuard, handlers, stream: streamOptions }: AppOptions) {
+export function createApp({ config, store, version = 'dev', commit = '', env = process.env, guard: givenGuard, handlers, stream: streamOptions, trash = noTrash }: AppOptions) {
   const history = createHistory(store)
   const jobs = createRunner(store)
   const stream = createStream(streamOptions)
@@ -81,10 +92,12 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   })
 
   const instances = createInstances(store, builtins())
+  const updates = createUpdates({ store, history, source: trash, used: () => profiles.used(), kick: () => jobs.kick('trash') })
+  const profiles = createProfiles({ store, history, snapshot: updates.current })
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
-    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), pluginSection(instances)], env)
+    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles), pluginSection(instances)], env)
   })
   // What an earlier file declared goes back to the UI.
   if (!configFile.declares('plugin_instances')) instances.undeclare()
@@ -100,6 +113,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     },
     everyMs: 3_600_000,
   })
+  jobs.add(updates.loop)
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
 
   const all = [
@@ -110,6 +124,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     }),
     ...authHandlers({ store, documents, accounts, configFile }),
     ...settingsHandlers({ store, documents, history, configFile, keys, dataDir }),
+    ...profileHandlers(profiles, configFile, history),
+    ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
