@@ -87,7 +87,9 @@ export function serve(services: (router: ConnectRouter) => void): void {
   // As go-plugin does: the host decides when a plugin stops, not Ctrl-C.
   process.on("SIGINT", () => {});
 
-  const server = http2.createServer(handler);
+  // Silo sends every call over one connection, and past about 10 MB of answers
+  // in flight the default refuses calls. grpc-go has no such cap.
+  const server = http2.createServer({ maxSessionMemory: 512 }, handler);
   server.on("error", (error) => fail(`plugin listener: ${error.message}`));
   server.listen(socket, () => {
     const mux = process.env.PLUGIN_MULTIPLEX_GRPC ? "|false" : "";

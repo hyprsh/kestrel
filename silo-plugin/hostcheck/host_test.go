@@ -6,6 +6,7 @@ package hostcheck
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -130,8 +132,9 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 		t.Fatalf("health: %v", err)
 	}
 
-	// An answer well past HTTP/2's first flow-control window, many at once.
-	big := strings.Repeat("k", 1<<20)
+	// Answers well past HTTP/2's flow-control window, very many at once: Bun
+	// refuses calls under this load unless its session memory cap is raised.
+	big := strings.Repeat("k", 256<<10)
 	kestrel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1/system" && r.Header.Get("X-Api-Key") == "key" {
 			_, _ = w.Write([]byte(big))
@@ -140,18 +143,26 @@ func TestSiloHostRunsThePlugin(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	defer kestrel.Close()
-	var calls sync.WaitGroup
-	for range 50 {
-		calls.Go(func() {
-			answer, err := client.RequestRouter().TestConnection(ctx, &pluginv1.TestConnectionRequest{
-				Connection: &pluginv1.RouterConnection{BaseUrl: kestrel.URL, ApiKey: "key"},
+	// One burst can slip through, so three.
+	for range 3 {
+		var calls sync.WaitGroup
+		var failed atomic.Pointer[string]
+		for range 1000 {
+			calls.Go(func() {
+				answer, err := client.RequestRouter().TestConnection(ctx, &pluginv1.TestConnectionRequest{
+					Connection: &pluginv1.RouterConnection{BaseUrl: kestrel.URL, ApiKey: "key"},
+				})
+				if err != nil || !answer.GetOk() || answer.GetMessage() != big {
+					why := fmt.Sprintf("ok=%v len=%d err=%v", answer.GetOk(), len(answer.GetMessage()), err)
+					failed.Store(&why)
+				}
 			})
-			if err != nil || !answer.GetOk() || answer.GetMessage() != big {
-				t.Errorf("RequestRouter.TestConnection: ok=%v len=%d err=%v", answer.GetOk(), len(answer.GetMessage()), err)
-			}
-		})
+		}
+		calls.Wait()
+		if why := failed.Load(); why != nil {
+			t.Fatalf("RequestRouter.TestConnection: %s", *why)
+		}
 	}
-	calls.Wait()
 
 	// And a request as large.
 	changes, err := client.ScanSource().PollChanges(ctx, &pluginv1.PollChangesRequest{Marker: big})
