@@ -1,4 +1,6 @@
-import { Button, CommandMenu as DesignCommandMenu, CommandMenuGroup, CommandMenuInput, CommandMenuList, Note, useToasts, type CommandMenuKeyEvent } from '@hyprsh/design'
+import { CommandMenu as DesignCommandMenu, CommandMenuGroup, CommandMenuInput, CommandMenuList, type CommandMenuKeyEvent } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { useToasts } from '../components/Toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { Ban, Command, Eraser, FolderInput, LogOut, Plus, Search, SunMoon, Wand } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -12,6 +14,7 @@ import { shownState } from '../ui/slotState'
 import { AddFlow, useChoiceLabel, type Added, type Choice } from './AddFlow'
 import { allEpisodes, createBody, monitorClause, pickedFrom, resultLine, versionsOf } from './addModel'
 import { Hints, Row } from './Rows'
+import { Button } from '../components/Button'
 
 export type MenuMode = 'root' | 'add'
 

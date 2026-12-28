@@ -2,7 +2,7 @@
 // an episode's, a season's or the ticked episodes' files in the episode table.
 // Every deletion asks first, naming the files, their total size and every
 // episode that loses its file, those sharing a file with the chosen ones too.
-import { Menu, Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalSubtitle, ModalTitle, Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { useState } from 'react'
 import type { Episode, EpisodeScope } from '../api/queries'
 import type { components } from '../api/schema.gen'
@@ -10,6 +10,8 @@ import { useDeleteFiles, type DeletedFiles } from '../api/versions'
 import { size } from './bits'
 import { useReport, type Report } from '../toasts'
 import { episodeCode, type EpisodeVersion } from './episodes'
+import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalSubtitle, ModalTitle } from '../components/Modal'
+import { Menu } from '../components/Menu'
 
 type FileSummary = components['schemas']['FileSummary']
 type EpisodeFile = components['schemas']['EpisodeFile']

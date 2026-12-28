@@ -2,11 +2,15 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { useBulkTitles, type TitleBulkOutcome, type TitleBulkReason, type TitlesBulk } from '../api/bulk'
 import { useProfiles, type Profile, type TitleRow } from '../api/queries'
 import { plural } from '../format'
-import { ActionBar, Button, DotsMenu, MenuDivider, MenuItem, Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle, Select } from '@hyprsh/design'
+import { ActionBar } from '@hyprsh/design'
+import { Select } from '../components/Select'
 import { size } from './bits'
 import { slotDefault, useSlotNames } from './slots'
 import { useReport } from '../toasts'
 import { RemoveConfirm } from './ManageVersion'
+import { Button } from '../components/Button'
+import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } from '../components/Modal'
+import { DotsMenu, MenuDivider, MenuItem } from '../components/Menu'
 
 const has = (n: number) => (n === 1 ? 'has' : 'have')
 

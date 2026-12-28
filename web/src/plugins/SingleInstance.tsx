@@ -1,4 +1,5 @@
-import { Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { SkeletonForm } from '../loading'
 import { useState } from 'react'
 import { usePluginInstances, usePlugins } from '../api/queries'

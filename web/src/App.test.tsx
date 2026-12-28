@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
-import { themeScript } from '@hyprsh/design'
 import { App } from './App'
 import { http } from './test/handlers'
 import { server } from './test/server'
+import { themeScript } from './components/themeScript'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -94,7 +94,7 @@ describe('light and dark mode', () => {
     // chrome-ok: the dark class on <html> is the theme behaviour
     document.documentElement.classList.remove('dark')
     // A reload: the pre-paint script vite injects into index.html applies the stored choice before React runs.
-    new Function(themeScript({ storageKey: 'kestrel.theme', attribute: 'class' }))()
+    new Function(themeScript('kestrel.theme'))()
     // chrome-ok: the dark class on <html> is the theme behaviour
     expect(document.documentElement).toHaveClass('dark') // restored from storage
     renderApp()

@@ -1,7 +1,8 @@
 // chrome: domain-visual
 // The health tile: a status dot, a name and one detail line. A failing tile turns red and an amber one amber; no design
 // component is a tinted name-and-detail card (audit, Overview). On a phone the same data is a list row.
-import { Pill, StatusDot } from '@hyprsh/design'
+import { Pill } from '../components/Pill'
+import { StatusDot } from '../components/StatusDot'
 import { MiddlePath } from '../layout/MiddlePath'
 import { useOpenPlace } from '../place'
 

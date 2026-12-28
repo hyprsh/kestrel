@@ -2,7 +2,6 @@
 // The Title's monitoring state as a button you cannot miss, in the header beside Search. A Series' opens a menu: three radio
 // choices in words (All episodes, Future episodes only, Not monitored), then switches for new seasons and Specials. A Movie's
 // is one toggle. Green tint when monitored, an outline when not.
-import { Button, Menu, MenuDivider, MenuItem, Toggle } from '@hyprsh/design'
 import { Bookmark, BookmarkCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { SeriesMonitor, TitleDetail } from '../api/queries'
@@ -12,12 +11,15 @@ import { useSlotNames } from './slots'
 import { useTitleDownloads } from './TitleDownloads'
 import { useSetMovieMonitored, useSetSeriesMonitor, useSetSeriesMonitorOptions } from '../api/titleActions'
 import { useReport } from '../toasts'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
+import { Menu, MenuDivider, MenuItem } from '../components/Menu'
 
 const on = { background: 'var(--green-100)', color: 'var(--green-900)', boxShadow: 'inset 0 0 0 1px var(--green-400)' }
 const off = { background: 'var(--background-100)', color: 'var(--gray-900)', boxShadow: 'inset 0 0 0 1px var(--gray-alpha-400)' }
 
 /** A switch item says its state with its Toggle: the menu's own check mark (still the item's `checked` for a screen reader) is hidden (kept as a gap, so the labels line up with the modes above). */
-const noCheck = '[&_.hy-glyph]:invisible!'
+const noCheck = '[&_[data-check]]:invisible!'
 
 /** The choices of a Series' mode: the words of the menu, the button's tail and the line under the title. */
 const seriesModes: { value: SeriesMonitor; label: string; description: string; tail: string }[] = [

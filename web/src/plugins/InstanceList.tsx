@@ -1,10 +1,15 @@
-import { Badge, Button, Entity, Note, Select, Toggle } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { SkeletonRows } from '../loading'
 import { useState } from 'react'
 import { ApiError, usePluginInstances, usePlugins, useSetInstanceEnabled, type PluginInstance, type PluginManifest } from '../api/queries'
 import { ago, useNow } from '../time'
 import { useReport } from '../toasts'
 import { InstanceForm } from './InstanceForm'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
 
 /**
  * Settings' list of the plugin instances of one contract: one compact row each

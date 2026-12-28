@@ -6,7 +6,7 @@ import type { Profile, TitleDetail } from '../api/queries'
 import { useRefreshTitle, useSetFrozen } from '../api/titleActions'
 import { useOpenCleanup } from '../cleanup/launch'
 import { BrushCleaning, Database, ExternalLink, Folder, FolderInput, Plus, RefreshCw, ScrollText, Snowflake, Trash2 } from 'lucide-react'
-import { DotsMenu, Menu, MenuDivider, MenuItem, SplitButton, termText } from '@hyprsh/design'
+import { termText } from '@hyprsh/design'
 import { usePhone } from '../responsive'
 import { placePath, useOpenPlace } from '../place'
 import { useReport } from '../toasts'
@@ -17,6 +17,7 @@ import { MoveTitle } from './MoveTitle'
 import { useSlotNames } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
 import { useSearchWanted } from './VersionSearch'
+import { DotsMenu, Menu, MenuDivider, MenuItem, SplitButton } from '../components/Menu'
 
 const NOT_MONITORED_SEARCH = 'Not monitored: turn monitoring on to search'
 
@@ -54,13 +55,13 @@ export function TitleActions({
     ...title.versions.map((v) => ({
       title: title.versions.length === 1 ? 'Manual Search…' : `Manual Search: ${slots.name(v.slot)}…`,
       description: 'Pick a Release yourself',
-      menuItemProps: { onClick: () => manual(v) },
+      onSelect: () => manual(v),
     })),
     {
       title: 'Search All Versions',
       description: 'Also look for Upgrades',
       disabled: unmonitored || title.versions.length === 0,
-      menuItemProps: { onClick: () => search.run(title.versions.map((v) => v.id)) },
+      onSelect: () => search.run(title.versions.map((v) => v.id)),
     },
   ]
   const free = title.versions.length < slots.list.length

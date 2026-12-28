@@ -1,9 +1,12 @@
-import { Button, Input, Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useContext, useEffect, useState, type FormEvent } from 'react'
 import { PrimaryDraft } from './recipe'
 import { ApiError, usePatchSettings, useSettings, type Settings } from '../api/queries'
 import { startedInBackground, useReport } from '../toasts'
 import { SkeletonForm } from '../loading'
+import { Button } from '../components/Button'
+import { Input } from '../components/Input'
 
 type Language = Settings['language_region']['primary_language']
 
@@ -73,15 +76,7 @@ function Form({ saved, declared }: { saved: Settings['language_region']; declare
         onChange={(e) => pick(e.target.value as Language)}
         options={languages.map((l) => ({ value: l.value, label: l.label }))}
       />
-      <Input
-        size="small"
-        label="Release-date country"
-        maxLength={2}
-        value={country}
-        disabled={declared || !!pending}
-        onChange={(e) => setCountry(e.target.value.toUpperCase())}
-        wrapperClassName="w-24"
-      />
+      <Input size="small" label="Release-date country" maxLength={2} value={country} disabled={declared || !!pending} onChange={(e) => setCountry(e.target.value.toUpperCase())} className="w-24" />
       <p className="copy-13 text-gray-900">The country decides when a Title counts as released. It follows the language until you edit it.</p>
       {save.isError && (
         <Note variant="error" size="small">

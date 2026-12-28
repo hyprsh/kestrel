@@ -1,14 +1,15 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { themeScript } from '@hyprsh/design'
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
+import { themeScript } from './src/components/themeScript'
 
-// The pre-paint theme script comes from the design system, so it applies the stored choice exactly as
-// the ThemeSwitcher does. index.html is static, so it is injected here, ahead of everything else.
+// The pre-paint theme script comes from the module the ThemeSwitcher uses, so it applies the stored choice
+// exactly as that does. index.html is static, so it is injected here, ahead of everything else.
 const prePaintTheme = (): Plugin => ({
   name: 'kestrel-pre-paint-theme',
   transformIndexHtml: () => [
-    { tag: 'script', children: themeScript({ storageKey: 'kestrel.theme', attribute: 'class' }), injectTo: 'head-prepend' },
+    { tag: 'script', children: themeScript('kestrel.theme'), injectTo: 'head-prepend' },
   ],
 })
 
@@ -16,6 +17,7 @@ const prePaintTheme = (): Plugin => ({
 // server rewrites to KESTREL_BASE_URL, so the same build works under any prefix.
 export default defineConfig({
   base: './',
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [react(), tailwindcss(), prePaintTheme()],
   build: {
     rolldownOptions: {

@@ -1,7 +1,7 @@
 // What the season table can do beyond showing states: Search now for an episode, a season or the ticked episodes (a cell's menu, the
 // row's ⋯ menu or the bar), monitoring from the ⋯ menus and the bar's Monitor and Stop Monitoring, Manual search in a cell's menu or the
 // bar, and Delete files (DeleteFiles.tsx) in the ⋯ menus of an episode, a season and the bar.
-import { ActionBar, Button, DotsMenu, Menu, MenuButton, MenuContainer, MenuDivider, MenuItem, termText } from '@hyprsh/design'
+import { ActionBar, termText } from '@hyprsh/design'
 import { ArrowUpCircle, Bookmark, BookmarkCheck, ListChecks, ListFilter, ScrollText, Search, type LucideIcon } from 'lucide-react'
 import { useMemo, type FocusEvent, type KeyboardEvent } from 'react'
 import { useSearchNow } from '../api/grabs'
@@ -16,6 +16,8 @@ import { cellOf, useSlotNames, type SlotNames } from './slots'
 import { TickBox } from './TickBox'
 import { scopeCode } from './scopeCode'
 import type { ManualSearchTarget } from './TitleDetail'
+import { Button } from '../components/Button'
+import { DotsMenu, Menu, MenuButton, MenuContainer, MenuDivider, MenuItem } from '../components/Menu'
 
 const episodeName = (e: Episode) => `Season ${e.season} episode ${e.number}`
 
@@ -120,7 +122,7 @@ export function useEpisodeActions(title: TitleDetail, episodes: Episode[], shown
       e.stopPropagation()
       return true
     }
-    if (e.target instanceof HTMLInputElement && e.target.hasAttribute('data-tick') && (e.key === ' ' || e.key === 'Enter')) {
+    if (e.target instanceof HTMLElement && e.target.hasAttribute('data-tick') && (e.key === ' ' || e.key === 'Enter')) {
       e.stopPropagation() // a tick box's own key: it ticks, and the table does not also toggle monitoring
       return true
     }
@@ -286,7 +288,7 @@ export function EpisodeMenu({ actions, episode, onOpenChange }: { actions: Episo
   const code = episodeCode(episode)
   const wanted = wantedIn([episode], versions)
   return (
-    <DotsMenu aria-label={`${code} Actions`} size="tiny" iconSize={12} tabIndex={-1} onFocus={toRowCell} onOpenChange={onOpenChange} width={240}>
+    <DotsMenu aria-label={`${code} Actions`} size="tiny" tabIndex={-1} onFocus={toRowCell} onOpenChange={onOpenChange} width={240}>
       <MenuItem
         prefix={<Search aria-hidden className="size-4" />}
         disabled={!wanted}

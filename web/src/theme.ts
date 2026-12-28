@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
-import type { ThemeSwitcherValue } from '@hyprsh/design'
+import type { Theme } from './components/themeScript'
 
-export type Theme = ThemeSwitcherValue
+export type { Theme }
 
 /** The key the choice is kept under; the rail's ThemeSwitcher and the pre-paint script in index.html use it too. */
 export const THEME_KEY = 'kestrel.theme'

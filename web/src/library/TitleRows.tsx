@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // The Library's list: a cursor listbox of rich rows. A row has its tick box, the poster, the title and year, a line
 // saying why the Title is in its state (toned by it), a chip per Slot and the size on disk.
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
 import type { TitleRow } from '../api/queries'

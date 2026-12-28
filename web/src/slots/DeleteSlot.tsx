@@ -1,9 +1,9 @@
-import { DestructiveActionModal } from '@hyprsh/design'
 import { useState } from 'react'
 import { useBulkTitles } from '../api/bulk'
 import { ApiError, type TitleRow } from '../api/queries'
 import type { Slot, useDeleteSlot } from '../api/slots'
 import { plural } from '../format'
+import { DestructiveActionModal } from '../components/DestructiveActionModal'
 
 /**
  * "Delete…" on a Slot. An empty Slot goes after one confirmation. One that holds Versions is deleted with them: the dialog

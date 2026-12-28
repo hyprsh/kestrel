@@ -1,7 +1,6 @@
 // "Recent requests": the newest three Requests from outside Kestrel, with no time cutoff, as compact
 // rows (poster, Title, who asked and where it stands) and a link in the header to the Requests screen for the rest.
 // Its rows are part of the Overview's j/k selection.
-import { Badge } from '@hyprsh/design'
 import { useRecentRequests, type Request } from '../api/requests'
 import { NowCard, NowEmpty, NowLine, NowList, NowRow, NowSkeletonRows, NowTitle } from '../layout/NowCard'
 import { Loaded } from '../loading'
@@ -13,6 +12,7 @@ import { useSlotNames } from '../library/slots'
 import { reasons } from '../requests/status'
 import type { OverviewNav } from './nav'
 import { firstThree } from './Section'
+import { Badge } from '../components/Badge'
 
 /** "Mia · Downloading 40%": who asked, then where the Request stands (a rejected one says why on its badge). */
 function useRequestLine(r: Request): string {

@@ -1,9 +1,9 @@
 // chrome: domain-visual
 // The one poster frame the SPA draws: a lazy image, or the same-size placeholder when there is none.
-import { Skeleton } from '@hyprsh/design'
 import { useState } from 'react'
 import { apiBaseUrl } from './api/client'
 import { cx } from './ui'
+import { Skeleton } from './components/Skeleton'
 
 /**
  * The poster sizes, smallest first: a command menu row (a 24 by 36 crop), a thumbnail, a list row, a Grab row, the add panel,

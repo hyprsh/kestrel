@@ -1,4 +1,5 @@
-import { Button, Description, Note, Sheet } from '@hyprsh/design'
+import { Description } from '../components/Description'
+import { Note } from '../components/Note'
 import { useState } from 'react'
 import { useDownloadsStatus, useTestInstance } from '../api/downloads'
 import { usePluginInstances, usePlugins, type PluginInstance } from '../api/queries'
@@ -8,6 +9,8 @@ import { SkeletonRows } from '../loading'
 import { ago, useNow } from '../time'
 import { useReport } from '../toasts'
 import { InstanceForm } from './InstanceForm'
+import { Button } from '../components/Button'
+import { Sheet } from '../components/Sheet'
 
 const contract = 'download_client.v1'
 
@@ -47,8 +50,8 @@ export function DownloadClientSection() {
   const current: PluginInstance | undefined = rows.find((i) => i.enabled) ?? rows[0]
   const manifest = manifests.find((m) => m.id === (current?.plugin_id ?? manifests[0]?.id))
   const sheet = manifest && (
-    <Sheet open={editing} onOpenChange={setEditing} modal>
-      <Sheet.Content side="right" aria-label={current ? `Edit ${current.name}` : 'Add a download client'}>
+    <Sheet open={editing} onOpenChange={setEditing}>
+      <Sheet.Content aria-label={current ? `Edit ${current.name}` : 'Add a download client'}>
         <Sheet.Header>
           <Sheet.Title>{current ? current.name : 'Add a download client'}</Sheet.Title>
           <Sheet.Description>Where Kestrel sends NZBs and reads their progress. Test the connection to pick the categories from the client&apos;s own list.</Sheet.Description>
