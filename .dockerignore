@@ -7,3 +7,4 @@ docs-site
 web/dist/*
 !web/dist/.keep
 docs
+server
