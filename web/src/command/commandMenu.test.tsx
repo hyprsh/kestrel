@@ -56,6 +56,25 @@ describe('the command menu', () => {
     expect(await screen.findByRole('heading', { name: 'Upcoming', level: 1 })).toBeInTheDocument()
   })
 
+  it('gives focus back where it was, the page itself included, and leaves it with a screen it opened', async () => {
+    fakeLibrary([row(1, 'Heat', 'Heat', { year: 1995 })])
+    renderApp()
+    await screen.findByRole('heading', { level: 1 })
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await openMenu()
+    await userEvent.keyboard('{Escape}')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(document.body).toHaveFocus()
+
+    const menu = await openMenu()
+    await userEvent.keyboard('libr')
+    await within(menu).findByRole('option', { name: /^Library/ })
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('heading', { level: 1, name: 'Library' })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(document.activeElement).toHaveAttribute('role', 'listbox')
+  })
+
   it('lists Recent Titles with their state, then Actions, then Go To', async () => {
     fakeLibrary([row(1, 'Heat', 'Heat', { year: 1995 }), row(2, 'Zodiac', 'Zodiac')])
     renderApp()

@@ -1,4 +1,4 @@
-import { CommandMenuGroup, CommandMenuInput, CommandMenuList } from '@hyprsh/design'
+import { CommandMenuGroup, CommandMenuInput, CommandMenuList } from '../components/CommandMenu'
 import { TitleBar } from '../components/TitleBar'
 import { Note } from '../components/Note'
 import { Ban, Bookmark, ChevronRight, Folder, Layers, Plus } from 'lucide-react'

@@ -1,9 +1,9 @@
-import { CommandMenu as DesignCommandMenu, CommandMenuGroup, CommandMenuInput, CommandMenuList, type CommandMenuKeyEvent } from '@hyprsh/design'
+import { CommandMenu as Palette, CommandMenuGroup, CommandMenuInput, CommandMenuList } from '../components/CommandMenu'
 import { Note } from '../components/Note'
 import { useToasts } from '../components/Toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { Ban, Command, Eraser, FolderInput, LogOut, Plus, Search, SunMoon, Wand } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ApiError, lookupDetailQuery, useCreateTitle, useLookup, useProfiles, useTitles, type LookupResult, type TitleRow } from '../api/queries'
 import { rank } from '../fuzzy'
 import { useSlotNames } from '../library/slots'
@@ -61,7 +61,7 @@ function stateLine(t: TitleRow): string {
  * commands and TMDB together. A TMDB result is a page inside the menu (see AddFlow) whose choices each open their own list, and
  * Esc goes back one level, closing at the root. A result already in the Library opens that Title instead.
  */
-// chrome-ok: the Kestrel screen that fills the design CommandMenu with its Titles and actions, not a copy of it
+// chrome-ok: the Kestrel screen that fills the command menu component with its Titles and actions, not a copy of it
 export function CommandMenu({
   initialMode,
   actions,
@@ -289,7 +289,7 @@ export function CommandMenu({
   const groups = mode === 'add' ? [] : rootRows.groups
   const rowCount = (mode === 'add' ? 0 : rootRows.count) + found.length
 
-  const onKeyDown = (e: CommandMenuKeyEvent) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     const mod = e.metaKey || e.ctrlKey
     if (e.key === 'Enter' && mod && !e.nativeEvent.isComposing) {
       if (flow) {
@@ -312,9 +312,9 @@ export function CommandMenu({
       }
       return
     }
-    // Esc goes back one level; at the root it closes. skipMenu also keeps the browser from acting on the key.
+    // Esc goes back one level; at the root it closes.
     if (flow && e.key === 'Escape') {
-      e.skipMenu()
+      e.preventDefault()
       pop()
       return
     }
@@ -334,18 +334,7 @@ export function CommandMenu({
   const loading = showLoading && searching && rowCount === 0 && !lookup.isError
 
   return (
-    <DesignCommandMenu
-      open
-      onOpenChange={(o) => !o && onClose()}
-      label="Command menu"
-      className="kestrel-cmd"
-      hotkey={false} // the Shell owns ⌘K
-      query={query}
-      onQueryChange={setQuery}
-      shouldFilter={false} // rows are ranked and marked here
-      onKeyDown={onKeyDown}
-      inputRef={inputRef}
-    >
+    <Palette onClose={onClose} label="Command menu" query={query} onQueryChange={setQuery} onKeyDown={onKeyDown} inputRef={inputRef}>
       {/* Said again at every level, so a screen reader hears where it is: "Drug Lords › Monitor". */}
       <span role="status" className="sr-only">
         {crumbs.join(' › ')}
@@ -354,21 +343,19 @@ export function CommandMenu({
         <AddFlow result={flow.result} trail={flow.trail} query={query} inputRef={inputRef} addRef={addRef} onPush={push} onPop={pop} onAdded={added} />
       ) : (
         <>
-          <div className={phone ? 'kestrel-cmd-bar flex shrink-0 items-center pt-[env(safe-area-inset-top)] pr-2' : 'contents'}>
-            <div className="min-w-0 flex-1">
-              <CommandMenuInput
-                prefix={mode === 'add' ? <span className="label-14 text-gray-1000">Add Title</span> : undefined}
-                aria-label={mode === 'add' ? 'Search a Movie or Series to add' : 'Search, add or run a command'}
-                placeholder={mode === 'add' ? 'Type a title to search both Movies and Series…' : phone ? 'Search or add a Title' : 'Search the Library, add a Title or run a command…'}
-                hideClose={phone}
-              />
-            </div>
-            {phone && (
-              <Button variant="tertiary" onClick={onClose}>
-                Cancel
-              </Button>
-            )}
-          </div>
+          <CommandMenuInput
+            prefix={mode === 'add' ? <span className="label-14 text-gray-1000">Add Title</span> : undefined}
+            aria-label={mode === 'add' ? 'Search a Movie or Series to add' : 'Search, add or run a command'}
+            placeholder={mode === 'add' ? 'Type a title to search both Movies and Series…' : phone ? 'Search or add a Title' : 'Search the Library, add a Title or run a command…'}
+            hideClose={phone}
+            action={
+              phone && (
+                <Button variant="tertiary" onClick={onClose}>
+                  Cancel
+                </Button>
+              )
+            }
+          />
           <CommandMenuList
             loading={loading}
             empty={
@@ -395,6 +382,6 @@ export function CommandMenu({
           />
         </>
       )}
-    </DesignCommandMenu>
+    </Palette>
   )
 }

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-// The design ActionBar has no role of its own: tests find it by its class, and read its count from its label.
+// The ActionBar has no role of its own: tests find it by its data attribute, and read its count from its label.
 
 /** The open ActionBar (ticked rows, unsaved changes); throws when none is open. */
 export function actionBar(): HTMLElement {
@@ -12,7 +12,7 @@ export function actionBar(): HTMLElement {
 
 /** The open ActionBar, or null. */
 export function queryActionBar(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('.hy-action-bar')
+  return document.querySelector<HTMLElement>('[data-action-bar]')
 }
 
 /**
