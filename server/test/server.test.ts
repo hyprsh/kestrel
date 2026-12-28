@@ -26,7 +26,10 @@ test('answers ping under the base URL', async () => {
 })
 
 test('reads the environment', () => {
-  expect(loadConfig({})).toEqual({ port: 7676, baseUrl: '', configDir: '/config' })
+  expect(loadConfig({})).toEqual({ port: 7676, baseUrl: '', configDir: '/config', dataDir: '/data', apiKey: '', configFile: '', tmdbApiKey: '', tvdbApiKey: '', umask: 2 })
+  expect(() => loadConfig({ KESTREL_API_KEY: 'secret-value' })).toThrow(/^KESTREL_API_KEY: not a Kestrel API key, which/)
+  expect(() => loadConfig({ UMASK: '9' })).toThrow('UMASK')
+  for (const mask of ['0022', '022']) expect(loadConfig({ UMASK: mask }).umask).toBe(0o22)
   expect(loadConfig({ KESTREL_BASE_URL: '/k/', KESTREL_PORT: '8080' })).toMatchObject({ port: 8080, baseUrl: '/k' })
   expect(() => loadConfig({ KESTREL_PORT: 'http' })).toThrow('KESTREL_PORT')
 })

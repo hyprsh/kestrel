@@ -1,9 +1,16 @@
 import { createApp } from './app.ts'
+import { resetPassword } from './auth/reset-password.ts'
 import { loadConfig } from './config.ts'
 import { openStore } from './db/store.ts'
 
 try {
   const config = loadConfig(process.env)
+  process.umask(config.umask)
+  if (Bun.argv[2] === 'reset-password') {
+    await resetPassword(config, Bun.argv.slice(3))
+    console.log('Password reset. Every session was logged out.')
+    process.exit(0)
+  }
   const store = openStore(config.configDir)
   const app = createApp({ config, store })
   app.jobs.start()

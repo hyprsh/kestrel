@@ -4,6 +4,15 @@ export interface Config {
   /** The routing prefix: "" or "/prefix". */
   baseUrl: string
   configDir: string
+  /** The media mount; it prefills the Root folders. */
+  dataDir: string
+  /** KESTREL_API_KEY: the one API key when set. */
+  apiKey: string
+  /** KESTREL_CONFIG_FILE: the file that declares settings, or "". */
+  configFile: string
+  tmdbApiKey: string
+  tvdbApiKey: string
+  umask: number
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -11,10 +20,23 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`KESTREL_PORT: ${JSON.stringify(env.KESTREL_PORT)} is not a port number`)
   }
+  // The error leaves the value out: it is a secret and ends up in the log.
+  const apiKey = env.KESTREL_API_KEY?.trim() ?? ''
+  if (apiKey && !/^kst_[A-Z2-7]{32,}$/.test(apiKey)) {
+    throw new Error('KESTREL_API_KEY: not a Kestrel API key, which is kst_ followed by at least 32 characters from A-Z and 2-7')
+  }
+  const umask = /^0*[0-7]{1,3}$/.test(env.UMASK || '002') ? parseInt(env.UMASK || '002', 8) : NaN
+  if (Number.isNaN(umask)) throw new Error(`UMASK: ${JSON.stringify(env.UMASK)} is not an octal mode`)
   const prefix = (env.KESTREL_BASE_URL ?? '').replace(/^\/+|\/+$/g, '')
   return {
     port,
     baseUrl: prefix ? `/${prefix}` : '',
     configDir: env.KESTREL_CONFIG_DIR || '/config',
+    dataDir: env.KESTREL_DATA_DIR || '/data',
+    apiKey,
+    configFile: env.KESTREL_CONFIG_FILE?.trim() ?? '',
+    tmdbApiKey: env.KESTREL_TMDB_API_KEY?.trim() ?? '',
+    tvdbApiKey: env.KESTREL_TVDB_API_KEY?.trim() ?? '',
+    umask,
   }
 }
