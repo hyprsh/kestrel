@@ -17,6 +17,9 @@ bun run build      # dist/kestrel, one executable
 
 Import needs `ffprobe` on the `PATH`.
 
+It serves the web app from `../web/dist`, so run `bun run build` in `web/` first. `bun run build` here puts that build into
+the executable.
+
 It reads `KESTREL_PORT`, `KESTREL_BASE_URL`, `KESTREL_CONFIG_DIR`, `KESTREL_DATA_DIR` (where the Root folders start
 out), `KESTREL_API_KEY`, `KESTREL_CONFIG_FILE`, `KESTREL_TMDB_API_KEY`, `KESTREL_TVDB_API_KEY` and `UMASK`, and
 the three provider URLs under Metadata.
