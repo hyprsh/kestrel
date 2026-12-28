@@ -33,7 +33,7 @@ export default defineConfig({
       sidebar: [
         { label: 'Getting started', items: ['guide/getting-started', 'guide/configuration'] },
         { label: 'Guides', items: ['guide/concepts', 'guide/moving-from-radarr-and-sonarr', 'guide/troubleshooting'] },
-        { label: 'Reference', items: ['glossary', 'guide/api', { label: 'API reference', link: '/api/reference/' }] },
+        { label: 'Reference', items: ['guide/api', { label: 'API reference', link: '/api/reference/' }] },
         { label: 'Project', items: ['development/contributing', 'changelog'] },
       ],
     }),

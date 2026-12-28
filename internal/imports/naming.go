@@ -1,5 +1,5 @@
 // Package imports holds the pure rules for turning a release into library
-// names (ADR 0003, PRD #22 Naming and Settled 4). It does no I/O: the Import
+// names (PRD #22 Naming and Settled 4). It does no I/O: the Import
 // and Adoption code passes in the parsed and probed facts and gets back the
 // folder and file names to use.
 package imports
@@ -98,7 +98,7 @@ func SeasonFolder(season int) string {
 // MovieFileName is a Movie Version's file: the Movie folder, ` - `, the Slot
 // label and the brackets, then the extension (which includes its dot). Every
 // file of a Movie starts with the folder name, so Jellyfin groups the Versions.
-// label is the Slot's current label (ADR 0024).
+// label is the Slot's current label.
 func MovieFileName(t Title, label string, f FileFacts, ext string) (string, error) {
 	if t.TMDBID <= 0 {
 		return "", ErrMissingID

@@ -1,4 +1,4 @@
-// Package watchahead is Watch-ahead (ADR 0019, ADR 0020): a Series Request
+// Package watchahead is Watch-ahead: a Series Request
 // asks for season 1 only, and once anyone on the household's Plex or Silo
 // server has played 2 episodes of the newest season the Request holds, the next
 // season is added to that same Request.

@@ -12,6 +12,7 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 - The web design moves to shadcn on Base UI, preset `b1VlIttI`. Look and feel may change.
 - The docs move to Starlight and stay in this repo.
 - CI is one job: the Go build and tests, the web tests and the web build. `make check` runs the rest.
+- Rewrite work goes to the `rewrite` branch: branch from it and open pull requests into it. `main` stays releasable for fixes to the Go version until the switch.
 - No ADRs and no custom skills. What was decided goes in this file or beside the code it is about.
 
 ## Commands
@@ -24,11 +25,13 @@ It is being rewritten in TypeScript on Bun 1.5. Until that replaces it, the Go s
 
 ## Docs
 
+- `docs/PRODUCT.md`: read before adding or changing a feature
+- `docs/DESIGN.md`: read before changing the web UI or its text
+- `docs/SECURITY.md`: read before touching logins, secrets or anything read from outside
+- `docs/PLAN.md`: what comes later, what was decided and what is left out; take out what gets built
 - `docs/guide/`: what a person sees and sets; keep it true when that changes
 - `CONTRIBUTING.md`: the layout, releases and conventions
-- `CODING_STANDARDS.md`: read before writing or reviewing code
 - `api/openapi.yaml`: the API contract
-- `SECURITY.md`: how to report a vulnerability
 
 ## Good to know
 

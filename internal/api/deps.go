@@ -84,7 +84,7 @@ type PluginInstances interface {
 	Observe(ctx context.Context, id int64, err error)
 }
 
-// Slots are the library's Slots (ADR 0024).
+// Slots are the library's Slots.
 type Slots interface {
 	List(ctx context.Context) ([]slot.Record, error)
 	Known(ctx context.Context, id slot.Slot) (bool, error)

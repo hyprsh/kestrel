@@ -5,7 +5,7 @@ const exists = (path: string) => path === 'api/openapi.yaml'
 
 test('a link to another page goes to the page, with its anchor', () => {
   expect(siteHref('docs/guide/api.md', 'concepts.md#slot', exists)).toBe('/kestrel/guide/concepts/#slot')
-  expect(siteHref('docs/guide/concepts.md', '../../GLOSSARY.md', exists)).toBe('/kestrel/glossary/')
+  expect(siteHref('docs/guide/concepts.md', '../../CHANGELOG.md', exists)).toBe('/kestrel/changelog/')
 })
 
 test('a link to a repo file goes to GitHub, and a link to nothing fails', () => {

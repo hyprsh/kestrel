@@ -1,4 +1,4 @@
-// The docs are written where GitHub renders them: docs/guide/, GLOSSARY.md, CONTRIBUTING.md and CHANGELOG.md.
+// The docs are written where GitHub renders them: docs/guide/, CONTRIBUTING.md and CHANGELOG.md.
 // This writes a copy of each into Starlight's content folder, with the frontmatter and site links it needs.
 // Both outputs (src/content/docs/ apart from index.mdx, and public/) are ignored by git.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -11,12 +11,11 @@ const here = import.meta.dirname
 const repo = resolve(here, '..')
 
 /** The repo files and folders the site is made from, for the dev server to watch. */
-export const sources = ['docs/guide', 'GLOSSARY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'api/openapi.yaml'].map((p) => join(repo, p))
+export const sources = ['docs/guide', 'CONTRIBUTING.md', 'CHANGELOG.md', 'api/openapi.yaml'].map((p) => join(repo, p))
 
 /** The page a repo file becomes, as a path under the content folder, or undefined if it is not on the site. */
 export function pageOf(source: string): string | undefined {
   const fixed: Record<string, string> = {
-    'GLOSSARY.md': 'glossary.md',
     'CONTRIBUTING.md': 'development/contributing.md',
     'CHANGELOG.md': 'changelog.md',
   }
@@ -44,9 +43,9 @@ export function siteHref(source: string, href: string, exists: (path: string) =>
 export function toPage(source: string, markdown: string, exists: (path: string) => boolean): string {
   const heading = /^# (.+)$/m.exec(markdown)
   if (!heading) throw new Error(`${source}: no "# " heading to use as the page title`)
-  const title = source === 'GLOSSARY.md' ? 'Glossary' : heading[1]
-  // The changelog and the glossary write `<name>` as plain text, which HTML would swallow.
-  const plain = source === 'CHANGELOG.md' || source === 'GLOSSARY.md'
+  const title = heading[1]
+  // The changelog writes `<name>` as plain text, which HTML would swallow.
+  const plain = source === 'CHANGELOG.md'
   const link = (href: string) => siteHref(source, href, exists)
 
   let fence = ''
@@ -113,7 +112,7 @@ function copy(from: string, to: string) {
 export function sync() {
   const exists = (path: string) => existsSync(join(repo, path))
   const guides = readdirSync(join(repo, 'docs/guide')).filter((f) => f.endsWith('.md'))
-  for (const source of [...guides.map((f) => `docs/guide/${f}`), 'GLOSSARY.md', 'CONTRIBUTING.md', 'CHANGELOG.md']) {
+  for (const source of [...guides.map((f) => `docs/guide/${f}`), 'CONTRIBUTING.md', 'CHANGELOG.md']) {
     write(join(here, 'src/content/docs', pageOf(source)!), toPage(source, readFileSync(join(repo, source), 'utf8'), exists))
   }
   const images = join(repo, 'docs/guide/images')

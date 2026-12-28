@@ -103,8 +103,6 @@ The docs are at **<https://hyprsh.github.io/kestrel/>**.
 - [Contributing](https://hyprsh.github.io/kestrel/development/contributing): build it, change it, release it.
 - [Security](SECURITY.md): how to report a vulnerability.
 
-The words Kestrel uses are in the [glossary](https://hyprsh.github.io/kestrel/glossary).
-
 ## Licence
 
 GPL-3.0-only. See [`LICENSE`](LICENSE).

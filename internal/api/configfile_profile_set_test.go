@@ -123,7 +123,7 @@ func TestAFileNamingTheSixBuiltinProfilesKeepsTheHouseholdsCustomOnesDisabled(t 
 	}
 }
 
-// The Config File says 4k, as the GLOSSARY does; uhd is not one of its words.
+// The Config File says 4k, as the guides do; uhd is not one of its words.
 func TestADeclaredResolutionIsHdFourKOrAnyAndNotUhd(t *testing.T) {
 	t.Parallel()
 	err := newFreshInstance(t, "").declare(strings.Replace(twoProfiles, "resolution: 4k", "resolution: uhd", 1))

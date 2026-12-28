@@ -8,7 +8,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/scoring"
 )
 
-// The backing-profile table of ADR 0026: Release Family x language rule x Primary Language x kind.
+// The backing-profile table: Release Family x language rule x Primary Language x kind.
 // The names are TRaSH's files; "" means no profile backs the recipe for that kind.
 func TestBackingProfileForEveryRecipe(t *testing.T) {
 	en, de, fr := release.LangEnglish, release.LangGerman, release.LangFrench

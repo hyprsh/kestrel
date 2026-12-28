@@ -13,10 +13,10 @@ import (
 	"github.com/hyprsh/kestrel/internal/plugin/instances/db"
 )
 
-// Declared is one plugin instance as the Config File declares it (ADR 0014).
+// Declared is one plugin instance as the Config File declares it.
 // Config holds the values the file gives, secrets resolved; the manifest's
 // defaults fill the rest, as on Create. A nil Enabled is one the file leaves
-// out: a stored instance keeps its value and a new one starts enabled (ADR 0015).
+// out: a stored instance keeps its value and a new one starts enabled.
 type Declared struct {
 	Name     string
 	PluginID string

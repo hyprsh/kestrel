@@ -1,4 +1,4 @@
-// Kestrel's background loops (ADR 0007) in words, by the server's loop name: one place for the
+// Kestrel's background loops in words, by the server's loop name: one place for the
 // Background jobs section, "Running now" and the top bar's indicator.
 
 export type JobWords = {

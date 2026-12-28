@@ -11,7 +11,7 @@ import (
 // so the Log's "Request from Ben via Jellyseerr" reads as the screens do.
 func SourceName(source string) string {
 	if source == "plex_watchlist" {
-		return "Watchlist" // Requests Watchlist sync makes (ADR 0019)
+		return "Watchlist" // Requests Watchlist sync makes
 	}
 	r, n := utf8.DecodeRuneInString(source)
 	if n == 0 {

@@ -1,4 +1,4 @@
-// The layout module and the chrome check (ADR 0017, hyprsh/kestrel#205). Read this before adopting a screen.
+// The layout module and the chrome check (hyprsh/kestrel#205). Read this before adopting a screen.
 //
 // WHAT THE MODULE IS
 // Kestrel owns its layout: the strips, headers, footers and pages that frame the design components. They live
@@ -35,7 +35,7 @@
 //                         headline figures as one card of cells
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
-// THE SIDE PANEL (ADR 0017; the full-width top bar is gone)
+// THE SIDE PANEL (the full-width top bar is gone)
 // Each screen has a SidePanel beside the rail, and the main content runs the full height of the window. The panel is
 // the old top bar: the screen renders it as the first child of its own row, content after it. Its rules:
 //   - The title is the screen name, in the panel's h1 (`heading-20`) and its accessible name. A screen has one panel, and
@@ -71,7 +71,7 @@
 //      rounded-*  border-*  shadow-*  ring-*  bg-*  divide-*   (and the bare `rounded`, `border`, `shadow`, `ring`, `divide`)
 //      !-important utilities (`!w-full`, `max-sm:!bottom-4`)
 //      arbitrary `.hy-*` selectors (`[&_.hy-scroller__content]:w-full`)
-//      `*-subtle` (`bg-amber-subtle`): use the hue plus `contrast="low"` (ADR 0017)
+//      `*-subtle` (`bg-amber-subtle`): use the hue plus `contrast="low"`
 //    Layout utilities (flex, gap, p-*, w-*, text-*, label-*) are fine anywhere.
 // 2. Hand-built elements. An intrinsic (lower-case) JSX element that a design component replaces:
 //      button -> Button, or Entity as="button"      a -> Link or ButtonLink
@@ -79,7 +79,7 @@
 //      label -> Label      table -> Table      hr -> Separator      dialog -> Modal or Sheet
 //      progress -> Progress      kbd -> Kbd or KeyboardInput      code -> Code or Snippet
 //      pre -> CodeBlock      svg -> Icon
-//    `ul`, `ol`, `li`, `img`, `nav` and `header` are not flagged: CODING_STANDARDS.md says when a list is an
+//    `ul`, `ol`, `li`, `img`, `nav` and `header` are not flagged: docs/DESIGN.md says when a list is an
 //    Entity.List.
 // 3. Hand-built roles. A `role` attribute for a widget, on any JSX tag, intrinsic or a design component
 //    (giving a component a widget role is hand-building that widget):

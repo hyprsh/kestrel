@@ -1,6 +1,6 @@
 -- +goose NO TRANSACTION
 -- +goose Up
--- Owned by the slot module (ADR 0024): the Slots a library defines, replacing the fixed pair. `id` is a slug fixed at
+-- Owned by the slot module: the Slots a library defines, replacing the fixed pair. `id` is a slug fixed at
 -- creation; `label` is editable; `default_movies` and `default_series` name a Profile (key) or are NULL; `on_for_new`
 -- says whether a new Title gets the Slot; `position` is the order, 0-based and gap-free. The rules (at most 4, at least one,
 -- at least one on for new Titles, label shape) are the module's, not the table's.

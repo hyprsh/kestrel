@@ -36,8 +36,8 @@ type KindOverlay struct {
 	Cutoff string
 }
 
-// Overlay is what the household set on a Profile on top of the TRaSH snapshot
-// (ADR 0023): nil or empty fields leave TRaSH's data, or no limit, in place.
+// Overlay is what the household set on a Profile on top of the TRaSH snapshot:
+// nil or empty fields leave TRaSH's data, or no limit, in place.
 type Overlay struct {
 	// MinScore replaces the backing TRaSH profile's minimum Score.
 	MinScore *int

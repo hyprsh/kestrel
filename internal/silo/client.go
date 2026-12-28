@@ -1,4 +1,4 @@
-// Package silo is Kestrel's Silo plugin (ADR 0004). Its request_router.v1
+// Package silo is Kestrel's Silo plugin. Its request_router.v1
 // capability turns a Silo Request into a Kestrel Request and reports the status
 // and download progress back; its scan_source.v1 capability tells Silo Autoscan
 // which Title folders Kestrel changed. It talks only to Kestrel's native API, so

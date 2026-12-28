@@ -1,4 +1,4 @@
-// Package indexer is the indexer.v1 plugin contract (ADR 0008): ask an indexer
+// Package indexer is the indexer.v1 plugin contract: ask an indexer
 // what it can search, search it (by ID, by text, or as an RSS feed) and fetch a
 // release's NZB. Every type is plain data and every call stateless; the host
 // passes the instance's Connection each time.

@@ -75,7 +75,7 @@ func (s *server) CreateRequest(ctx context.Context, r oapi.CreateRequestRequestO
 	if b.Seasons != nil {
 		in.Seasons = append([]int{}, *b.Seasons...)
 	}
-	// Watch-ahead is the Request's own say, else the source's default (ADR 0020).
+	// Watch-ahead is the Request's own say, else the source's default.
 	switch {
 	case b.WatchAhead != nil:
 		in.WatchAhead = *b.WatchAhead

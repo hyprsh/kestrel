@@ -30,7 +30,7 @@ type Suggestion struct {
 }
 
 // Suggest computes the add panel's preselection, shared with Requests: every
-// Slot that is on for new Titles, with its default Profile for the kind (ADR 0024).
+// Slot that is on for new Titles, with its default Profile for the kind.
 // A Slot without an enabled default for the kind is left out.
 func Suggest(all []profiles.Profile, slots []slot.Record, kind Kind) Suggestion {
 	var s Suggestion

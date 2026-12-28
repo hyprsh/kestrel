@@ -168,7 +168,7 @@ func newAdopting(t *testing.T, with ...func(*app.Options)) adopting {
 }
 
 // coverUHDWithFourK gives the 4K Slot its Profile as the default, as a household that keeps 4K would: Adoption
-// guesses an unlabelled file's Slot from the Slots' default Profiles (ADR 0024), and a stock 4K Slot has none.
+// guesses an unlabelled file's Slot from the Slots' default Profiles, and a stock 4K Slot has none.
 // newAdopting does it, so an unlabelled 2160p file goes to 4K in these tests.
 func (a adopting) coverUHDWithFourK(t *testing.T) {
 	t.Helper()

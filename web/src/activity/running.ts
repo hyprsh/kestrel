@@ -1,5 +1,5 @@
 // What Kestrel is doing in the background right now, for the top bar's indicator and the
-// Activity screen's "Running now": the loops mid-pass (ADR 0007) and an Adoption scan or
+// Activity screen's "Running now": the loops mid-pass and an Adoption scan or
 // commit, from the stream's `activity` frames.
 import { useEffect, useReducer, useRef } from 'react'
 import { useActivity } from '../api/activity'

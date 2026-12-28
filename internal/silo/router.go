@@ -60,7 +60,7 @@ func NewRouter(o Options) *Router { return &Router{opts: o} }
 // gets a value of its own. No Profile key or absolute Root folder can be it.
 const defaultOption = "default"
 
-// The two Silo tiers. Each maps to one Kestrel Slot (ADR 0024).
+// The two Silo tiers. Each maps to one Kestrel Slot.
 const (
 	tier1080p = "1080p"
 	tier2160p = "2160p"
