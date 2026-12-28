@@ -12,13 +12,13 @@ import type { Row } from './types.ts'
 export interface AdoptionRoutesDeps {
   adoption: Adoption
   baseUrl: string
-  /** Whether a Title is still in the Library. */
-  has: (titleId: number) => boolean
+  /** Whether `GET /titles/{id}/poster` serves a poster: it is fetched when first asked for. */
+  hasPoster: (titleId: number) => boolean
 }
 
 const unsettleable = () => invalidFields([{ field: 'tmdb_id', code: 'invalid', message: "The row's files cannot be matched to that Title" }])
 
-export function adoptionHandlers({ adoption, baseUrl, has }: AdoptionRoutesDeps): Handler[] {
+export function adoptionHandlers({ adoption, baseUrl, hasPoster }: AdoptionRoutesDeps): Handler[] {
   const view = (): Reply<typeof contract.getAdoption> => {
     const { state, monitor, revision, progress, summary, error, scanned_at, result } = adoption.get()
     return { state, monitor, revision, progress, summary, error, scanned_at: scanned_at === null ? null : iso(scanned_at), result }
@@ -44,7 +44,7 @@ export function adoptionHandlers({ adoption, baseUrl, has }: AdoptionRoutesDeps)
       title: m.title,
       year: m.year,
       title_id: m.titleId,
-      has_poster: m.titleId !== null && has(m.titleId),
+      has_poster: m.titleId !== null && hasPoster(m.titleId),
       source: m.source,
       folder: m.folder,
     },

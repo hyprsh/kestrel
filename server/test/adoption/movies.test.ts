@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { existsSync } from 'node:fs'
+import { existsSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { files, write } from '../imports/harness.ts'
 import { start } from './harness.ts'
@@ -204,4 +204,32 @@ test('a scan the metadata provider refuses ends idle and says why', async () => 
   h.movie('Paddington {tmdb-116149}/film.mkv')
   await h.call('PATCH', '/settings/metadata', { tmdb_api_key: 'wrong' })
   expect(await h.scan()).toMatchObject({ state: 'idle', error: expect.stringContaining('API key') })
+})
+
+test('a replacement approved against one file does not delete another that has arrived since', async () => {
+  const h = await start()
+  h.movie('Paddington {tmdb-116149}/a.1080p.mkv')
+  await h.scan()
+  await h.commit()
+  const better = h.movie(`${folder}/better.720p.mkv`, { height: 720, width: 1280 })
+  await h.scan()
+  const row = await h.rowOf(folder)
+  await h.call('PATCH', `/adoption/rows/${row.id}`, { files: [{ path: better, ticked: true }] })
+  // As an Import would: the Version's file is another one by now.
+  h.store.db.run('UPDATE files SET id = id + 100')
+  expect((await h.commit()).result).toMatchObject({ failed: 1 })
+  expect(files(join(h.movies, folder))).toHaveLength(2)
+  expect((await h.rows('?outcome=failed'))[0].error).toContain('changed since the scan')
+})
+
+test('a dead link does not stop the scan, and nothing is retried while a plan is under review', async () => {
+  const h = await start()
+  h.movie('Paddington {tmdb-116149}/film.mkv')
+  h.movie('Hamlet/Hamlet.mkv', { minutes: 135 })
+  symlinkSync('/nowhere', join(h.movies, 'Paddington {tmdb-116149}/dead.mkv'))
+  expect(await h.scan()).toMatchObject({ state: 'planned', summary: { matched: 1, needs_choice: 1 } })
+  await h.commit()
+  await h.call('POST', '/adoption/reopen')
+  expect((await h.call('POST', '/adoption/retry')).status).toBe(409)
+  expect((await h.call('POST', '/adoption/reopen')).status).toBe(409)
 })

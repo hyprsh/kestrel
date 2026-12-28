@@ -2,7 +2,7 @@
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
-TRaSH updates, the Library, Import, Adoption, health, statistics and the update check. It does not search or download on its own yet; the Go server is still
+TRaSH updates, the Library, Import, Adoption, search and downloads, health, statistics and the update check. There is no web app for it yet; the Go server is still
 Kestrel.
 
 ```sh
@@ -127,14 +127,18 @@ something counts as released, what state a Version is in and what a monitoring m
 
 `refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is
-left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. An Import adds a Placeholder Episode for one a
-file names and TheTVDB does not list.
+left alone. The loop has no "Run now", since it works at most once a day. `upcoming.ts` answers `/upcoming` and `/recent`. `bulk.ts` is
+`POST /titles/bulk`. `due.ts` keeps when each Version is next searched.
 
 ## Acquire
 
-`src/acquire/` has the seam to Import so far: `dueImports` and `recordImport`, the Blocklist, the cooldown between the
-retries rejected Imports start, and cancelling the downloads of a removed Title or Version, which a download client that
-cannot be reached stops. Nothing searches or grabs.
+`src/acquire/` searches, grabs and follows downloads. `search.ts` asks the indexers, `rss.ts` reads their feeds, and
+both send what `decide.ts` picks through `grab.ts`. `track.ts` reads the download client and heals what fails,
+`sweep.ts` runs the scheduled searches, `offers.ts` keeps Original Offers and `facts.ts` what each search found. Its
+loops are `downloads`, `search` and `rss`. `importing.ts` is the seam to Import: `dueImports` and `recordImport`.
+`attention.ts` builds the rows for stalled Imports and stuck downloads. Releases a search saw are held in memory for six
+hours, so a grab by id answers `release_expired` after that or after a restart. The Config File declares Pause Grabs as
+`pause_grabs`.
 
 ## Import
 
@@ -155,11 +159,14 @@ cannot be reached stops. Nothing searches or grabs.
 
 `src/adoption/` takes over files already on disk, which is how an existing install moves over. `POST /adoption/scan`
 builds one stored plan and writes nothing else (`planner.ts`): each entry of a Root folder is matched by ID tag or name,
-and each video in it becomes the file of the HD or UHD Version, by what the probe says. An SD file goes under the Any
-Profile. Of two files for one Version the higher Score wins and the other stays where it is. A file that would replace
-one the Version holds starts unticked. `POST /adoption/commit` renames the ticked files under the fixed names and writes
-one Title at a time (`adoption.ts`); a row that fails gets its renames undone. A new Version is not searched on add, and
-its first Upgrade search waits 30 days.
+and each video in it becomes the file of the HD or UHD Version, by what the probe says. A new Version with an SD file
+goes under the Any Profile. An ID tag TMDB does not know leaves the entry to be
+chosen by hand. Of two files for one Version the higher Score wins and the other stays where it is. A file that would
+replace one the Version holds starts unticked, and only the files held at the scan are replaced. `POST /adoption/commit`
+renames the ticked files under the fixed names and writes one Title at a time (`adoption.ts`); a row that fails gets its
+renames undone. A new Version is not searched on add, and its first Upgrade search waits 30 days. What is monitored but
+has no file is Wanted as usual, in every Version of the Title: one UHD episode on disk makes the Series want the others
+in UHD too.
 
 ## Health, statistics and updates
 
@@ -183,7 +190,7 @@ Config File under the same name) switches that and the daily TRaSH check off.
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,
 and `instances.ts`, which stores what a household set up. A secret goes in and never comes back out of the API.
 `src/indexers/` searches and Grabs within each indexer's budget, and `src/downloads/` hands jobs to the download client.
-Import and the health checks call them on their own; nothing searches yet. The Config File declares instances as
+Acquire searches and grabs through them, and Import and the health checks call them on their own. The Config File declares instances as
 `plugin_instances`, a list of `name`, `plugin_id`, `enabled`, `priority` and `config`, with each secret as `<field>_env`.
 
 ## Build

@@ -22,8 +22,6 @@ export interface AdoptionDeps extends PlannerDeps {
   library: Library
   rescorer: Pick<ReturnType<typeof createRescorer>, 'version'>
   roots: () => RootFolders
-  /** Told the Titles a commit adopted, once it is done. */
-  adopted?: (titleIds: number[]) => unknown
 }
 
 interface PlanRecord {
@@ -286,23 +284,24 @@ export function createAdoption(deps: AdoptionDeps) {
           moved.push(file)
         }
         if (!moved.length) throw new Error('none of the files could be adopted')
-        return { dir, moved, ...writeTitle(row, moved, { tracked, root, folder, monitor, movie, series }) }
+        const written = writeTitle(row, moved, { tracked, root, folder, monitor, movie, series })
+        // Deleted while the Title is still locked, so that no rename or move takes their folder away first.
+        removeReplaced(written.replaced, moved)
+        return { dir, moved, ...written }
       } catch (error) {
-        for (const [from, to] of done.reverse()) renameSync(to, from)
+        for (const [from, to] of done.reverse()) {
+          try {
+            renameSync(to, from)
+          } catch (undo) {
+            console.warn(`renaming ${to} back to ${from} failed:`, undo)
+          }
+        }
         throw error
       }
     }
 
     const id = find()
-    const { titleId, moved, replaced, versions, dir } = id === undefined ? write() : await context.locked(id, write)
-    const kept = new Set(moved.map((f) => f.to))
-    const stems = new Set(moved.map((f) => stemOf(f.to)))
-    for (const path of replaced) {
-      // A replaced file of the same name but its extension shares the new one's subtitles.
-      if (kept.has(path)) continue
-      if (stems.has(stemOf(path))) rmSync(path, { force: true })
-      else removeWithSidecars(path)
-    }
+    const { titleId, moved, versions, dir } = id === undefined ? write() : await context.locked(id, write)
     // The plan holds the Scores of the scan: the TRaSH data or the language may have changed since.
     try {
       for (const versionId of versions.values()) rescorer.version(titleId, versionId, 'the Title was adopted')
@@ -316,12 +315,28 @@ export function createAdoption(deps: AdoptionDeps) {
     history.record({
       kind: 'adoption',
       titleId,
-      message: `Adopted ${match.title} (${match.year}) ${row.kind === 'movie' ? 'in' : '—'} ${names.join(', ')}`,
+      message: `Adopted ${titleOf(row)} ${row.kind === 'movie' ? 'in' : '—'} ${names.join(', ')}`,
       reason: "adoption: the folder's files were matched to the Title and the plan was committed",
       trigger: context.trigger('adoption'),
     })
     context.folderChanged?.(dir)
     return titleId
+  }
+
+  function removeReplaced(replaced: string[], moved: PlanFile[]): void {
+    const kept = new Set(moved.map((f) => f.to))
+    const stems = new Set(moved.map((f) => stemOf(f.to)))
+    for (const path of replaced) {
+      if (kept.has(path)) continue
+      // A replaced file of the same name but its extension shares the new one's subtitles.
+      if (!stems.has(stemOf(path))) removeWithSidecars(path)
+      else
+        try {
+          rmSync(path, { force: true })
+        } catch (error) {
+          console.warn(`deleting ${path} failed:`, error)
+        }
+    }
   }
 
   interface Target {
@@ -349,6 +364,8 @@ export function createAdoption(deps: AdoptionDeps) {
 
       const replaced: string[] = []
       const episodes = records.episodesOf(titleId)
+      // The files this commit writes, which a later file of the row may share episodes with.
+      const written = new Set<number>()
       for (const file of files) {
         const versionId = versions.get(file.resolution)!
         const added: NewFile = {
@@ -364,12 +381,16 @@ export function createAdoption(deps: AdoptionDeps) {
         }
         const ids = file.episodes.flatMap((p) => episodes.find((e) => e.season === p.season && e.number === p.number)?.id ?? [])
         if (row.kind === 'series' && !ids.length) throw new Error("none of the file's episodes is in the Series")
-        const held = row.kind === 'movie' ? records.filesOfVersion(versionId).length > 0 : ids.some((id) => records.cell(versionId, id))
-        // What was not there to replace at the scan is not replaced unasked.
-        if (held && file.action !== 'replace') throw new Error(`the ${file.resolution.toUpperCase()} Version has a file by now: scan again`)
+        const held = row.kind === 'movie' ? records.filesOfVersion(versionId) : ids.flatMap((id) => records.cell(versionId, id)?.file ?? [])
+        // Only what the admin saw is replaced: an Import may have brought a better file since the scan.
+        if (held.some((f) => !written.has(f.id) && !file.heldFiles.includes(f.id))) {
+          throw new Error(`the ${file.resolution.toUpperCase()} Version's files have changed since the scan: scan again`)
+        }
         const gone = row.kind === 'movie' ? records.replaceFile(titleId, folder, added) : records.replaceEpisodeFile(titleId, folder, added, ids)
         replaced.push(...gone.map((f) => f.path))
-        records.applyRescore([{ fileId: records.filesOfVersion(versionId).find((f) => f.path === file.to)!.id, score: file.score, misfit: file.misfit, original: false }])
+        const id = records.filesOfVersion(versionId).find((f) => f.path === file.to)!.id
+        written.add(id)
+        records.applyRescore([{ fileId: id, score: file.score, misfit: file.misfit, original: false }])
       }
       return { titleId, versions, replaced }
     })()
@@ -401,6 +422,8 @@ export function createAdoption(deps: AdoptionDeps) {
             console.warn(`adopting ${row.entry} failed:`, error)
             Object.assign(row, { outcome: 'failed', error: errorText(error) })
           }
+          // Kept at once: a crash must not bring an adopted entry back for review.
+          update(row)
           set({ done: i + 1 })
         }
         // A shutdown leaves the rows not tried under review.
@@ -411,7 +434,6 @@ export function createAdoption(deps: AdoptionDeps) {
           const outcomes = outcomesOf(all)
           set({ state: stopped ? 'planned' : 'idle', adopted: outcomes.adopted, failed: outcomes.failed, adopted_titles: JSON.stringify([...titles, ...adopted]) })
         })()
-        if (!stopped) await deps.adopted?.(adopted)
       })
     })
   }
@@ -420,6 +442,8 @@ export function createAdoption(deps: AdoptionDeps) {
   function retry(): Promise<void> {
     return exclusive(() => {
       const before = idleOrPlanned()
+      // A run that fails ends idle, which would strand rows under review.
+      if (before.state === 'planned') throw conflict('Commit or discard the plan under review first')
       const failed = rows().filter((r) => r.outcome === 'failed' && r.match)
       if (!failed.length) throw conflict('No entry failed in the last commit, so there is nothing to try again')
       set({ state: 'scanning', done: 0, total: failed.length, error: null })
@@ -449,7 +473,7 @@ export function createAdoption(deps: AdoptionDeps) {
   /** Puts the entries a commit left without a choice back under review, without a scan. */
   function reopen(): Promise<void> {
     return exclusive(() => {
-      idleOrPlanned()
+      if (idleOrPlanned().state === 'planned') throw conflict('Commit or discard the plan under review first')
       const open = rows().filter((r) => r.outcome === 'not_chosen')
       if (!open.length) throw conflict('No entry was left without a choice, so there is nothing to reopen')
       db.transaction(() => {

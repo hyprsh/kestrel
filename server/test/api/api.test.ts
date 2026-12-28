@@ -147,6 +147,8 @@ describe('the contract', () => {
       '/auth/logout',
       '/auth/logout-everywhere',
       '/auth/me',
+      '/blocklist',
+      '/blocklist/{id}',
       '/cleanup/preview',
       '/cleanup/run',
       '/downloads',
@@ -155,12 +157,18 @@ describe('the contract', () => {
       '/events/histogram',
       '/events/summary',
       '/folder-changes',
+      '/grabs',
+      '/grabs/{id}',
+      '/grabs/{id}/cancel',
+      '/grabs/{id}/discard',
+      '/grabs/{id}/retry-import',
       '/jobs',
       '/jobs/{name}/run',
       '/late',
       '/lookup',
       '/lookup/series/{tmdb_id}/overview',
       '/lookup/{kind}/{tmdb_id}',
+      '/original-offers',
       '/plugin-instances',
       '/plugin-instances/test',
       '/plugin-instances/{id}',
@@ -171,10 +179,12 @@ describe('the contract', () => {
       '/profiles/details',
       '/profiles/suggestions',
       '/profiles/{key}',
+      '/queue',
       '/recent',
       '/settings/display',
       '/settings/language-region',
       '/settings/metadata',
+      '/settings/pause-grabs',
       '/settings/reverse-proxy',
       '/settings/root-folders',
       '/settings/trash',
@@ -183,11 +193,14 @@ describe('the contract', () => {
       '/setup',
       '/setup/account',
       '/setup/complete',
+      '/stalled-imports/discard',
+      '/stalled-imports/retry',
       '/stats',
       '/stream',
       '/system',
       '/system/status',
       '/titles',
+      '/titles/bulk',
       '/titles/{id}',
       '/titles/{id}/episodes',
       '/titles/{id}/episodes/monitor',
@@ -196,8 +209,15 @@ describe('the contract', () => {
       '/titles/{id}/seasons/{season}',
       '/titles/{id}/versions/{resolution}',
       '/titles/{id}/versions/{resolution}/files',
+      '/titles/{id}/versions/{resolution}/original-offer/accept',
+      '/titles/{id}/versions/{resolution}/original-offer/dismiss',
+      '/titles/{id}/versions/{resolution}/releases',
+      '/titles/{id}/versions/{resolution}/releases/{release_id}/block',
+      '/titles/{id}/versions/{resolution}/releases/{release_id}/grab',
+      '/titles/{id}/versions/{resolution}/search',
       '/trash/update',
       '/upcoming',
+      '/wanted/search',
     ])
     expect(body.paths['/echo/{id}'].post.parameters).toContainEqual({ name: 'id', in: 'path', required: true, schema: { type: 'integer' } })
   })
@@ -231,7 +251,7 @@ test('jobs run, keep their last passes, and only a runnable one is run by hand',
   let passes = 0
   const gate = Promise.withResolvers<void>()
   app.jobs.add({
-    name: 'search',
+    name: 'example',
     everyMs: 60_000,
     runnable: true,
     run: async () => {
@@ -242,21 +262,21 @@ test('jobs run, keep their last passes, and only a runnable one is run by hand',
     },
   })
   const logged = spyOn(console, 'error').mockImplementation(() => {})
-  const first = app.jobs.pass('search')
-  expect((await call('/activity')).body.running).toEqual(['search'])
+  const first = app.jobs.pass('example')
+  expect((await call('/activity')).body.running).toEqual(['example'])
   gate.resolve()
   await first
-  await app.jobs.pass('search')
+  await app.jobs.pass('example')
   expect(logged).toHaveBeenCalled()
   logged.mockRestore()
 
   const { items } = (await call('/jobs')).body
-  const job = items.find((j: { name: string }) => j.name === 'search')
+  const job = items.find((j: { name: string }) => j.name === 'example')
   expect(job).toMatchObject({ status: 'idle', runnable: true, last_run: { error: 'boom' } })
   expect(job.recent_runs).toHaveLength(2)
-  expect(app.history.list({ routine: true, limit: 1 })[0]!.trigger).toEqual({ kind: 'job', actor: null, via: 'search' })
+  expect(app.history.list({ routine: true, limit: 1 })[0]!.trigger).toEqual({ kind: 'job', actor: null, via: 'example' })
 
-  expect((await post('/jobs/search/run', undefined)).status).toBe(202)
+  expect((await post('/jobs/example/run', undefined)).status).toBe(202)
   expect((await post('/jobs/prune/run', undefined)).body.code).toBe('not_runnable')
   expect((await post('/jobs/nope/run', undefined)).status).toBe(404)
 })

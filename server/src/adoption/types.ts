@@ -58,6 +58,8 @@ export interface PlanFile {
   score: number
   action: Action
   heldScore: number | null
+  /** The files of the Version this one was planned to replace: nothing else is replaced. */
+  heldFiles: number[]
   ticked: boolean
   left: Left | null
   subtitles: { from: string; to: string }[]

@@ -52,7 +52,7 @@ async function api(conn: Connection, params: URLSearchParams, signal?: AbortSign
 }
 
 /** A whole number, or 0. */
-const whole = (text: string): number => (/^[+-]?\d+$/.test(text) ? Number(text) : 0)
+const whole = (text: string): number => (/^[+-]?\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : 0)
 
 const list = (text: string): string[] =>
   text
@@ -233,7 +233,10 @@ export const newznab: Indexer = {
   caps: async (conn, signal) => (await readCaps(conn, signal)).caps,
 
   async search(conn, query, signal) {
-    return parseFeed(await api(conn, searchParams(conn, query), signal))
+    const found = parseFeed(await api(conn, searchParams(conn, query), signal))
+    // Some indexers link a Release's page with the key in it, which must not come out of Kestrel's API.
+    const key = textOf(conn, 'api_key')
+    return { ...found, releases: found.releases.map((r) => ({ ...r, infoUrl: redact(r.infoUrl, key) })) }
   },
 
   // The release's own link already carries the credentials the indexer wants.

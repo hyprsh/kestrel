@@ -43,3 +43,14 @@ test('a Series TheTVDB does not have is skipped', async () => {
   await h.scan()
   expect(await h.rowOf('{tmdb-9001}')).toMatchObject({ status: 'skipped', skip_reason: 'not_on_tvdb' })
 })
+
+test('a Version with SD and HD episodes goes under Any, whatever the order', async () => {
+  const h = await start()
+  h.episode('Breaking Bad (2008)/Breaking.Bad.S01E01.1080p.mkv')
+  h.episode('Breaking Bad (2008)/Breaking.Bad.S01E02.DVD.mkv', { width: 720, height: 576 })
+  await h.scan()
+  expect((await h.rowOf('Breaking Bad (2008)')).files.map((f: any) => f.profile_key)).toEqual(['any-primary', 'any-primary'])
+  expect((await h.commit()).result).toMatchObject({ adopted: 1 })
+  const [title] = await h.titles()
+  expect((await h.call('GET', `/titles/${title.id}`)).body.versions.hd).toMatchObject({ profile_key: 'any-primary', coverage: { filled: 2 } })
+})

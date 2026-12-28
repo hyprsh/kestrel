@@ -75,7 +75,7 @@ interface GrabRecord {
 }
 
 /** What a rejected Import sets off: the Version's next best Release. */
-export type Retry = (grab: { id: number; titleId: number; versionId: number; upgrade: boolean }, why: string) => Promise<void> | void
+export type Retry = (grab: { id: number; titleId: number; versionId: number; upgrade: boolean }, why: string, canceled?: boolean) => Promise<void> | void
 
 export interface ImportingDeps {
   store: Store

@@ -17,6 +17,32 @@ export interface BlockEntry {
 
 export function createBlocklist({ store: { db }, history, now = Date.now }: { store: Store; history: History; now?: () => number }) {
   return {
+    /** Newest first, of one Title or of all. */
+    list: (titleId?: number) =>
+      db
+        .query<
+          { id: number; release_name: string; indexer_id: number | null; size: number; published_at: number; reason: string; title_id: number | null; title: string | null; created_at: number },
+          [number | null]
+        >(
+          `SELECT b.id, b.release_name, b.indexer_id, b.size, b.published_at, b.reason, b.title_id, t.title, b.created_at
+           FROM blocklist b LEFT JOIN titles t ON t.id = b.title_id WHERE ?1 IS NULL OR b.title_id = ?1 ORDER BY b.created_at DESC, b.id DESC`,
+        )
+        .all(titleId ?? null),
+
+    /** Takes an entry off, so that the Release can be grabbed again; false when there is none. */
+    remove(id: number): boolean {
+      const entry = db.query<{ release_name: string; reason: string; title_id: number | null }, [number]>('DELETE FROM blocklist WHERE id = ? RETURNING release_name, reason, title_id').get(id)
+      if (!entry) return false
+      history.record({
+        kind: 'blocklist_removed',
+        titleId: entry.title_id ?? undefined,
+        message: `Took ${entry.release_name} off the Blocklist`,
+        reason: 'taken off the Blocklist by hand: it can be grabbed again',
+        data: { blocklist_id: id, release: entry.release_name, blocked_for: entry.reason },
+      })
+      return true
+    },
+
     block(e: BlockEntry): void {
       db.query('INSERT INTO blocklist (release_name, indexer_id, guid, published_at, size, reason, title_id, grab_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         e.releaseName,

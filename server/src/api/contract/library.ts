@@ -54,6 +54,18 @@ export const titleRow = s.object({
   versions: perResolution(rowVersion),
 })
 
+/** What the last search that asked the indexers found. */
+const lastSearch = s.object({
+  at: s.instant(),
+  /** The Releases it saw; for an episode those that named it. */
+  releases: s.int(),
+  outcome: s.oneOf('grabbed', 'nothing_fit', 'no_indexer', 'error'),
+  /** How many Releases each rejection applied to, the most common first. `detail` names the one language. */
+  reasons: s.array(s.object({ code: s.string(), detail: s.nullable(s.string()), count: s.int() })),
+  /** It was looking for an Upgrade. */
+  upgrade: s.boolean(),
+})
+
 const coverage = s.object({
   episodes: s.int(),
   filled: s.int(),
@@ -76,6 +88,7 @@ export const versionDetail = s.object({
   file: s.nullable(s.object({ path: s.string(), size: s.int(), release_name: s.string(), score: s.nullable(s.int()), imported_at: s.instant(), misfit: s.boolean(), ...fileFacts })),
   /** A Series Version's; null for a Movie. */
   coverage: s.nullable(coverage),
+  last_search: s.nullable(lastSearch),
 })
 
 const rating = s.object({ source: s.oneOf('tmdb'), value: s.number(), scale: s.int(), votes: s.int(), url: s.string() })
@@ -122,6 +135,7 @@ const episodeCell = s.object({
   state,
   score: s.nullable(s.int()),
   long_missing: s.boolean(),
+  last_search: s.nullable(lastSearch),
   file: s.nullable(s.object({ id: s.int(), path: s.string(), size: s.int(), release_name: s.string(), imported_at: s.instant(), episode_ids: s.array(s.int()), ...fileFacts })),
 })
 
@@ -284,6 +298,37 @@ export const refreshTitle = route({
 })
 
 const versionParams = s.object({ id: s.int(), resolution })
+
+export const bulkTitles = route({
+  method: 'POST',
+  path: '/titles/bulk',
+  operationId: 'bulkTitles',
+  summary: 'One change to many Titles, answered per Title',
+  body: s.object({
+    action: s.oneOf('monitor', 'switch_profile', 'add_version', 'remove_version', 'search', 'refresh', 'freeze', 'remove'),
+    title_ids: s.array(s.int()),
+    /** `monitor`: whether to. A Series gets `series_monitor`, or keeps its mode, or `all`. */
+    monitored: s.optional(s.boolean()),
+    series_monitor: s.optional(seriesMonitor),
+    /** `switch_profile`, `add_version`, `remove_version`. */
+    resolution: s.optional(resolution),
+    profile_key: s.optional(s.string()),
+    /** `remove`, `remove_version`: delete the files from disk too. */
+    delete_files: s.optional(s.boolean()),
+    /** `freeze`. */
+    frozen: s.optional(s.boolean()),
+  }),
+  response: s.object({
+    items: s.array(
+      s.object({
+        title_id: s.int(),
+        outcome: s.oneOf('changed', 'skipped', 'failed'),
+        reason: s.nullable(s.oneOf('unchanged', 'not_found', 'no_version', 'slot_taken', 'profile_kind', 'nothing_wanted', 'frozen', 'download_client', 'internal')),
+        message: s.nullable(s.string()),
+      }),
+    ),
+  }),
+})
 
 export const putVersion = route({
   method: 'PUT',

@@ -39,17 +39,20 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Pieces 1 to 4, 6, 8, 9 and 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, Import, Adoption, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
+- Pieces 1 to 4, 6 to 9 and 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, Import, Adoption, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
 - Left by 6 for the pieces that own them:
-  - Acquire (7): the sweep and when a Version is next searched, `POST /titles/bulk`, search facts on Titles and episodes, a Movie Version showing `downloading`, the retry after a rejected Import (`retry` in `acquire.ts` does nothing), and giving a Release's unlisted episodes Placeholder Episodes (`unlistedOf`, `addPlaceholders`).
   - Requests and Reports (10): who asked for a Title and which files are reported.
 - Left by 11 for the pieces that own them:
-  - Acquire (7): the stalled, stuck and Original Offer rows of Needs attention, `grabs_paused` in the system status, `current_bytes_per_second` in the statistics, `last_failure` on Long Missing items, and what a recovered connection's outage held up (`waited`, `lost`) on its `health_cleared` entry.
   - Requests (10): the "Silo stopped asking" rows.
   - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
-- 10 after 7.
+- Left by 7:
+  - Switch over (12), if the web app still wants them: `next_search_at` on a Version, the summary and steps of a Grab,
+    a `search_finished` stream frame for Search now, one Log entry for a bulk change (each Title writes its own now),
+    naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
+  - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
+- 10 is free to start.
 - The web app moves to the new API area by area. Docker releases wait.
 
 ## Wanted, not built yet

@@ -177,13 +177,14 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
     const kept = new Map(reuse.map((r) => [r.path, r]))
     const out: Probed[] = []
     for (const path of videos) {
-      const { size, mtimeMs } = statSync(path)
-      const known = kept.get(path)
-      if (known && known.size === size && known.modified === mtimeMs) {
-        out.push(known)
-        continue
-      }
+      // A dead link, or a file gone since it was listed, is left out like an unreadable one.
       try {
+        const { size, mtimeMs } = statSync(path)
+        const known = kept.get(path)
+        if (known && known.size === size && known.modified === mtimeMs) {
+          out.push(known)
+          continue
+        }
         const info = await context.prober(path, run.signal)
         if (info.hasVideo) out.push({ path, info: { ...info, size: info.size || size }, size, modified: mtimeMs })
       } catch (error) {
@@ -328,7 +329,13 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
     const dir = dirname(video)
     const prefix = `${stemOf(basename(video))}.`
     const used = new Set<string>()
-    return readdirSync(dir, { withFileTypes: true })
+    let found
+    try {
+      found = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return []
+    }
+    return found
       .sort((a, b) => (a.name < b.name ? -1 : 1))
       .flatMap((d) => {
         const ext = extension(d.name)
@@ -347,8 +354,8 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
       })
   }
 
-  /** One video of a matched entry, or why the whole entry is skipped. */
-  function planFile(kind: Kind, facts: Facts, named: NamedTitle, entry: Entry, probed: Probed, dir: string): PlanFile | SkipReason {
+  /** One video of a matched entry, or why the whole entry is skipped. `fixed` is the Profile a new Version has to have. */
+  function planFile(kind: Kind, facts: Facts, named: NamedTitle, entry: Entry, probed: Probed, dir: string, fixed?: string): PlanFile | SkipReason {
     const { path, info } = probed
     const releaseName = stemOf(basename(path))
     const rel = relative(entry.root, path)
@@ -364,6 +371,7 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
       score: 0,
       action: 'create',
       heldScore: null,
+      heldFiles: [],
       ticked: true,
       left: 'unmatched',
       subtitles: [],
@@ -384,7 +392,7 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
 
     // The Profile is the Version's own, else one is picked for the file.
     const version = facts.versions.find((v) => v.resolution === resolution)
-    const key = version?.profile_key ?? profileFor(kind, resolution, info)?.key
+    const key = version?.profile_key ?? fixed ?? profileFor(kind, resolution, info)?.key
     const profile = key ? context.profile(key) : null
     if (!key || !profile) return 'no_enabled_profile'
 
@@ -405,17 +413,17 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
 
     Object.assign(file, { to, profileKey: key, score: verdict.score, left: null, parsed, probe: info, misfit: fitOf(profile, info, verdict, false).misfit })
     if (version) {
-      const scores =
+      const held =
         kind === 'movie'
-          ? records.filesOfVersion(version.id).map((f) => f.score)
+          ? records.filesOfVersion(version.id)
           : places.flatMap((p) => {
               const cell = records.cell(version.id, facts.episodes!.get(`${p.season}:${p.number}`)!.id!)
-              return cell ? [cell.file.score] : []
+              return cell ? [cell.file] : []
             })
-      file.action = scores.length ? 'replace' : 'fill'
-      if (scores.length) {
-        const numbers = scores.filter((s) => s !== null)
-        Object.assign(file, { ticked: false, heldScore: numbers.length ? Math.max(...numbers) : null })
+      file.action = held.length ? 'replace' : 'fill'
+      if (held.length) {
+        const scores = held.flatMap((f) => (f.score === null ? [] : [f.score]))
+        Object.assign(file, { ticked: false, heldScore: scores.length ? Math.max(...scores) : null, heldFiles: [...new Set(held.map((f) => f.id))] })
       }
     }
     if (to !== path && exists(to)) file.left = 'path_occupied'
@@ -496,10 +504,20 @@ export function createPlanner({ store: { db }, context, profiles, tmdb, tvdb }: 
     const match: Match = { tmdbId, tvdbId: facts.tvdbId, title: facts.name, year: facts.year, titleId: facts.titleId, source, folder }
     row.match = match
     row.root = facts.root ?? row.root
+    const dir = join(row.root, folder)
     for (const probed of files) {
-      const planned = planFile(entry.kind, facts, named, entry, probed, join(row.root, folder))
+      const planned = planFile(entry.kind, facts, named, entry, probed, dir)
       if (typeof planned === 'string') return skip(planned)
       row.files.push(planned)
+    }
+    // A Version has one Profile: where one of its files needs Any, which takes the others too, they all go under it.
+    const any = new Map(row.files.flatMap((f) => (list.find((p) => p.key === f.profileKey)?.any ? [[f.resolution, f.profileKey!] as const] : [])))
+    for (const [i, file] of row.files.entries()) {
+      const key = any.get(file.resolution)
+      if (!key || !file.profileKey || file.profileKey === key) continue
+      const planned = planFile(entry.kind, facts, named, entry, files[i]!, dir, key)
+      if (typeof planned === 'string') return skip(planned)
+      row.files[i] = planned
     }
     return row
   }
