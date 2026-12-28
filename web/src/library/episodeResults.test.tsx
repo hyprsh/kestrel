@@ -5,11 +5,12 @@ import { listEpisodes } from "@contract/library.ts";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
 import { fakeSeries, seriesRow } from "../test/series";
 import { server } from "../test/server";
 import { releaseList } from "../test/grabs";
+import { goTo } from "../test/goTo";
 
 const renderApp = () =>
   render(
@@ -220,5 +221,37 @@ describe("the Library filter with an episode code", () => {
     await hit(/Better Call Saul S01E01/);
     expect(fetched).toContain(6);
     expect(fetched).not.toContain(7); // matches neither the name nor the Title page
+  });
+});
+
+describe("the Library filter with an episode code, on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width: 639"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })),
+  );
+
+  it("opens the Title on that season when its Episode row is tapped", async () => {
+    fakeSeries();
+    renderApp();
+    await goTo("Library");
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Filter the Library" }),
+      "breaking s1e1",
+    );
+
+    await userEvent.click(await hit(/Breaking Bad S01E01/));
+
+    const grid = await screen.findByRole("rowgroup", {
+      name: "Season 1 episodes",
+    });
+    // A phone's episode rows have no tick box.
+    expect(
+      within(grid).getByRole("row", { name: "S01E01 Pilot" }),
+    ).toHaveAttribute("aria-current", "true");
   });
 });

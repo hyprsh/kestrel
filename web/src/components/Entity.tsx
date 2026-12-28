@@ -266,6 +266,12 @@ function Plain({
       ref={ref}
       data-entity=""
       aria-current={current ? "true" : undefined}
+      // A button row is clicked through its cover button; any other row, such as an option of a listbox, on itself.
+      onClick={
+        asButton || disabled
+          ? undefined
+          : (onClick as ((e: MouseEvent) => void) | undefined)
+      }
       style={style}
       className={cn(
         rowShade,
