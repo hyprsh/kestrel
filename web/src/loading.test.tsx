@@ -1,3 +1,4 @@
+import { listRequests } from '@contract/requests.ts'
 import { listQueue } from '@contract/acquire.ts'
 import { listTitles, listUpcoming } from '@contract/library.ts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,9 +13,8 @@ import { DraftProvider } from './settings/draft'
 import { DisplayRows } from './settings/GeneralRows'
 import { ProviderKeysForm } from './metadata/ProviderKeys'
 import { Requests } from './requests/Requests'
-import { http } from './test/handlers'
 import { fakeLibrary, row } from './test/library'
-import { request } from './test/requests'
+import { rawRequest, request } from './test/requests'
 import { server } from './test/server'
 import { display as displaySettings, metadata } from '@contract/settings.ts'
 import { settingsDefaults } from './test/settings'
@@ -108,7 +108,7 @@ describe('the Overview while its sections load', () => {
         await delay('infinite')
         return response(200).json({ from: '2026-10-01', to: '2026-10-07', items: [], undated: [] })
       }),
-      http.get('/requests', async ({ response }) => {
+      on(listRequests, async ({ response }) => {
         await delay('infinite')
         return response(200).json({ items: [], next_cursor: null, total: 0 })
       }),
@@ -128,9 +128,9 @@ describe('Requests while they load', () => {
   it('shows Skeleton rows and no "No Request matches.", then the rows', async () => {
     const list = held()
     server.use(
-      http.get('/requests', async ({ response }) => {
+      on(listRequests, async ({ response }) => {
         await list.gate
-        return response(200).json({ items: [request()], next_cursor: null, total: 1 })
+        return response(200).json({ items: [rawRequest(request())], next_cursor: null, total: 1 })
       }),
     )
     inClient(<Requests query="" onQuery={() => {}} requestId={null} onCloseRequest={() => {}} onOpenTitle={() => {}} />)

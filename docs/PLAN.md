@@ -52,7 +52,7 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
   platform) with `silo-repository.json`, give it `cmd/kestrel-silo`'s place, and rewrite the guide's "Silo requests and
   Slots" for HD and UHD.
-- The web app moves to the new API area by area. Docker releases wait.
+- The web app uses the new API, all but About's notices. Docker releases wait.
 - Not ported with the web app's Library: "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page
   (the API does not say whether a file is below the Cutoff), the time of the next search (`next_search_at` above), and what
   the last search found, on the Overview's Searching card.

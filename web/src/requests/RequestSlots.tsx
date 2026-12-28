@@ -1,4 +1,4 @@
-// A Request's Slots as chips, the chip alone ("STD", "4K") with its dot; where the Slot stands is in its tooltip and, said in
+// A Request's Slots (its HD and 4K Versions) as chips, the chip alone ("HD", "4K") with its dot; where the Slot stands is in its tooltip and, said in
 // words, in the row's second line (`requestStatus`).
 import { useQueue } from '../api/queue'
 import type { QueueItem } from '../api/queue'
@@ -21,7 +21,7 @@ export function RequestSlots({ request: r, live = true, align = 'end' }: { reque
   return <SlotPills chips={chips} max={4} wrap align={align} />
 }
 
-/** Where a Request's Slots stand, in words: "Searching", or "Standard: Completed · 4K: Searching" for several. */
+/** Where a Request's Slots stand, in words: "Searching", or "HD: Completed · 4K: Searching" for several. */
 export function requestStatus(r: Slots, queue: readonly QueueItem[], slots: SlotNames): string {
   return r.slots.map((s) => (r.slots.length > 1 ? `${slots.name(s.slot)}: ${slotState(s, [...queue]).text}` : slotState(s, [...queue]).text)).join(' · ')
 }

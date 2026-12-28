@@ -20,7 +20,7 @@ import {
 import { reverseProxy } from '@contract/settings.ts'
 import { addTitle, getTitle, listEpisodes, listTitles, lookup, lookupSeriesOverview, lookupTitle, monitorEpisodes, patchSeason } from '@contract/library.ts'
 import { getSystem } from '@contract/system.ts'
-import { ApiError, failure } from './errors'
+import { ApiError } from './errors'
 import { call } from './v2'
 
 type Me = Infer<typeof me>
@@ -28,7 +28,7 @@ type Me = Infer<typeof me>
 /** What the server says about this browser: no account yet, not logged in, or logged in. */
 export type Auth = { state: 'setup_required' } | { state: 'unauthenticated' } | { state: 'ok'; me: Me }
 
-export { ApiError, failure }
+export { ApiError }
 
 export function useSystem() {
   return useQuery({ queryKey: ['system'], queryFn: () => call(getSystem) })

@@ -5,8 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
 import { fakeLibrary, row } from '../test/library'
-import { http } from '../test/handlers'
-import { fakeRequests, request } from '../test/requests'
+import { fakeRequests, oneRequest, request } from '../test/requests'
 import { server } from '../test/server'
 import { actionBar } from '../test/actionBar'
 
@@ -197,7 +196,7 @@ describe('a Request on a phone', () => {
   it('opens from its address as its own screen, and Back returns to the list', async () => {
     const items = [request({ id: 1, title: 'Paddington' }), request({ id: 2, title: 'Heat' })]
     fakeRequests(items)
-    server.use(http.get('/requests/{id}', ({ params, response }) => response(200).json(items.find((x) => x.id === Number(params.id))!)))
+    server.use(oneRequest(items))
     history.replaceState(null, '', '/requests/2')
     renderApp()
 

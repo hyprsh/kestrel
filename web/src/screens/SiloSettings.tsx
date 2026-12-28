@@ -70,7 +70,7 @@ function Form({ saved, instances }: { saved: Silo; instances: string[] }) {
       ))}
       {save.isError && !(save.error instanceof ApiError && save.error.status === 422) && (
         <Note variant="error" size="small">
-          Could not save. Try again.
+          {save.error instanceof ApiError && save.error.status === 409 ? save.error.message : 'Could not save. Try again.'}
         </Note>
       )}
       {declared && <Note size="small">The Config File sets Silo, so it cannot be changed here. Change the file and restart Kestrel instead.</Note>}

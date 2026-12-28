@@ -93,7 +93,7 @@ describe('Recent requests on the Overview', () => {
     const [profile, tvdb, unknown] = await rows()
     expect(profile).toHaveTextContent('Dune')
     expect(profile).toHaveTextContent('Rejected')
-    expect(profile).toHaveTextContent('No Profile is enabled for the Slot')
+    expect(profile).toHaveTextContent('No Profile is enabled for that resolution')
     expect(tvdb).toHaveTextContent('Obscure Show')
     expect(tvdb).toHaveTextContent('Kestrel could not find this Series on TheTVDB')
     expect(unknown).toHaveTextContent('Unknown title')

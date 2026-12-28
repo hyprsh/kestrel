@@ -11,7 +11,7 @@ type Slot = Request['slots'][number]
 export const reasons: Record<NonNullable<Request['reject_reason']>, { text: string; fix?: { label: string; path: string } }> = {
   not_on_tvdb: { text: 'Kestrel could not find this Series on TheTVDB' },
   unknown_title: { text: 'TMDB does not know this Title' },
-  no_enabled_profile: { text: 'No Profile is enabled for the Slot', fix: { label: 'Enable a Profile', path: '/settings/profiles' } },
+  no_enabled_profile: { text: 'No Profile is enabled for that resolution', fix: { label: 'Enable a Profile', path: '/settings/profiles' } },
 }
 
 /**
