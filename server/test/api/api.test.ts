@@ -128,7 +128,31 @@ describe('the contract', () => {
   test('openapi.json describes every route', async () => {
     const { body } = await call('/openapi.json')
     expect(body.servers).toEqual([{ url: '/k/api/v2' }])
-    expect(Object.keys(body.paths).sort()).toEqual(['/activity', '/echo/{id}', '/events', '/events/histogram', '/events/summary', '/jobs', '/jobs/{name}/run', '/late', '/stream', '/system'])
+    expect(Object.keys(body.paths).sort()).toEqual([
+      '/account/password',
+      '/activity',
+      '/api-key',
+      '/auth/login',
+      '/auth/logout',
+      '/auth/logout-everywhere',
+      '/auth/me',
+      '/echo/{id}',
+      '/events',
+      '/events/histogram',
+      '/events/summary',
+      '/jobs',
+      '/jobs/{name}/run',
+      '/late',
+      '/settings/display',
+      '/settings/metadata',
+      '/settings/reverse-proxy',
+      '/settings/root-folders',
+      '/setup',
+      '/setup/account',
+      '/setup/complete',
+      '/stream',
+      '/system',
+    ])
     expect(body.paths['/echo/{id}'].post.parameters).toContainEqual({ name: 'id', in: 'path', required: true, schema: { type: 'integer' } })
   })
 
