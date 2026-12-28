@@ -6,31 +6,33 @@ Before you change code, read [`AGENTS.md`](AGENTS.md) (the working rules) and [`
 
 ## Develop
 
-Needs Bun 1.5 and `make`, `ffprobe` for Import, Go for the Silo plugin's host test and Docker for the compose check.
+Needs Bun 1.5, `ffprobe` for Import, Go for the Silo plugin's host test and Docker for the compose check.
+
+The repository is one Bun workspace, so one `bun install` and one `bun.lock` cover every package.
 
 ```sh
-make help          # list every command
-make install       # dependencies of the server, web app and Silo plugin
-make dev-api       # server on :7676, config in .dev/server
-make dev-web       # Vite dev server with hot reload; proxies /api to :7676
-make test          # server, web app and Silo plugin tests
-make check         # every local check; CI runs the tests and the builds
-make build         # server/dist/kestrel, one executable with the web app in it
-make hooks         # check commit headers on commit (.githooks/commit-msg)
-make docs          # check and build the docs site; fails on a dead link or anchor
-make docs-dev      # serve the docs site with hot reload
-make docs-shots    # regenerate the screenshots in docs/guide/images from the demo
+bun install             # every package
+bun run                 # list every command
+bun run dev:api         # server on :7676, config in .dev/server
+bun run dev:web         # Vite dev server with hot reload; proxies /api to :7676
+bun run test            # server, web app and Silo plugin tests
+bun run check           # every local check; CI runs the tests and the builds
+bun run build           # server/dist/kestrel, one executable with the web app in it
+bun run hooks           # check commit headers on commit (.githooks/commit-msg)
+bun run docs            # check and build the docs site; fails on a dead link or anchor
+bun run docs:dev        # serve the docs site with hot reload
+bun run docs:shots      # regenerate the screenshots in docs/guide/images from the demo
 ```
 
-Run `make dev-api` and `make dev-web` in two terminals, then open the Vite URL.
+Run `bun run dev:api` and `bun run dev:web` in two terminals, then open the Vite URL.
 
-Without a TMDB key, search and add answer `502 upstream_unavailable`. For development set `KESTREL_TMDB_API_KEY`. A release build embeds the project's keys: `make build TMDB_API_KEY=... TVDB_API_KEY=...`. The default build embeds none.
+Without a TMDB key, search and add answer `502 upstream_unavailable`. For development set `KESTREL_TMDB_API_KEY`. A release build embeds the project's keys: `bun run build --define KESTREL_EMBEDDED_TMDB_KEY='"..."' --define KESTREL_EMBEDDED_TVDB_KEY='"..."'`. The default build embeds none.
 
 To see a change with realistic data, no keys and no network, run Kestrel against the fakes in `scripts/demo` (TMDB, TheTVDB, a Newznab indexer and SABnzbd, seeded with a Library); the comment at the top of `scripts/demo/demo.sh` says how.
 
-The screenshots in the [user guides](docs/guide/getting-started.md) come from the same fakes. `make docs-shots` rebuilds them in light and dark into `docs/guide/images/` (needs Chrome, Bun and Python 3). Run it when `web/src` changed since they were last refreshed, and commit the result.
+The screenshots in the [user guides](docs/guide/getting-started.md) come from the same fakes. `bun run docs:shots` rebuilds them in light and dark into `docs/guide/images/` (needs Chrome, Bun and Python 3). Run it when `web/src` changed since they were last refreshed, and commit the result.
 
-The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. The pages are written where GitHub renders them (`docs/guide/`, `CHANGELOG.md` and this file), and `docs-site/sync.ts` copies them into the site, giving each its title and turning relative links into site or GitHub links. Only the home page, `docs-site/src/content/docs/index.mdx`, is written there. `make docs` fails on a dead link or anchor, and `make docs-dev` serves the site at <http://localhost:4321/kestrel/> with hot reload. A new guide appears once the sidebar in `docs-site/astro.config.mjs` lists it.
+The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. The pages are written where GitHub renders them (`docs/guide/`, `CHANGELOG.md` and this file), and `docs-site/sync.ts` copies them into the site, giving each its title and turning relative links into site or GitHub links. Only the home page, `docs-site/src/content/docs/index.mdx`, is written there. `bun run docs` fails on a dead link or anchor, and `bun run docs:dev` serves the site at <http://localhost:4321/kestrel/> with hot reload. A new guide appears once the sidebar in `docs-site/astro.config.mjs` lists it.
 
 ## Layout
 

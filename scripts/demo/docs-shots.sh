@@ -22,7 +22,7 @@ mkdir "$lock" 2>/dev/null || { echo "docs-shots: $lock exists, so another run is
 work=$(mktemp -d "${TMPDIR:-/tmp}/kestrel-docs-shots.XXXXXX")
 trap '"$here/demo.sh" stop >/dev/null 2>&1 || true; rm -rf "$work" "$DEMO_DIR" "$lock"' EXIT
 
-[ -d "$here/node_modules/playwright-core" ] || bun install --cwd "$here" --frozen-lockfile
+[ -d "$here/node_modules/playwright-core" ] || bun install --cwd "$here/../.." --frozen-lockfile
 
 "$here/demo.sh" build . "$work/kestrel"
 

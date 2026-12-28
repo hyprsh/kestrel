@@ -65,7 +65,7 @@
 //   - The rail and the command menu (the rail's search button, ⌘K) are the Shell's and do not move into a panel.
 //
 // WHAT THE CHECK FORBIDS
-// `make lint` runs `bun run --cwd web chrome` (web/scripts/chromeCheck.ts) over the SPA source. This
+// `bun run lint` runs `bun run --cwd web chrome` (web/scripts/chromeCheck.ts) over the SPA source. This
 // comment is the rules' single source of truth: a new rule is documented here. Outside this module (and the
 // marked files below) the check fails on the following. Each message names the file, line and the fix.
 //

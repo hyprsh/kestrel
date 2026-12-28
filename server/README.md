@@ -3,8 +3,7 @@
 The Kestrel server, on Bun 1.5. The web app in `web/` is served by it.
 
 ```sh
-bun install --cwd ../web   # the notices test reads it
-bun install
+bun install        # at the root or here: the whole workspace
 bun run dev        # on :7676, database in ../.dev/server
 bun test
 bun run test:aot   # the same tests, compiled ahead of time, as CI runs them
