@@ -1,0 +1,323 @@
+import * as contract from '../api/contract/acquire.ts'
+import { pauseGrabs } from '../api/contract/settings.ts'
+import { cursorOf, readCursor } from '../api/cursor.ts'
+import { conflict, invalidFields, notFound, Problem } from '../api/problem.ts'
+import { handle, type Handler } from '../api/router.ts'
+import { iso } from '../api/system.ts'
+import type { Store } from '../db/store.ts'
+import { NoClient } from '../downloads/downloads.ts'
+import type { History } from '../history/history.ts'
+import { PluginError } from '../plugins/plugin.ts'
+import { isAbsoluteNumbering } from '../release/index.ts'
+import { recordChange } from '../settings/changes.ts'
+import type { ConfigFile } from '../settings/config-file.ts'
+import { sizeLimit } from '../scoring/profile.ts'
+import type { Acquire } from './acquire.ts'
+import { overridable } from './decide.ts'
+import { episodesOf } from './episodes.ts'
+import { AlreadyGrabbed, ReleaseExpired, ReleaseGone } from './grab.ts'
+import type { Pause } from './pause.ts'
+import { Rejected } from './search.ts'
+import type { Tracked } from './track.ts'
+
+export interface AcquireRoutesDeps {
+  store: Store
+  acquire: Acquire
+  pause: Pause
+  history: History
+  configFile: ConfigFile
+  /** Wakes the sweep. */
+  kickSearch: () => void
+}
+
+interface GrabRow extends Tracked {
+  indexer_name: string
+  score: number
+  failure: string | null
+  failure_message: string | null
+  overridden: number
+  score_delta: number | null
+  replaces_files: number | null
+  title: string | null
+  kind: 'movie' | 'series' | null
+  year: number | null
+  poster_path: string | null
+  resolution: 'hd' | 'uhd' | null
+}
+
+const at = (ms: number) => (ms ? iso(ms) : null)
+
+export function offerView(o: ReturnType<Acquire['offers']['list']>[number]) {
+  return {
+    version_id: o.versionId,
+    title_id: o.titleId,
+    title: o.title,
+    resolution: o.resolution,
+    profile_key: o.profileKey,
+    dismissed: o.dismissed,
+    found_at: iso(o.foundAt),
+    releases: o.releases.map(({ row, season, episodes }) => ({
+      name: row.release_name,
+      indexer: row.indexer_name,
+      score: row.score,
+      size: row.size,
+      published_at: at(row.published_at),
+      season,
+      pack: row.pack === 1,
+      episodes,
+    })),
+  }
+}
+
+export function acquireHandlers({ store: { db }, acquire, pause, history, configFile, kickSearch }: AcquireRoutesDeps): Handler[] {
+  const grabs = (where: string, ...args: (number | null)[]) =>
+    db
+      .query<GrabRow, (number | null)[]>(
+        `SELECT g.*, t.title, t.kind, t.year, t.poster_path, v.resolution FROM grabs g
+         LEFT JOIN titles t ON t.id = g.title_id LEFT JOIN versions v ON v.id = g.version_id ${where}`,
+      )
+      .all(...args)
+
+  const view = (g: GrabRow) => ({
+    id: g.id,
+    title_id: g.title_id,
+    version_id: g.version_id,
+    title: g.title ?? '',
+    kind: g.kind,
+    year: g.year,
+    has_poster: !!g.poster_path,
+    resolution: g.resolution,
+    episodes: db
+      .query<{ id: number; season: number; episode: number }, [number]>(
+        'SELECT e.id, e.season, e.number AS episode FROM grab_episodes ge JOIN episodes e ON e.id = ge.episode_id WHERE ge.grab_id = ? ORDER BY e.season, e.number',
+      )
+      .all(g.id),
+    release_name: g.release_name,
+    indexer: g.indexer_name,
+    size: g.size,
+    score: g.score,
+    state: g.state,
+    failure: g.failure,
+    failure_message: g.failure_message,
+    overridden: g.overridden === 1,
+    is_upgrade: g.is_upgrade === 1,
+    score_delta: g.replaces_files ? g.score_delta : null,
+    grabbed_at: iso(g.created_at),
+    updated_at: iso(g.updated_at),
+  })
+
+  const one = (id: number) => {
+    const found = grabs('WHERE g.id = ?', id)[0]
+    if (!found) throw notFound('no such Grab')
+    return found
+  }
+
+  const versionOf = ({ id, resolution }: { id: number; resolution: 'hd' | 'uhd' }) => {
+    const found = acquire.versionOf(id, resolution)
+    if (!found) throw notFound('no such Version')
+    return found
+  }
+
+  /** A 422 for a season or episode the Series does not have. A Movie ignores both. */
+  function scopeOf(titleId: number, season: number | undefined, episodeIds: number[] | undefined) {
+    if (db.query<{ kind: string }, [number]>('SELECT kind FROM titles WHERE id = ?').get(titleId)!.kind === 'movie') return {}
+    const episodes = db.query<{ id: number; season: number }, [number]>('SELECT id, season FROM episodes WHERE title_id = ?').all(titleId)
+    if (season !== undefined && !episodes.some((e) => e.season === season)) {
+      throw invalidFields([{ field: 'season', code: 'unknown', message: 'The Series has no such season' }])
+    }
+    if (episodeIds?.some((id) => !episodes.some((e) => e.id === id && (season === undefined || e.season === season)))) {
+      throw invalidFields([{ field: 'episode_ids', code: 'unknown', message: 'The Series has no such episode' }])
+    }
+    // An episode names its season.
+    return { season: season ?? (episodeIds?.length === 1 ? episodes.find((e) => e.id === episodeIds[0])!.season : undefined), episodeIds }
+  }
+
+  /** What acquire refuses, as the API says it. */
+  async function answered<T>(call: Promise<T>): Promise<T> {
+    try {
+      return await call
+    } catch (error) {
+      if (error instanceof ReleaseExpired) throw new Problem(409, 'release_expired', 'The search results are gone; search again')
+      if (error instanceof ReleaseGone) throw new Problem(409, 'release_gone', 'The indexer no longer has the release')
+      if (error instanceof AlreadyGrabbed) throw conflict('An active Grab of this Version already fetches that release')
+      if (error instanceof NoClient) throw conflict('No download client is set up')
+      if (error instanceof Rejected) {
+        throw new Problem(422, 'release_rejected', 'The release is rejected', {
+          errors: error.rejections.map((code) => ({ field: overridable(code) ? 'override' : 'release', code, message: code })),
+        })
+      }
+      if (error instanceof PluginError) throw new Problem(502, 'upstream_unavailable', error.message)
+      throw error
+    }
+  }
+
+  const pauseView = () => ({ paused: pause.paused(), from_config_file: configFile.declares('pause_grabs') })
+
+  return [
+    handle(contract.listReleases, async ({ params, query, noTimeout }) => {
+      noTimeout()
+      const { titleId, resolution } = versionOf(params)
+      const scope = scopeOf(titleId, query.season, query.episode_id === undefined ? undefined : [query.episode_id])
+      const { items, failures, subject } = await answered(acquire.releases(titleId, resolution, scope))
+      const version = subject.versions.find((v) => v.resolution === resolution)!
+      const movie = subject.title.kind === 'movie'
+      return {
+        items: items.map(({ entry, score, fits, rejections }) => {
+          const { release, candidate } = entry
+          const p = candidate.parsed
+          const verdict = candidate.verdicts[resolution]!
+          const cells = movie
+            ? [{ episode: null, state: version.state, file: version.file }]
+            : episodesOf(p, subject.episodes).map((e) => ({ episode: { season: e.season, episode: e.number }, ...e.cells[resolution]! }))
+          return {
+            id: entry.id,
+            name: release.title,
+            indexer: release.indexerName,
+            indexer_id: release.indexerId,
+            size: release.size,
+            published_at: at(release.publishDate),
+            quality: p.quality.quality.name,
+            languages: verdict.languages.map((l) => l.name),
+            formats: verdict.matched,
+            score,
+            fits,
+            rejections: rejections.map((code) => ({ code, overridable: overridable(code) })),
+            series: p.series && !isAbsoluteNumbering(p) ? { season: p.series.season, episodes: p.series.episodes ?? [], pack: !!p.series.fullSeason } : null,
+            video_codec: p.videoCodec ?? '',
+            hdr: p.hdr ?? '',
+            audio_codec: p.audioCodec ?? '',
+            audio_channels: p.audioChannels ?? '',
+            group: release.group || p.releaseGroup || '',
+            info_url: release.infoUrl,
+            grabs: release.grabs,
+            covers: cells.map((c) => ({
+              episode: c.episode,
+              state: c.state === 'wanted' || c.state === 'filled' ? c.state : ('other' as const),
+              file_score: c.file?.score ?? null,
+            })),
+            size_limit: sizeLimit(version.profile, p.kind),
+          }
+        }),
+        failures: failures.map((f) => ({ indexer_id: f.indexerId, indexer: f.indexerName, code: f.code, message: f.message })),
+      }
+    }),
+    handle(
+      contract.grabRelease,
+      async ({ params, body }) => {
+        const { titleId, resolution } = versionOf(params)
+        const sent = await answered(acquire.grab(titleId, resolution, params.release_id, body.override))
+        return { grab_id: sent.id }
+      },
+      ['queue'],
+    ),
+    handle(contract.blockRelease, ({ params, body }) => {
+      const { versionId } = versionOf(params)
+      try {
+        acquire.blockRelease(versionId, params.release_id, body.reason?.trim() || 'blocklisted by hand')
+      } catch (error) {
+        if (error instanceof ReleaseExpired) throw new Problem(409, 'release_expired', 'The search results are gone; search again')
+        throw error
+      }
+    }),
+    handle(contract.searchVersion, ({ params, body }) => {
+      const { titleId, versionId } = versionOf(params)
+      acquire.searchNow(versionId, titleId, scopeOf(titleId, body.season, body.episode_ids), !!body.upgrade)
+    }),
+    handle(contract.searchAllWanted, () => {
+      const versions = [...acquire.searchWanted().values()].reduce((a, b) => a + b, 0)
+      kickSearch()
+      return { versions }
+    }),
+    handle(contract.listQueue, () => {
+      const byId = new Map(grabs("WHERE g.state NOT IN ('imported', 'failed')").map((g) => [g.id, g]))
+      return {
+        items: acquire.active().map(({ grab, live, stuck }) => ({
+          grab: view(byId.get(grab.id)!),
+          phase: live.phase,
+          phase_since: iso(live.since),
+          bytes_total: live.bytesTotal,
+          bytes_left: live.bytesLeft,
+          bytes_per_second: live.bytesPerSecond,
+          eta: live.etaMs ? iso(Date.now() + live.etaMs) : null,
+          stuck: stuck && { reason: stuck.reason, since: iso(stuck.since) },
+        })),
+        stalled: acquire.stalled().map((g) => ({ grab: view(byId.get(g.id)!), reason: g.stalled_reason ?? '', since: iso(g.stalled_since!), next_at: at(g.next_import_at ?? 0) })),
+      }
+    }),
+    handle(contract.listGrabs, ({ query }) => {
+      const before = readCursor(query.cursor) || Number.MAX_SAFE_INTEGER
+      const limit = query.limit ?? 100
+      const rows = grabs('WHERE g.id < ?1 AND (?2 IS NULL OR g.title_id = ?2) ORDER BY g.id DESC LIMIT ?3', before, query.title_id ?? null, limit + 1)
+      return { items: rows.slice(0, limit).map(view), next_cursor: rows.length > limit ? cursorOf(rows[limit - 1]!.id) : null }
+    }),
+    handle(contract.getGrab, ({ params }) => view(one(params.id))),
+    handle(
+      contract.cancelGrab,
+      async ({ params, body }) => {
+        if (!(await answered(acquire.cancel(params.id, !!body.blocklist)))) throw notFound('no such Grab on its way')
+      },
+      ['queue'],
+    ),
+    handle(
+      contract.retryImport,
+      ({ params }) => {
+        if (!acquire.retryImport(params.id)) throw notFound('no such stalled Import')
+      },
+      ['queue', 'attention'],
+    ),
+    handle(
+      contract.discardGrab,
+      async ({ params }) => {
+        if (!(await answered(acquire.discard(params.id)))) throw notFound('no such stalled Import')
+      },
+      ['queue', 'attention'],
+    ),
+    handle(contract.listOffers, ({ query }) => ({ items: acquire.offers.list(query.title_id).map(offerView) })),
+    handle(
+      contract.retryStalled,
+      ({ body }) => {
+        for (const g of acquire.stalled()) if (body.reason === undefined || g.stalled_reason === body.reason) acquire.retryImport(g.id)
+      },
+      ['queue', 'attention'],
+    ),
+    handle(
+      contract.discardStalled,
+      async ({ body }) => {
+        for (const g of acquire.stalled()) if (body.reason === undefined || g.stalled_reason === body.reason) await answered(acquire.discard(g.id))
+      },
+      ['queue', 'attention'],
+    ),
+    handle(
+      contract.acceptOffer,
+      async ({ params }) => {
+        const accepted = await answered(acquire.offers.accept(versionOf(params).versionId))
+        if (!accepted) throw notFound('the Version has no Original Offer')
+        return { grab_ids: accepted.grabbed, failed: accepted.failed }
+      },
+      ['queue', 'attention'],
+    ),
+    handle(
+      contract.dismissOffer,
+      ({ params }) => {
+        if (!acquire.offers.dismiss(versionOf(params).versionId)) throw notFound('the Version has no Original Offer')
+      },
+      ['attention'],
+    ),
+    handle(contract.listBlocklist, ({ query }) => ({
+      items: acquire.blocklist.list(query.title_id).map((b) => ({ ...b, published_at: at(b.published_at), created_at: iso(b.created_at) })),
+    })),
+    handle(contract.unblock, ({ params }) => {
+      if (!acquire.blocklist.remove(params.id)) throw notFound('no such Blocklist entry')
+    }),
+    handle(pauseGrabs.get, pauseView),
+    handle(pauseGrabs.patch, ({ body }) => {
+      configFile.refuse('pause_grabs')
+      const before = pause.paused()
+      if (body.paused !== undefined && body.paused !== before) {
+        pause.set(body.paused)
+        recordChange(history, ['pause_grabs'])
+      }
+      return pauseView()
+    }),
+  ]
+}

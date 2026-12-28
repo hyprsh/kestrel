@@ -88,3 +88,11 @@ export const metadata = section(
   /** A key left out stays; "" clears the override. */
   s.object({ tmdb_api_key: s.optional(s.string()), tvdb_api_key: s.optional(s.string()) }),
 )
+
+export const pauseGrabs = section(
+  'pause-grabs',
+  'PauseGrabs',
+  'Pause Grabs: nothing is grabbed automatically; searches still run and a Grab by hand goes through',
+  s.object({ paused: s.boolean(), from_config_file: s.boolean() }),
+  s.object({ paused: s.optional(s.boolean()) }),
+)

@@ -7,6 +7,9 @@ import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
 import { createAccounts } from './auth/accounts.ts'
 import { createAcquire } from './acquire/acquire.ts'
+import { grabRows } from './acquire/attention.ts'
+import { createPause, pauseSection } from './acquire/pause.ts'
+import { acquireHandlers, offerView } from './acquire/routes.ts'
 import { reverseProxy, trusts } from './auth/proxy.ts'
 import { authHandlers } from './auth/routes.ts'
 import { completeSetup, setupCompleted, setupState } from './auth/setup.ts'
@@ -27,12 +30,12 @@ import { ffprobe, type Prober } from './probe/probe.ts'
 import { createChecks } from './health/checks.ts'
 import { createIssues } from './health/health.ts'
 import { healthHandlers, providerNames } from './health/routes.ts'
-import { createIndexers } from './indexers/indexers.ts'
 import { statsHandlers } from './stats/routes.ts'
 import { createReleaseCheck } from './updates/releases.ts'
 import { updatesHandlers } from './updates/routes.ts'
 import { diskSpace } from './health/disk.ts'
 import * as s from './api/contract/schema.ts'
+import { createIndexers } from './indexers/indexers.ts'
 import { downloadHandlers } from './downloads/routes.ts'
 import { profileHandlers } from './profiles/api.ts'
 import { profileSections } from './profiles/config.ts'
@@ -250,16 +253,22 @@ export function createApp({
     renamed: (titleId) => organiser.rename(titleId),
   })
   stream.snapshot('attention', () => {
-    const rows = issues.list()
+    const rows = [...issues.list(), ...liveRows()]
     return { count: rows.length, severity: rows[0]?.severity ?? null }
   })
 
-  const acquire = createAcquire({ store, history, downloads })
+  // Switching Pause Grabs off makes due again what was searched while it was on.
+  const pause = createPause(documents, (since) => {
+    acquire.searchedSince(since)
+    jobs.kick('search')
+  })
+  const acquire = createAcquire({ store, history, downloads, indexers, profiles, library, grabsPaused: pause.paused })
   const organiser = createOrganiser(imports, (grabId, reason) => {
     if (!acquire.blockGrab(grabId, reason)) throw new Error('the Grab is gone')
   })
   const cleanup = createCleanup(imports)
 
+  const liveRows = () => grabRows(store, acquire, () => enabled('download_client.v1')[0]?.name)
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
     configFile.apply(
@@ -268,6 +277,7 @@ export function createApp({
         ...settingsSections({ accounts, documents, history, dataDir }),
         ...profileSections(profiles),
         pluginSection(instances),
+        pauseSection(pause, history),
         configSection('check_github_updates', s.boolean(), (on) => void releases.setEnabled(on, 'declared in the Config File')),
       ],
       env,
@@ -289,6 +299,15 @@ export function createApp({
     },
     everyMs: 3_600_000,
   })
+  for (const loop of acquire.loops) jobs.add(loop)
+  // What makes something due, or gives the download client work, is followed at once.
+  history.onRecord((event) => {
+    if (['title_added', 'version_added', 'version_changed', 'monitoring'].includes(event.kind)) jobs.kick('search')
+    if (event.kind === 'grab') jobs.kick('downloads')
+    if (event.kind === 'grab_completed') jobs.kick('import')
+    const rules = event.kind === 'settings_changed' && (event.data as { keys?: string[] } | undefined)?.keys?.some((k) => /^(language_region|profiles)\./.test(k))
+    if (event.kind.startsWith('trash') || rules) acquire.rescored()
+  })
   jobs.add(updates.loop)
   jobs.add(refresher.loop)
   jobs.add(importLoop(acquire, createImporter(imports)))
@@ -308,7 +327,22 @@ export function createApp({
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser, settled: (titleId) => issues.clear(gone(titleId)) }),
+    ...libraryHandlers({
+      library,
+      profiles,
+      documents,
+      dataDir,
+      tmdb,
+      tvdb,
+      posters,
+      refresher,
+      upcoming,
+      acquire,
+      organiser,
+      settled: (titleId) => issues.clear(gone(titleId)),
+      kickSearch: () => jobs.kick('search'),
+    }),
+    ...acquireHandlers({ store, acquire, pause, history, configFile, kickSearch: () => jobs.kick('search') }),
     ...healthHandlers({
       version,
       startedAt: Date.now(),
@@ -323,6 +357,13 @@ export function createApp({
       update: releases.update,
       dataDir,
       rootFolders: roots,
+      grabsPaused: pause.paused,
+      liveRows,
+      originals: () =>
+        acquire.offers
+          .list()
+          .filter((o) => !o.dismissed)
+          .map(offerView),
     }),
     ...statsHandlers({
       store,
@@ -338,6 +379,7 @@ export function createApp({
           }
         }),
       clientFailing: () => !!checks.client(),
+      activeSpeed: () => acquire.active().reduce((sum, a) => sum + (a.live.phase === 'downloading' ? a.live.bytesPerSecond : 0), 0),
       belowCutoff: () => [...rescorer.belowCutoff().values()].reduce((sum, n) => sum + n, 0),
     }),
     ...updatesHandlers({ version, commit, releases, trash: updates, configFile, kick: () => jobs.kick('updates') }),
@@ -381,7 +423,7 @@ export function createApp({
     jobs,
     stream,
     async stop(): Promise<void> {
-      await Promise.all([jobs.stop(), refresher.stop()])
+      await Promise.all([jobs.stop(), refresher.stop(), acquire.stop()])
       await media.stop()
       stream.close()
       await server.stop()

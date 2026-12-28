@@ -70,6 +70,22 @@ export function createIssues({ db }: Store, history: History, now: () => number 
 
   const record = (event: Omit<NewEvent, 'trigger'>) => history.record({ ...event, trigger: trigger() })
 
+  /**
+   * The Grabs an outage of the download client or an indexer held up: those not yet imported (`waited`) and those the
+   * client lost since it began (`lost`).
+   */
+  function heldUp(row: Stored, since: number) {
+    if (row.kind !== 'download_client_unreachable' && row.kind !== 'indexer_failing') return null
+    const indexer = row.kind === 'indexer_failing' ? ((JSON.parse(row.subject) as Subject).pluginInstanceId ?? 0) : 0
+    return db
+      .query<{ waited: number; lost: number }, [number, number]>(
+        `SELECT coalesce(sum(state NOT IN ('imported', 'failed')), 0) AS waited,
+                coalesce(sum(state = 'failed' AND failure = 'lost' AND updated_at >= ?1), 0) AS lost
+         FROM grabs WHERE ?2 = 0 OR indexer_id = ?2`,
+      )
+      .get(since, indexer)!
+  }
+
   /** Shows the Issue, or bumps the row of its key; a dismissed one shows again. */
   function raise(issue: Issue): void {
     const at = now()
@@ -95,6 +111,7 @@ export function createIssues({ db }: Store, history: History, now: () => number 
     const row = stored(key)
     if (!row) return
     db.query('DELETE FROM health_issues WHERE key = ?').run(key)
+    const held = attempts.length ? heldUp(row, attempts[0]!) : null
     record({
       kind: 'health_cleared',
       message: `Cleared: ${row.message}`,
@@ -104,6 +121,7 @@ export function createIssues({ db }: Store, history: History, now: () => number 
         kind: row.kind,
         severity: row.severity,
         ...(attempts.length && { attempts: attempts.map((t) => new Date(t).toISOString()), recovered_at: new Date(now()).toISOString() }),
+        ...held,
       },
     })
   }
