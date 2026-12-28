@@ -296,6 +296,10 @@ describe("on a phone", () => {
       name: "S01E01 \u00b7 4K",
     });
     expect(within(sheet).getByText("Search S01E01 for 4K")).toBeInTheDocument();
+    // The sheet takes focus a frame after it appears; Escape before that would go to the page behind it.
+    await waitFor(() =>
+      expect(sheet).toContainElement(document.activeElement as HTMLElement),
+    );
     await userEvent.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
