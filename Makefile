@@ -117,11 +117,12 @@ dry-run-assets: ## The release's Silo plugin binaries, silo-repository.json and 
 	$(GORELEASER_CMD) release --snapshot --clean --skip=publish,announce,validate
 	scripts/check-release-dist.sh dist release-assets
 
-docs: ## Build the docs site into web/docs-site/.vitepress/dist; fails on a dead link or anchor in any rendered Markdown
-	npm --prefix web run docs:build
+# The docs site has its own package in docs-site/ and needs Bun 1.5.
+docs: ## Check and build the docs site into docs-site/dist; fails on a dead link or anchor
+	cd docs-site && bun install --frozen-lockfile && bun fmt --check && bun test && bun run build && bun check
 
-docs-dev: ## Serve the docs site at http://localhost:5173/kestrel/ with hot reload
-	npm --prefix web run docs:dev
+docs-dev: ## Serve the docs site at http://localhost:4321/kestrel/ with hot reload
+	cd docs-site && bun install --frozen-lockfile && bun run dev
 
 docs-shots: ## Regenerate the screenshots in docs/guide/images from the demo fakes, light and dark (needs Chrome, node, python3)
 	scripts/demo/docs-shots.sh
