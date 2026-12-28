@@ -6,9 +6,10 @@
   "scripts": {
     "generate": "bun node_modules/.bin/buf generate",
     "build": "bun run generate && bun build --compile --aot --trim --minify src/main.ts --outfile dist/kestrel-silo",
+    "test": "bun run generate && bun test --aot ./test",
     "hostcheck": "bun run build && bun run hostcheck:run",
     "hostcheck:run": "cd hostcheck && PLUGIN_BINARY=../dist/kestrel-silo go test -count=1 -v ./...",
-    "check": "bun run generate && bun check && bun lint src/*.ts && bun fmt --check src/*.ts"
+    "check": "bun run generate && bun check && bun lint src/*.ts test/*.ts && bun fmt --check src/*.ts test/*.ts"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",

@@ -2,8 +2,7 @@
 // compares what `manifest` prints at install time with what the running plugin
 // answers, checksum included.
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
-// The Go plugin's manifest until the port replaces it.
-import embedded from "../../internal/silo/manifest.json";
+import embedded from "../manifest.json";
 import {
   PluginManifestSchema,
   type PluginManifest,

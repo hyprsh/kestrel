@@ -39,4 +39,5 @@ jobs:
       - run: bun server/test/parity/compare.ts "$RUNNER_TEMP/go.json"
       - run: bun install --cwd silo-plugin --frozen-lockfile
       - run: bun run --cwd silo-plugin check
+      - run: bun run --cwd silo-plugin test
       - run: bun run --cwd silo-plugin hostcheck

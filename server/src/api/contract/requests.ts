@@ -14,7 +14,7 @@ export const requester = s.object({
 })
 
 /** The Title as the source names it: by tmdb_id or tvdb_id. */
-export const requestTitle = s.object({ kind, tmdb_id: s.optional(s.int()), tvdb_id: s.optional(s.int()), imdb_id: s.optional(s.nullable(s.string())) })
+export const requestTitle = s.object({ kind, tmdb_id: s.optional(s.nullable(s.int())), tvdb_id: s.optional(s.nullable(s.int())), imdb_id: s.optional(s.nullable(s.string())) })
 
 export const requestOutcome = s.oneOf('accepted', 'rejected')
 /** `open` is accepted with something still queued or downloading; `completed` has nothing on its way any more. */
@@ -49,7 +49,7 @@ export const request = s.object({
   outcome: requestOutcome,
   /** null when accepted, and for a Request ended by hand. */
   reject_reason: s.nullable(s.oneOf('not_on_tvdb', 'unknown_title', 'no_enabled_profile')),
-  /** null when rejected, and once the Title is gone. */
+  /** null when Kestrel rejected it, and once the Title is gone. One ended by hand keeps it. */
   title_id: s.nullable(s.int()),
   /** null when Kestrel never learnt one. */
   title: s.nullable(s.string()),
@@ -71,12 +71,12 @@ export const createRequest = route({
     source_request_id: s.string(),
     requester,
     title: requestTitle,
-    /** Left out or empty: whatever new Titles get. `profile_key` left out is the default Profile. */
-    resolutions: s.optional(s.array(s.object({ resolution, profile_key: s.optional(s.nullable(s.string())) }), { max: 2 })),
+    /** Left out or empty: whatever new Titles get. `profile_key` left out is the default Profile, or with none the first that fits. */
+    resolutions: s.optional(s.nullable(s.array(s.object({ resolution, profile_key: s.optional(s.nullable(s.string())) }), { max: 2 }))),
     /** For a Title the Request adds; left out takes the kind's first Root folder. */
-    root_folder: s.optional(s.string()),
-    /** Left out asks for the whole Series. */
-    seasons: s.optional(s.array(s.int({ min: 0 }), { max: 200 })),
+    root_folder: s.optional(s.nullable(s.string())),
+    /** Left out or empty asks for the whole Series. */
+    seasons: s.optional(s.nullable(s.array(s.int({ min: 0 }), { max: 200 }))),
     /** Ask for a Series one season at a time. Left out or null takes the source's default. */
     watch_ahead: s.optional(s.nullable(s.boolean())),
   }),
@@ -88,7 +88,7 @@ export const listRequests = route({
   method: 'GET',
   path: '/requests',
   operationId: 'listRequests',
-  summary: 'Requests, newest first, or the named ones. A source that reads its own by id counts as still asking about them',
+  summary: 'Requests, newest first, or the named ones. Reading with `id` counts as Silo still asking about the Silo Requests named',
   query: s.object({
     source: s.optional(s.array(s.string())),
     status: s.optional(s.array(requestState)),
