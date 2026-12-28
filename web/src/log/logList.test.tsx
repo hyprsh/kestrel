@@ -17,6 +17,7 @@ import {
   getEventsSummary,
   listEvents,
 } from "@contract/events.ts";
+import { goTo } from "../test/goTo";
 
 type Bucket = EventsHistogram["buckets"][number];
 
@@ -72,7 +73,7 @@ async function openLog() {
   const user = userEvent.setup();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<App client={client} />);
-  await user.click(await screen.findByRole("button", { name: "Log" }));
+  await goTo("Log");
   return user;
 }
 
@@ -690,13 +691,7 @@ describe("on a phone", () => {
         }
       />,
     );
-    await user.click(await screen.findByRole("button", { name: "More" }));
-    await user.click(
-      within(await screen.findByRole("dialog", { name: "More" })).getByRole(
-        "button",
-        { name: "Log" },
-      ),
-    );
+    await goTo("Log");
     await ready();
 
     await user.click(

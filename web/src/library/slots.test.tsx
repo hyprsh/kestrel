@@ -18,6 +18,7 @@ import {
 import { server } from "../test/server";
 import { on } from "../test/v2";
 import type { Resolution } from "./slots";
+import { goTo } from "../test/goTo";
 
 const renderApp = () =>
   render(
@@ -59,7 +60,7 @@ async function openSeriesWith(has: Resolution[] = ["hd", "uhd"]) {
 /** Opens the Series and returns its table once the newest season's episodes are drawn. */
 async function show() {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await goTo("Library");
   await screen.findByRole("rowgroup", { name: /episodes$/ });
   return screen.getByRole("table", { name: "Seasons" });
 }
@@ -204,9 +205,7 @@ describe("a Movie with an HD and a 4K Version", () => {
       ),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await goTo("Library");
     const pane = await screen.findByRole("region", {
       name: "Paddington in Peru",
     });
@@ -276,9 +275,7 @@ describe("on a phone", () => {
       episode(3, 1, 2, "Cat", cells(cell("filled"), cell("wanted"))),
     ];
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await goTo("Library");
     await userEvent.click(
       await screen.findByRole("option", { name: /breaking bad/i }),
     );
@@ -299,6 +296,10 @@ describe("on a phone", () => {
       name: "S01E01 \u00b7 4K",
     });
     expect(within(sheet).getByText("Search S01E01 for 4K")).toBeInTheDocument();
+    // The sheet takes focus a frame after it appears; Escape before that would go to the page behind it.
+    await waitFor(() =>
+      expect(sheet).toContainElement(document.activeElement as HTMLElement),
+    );
     await userEvent.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),

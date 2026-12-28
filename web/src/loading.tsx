@@ -198,7 +198,7 @@ export function PageSkeleton() {
 
 /**
  * What a screen's chunk shows while it is on its way, shaped like the screens: on a desktop a side panel (heading, filter,
- * rows) beside a content pane, on a phone a heading, a filter field and rows. The Shell's sidebar and tab bar stay around it.
+ * rows) beside a content pane, on a phone a heading, a filter field and rows. The Shell's sidebar and Dock stay around it.
  */
 export function ScreenSkeleton() {
   return (

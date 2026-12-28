@@ -8,13 +8,14 @@ import { App } from "../App";
 import { detail } from "../test/library";
 import { cell, episode, fakeSeries, seriesRow } from "../test/series";
 import { server } from "../test/server";
+import { goTo } from "../test/goTo";
 
 // A season row says the same thing open or closed (#388): opening adds the episodes below it and changes nothing above.
 
 /** Opens the Title named `name` from the Library: it is the pane beside the list on a wide screen, and a page of its own on a phone. */
 async function openTitle(name: RegExp) {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await goTo("Library");
   if (typeof window.matchMedia === "function")
     await userEvent.click(await screen.findByRole("option", { name }));
 }

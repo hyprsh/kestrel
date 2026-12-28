@@ -62,14 +62,15 @@ import { ScreenSkeleton } from "../loading";
 import { lazyScreen } from "./lazyScreen";
 import { SidePanelPhoneContext } from "../layout/SidePanel";
 import { BlockingBanner } from "./BlockingBanner";
-import { MoreSheet, PhoneTabBar, type Tab } from "./PhoneNav";
+import { Dock } from "../components/Dock";
+import { MenuDrawer, type Tab } from "./PhoneNav";
 import { HealthButton } from "./HealthButton";
 import { Button } from "../components/Button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { useSidebarOpen } from "./sidebarOpen";
 
-// Each screen is its own chunk, so a cold load fetches the shell and the screen it opens at; the tab bar's screens follow when the browser is idle.
+// Each screen is its own chunk, so a cold load fetches the shell and the screen it opens at; the screens a phone opens most follow when the browser is idle.
 const lazyScreens = {
   overview: lazyScreen(() =>
     import("../overview/Overview").then((m) => m.Overview),
@@ -113,7 +114,7 @@ const Adoption = lazyScreens.adoption.Screen;
 const Cleanup = lazyScreens.cleanup.Screen;
 const CommandMenu = lazyScreens.menu.Screen;
 
-// The sidebar, tab bar and More sheet items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
+// The sidebar and Menu items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
 const screenOfLabel: Record<string, keyof typeof lazyScreens> = {
   Overview: "overview",
   Library: "library",
@@ -145,7 +146,7 @@ function prefetchOnIntent() {
   };
 }
 
-/** Fetches the chunks of the tab bar's screens and the command menu once the first screen has settled, one at a time, unless the browser asks to save data. */
+/** Fetches the chunks of the screens a phone opens most and the command menu once the first screen has settled, one at a time, unless the browser asks to save data. */
 function prefetchScreens() {
   const conn = (
     navigator as Navigator & { connection?: { saveData?: boolean } }
@@ -205,12 +206,21 @@ const cleanup = {
 const requests = { key: "requests", label: "Requests", icon: <ListPlus /> };
 // Reached from the Health button (sidebar and phone top bar), not the screen list; a place, so "/health" opens it.
 const health = { key: "health", label: "Health", icon: <HeartPulse /> };
-// The tab bar of a phone; the rest of the screens are behind More.
-const tabKeys = ["overview", "library", "upcoming", "activity"];
-// Settings and Log first, then the screens a phone reaches only from here (Requests also from the Overview). About is a page of Settings.
-const moreKeys = ["settings", "log", "requests", "adoption", "cleanup"];
-// Short names for the More sheet; a screen's heading keeps the long ones.
-const moreLabels: Record<string, string> = {
+// Every screen of the phone's Menu, in order. About is a page of Settings.
+const menuKeys = [
+  "overview",
+  "library",
+  "upcoming",
+  "activity",
+  "requests",
+  "health",
+  "log",
+  "settings",
+  "adoption",
+  "cleanup",
+];
+// Short names for the Menu; a screen's heading keeps the long ones.
+const menuLabels: Record<string, string> = {
   adoption: "Adoption",
   cleanup: "Clean up",
 };
@@ -507,26 +517,26 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     ],
   );
   const needs = useAttention().data;
-  const tabs: Tab[] = tabKeys
-    .map((k) => screens.find((s) => s.key === k)!)
-    .map((s) => ({
-      ...s,
-      ...(s.key === "overview" && needs && needs.count > 0
-        ? {
-            badge: needs.count,
-            badgeTone:
-              needs.severity === "blocking"
-                ? ("error" as const)
-                : ("warning" as const),
-            badgeLabel: attentionLabel(needs),
-          }
-        : {}),
-    }));
-  const moreItems: Tab[] = moreKeys.map((k) => {
-    const s = [...screens, adoption, cleanup, requests].find(
+  const attention =
+    needs && needs.count > 0
+      ? {
+          badge: needs.count,
+          badgeTone:
+            needs.severity === "blocking"
+              ? ("error" as const)
+              : ("warning" as const),
+          badgeLabel: attentionLabel(needs),
+        }
+      : {};
+  const menuItems: Tab[] = menuKeys.map((k) => {
+    const s = [...screens, adoption, cleanup, requests, health].find(
       (x) => x.key === k,
     )!;
-    return { ...s, label: moreLabels[k] ?? s.label };
+    return {
+      ...s,
+      label: menuLabels[k] ?? s.label,
+      ...(k === "overview" ? attention : {}),
+    };
   });
   const places = useMemo(
     () =>
@@ -628,11 +638,12 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     if (pushedPlace()) history.back();
     else setSettingsSection("");
   }, []);
-  // The Library tab always leads to the list, also while a Title page is open; Settings to its list of sections.
+  // Library in the Menu always leads to the list, also while a Title page is open; Settings to its list of sections.
   const select = useCallback((key: string) => {
     guardLeave(() => {
       setScreen(key);
       if (key === "library") setTitleOpen(false);
+      if (key === "health") setHealthSection("");
       if (key === "settings") setSettingsSection("");
     });
   }, []);
@@ -706,7 +717,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                     }
                   />
                 )}
-                {/* The floating tab bar is out of layout; --tab-bar-height keeps every screen's last row clear of it (0 on a tablet or desktop). Each screen's scroll container ends the viewport, and ends with a `tab-clear` spacer so its content scrolls under the bar. */}
+                {/* The dock is out of layout; --dock-height keeps every screen's last row clear of it (0 on a tablet or desktop). Each screen's scroll container ends the viewport, and ends with a `dock-clear` spacer so its content scrolls under it. */}
                 <BlockingBanner onOpen={goPath} />
                 <main className="flex min-h-0 flex-1 flex-col">
                   <Suspense fallback={<ScreenSkeleton />}>
@@ -782,19 +793,17 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                   </Suspense>
                 </main>
                 {phone && (
-                  <PhoneTabBar
-                    tabs={tabs}
-                    screen={screen}
-                    moreActive={more || !tabKeys.includes(screen)}
-                    onSelect={select}
-                    onMore={() => setMore(true)}
+                  <Dock
                     onSearch={() => setMenu({ mode: "root" })}
+                    onMenu={() => setMore(true)}
+                    {...attention}
                   />
                 )}
               </SidebarInset>
-              {phone && more && (
-                <MoreSheet
-                  items={moreItems}
+              {phone && (
+                <MenuDrawer
+                  open={more}
+                  items={menuItems}
                   screen={screen}
                   onSelect={select}
                   onClose={() => setMore(false)}
@@ -829,7 +838,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   );
 }
 
-/** The badge's words, shared by the sidebar and the phone tab bar; the tone is visual only, so Blocking is said here. */
+/** The badge's words, shared by the sidebar and the phone's Menu; the tone is visual only, so Blocking is said here. */
 function attentionLabel(a: { count: number; rows: { severity: string }[] }) {
   const blocking = a.rows.filter((r) => r.severity === "blocking").length;
   return `${a.count} ${a.count === 1 ? "needs" : "need"} attention${blocking > 0 ? `, ${blocking} blocking` : ""}`;

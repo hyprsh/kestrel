@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
+import { goTo } from "../test/goTo";
 
 const renderApp = () =>
   render(
@@ -25,21 +26,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const openSettings = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: "More" }));
-  await user.click(
-    within(await screen.findByRole("dialog", { name: "More" })).getByRole(
-      "button",
-      { name: "Settings" },
-    ),
-  );
+const openSettings = async () => {
+  await goTo("Settings");
 };
 
 describe("Settings on a phone", () => {
   it("lists the sections, opens one full screen as /settings/<section> and Back returns to the list", async () => {
     const user = userEvent.setup();
     renderApp();
-    await openSettings(user);
+    await openSettings();
 
     const list = await screen.findByRole("navigation", {
       name: "Settings sections",
@@ -107,13 +102,12 @@ describe("Settings on a phone", () => {
   });
 
   it("shows the list again when Settings is chosen again from a section", async () => {
-    const user = userEvent.setup();
     history.replaceState(null, "", "/settings/grabs");
     renderApp();
     expect(
       await screen.findByRole("heading", { level: 1, name: /^Downloads/ }),
     ).toBeInTheDocument();
-    await openSettings(user);
+    await openSettings();
     expect(
       await screen.findByRole("navigation", { name: "Settings sections" }),
     ).toBeInTheDocument();

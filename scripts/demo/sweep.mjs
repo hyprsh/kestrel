@@ -22,7 +22,7 @@ const widths = [
   { w: 1440, h: 900 },
 ];
 
-// Opens the command menu, from the sidebar's Search or add or a phone's Search tab.
+// Opens the command menu, from the sidebar's Search or add or a phone's Search or Add field.
 async function menuOpen(h) {
   await h.page
     .locator('[aria-label^="Search or Add"]')
@@ -45,7 +45,7 @@ async function menuTitle(h) {
 }
 
 // A screen is an address, or an object with the address (a function of the Title ids), a step that
-// gets the screen to its state, and phoneOnly for the More sheet, which only a phone has.
+// gets the screen to its state, and phoneOnly for the Menu drawer, which only a phone has.
 const screens = {
   overview: "/",
   library: "/library",
@@ -101,10 +101,10 @@ const screens = {
       await h.page.getByRole("option", { name: /^Monitor/ }).click();
     },
   },
-  more: {
+  "phone-menu": {
     path: "/",
     phoneOnly: true,
-    prepare: async (h) => h.page.getByRole("button", { name: "More" }).click(),
+    prepare: async (h) => h.page.getByRole("button", { name: /^Menu/ }).click(),
   },
 };
 

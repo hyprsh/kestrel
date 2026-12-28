@@ -453,7 +453,7 @@ describe("the command menu on a phone", () => {
     return { ...f, menu };
   }
 
-  it("opens a sheet from the Search tab, with the search field and Cancel", async () => {
+  it("opens a sheet from Search or Add, with the search field and Cancel", async () => {
     const { menu } = await openOnPhone();
     expect(
       within(menu).getByRole("combobox", { name: /search/i }),

@@ -25,6 +25,7 @@ import { serveDisplay } from "../test/serveDisplay";
 import { server } from "../test/server";
 import { findToast } from "../test/toasts";
 import { on } from "../test/v2";
+import { goTo } from "../test/goTo";
 
 type Recent = Reply<typeof listRecentlyAdded>["items"][number];
 type Raw = Reply<typeof listUpcoming>["items"][number];
@@ -271,9 +272,7 @@ const renderApp = () =>
 
 async function openUpcoming() {
   renderApp();
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Upcoming" }),
-  );
+  await goTo("Upcoming");
   await screen.findByRole("list", { name: "Agenda" });
 }
 
@@ -1032,10 +1031,8 @@ describe("Upcoming: filters", () => {
     mixed();
     await openUpcoming();
     await userEvent.type(await field(), "is:wanted");
-    await userEvent.click(screen.getByRole("button", { name: "Overview" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Overview");
+    await goTo("Upcoming");
     await screen.findByRole("list", { name: "Agenda" });
     expect(await field()).toHaveValue("is:wanted");
     expect(within(timeline()).queryByText("A Movie")).not.toBeInTheDocument();
@@ -1339,10 +1336,8 @@ describe("Upcoming: default filters", () => {
     await openUpcoming();
     await waitFor(async () => expect(await field()).toHaveValue("is:wanted"));
     await userEvent.clear(await field());
-    await userEvent.click(screen.getByRole("button", { name: "Overview" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Overview");
+    await goTo("Upcoming");
     await screen.findByRole("list", { name: "Agenda" });
     expect(await field()).toHaveValue("");
   });
@@ -1691,9 +1686,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     localStorage.setItem("kestrel.upcoming.display", "month");
     many();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     expect(
       await screen.findByRole("region", { name: "Month" }),
     ).toBeInTheDocument();
@@ -1703,9 +1696,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     serveDisplay({ upcoming_display: "month" });
     many();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     expect(
       await screen.findByRole("region", { name: "Month" }),
     ).toBeInTheDocument();
@@ -1727,9 +1718,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     localStorage.setItem("kestrel.upcoming.display", "agenda");
     many();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     expect(
       await screen.findByRole("region", { name: "Week" }),
     ).toBeInTheDocument();
@@ -1742,9 +1731,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     many();
     localStorage.setItem("kestrel.upcoming.display", "month");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     const month = within(await screen.findByRole("region", { name: "Month" }));
     expect(
       month.getByRole("heading", { name: "October 2026" }),
@@ -1792,9 +1779,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     many();
     localStorage.setItem("kestrel.upcoming.display", "month");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     const month = within(await screen.findByRole("region", { name: "Month" }));
     const cell = month.getByRole("gridcell", { name: /5 entries/ });
     expect(cell).toHaveAttribute("data-day", "2026-10-23");
@@ -1827,9 +1812,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     many();
     localStorage.setItem("kestrel.upcoming.display", "month");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     const month = within(await screen.findByRole("region", { name: "Month" }));
     await userEvent.click(month.getByRole("button", { name: /Paddington/ }));
     expect(
@@ -1841,9 +1824,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     many();
     localStorage.setItem("kestrel.upcoming.display", "month");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     await userEvent.click(
       await screen.findByRole("button", { name: /^\+2 more/ }),
     );
@@ -1866,9 +1847,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     many();
     localStorage.setItem("kestrel.upcoming.display", "month");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     await userEvent.click(
       await screen.findByRole("gridcell", { name: /^Saturday, October 24/ }),
     );
@@ -1881,9 +1860,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     many();
     localStorage.setItem("kestrel.upcoming.display", "month");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     const month = within(await screen.findByRole("region", { name: "Month" }));
     month.getByRole("gridcell", { name: /^Thursday, October 22/ }).focus();
     await userEvent.keyboard("{ArrowRight}{ArrowDown}");
@@ -1910,9 +1887,7 @@ describe("Upcoming: the Display switch and the Month display", () => {
     ]);
     localStorage.setItem("kestrel.upcoming.display", "month");
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Upcoming" }),
-    );
+    await goTo("Upcoming");
     const month = within(await screen.findByRole("region", { name: "Month" }));
     await userEvent.click(month.getByRole("button", { name: "Next Month" }));
     expect(

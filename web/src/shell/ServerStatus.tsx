@@ -2,7 +2,7 @@ import { StatusDot } from "../components/StatusDot";
 import { useSystem } from "../api/queries";
 import { versionLabel } from "../about/versionLabel";
 
-/** The status dot and the version: in the top bar on a desktop, in the More sheet on a phone. */
+/** The status dot and the version: in the top bar on a desktop, in the Menu on a phone. */
 export function ServerStatus() {
   const { data, isError } = useSystem();
   return (

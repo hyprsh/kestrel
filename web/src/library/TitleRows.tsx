@@ -147,7 +147,10 @@ export function TitleRows({
       ? Math.max(0, total - items[items.length - 1].end)
       : 0;
   return (
-    <div ref={listRef} className="min-h-0 flex-1 overflow-auto p-1.5 tab-clear">
+    <div
+      ref={listRef}
+      className="min-h-0 flex-1 overflow-auto p-1.5 dock-clear"
+    >
       <Entity.List
         // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no component is one, Select and Combobox are pickers
         role="listbox"

@@ -162,12 +162,12 @@
   }
 }
 
-/* The room the floating tab bar takes on a phone: screens keep their last row clear of it. 0 without one. */
+/* The room the dock takes on a phone: screens keep their last row clear of it. 0 without one. */
 :root {
-  --tab-bar-height: 0px;
+  --dock-height: 0px;
 }
 @media (max-width: 639px) {
-  :root:has([data-tab-bar]) {
-    --tab-bar-height: calc(56px + 8px + env(safe-area-inset-bottom, 0px));
+  :root:has([data-dock]) {
+    --dock-height: calc(48px + 12px + 8px + env(safe-area-inset-bottom, 0px));
   }
 }

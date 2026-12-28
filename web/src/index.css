@@ -14,18 +14,18 @@ body {
     "calt" 1;
 }
 /*
- * A screen's scroll container ends where the viewport does, and the floating TabBar (out of layout) is drawn over it. This
- * spacer, as tall as the bar (--tab-bar-height, 0 without one), is its last child so the last row scrolls clear of the bar.
+ * A screen's scroll container ends where the viewport does, and the phone's Dock (out of layout) is drawn over it. This
+ * spacer, as tall as the Dock (--dock-height, 0 without one), is its last child so the last row scrolls clear of the bar.
  * It is a spacer rather than padding so the container's own padding is kept. An ActionBar reserves its own room above the
- * bar, so a container that holds one needs no spacer.
+ * Dock, so a container that holds one needs no spacer.
  */
-.tab-clear::after {
+.dock-clear::after {
   content: "";
   display: block;
   flex: none;
-  height: var(--tab-bar-height);
+  height: var(--dock-height);
 }
-.tab-clear:has([data-action-bar])::after {
+.dock-clear:has([data-action-bar])::after {
   display: none;
 }
 .tabular {

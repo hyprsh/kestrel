@@ -10,6 +10,7 @@ import { App } from "../App";
 import { server } from "../test/server";
 import { releaseList } from "../test/grabs";
 import { cell, episode, fakeSeries } from "../test/series";
+import { goTo } from "../test/goTo";
 
 const renderApp = () =>
   render(
@@ -62,7 +63,7 @@ function series() {
 
 async function openSeries() {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await goTo("Library");
   await screen.findByRole("button", { name: /^Season 1:/ });
   return within(screen.getByRole("table", { name: "Seasons" }));
 }
@@ -281,9 +282,7 @@ describe("the Series table on a phone", () => {
   it("stacks the Version cards one per row with their short labels, over a table of narrow columns", async () => {
     series();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await goTo("Library");
     await userEvent.click(
       await screen.findByRole("option", { name: /breaking bad/i }),
     );
@@ -303,9 +302,7 @@ describe("the Series table on a phone", () => {
     series();
     const sent = recordSearches();
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Library" }),
-    );
+    await goTo("Library");
     await userEvent.click(
       await screen.findByRole("option", { name: /breaking bad/i }),
     );
