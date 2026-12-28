@@ -1,9 +1,10 @@
 // GET /stats: the Overview's dashboard figures for the last 7, 30 or 90 days.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { api } from './client'
-import type { components } from './schema.gen'
+import type { Reply } from '@contract/route.ts'
+import { getStats } from '@contract/stats.ts'
+import { call } from './v2'
 
-export type Stats = components['schemas']['Stats']
+export type Stats = Reply<typeof getStats>
 export type StatsRange = Stats['range']
 
 /**
@@ -13,11 +14,7 @@ export type StatsRange = Stats['range']
 export function useStats(range: StatsRange) {
   return useQuery({
     queryKey: ['stats', range],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/stats', { params: { query: { range } } })
-      if (!data) throw error
-      return data
-    },
+    queryFn: () => call(getStats, { query: { range } }),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   })

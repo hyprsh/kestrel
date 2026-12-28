@@ -5,33 +5,38 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { clockTime } from '../time'
+import { getAttention, getSystemStatus } from '@contract/health.ts'
+import { runJob } from '@contract/system.ts'
+import { on } from '../test/v2'
+import type { Reply } from '@contract/route.ts'
+import type { SystemStatus as Status } from '../api/attention'
 
-type Status = components['schemas']['SystemStatus']
-type Attention = components['schemas']['Attention']
+type Attention = Reply<typeof getAttention>
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 const url = () => location.pathname + location.search
 
 const since = new Date(Date.now() - 60_000).toISOString()
-const idle = { search_used: 0, search_max: null, grab_used: null, grab_max: null, search_paused_until: null, grabs_paused: false, grabs_paused_until: null, since: null }
+const idle = { search_used: 0, search_max: null, grab_used: null, grab_max: null, search_paused_until: null, grabs_paused: false, grabs_paused_until: null, since: null, median_ms: null }
 const alpha = { instance_id: 11, name: 'Alpha', state: 'ok' as const, message: null, ...idle, search_used: 42, search_max: 100 }
 const beta = { instance_id: 12, name: 'Beta', state: 'failing' as const, message: 'API key rejected', ...idle, since }
 const status = (over: Partial<Status> = {}): Status => ({
   version: '1.8.2',
   started_at: new Date(Date.now() - (6 * 24 + 4) * 3_600_000).toISOString(),
   services: [],
-  download_client: { state: 'ok', name: 'SABnzbd', instance_id: 3, message: null },
+  download_client: { state: 'ok', name: 'SABnzbd', instance_id: 3, message: null, since: null },
   indexers: [alpha, beta],
-  disks: [{ path: '/data', free_bytes: 800 * 2 ** 30, total_bytes: 2 ** 40, low_free_bytes: 50 * 2 ** 30 }],
+  disks: [{ path: '/data', free_bytes: 800 * 2 ** 30, total_bytes: 2 ** 40, low_free_bytes: 50 * 2 ** 30, filesystem: null }],
+  database: { size_bytes: 0, backups: 0, last_backup_at: null, last_backup_bytes: null },
+  clock: { state: 'unknown', offset_seconds: null, source: null, checked_at: null },
+  update: null,
   trash: { commit: 'abc1234def', committed_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), checked_at: null, auto_update: true },
   grabs_paused: false,
   ...over,
 })
-const fakeStatus = (s: Status) => server.use(http.get('/system/status', ({ response }) => response(200).json(s)))
+const fakeStatus = (s: Status) => server.use(on(getSystemStatus, ({ response }) => response(200).json(s)))
 
 const betaRow: Attention['rows'][number] = {
   id: 'health-9',
@@ -48,7 +53,7 @@ const betaRow: Attention['rows'][number] = {
 }
 const fakeRows = (rows: Attention['rows']) =>
   server.use(
-    http.get('/attention', ({ response }) =>
+    on(getAttention, ({ response }) =>
       response(200).json({ count: rows.length, severity: rows.length > 0 ? rows[0].severity : null, rows, long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } }),
     ),
   )
@@ -88,21 +93,21 @@ describe('Health screen', () => {
     const panel = await openHealth()
 
     const checks = await within(panel).findByRole('region', { name: 'Checks' })
-    expect(within(checks).getByText('5 ok · 1 failing')).toBeInTheDocument()
+    expect(within(checks).getByText('6 ok · 1 failing')).toBeInTheDocument()
     expect(within(checks).getByRole('button', { name: 'Run Checks Again' })).toBeInTheDocument()
   })
 
   it('counts warnings too', async () => {
-    const lowDisk = { path: '/data', free_bytes: 10 * 2 ** 30, total_bytes: 2 ** 40, low_free_bytes: 50 * 2 ** 30 }
+    const lowDisk = { path: '/data', free_bytes: 10 * 2 ** 30, total_bytes: 2 ** 40, low_free_bytes: 50 * 2 ** 30, filesystem: null }
     fakeStatus(status({ indexers: [alpha], disks: [lowDisk], grabs_paused: true }))
     const panel = await openHealth()
 
-    expect(await within(panel).findByText('4 ok · 0 failing · 2 warnings')).toBeInTheDocument()
+    expect(await within(panel).findByText('5 ok · 0 failing · 2 warnings')).toBeInTheDocument()
   })
 
   it('runs the Health loop when asked to run the checks again', async () => {
     const posted: string[] = []
-    server.use(http.post('/jobs/{name}/run', ({ params, response }) => (posted.push(params.name), response(202).empty())))
+    server.use(on(runJob, ({ params, response }) => (posted.push(params.name), response(204).empty())))
     fakeStatus(status())
     const panel = await openHealth()
 
@@ -113,7 +118,7 @@ describe('Health screen', () => {
 
   it('reads the checks again when the Health loop ends a pass', async () => {
     let reads = 0
-    server.use(http.get('/system/status', ({ response }) => (reads++, response(200).json(status()))))
+    server.use(on(getSystemStatus, ({ response }) => (reads++, response(200).json(status()))))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     history.replaceState(null, '', '/health')
     render(<App client={client} />)

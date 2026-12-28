@@ -6,14 +6,17 @@ import { healthOf, sinceOf } from './tiles'
 
 const now = Date.parse('2026-11-01T15:00:00')
 const GB = 2 ** 30
-const idle = { search_used: 0, search_max: null, grab_used: null, grab_max: null, search_paused_until: null, grabs_paused: false, grabs_paused_until: null, since: null }
+const idle = { search_used: 0, search_max: null, grab_used: null, grab_max: null, search_paused_until: null, grabs_paused: false, grabs_paused_until: null, since: null, median_ms: null }
 const status = (over: Partial<SystemStatus> = {}): SystemStatus => ({
   version: '1.8.2',
   started_at: '2026-10-25T10:00:00Z',
   services: [],
-  download_client: { state: 'ok', name: 'SABnzbd', instance_id: 3, message: null },
+  download_client: { state: 'ok', name: 'SABnzbd', instance_id: 3, message: null, since: null },
   indexers: [],
-  disks: [{ path: '/media/tv', free_bytes: 800 * GB, total_bytes: 1000 * GB, low_free_bytes: 50 * GB }],
+  disks: [{ path: '/media/tv', free_bytes: 800 * GB, total_bytes: 1000 * GB, low_free_bytes: 50 * GB, filesystem: null }],
+  database: { size_bytes: 0, backups: 0, last_backup_at: null, last_backup_bytes: null },
+  clock: { state: 'unknown', offset_seconds: null, source: null, checked_at: null },
+  update: null,
   trash: { commit: 'abc1234def', committed_at: new Date(now - 3 * 86_400_000).toISOString(), checked_at: null, auto_update: true },
   grabs_paused: false,
   ...over,
@@ -23,16 +26,12 @@ const tilesOf = (s: SystemStatus, title: string) => healthOf(s, now).groups.find
 
 describe('healthOf', () => {
   it('groups the tiles as Connections, Storage and System', () => {
-    const s = status({ indexers: [indexer(11, 'Alpha')], services: [{ kind: 'metadata_provider', name: 'TMDB', instance_id: null, state: 'ok', message: null, since: null }] })
+    const s = status({ indexers: [indexer(11, 'Alpha')], services: [{ kind: 'metadata_provider', name: 'TMDB', instance_id: null, state: 'ok', message: null, since: null, key: null }] })
     const groups = healthOf(s, now).groups
     expect(groups.map((g) => g.title)).toEqual(['Connections', 'Storage', 'System'])
     expect(tilesOf(s, 'Connections').map((t) => t.name)).toEqual(['SABnzbd', 'Alpha', 'TMDB'])
-    expect(tilesOf(s, 'Storage').map((t) => t.name)).toEqual(['/media/tv'])
+    expect(tilesOf(s, 'Storage').map((t) => t.name)).toEqual(['/media/tv', 'Database'])
     expect(tilesOf(s, 'System').map((t) => t.name)).toEqual(['Version', 'TRaSH'])
-  })
-
-  it('leaves out a group with nothing in it', () => {
-    expect(healthOf(status({ disks: [] }), now).groups.map((g) => g.title)).toEqual(['Connections', 'System'])
   })
 
   it('puts the indexers that answer into one tile, and keeps a paused, off or failing one on its own', () => {
@@ -105,7 +104,7 @@ describe('healthOf', () => {
     const s = status({ indexers: [indexer(15, 'altHUB', { state: 'failing', message: '401: bad API key', since: '2026-11-01T12:12:00' })] })
     const [first] = tilesOf(s, 'Connections')
     expect(first).toMatchObject({ name: 'altHUB', tone: 'failing', instanceId: 15, detail: `401: bad API key, since ${clockTime('2026-11-01T12:12:00')}` })
-    expect(healthOf(s, now)).toMatchObject({ failing: 1, warnings: 0, ok: 4 })
+    expect(healthOf(s, now)).toMatchObject({ failing: 1, warnings: 0, ok: 5 })
   })
 
   it('says the day when a failure began before today', () => {
@@ -116,8 +115,8 @@ describe('healthOf', () => {
   it('shows each disk with its free space and how much is used, amber when low', () => {
     const s = status({
       disks: [
-        { path: '/media/tv', free_bytes: 800 * GB, total_bytes: 1000 * GB, low_free_bytes: 50 * GB },
-        { path: '/media/movies', free_bytes: 30 * GB, total_bytes: 1000 * GB, low_free_bytes: 50 * GB },
+        { path: '/media/tv', free_bytes: 800 * GB, total_bytes: 1000 * GB, low_free_bytes: 50 * GB, filesystem: null },
+        { path: '/media/movies', free_bytes: 30 * GB, total_bytes: 1000 * GB, low_free_bytes: 50 * GB, filesystem: null },
       ],
     })
     const [tv, movies] = tilesOf(s, 'Storage')
@@ -127,7 +126,7 @@ describe('healthOf', () => {
   })
 
   it('shows folders on one filesystem as one disk line, and leaves a disk the server cannot name alone', () => {
-    const disk = (path: string, filesystem?: string, free = 6 * GB) => ({ path, filesystem, free_bytes: free, total_bytes: 228 * GB, low_free_bytes: 50 * GB })
+    const disk = (path: string, filesystem: string | null = null, free = 6 * GB) => ({ path, filesystem, free_bytes: free, total_bytes: 228 * GB, low_free_bytes: 50 * GB })
     const s = status({
       disks: [
         disk('/data', '7'),
@@ -149,8 +148,8 @@ describe('healthOf', () => {
   it('lists the metadata providers and media servers, failing by their rows', () => {
     const s = status({
       services: [
-        { kind: 'metadata_provider', name: 'TMDB', instance_id: null, state: 'ok', message: null, since: null },
-        { kind: 'media_server', name: 'Plex', instance_id: 7, state: 'failing', message: 'Plex is unreachable', since: '2026-11-01T09:00:00' },
+        { kind: 'metadata_provider', name: 'TMDB', instance_id: null, state: 'ok', message: null, since: null, key: null },
+        { kind: 'media_server', name: 'Plex', instance_id: 7, state: 'failing', message: 'Plex is unreachable', since: '2026-11-01T09:00:00', key: null },
       ],
     })
     const tiles = tilesOf(s, 'Connections')
@@ -169,7 +168,7 @@ describe('healthOf', () => {
   })
 
   it('says when no download client is set up', () => {
-    const [client] = tilesOf(status({ download_client: { state: 'none', name: null, instance_id: null, message: null } }), 'Connections')
+    const [client] = tilesOf(status({ download_client: { state: 'none', name: null, instance_id: null, message: null, since: null } }), 'Connections')
     expect(client).toMatchObject({ tone: 'idle', word: 'not set up', detail: 'No download client set up' })
   })
 

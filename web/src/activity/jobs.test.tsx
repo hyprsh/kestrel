@@ -3,12 +3,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
 import { findToast, toastRegion } from '../test/toasts'
-
-type Job = components['schemas']['Job']
+import { listJobs, runJob } from '@contract/system.ts'
+import { on } from '../test/v2'
+import type { Job } from '../api/jobs'
 
 const min = 60_000
 const at = (ms: number) => new Date(Date.now() + ms).toISOString()
@@ -35,7 +34,7 @@ const ran = (over: Partial<NonNullable<Job['last_run']>> = {}): NonNullable<Job[
 })
 
 function fakeJobs(items: Job[]) {
-  server.use(http.get('/jobs', ({ response }) => response(200).json({ items })))
+  server.use(on(listJobs, ({ response }) => response(200).json({ items })))
 }
 
 async function openJobs(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -52,7 +51,7 @@ describe('Background jobs', () => {
   it('lists each loop with what it does, how often it runs and how its last run went', async () => {
     fakeJobs([
       job({ name: 'rss', last_run: ran({ duration_ms: 200 }), next_at: at(10 * min), schedule: every(20 * min) }),
-      job({ name: 'poll', runnable: false, last_run: ran({ duration_ms: 300 }), next_at: at(5 * min), schedule: every(5 * min, { busy_every_ms: 10_000 }) }),
+      job({ name: 'downloads', runnable: false, last_run: ran({ duration_ms: 300 }), next_at: at(5 * min), schedule: every(5 * min, { busy_every_ms: 10_000 }) }),
       job({ name: 'refresh', schedule: every(60 * min, { runs_every_ms: 24 * 60 * min }) }),
       job({ name: 'import', schedule: every(min) }),
     ])
@@ -113,7 +112,7 @@ describe('Background jobs', () => {
   it('draws the last runs as bars with a text alternative, red only for a failed run', async () => {
     fakeJobs([
       job({
-        name: 'poll',
+        name: 'downloads',
         recent_runs: [fine(200, 9 * min), fine(300, 8 * min), ran({ duration_ms: 1400, error: 'boom' }), fine(200, 2 * min)],
       }),
       job({ name: 'prune' }),
@@ -133,7 +132,7 @@ describe('Background jobs', () => {
 
   it('runs the loops that are safe to run by hand', async () => {
     const posted: string[] = []
-    server.use(http.post('/jobs/{name}/run', ({ params, response }) => (posted.push(params.name), response(202).empty())))
+    server.use(on(runJob, ({ params, response }) => (posted.push(params.name), response(204).empty())))
     fakeJobs([job({ name: 'search' }), job({ name: 'import', runnable: false }), job({ name: 'rss' })])
     const section = await openJobs()
 
@@ -148,9 +147,7 @@ describe('Background jobs', () => {
   })
 
   it('says in a Toast when a loop could not be run', async () => {
-    server.use(
-      http.post('/jobs/{name}/run', ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'already running' }, { status: 500 })),
-    )
+    server.use(on(runJob, ({ response }) => response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'already running' }, { status: 500 })))
     fakeJobs([job({ name: 'search' })])
     const section = await openJobs()
 
@@ -188,7 +185,7 @@ describe('Background jobs on a phone', () => {
   })
 
   it('names the jobs that failed in the last day instead', async () => {
-    fakeJobs([job({ name: 'rss', recent_runs: [ran({ error: 'boom' })] }), job({ name: 'poll', recent_runs: [fine(200, 5 * min)] })])
+    fakeJobs([job({ name: 'rss', recent_runs: [ran({ error: 'boom' })] }), job({ name: 'downloads', recent_runs: [fine(200, 5 * min)] })])
     const section = await openJobs()
 
     expect(await within(section).findByText('RSS failed in the last day')).toBeInTheDocument()

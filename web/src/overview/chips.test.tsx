@@ -7,31 +7,36 @@ import type { components } from '../api/schema.gen'
 import { http } from '../test/handlers'
 import { passOf } from '../test/search'
 import { server } from '../test/server'
+import { getAttention, getSystemStatus } from '@contract/health.ts'
+import { on } from '../test/v2'
+import type { SystemStatus as Status } from '../api/attention'
 
-type Status = components['schemas']['SystemStatus']
 type SearchStatus = components['schemas']['SearchStatus']
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 const url = () => location.pathname + location.search
 
-const idle = { search_used: 0, search_max: null, grab_used: null, grab_max: null, search_paused_until: null, grabs_paused: false, grabs_paused_until: null }
+const idle = { search_used: 0, search_max: null, grab_used: null, grab_max: null, search_paused_until: null, grabs_paused: false, grabs_paused_until: null, since: null, median_ms: null }
 const GB = 2 ** 30
 const status = (over: Partial<Status> = {}): Status => ({
   version: 'dev',
   started_at: '2026-10-01T08:00:00Z',
   services: [],
-  download_client: { state: 'ok', name: 'SABnzbd', instance_id: 3, message: null },
+  download_client: { state: 'ok', name: 'SABnzbd', instance_id: 3, message: null, since: null },
   indexers: [
     { instance_id: 11, name: 'Alpha', state: 'ok', message: null, ...idle, search_used: 30, search_max: 100 },
     { instance_id: 12, name: 'Beta', state: 'ok', message: null, ...idle, search_used: 10, search_max: 50 },
     { instance_id: 13, name: 'Gamma', state: 'disabled', message: null, ...idle },
   ],
-  disks: [{ path: '/media', free_bytes: 800 * GB, total_bytes: 1024 * GB, low_free_bytes: 50 * GB }],
+  disks: [{ path: '/media', free_bytes: 800 * GB, total_bytes: 1024 * GB, low_free_bytes: 50 * GB, filesystem: null }],
+  database: { size_bytes: 0, backups: 0, last_backup_at: null, last_backup_bytes: null },
+  clock: { state: 'unknown', offset_seconds: null, source: null, checked_at: null },
+  update: null,
   trash: { commit: 'abc1234def', committed_at: new Date().toISOString(), checked_at: null, auto_update: true },
   grabs_paused: false,
   ...over,
 })
-const fakeStatus = (s: Status) => server.use(http.get('/system/status', ({ response }) => response(200).json(s)))
+const fakeStatus = (s: Status) => server.use(on(getSystemStatus, ({ response }) => response(200).json(s)))
 
 const searchStatus = (over: Partial<SearchStatus> = {}): SearchStatus => ({
   due: { versions: 0, episodes: 0, upgrades: 0 },
@@ -56,14 +61,14 @@ const row = (id: string, severity: 'blocking' | 'warning') => ({
 })
 const fakeAttention = (rows: ReturnType<typeof row>[]) =>
   server.use(
-    http.get('/attention', ({ response }) =>
+    on(getAttention, ({ response }) =>
       response(200).json({ count: rows.length, severity: rows[0]?.severity ?? 'warning', rows, long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } }),
     ),
   )
 
 // A low disk and a busy search, which the status pills used to show: neither shows on the Overview now.
 const lowDiskAndBusySearch = () => {
-  fakeStatus(status({ disks: [{ path: '/media', free_bytes: 6 * GB, total_bytes: 100 * GB, low_free_bytes: 50 * GB }] }))
+  fakeStatus(status({ disks: [{ path: '/media', free_bytes: 6 * GB, total_bytes: 100 * GB, low_free_bytes: 50 * GB, filesystem: null }] }))
   fakeSearch(
     searchStatus({
       due: { versions: 12, episodes: 0, upgrades: 0 },

@@ -17,7 +17,7 @@ describe('Original Offers', () => {
   test('keeps a Release in the Original Language only, and grabs it when accepted', async () => {
     const { acquire, added, version, call, movie, job } = await offered()
     expect(added).toEqual([])
-    expect(acquire.offers.list()).toMatchObject([{ versionId: version, dismissed: false, releases: [{ row: { release_name: french } }] }])
+    expect(acquire.offers.list()).toMatchObject([{ versionId: version, hasPoster: true, dismissed: false, releases: [{ row: { release_name: french } }] }])
     expect((await call('GET', `/titles/${movie.id}`)).body.versions.hd.last_search).toMatchObject({ releases: 1, outcome: 'nothing_fit', upgrade: false })
 
     expect(await job(() => acquire.offers.accept(version))).toMatchObject({ failed: 0 })

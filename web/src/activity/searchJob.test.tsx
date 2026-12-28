@@ -5,13 +5,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
 import { http } from '../test/handlers'
 import { lastPassOf, passOf } from '../test/search'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
-
-type Job = components['schemas']['Job']
+import { listJobs } from '@contract/system.ts'
+import type { Job } from '../api/jobs'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -46,7 +45,7 @@ const searchJob: Job = {
 
 /** The Search row of Background jobs on Health. */
 async function row() {
-  server.use(http.get('/jobs', ({ response }) => response(200).json({ items: [searchJob] })))
+  server.use(on(listJobs, ({ response }) => response(200).json({ items: [searchJob] })))
   history.replaceState(null, '', '/health/jobs')
   renderApp()
   const section = await screen.findByRole('region', { name: /^Background jobs/ })

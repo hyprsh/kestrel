@@ -121,13 +121,13 @@ export function snapshotAge(committedAt: string | null, now = Date.now()): strin
 }
 
 /** The database: its size and how long ago the last scheduled backup was taken. */
-function databaseTile(d: NonNullable<SystemStatus['database']>, now: number): TileData {
+function databaseTile(d: SystemStatus['database'], now: number): TileData {
   const backup = d.last_backup_at ? `last backup ${ago(d.last_backup_at, now)}` : 'no backup yet'
   return { key: 'database', name: 'Database', tone: 'ok', detail: `${bytesText(d.size_bytes)} · ${backup}` }
 }
 
 /** The clock: "In sync", or how far off it is when it is out by over a minute. Nothing until it has been compared. */
-function clockTile(c: NonNullable<SystemStatus['clock']>): TileData | null {
+function clockTile(c: SystemStatus['clock']): TileData | null {
   if (c.state === 'unknown' || c.offset_seconds == null) return null
   if (c.state === 'in_sync') return { key: 'clock', name: 'Clock', tone: 'ok', detail: 'In sync' }
   const secs = Math.abs(c.offset_seconds)
@@ -140,7 +140,7 @@ export type HealthGroup = { title: string; tiles: TileData[] }
 const failingFirst = (tiles: TileData[]) => [...tiles].sort((a, b) => Number(b.tone === 'failing') - Number(a.tone === 'failing'))
 
 /**
- * The groups that have a tile in them, each with its failing tiles first, and how many tiles fail, warn or are ok.
+ * The three groups, each with its failing tiles first, and how many tiles fail, warn or are ok.
  * Only the download client, the indexers, the metadata providers and the media servers can fail; a low disk or a pause is a
  * warning, not a failure. Everything else (ok, off, an update to install) is ok, so the three counts add up to the number
  * of tiles. A clock that is out by over a minute is a warning; before it has been compared there is no Clock tile.
@@ -152,17 +152,15 @@ export function healthOf(s: SystemStatus, now = Date.now()): { groups: HealthGro
       ? { key: 'update', name: 'Version', tone: 'update', detail: `${s.version} · ${s.update.version} available`, link: { path: '/settings/about', label: 'About' } }
       : { key: 'version', name: 'Version', tone: 'ok', detail: `${s.version} · up to date` },
   )
-  const clock = s.clock ? clockTile(s.clock) : null
+  const clock = clockTile(s.clock)
   if (clock) system.push(clock)
   system.push({ key: 'trash', name: 'TRaSH', tone: 'ok', detail: `Snapshot ${snapshotAge(s.trash.committed_at, now)}` })
   if (s.grabs_paused) system.push({ key: 'grabs', name: 'Grabs', tone: 'paused', detail: 'Automatic Grabs are paused' })
   const groups = [
     { title: 'Connections', tiles: [clientTile(s.download_client, now), ...indexerTiles(s.indexers, now), ...s.services.map((v) => serviceTile(v, now))] },
-    { title: 'Storage', tiles: [...diskTiles(s.disks), ...(s.database ? [databaseTile(s.database, now)] : [])] },
+    { title: 'Storage', tiles: [...diskTiles(s.disks), databaseTile(s.database, now)] },
     { title: 'System', tiles: system },
-  ]
-    .filter((g) => g.tiles.length > 0)
-    .map((g) => ({ ...g, tiles: failingFirst(g.tiles) }))
+  ].map((g) => ({ ...g, tiles: failingFirst(g.tiles) }))
   const tiles = groups.flatMap((g) => g.tiles)
   const failing = tiles.filter((t) => t.tone === 'failing').length
   const warnings = tiles.filter((t) => t.tone === 'paused' || t.tone === 'low').length

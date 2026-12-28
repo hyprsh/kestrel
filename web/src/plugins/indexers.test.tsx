@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http, newznab, sabnzbd } from '../test/handlers'
+import { newznab, sabnzbd } from '../test/handlers'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
 import { fakeSetup } from '../test/fakeSetup'
@@ -11,6 +11,7 @@ import { createAccount, getMe } from '@contract/auth.ts'
 import { createPluginInstance, deletePluginInstance, getDownloads, listPluginInstances, listPlugins, testPluginConfig, testPluginInstance, updatePluginInstance } from '@contract/plugins.ts'
 import { on } from '../test/v2'
 import type { PluginInstance } from '../api/queries'
+import { getSystemStatus } from '@contract/health.ts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -158,12 +159,12 @@ describe('Settings indexers', () => {
   it("shows the median time an indexer's searches take, not only how long the last Test took", async () => {
     fakeIndexers({ indexers: [stored(2, 'Geek', { priority: 1, last_check: check({ latency_ms: 600 }) })] })
     server.use(
-      http.get('/system/status', ({ response }) =>
+      on(getSystemStatus, ({ response }) =>
         response(200).json({
           version: 'dev',
           started_at: '2026-10-01T08:00:00Z',
           services: [],
-          download_client: { state: 'none', name: null, instance_id: null, message: null },
+          download_client: { state: 'none', name: null, instance_id: null, message: null, since: null },
           indexers: [
             {
               instance_id: 2,
@@ -182,7 +183,10 @@ describe('Settings indexers', () => {
             },
           ],
           disks: [],
-          trash: { commit: 'abc1234', committed_at: null, checked_at: null, auto_update: true },
+          update: null,
+          database: { size_bytes: 0, backups: 0, last_backup_at: null, last_backup_bytes: null },
+          clock: { state: 'unknown', offset_seconds: null, source: null, checked_at: null },
+          trash: { commit: 'abc1234', committed_at: '2026-10-01T00:00:00Z', checked_at: null, auto_update: true },
           grabs_paused: false,
         }),
       ),

@@ -2,11 +2,10 @@ import { QueryClient } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
-
-type Row = components['schemas']['AttentionRow']
+import { getAttention } from '@contract/health.ts'
+import { on } from '../test/v2'
+import type { AttentionRow as Row } from '../api/attention'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -22,7 +21,7 @@ const row = (id: string): Row => ({
 })
 
 const attention = (rows: Row[]) =>
-  http.get('/attention', ({ response }) =>
+  on(getAttention, ({ response }) =>
     response(200).json({ count: rows.length, severity: rows.length ? 'warning' : null, rows, long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } }),
   )
 

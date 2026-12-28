@@ -3,11 +3,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
-
-type Row = components['schemas']['AttentionRow']
+import { getAttention } from '@contract/health.ts'
+import { on } from '../test/v2'
+import type { AttentionRow as Row } from '../api/attention'
+import { cancelGrab } from '@contract/acquire.ts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -35,7 +35,7 @@ const stuckRow: Row = {
 function fakeStuck() {
   const state = { rows: [stuckRow], cancels: [] as unknown[] }
   server.use(
-    http.get('/attention', ({ response }) =>
+    on(getAttention, ({ response }) =>
       response(200).json({
         count: state.rows.length,
         severity: state.rows.length ? 'warning' : null,
@@ -44,7 +44,7 @@ function fakeStuck() {
         originals: { count: 0, items: [] },
       }),
     ),
-    http.post('/grabs/{id}/cancel', async ({ request, response }) => {
+    on(cancelGrab, async ({ request, response }) => {
       const text = await request.clone().text()
       state.cancels.push(text ? JSON.parse(text) : null)
       state.rows = []

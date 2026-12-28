@@ -43,7 +43,7 @@ describe('the rail', () => {
   afterEach(() => vi.useRealTimers())
 
   it('shows a loop once it has run for a second, and nothing before', async () => {
-    await withActivity({ running: ['poll'] })
+    await withActivity({ running: ['downloads'] })
 
     expect(topBar().queryByRole('button', { name: /Polling/ })).not.toBeInTheDocument()
     act(() => vi.advanceTimersByTime(1000))
@@ -53,9 +53,9 @@ describe('the rail', () => {
   it('counts the second from when the pass started, not from when the frame came', async () => {
     const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
     await withActivity({
-      running: ['poll', 'rss'],
+      running: ['downloads', 'rss'],
       passes: [
-        { name: 'poll', started_at: ago(1500) },
+        { name: 'downloads', started_at: ago(1500) },
         { name: 'rss', started_at: ago(600) },
       ],
     })
@@ -66,7 +66,7 @@ describe('the rail', () => {
   })
 
   it('never shows a pass that ends within the second', async () => {
-    const client = await withActivity({ running: ['poll'] })
+    const client = await withActivity({ running: ['downloads'] })
     act(() => vi.advanceTimersByTime(500))
     await frame(client, { running: [] })
     act(() => vi.advanceTimersByTime(1000))
@@ -75,7 +75,7 @@ describe('the rail', () => {
   })
 
   it('counts the work when several things run at once', async () => {
-    await withActivity({ running: ['poll', 'refresh'] })
+    await withActivity({ running: ['downloads', 'refresh'] })
     act(() => vi.advanceTimersByTime(1000))
 
     expect(topBar().getByRole('button', { name: '2 running' })).toBeInTheDocument()
@@ -137,7 +137,7 @@ describe('Running now', () => {
   const runningNow = () => within(screen.getByRole('region', { name: /^Running now/ }))
 
   it('opens from the rail and lists everything running by a readable name', async () => {
-    await withActivity({ running: ['poll', 'trash'] })
+    await withActivity({ running: ['downloads', 'trash'] })
     act(() => vi.advanceTimersByTime(1000))
 
     await user().click(topBar().getByRole('button', { name: '2 running' }))

@@ -4,8 +4,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
+import { getSystemStatus } from '@contract/health.ts'
+import { on } from '../test/v2'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -43,14 +44,16 @@ describe('Settings on a phone: the list', () => {
 
   it('groups the sections with a line of status under each, amber when one needs attention', async () => {
     server.use(
-      http.get('/system/status', ({ response }) =>
+      on(getSystemStatus, ({ response }) =>
         response(200).json({
-          download_client: { state: 'ok', name: 'SABnzbd', instance_id: 1, message: null },
+          download_client: { state: 'ok', name: 'SABnzbd', instance_id: 1, message: null, since: null },
           indexers: [
             {
               instance_id: 2,
               name: 'altHUB',
               state: 'failing',
+              since: null,
+              median_ms: null,
               message: 'bad API key',
               search_used: 0,
               search_max: null,
@@ -62,12 +65,15 @@ describe('Settings on a phone: the list', () => {
             },
           ],
           disks: [],
-          trash: { commit: 'abc', committed_at: null, checked_at: null, auto_update: true },
+          update: null,
+          database: { size_bytes: 0, backups: 0, last_backup_at: null, last_backup_bytes: null },
+          clock: { state: 'unknown', offset_seconds: null, source: null, checked_at: null },
+          trash: { commit: 'abc', committed_at: '2026-10-01T00:00:00Z', checked_at: null, auto_update: true },
           grabs_paused: false,
           version: '1.8.2',
           started_at: new Date().toISOString(),
           services: [],
-        } as never),
+        }),
       ),
     )
     const user = userEvent.setup()

@@ -260,7 +260,7 @@ export function createUpdates({ store: { db }, history, source, used, rescore, k
       name: 'trash',
       run,
       everyMs: hour,
-      runsEveryMs: hour,
+      runsEveryMs: 24 * hour,
       disabledBy: () => (!githubAllowed() ? ('github_check' as const) : autoUpdate() ? null : ('trash_auto_update' as const)),
     } satisfies Loop,
   }

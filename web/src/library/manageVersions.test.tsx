@@ -171,7 +171,7 @@ describe('manage Versions', () => {
     const sent: string[] = []
     const r = row(1, 'Paddington', 'Paddington')
     fakeLibrary([r])
-    const held = { title_id: 1, title: 'Paddington', version_id: 11, resolution: 'hd' as const, profile_key: 'hd-primary', found_at: '2026-10-18T09:30:00Z', dismissed: false }
+    const held = { title_id: 1, title: 'Paddington', has_poster: false, version_id: 11, resolution: 'hd' as const, profile_key: 'hd-primary', found_at: '2026-10-18T09:30:00Z', dismissed: false }
     const release = { name: 'Paddington.2014.1080p.BluRay.x264-GRP', indexer: 'Alpha', score: 92, size: 1, published_at: null, season: null, pack: false, episodes: [] }
     server.use(
       on(listOffers, ({ response }) => response(200).json({ items: [{ ...held, releases: [release] }] })),

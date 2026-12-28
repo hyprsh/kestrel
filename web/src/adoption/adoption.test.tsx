@@ -107,6 +107,7 @@ const series: Row = {
     }),
     file('uhd', { resolution: 'uhd', episodes: [{ season: 2, number: 1 }] }),
     file('stray', { left: 'unmatched', ticked: false }),
+    file('nouhd', { resolution: 'uhd', left: 'no_enabled_profile', ticked: false, profile_key: null }),
   ],
 }
 const orphan: Row = { ...broken, id: 5, kind: 'series', skip_reason: 'not_on_tvdb', entry: '/data/media/tv/Orphan Show' }
@@ -303,6 +304,7 @@ describe('Adoption review', () => {
     expect(row).toHaveTextContent('HD: 3 episodes, 4K: 1 episode')
     expect(row).toHaveTextContent('S01E02-E03')
     expect(row).toHaveTextContent('No matching episode, left in place')
+    expect(row).toHaveTextContent('No enabled 4K Profile, left in place')
     expect(screen.getByText('Kestrel could not find it on TheTVDB, so it cannot manage it')).toBeInTheDocument()
   })
 

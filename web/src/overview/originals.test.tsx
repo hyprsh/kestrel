@@ -6,14 +6,14 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { detail, fakeLibrary, row, version } from '../test/library'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
+import { getAttention } from '@contract/health.ts'
+import type { Reply } from '@contract/route.ts'
+import type { OriginalOffer } from '../api/offers'
 
-type Attention = components['schemas']['Attention']
-type OriginalOffer = components['schemas']['OriginalOffer']
+type Attention = Reply<typeof getAttention>
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -21,10 +21,9 @@ const movieOffer: OriginalOffer = {
   title_id: 1,
   title: 'Paddington',
   version_id: 11,
-  slot: 'hd',
-  profile: 'hd-primary',
-  release: 'Paddington.2014.1080p.BluRay.x264-GRP',
-  score: 50,
+  has_poster: false,
+  resolution: 'hd',
+  profile_key: 'hd-primary',
   found_at: '2026-10-18T09:30:00Z',
   dismissed: false,
   releases: [{ name: 'Paddington.2014.1080p.BluRay.x264-GRP', indexer: 'Alpha', score: 50, size: 8 << 20, published_at: '2026-10-18T08:00:00Z', season: null, pack: false, episodes: [] }],
@@ -35,10 +34,21 @@ const seriesOffer: OriginalOffer = {
   title_id: 2,
   title: 'Night Show',
   version_id: 21,
-  release: 'Night.Show.S01.1080p.WEB-DL.H264-GRP',
   releases: [
-    { name: 'Night.Show.S01.1080p.WEB-DL.H264-GRP', indexer: 'Alpha', score: 50, size: 1, published_at: '2026-10-18T08:00:00Z', season: 1, pack: true, episodes: [1, 2] },
-    { name: 'Night.Show.S02E01.1080p.WEB-DL.H264-GRP', indexer: 'Alpha', score: 40, size: 1, published_at: '2026-10-18T08:00:00Z', season: 2, pack: false, episodes: [1] },
+    {
+      name: 'Night.Show.S01.1080p.WEB-DL.H264-GRP',
+      indexer: 'Alpha',
+      score: 50,
+      size: 1,
+      published_at: '2026-10-18T08:00:00Z',
+      season: 1,
+      pack: true,
+      episodes: [
+        { id: 1, number: 1 },
+        { id: 2, number: 2 },
+      ],
+    },
+    { name: 'Night.Show.S02E01.1080p.WEB-DL.H264-GRP', indexer: 'Alpha', score: 40, size: 1, published_at: '2026-10-18T08:00:00Z', season: 2, pack: false, episodes: [{ id: 3, number: 1 }] },
   ],
 }
 
@@ -48,7 +58,7 @@ function fakeOffers(items: OriginalOffer[]) {
   fakeLibrary([]) // serves /profiles with their names
   const originals: Attention['originals'] = { count: items.length, items }
   server.use(
-    http.get('/attention', ({ response }) => response(200).json({ count: 0, severity: null, rows: [], long_missing: { count: 0, items: [] }, originals })),
+    on(getAttention, ({ response }) => response(200).json({ count: 0, severity: null, rows: [], long_missing: { count: 0, items: [] }, originals })),
     on(acceptOffer, ({ params, response }) => {
       sent.push(`accept ${params.id}/${params.resolution}`)
       return response(200).json({ grab_ids: [], failed: 0 })
@@ -63,7 +73,7 @@ function fakeOffers(items: OriginalOffer[]) {
 
 describe('the Originals available group in Needs attention', () => {
   it("names the Version's Profile by its name, not its key", async () => {
-    fakeOffers([{ ...movieOffer, profile: 'any-primary' }])
+    fakeOffers([{ ...movieOffer, profile_key: 'any-primary' }])
     renderApp()
 
     const section = await screen.findByRole('region', { name: /needs attention/i })
@@ -73,7 +83,7 @@ describe('the Originals available group in Needs attention', () => {
   })
 
   it('leaves the Profile out of a row when its name is the Slot label', async () => {
-    fakeOffers([{ ...movieOffer, slot: 'uhd', profile: '4k-primary' }])
+    fakeOffers([{ ...movieOffer, resolution: 'uhd', profile_key: '4k-primary' }])
     renderApp()
 
     const section = await screen.findByRole('region', { name: /needs attention/i })
@@ -178,12 +188,13 @@ describe('the Original Offer indicator on the Title page', () => {
           {
             title_id: 1,
             title: 'Paddington',
+            has_poster: false,
             version_id: 11,
             resolution: 'hd' as const,
             profile_key: 'hd-primary',
             dismissed: offer.dismissed,
             found_at: offer.found_at,
-            releases: offer.releases.map(({ episodes: _, ...x }) => ({ ...x, episodes: [] })),
+            releases: offer.releases,
           },
         ]
       : []

@@ -15,7 +15,7 @@ export type JobWords = {
 }
 
 const jobs: Record<string, JobWords> = {
-  poll: {
+  downloads: {
     label: 'Download check',
     does: "Follows the download client's progress",
     busy: 'while downloading',
@@ -44,7 +44,7 @@ const jobs: Record<string, JobWords> = {
     running: 'Updating the TRaSH snapshot',
     short: 'Updating TRaSH…',
   },
-  watch_ahead: {
+  'watch-ahead': {
     label: 'Watch-ahead',
     does: 'Adds the next seasons of series you are watching',
     running: 'Adding next seasons to watch ahead',

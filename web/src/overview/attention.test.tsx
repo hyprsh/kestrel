@@ -3,11 +3,11 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
 import { server } from '../test/server'
-
-type Row = components['schemas']['AttentionRow']
+import { dismissAttention, getAttention } from '@contract/health.ts'
+import { on } from '../test/v2'
+import type { AttentionRow as Row } from '../api/attention'
+import { testPluginInstance, updatePluginInstance } from '@contract/plugins.ts'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -50,7 +50,7 @@ function fakeAttention(rows: Row[]) {
     test: { ok: false, code: 'unavailable', message: 'SABnzbd did not answer' } as { ok: boolean; code: string | null; message: string },
   }
   server.use(
-    http.get('/attention', ({ response }) =>
+    on(getAttention, ({ response }) =>
       response(200).json({
         count: state.rows.length,
         severity: state.rows.length === 0 ? null : state.rows[0].severity,
@@ -59,17 +59,17 @@ function fakeAttention(rows: Row[]) {
         originals: { count: 0, items: [] },
       }),
     ),
-    http.post('/attention/{id}/dismiss', ({ params, response }) => {
+    on(dismissAttention, ({ params, response }) => {
       state.calls.push(`POST dismiss ${params.id}`)
       state.rows = state.rows.filter((r) => r.id !== params.id)
       return response(204).empty()
     }),
-    http.post('/plugin-instances/{id}/test', ({ params, response }) => {
+    on(testPluginInstance, ({ params, response }) => {
       state.calls.push(`POST test ${params.id}`)
       if (state.test.ok && state.clears) state.rows = state.rows.filter((r) => !r.actions.some((a) => a.path === `/plugin-instances/${params.id}/test`))
-      return response(200).json(state.test)
+      return response(200).json({ latency_ms: 5, version: null, ...state.test })
     }),
-    http.patch('/plugin-instances/{id}', async ({ params, request, response }) => {
+    on(updatePluginInstance, async ({ params, request, response }) => {
       state.calls.push(`PATCH instance ${params.id}`)
       state.bodies.push(await request.clone().json())
       return response(200).json({
@@ -334,7 +334,7 @@ describe('Needs attention lines', () => {
     sabRow({ id: 'stalled-1', kind: 'stalled_imports', severity: 'warning', message: 'Import of Paddington.2014-GRP stalled', subject: { ...subject, title_id: 5, grab_id: 9 }, actions: [], ...over })
 
   it('leads every row with its severity icon, a row about a Title too, and no poster', async () => {
-    fakeAttention([sabRow(), stalledRow({ has_poster: true }), exdevRow()])
+    fakeAttention([sabRow(), stalledRow(), exdevRow()])
     renderApp()
 
     const rows = await within(await sectionOf(/needs attention/i)).findAllByRole('listitem')
@@ -344,7 +344,7 @@ describe('Needs attention lines', () => {
   })
 
   it('reserves a poster box in each loading row', async () => {
-    server.use(http.get('/attention', () => new Promise(() => {})))
+    server.use(on(getAttention, () => new Promise(() => {})))
     renderApp()
 
     const section = await sectionOf(/downloading/i)

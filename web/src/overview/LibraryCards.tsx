@@ -18,7 +18,7 @@ const pct = (n: number, total: number) => `${Math.round((n / total) * 100)}%`
 export function QualityCard({ stats }: { stats: Stats }) {
   const names_ = useSlotNames()
   // Grouped by Slot, in Slot order.
-  const slots = names_.order(stats.quality.map((q) => q.slot)).map((s) => stats.quality.find((q) => q.slot === s)!)
+  const slots = names_.order(stats.quality.map((q) => q.resolution)).map((s) => stats.quality.find((q) => q.resolution === s)!)
   return (
     <StatCard title="Library quality">
       {slots.length === 0 ? (
@@ -27,11 +27,11 @@ export function QualityCard({ stats }: { stats: Stats }) {
         <>
           {slots.map((q) => {
             const counts = [q.remux_bluray, q.web_dl, q.webrip_or_lower]
-            const label = names_.name(q.slot)
+            const label = names_.name(q.resolution)
             return (
-              <div key={q.slot} className="flex flex-col gap-1.5">
+              <div key={q.resolution} className="flex flex-col gap-1.5">
                 <div className="text-[13px]/4 flex justify-between">
-                  <Drill to={placePath('library', `resolution:${q.slot}`)} label={`Open ${label} in the Library`} className="font-medium">
+                  <Drill to={placePath('library', `resolution:${q.resolution}`)} label={`Open ${label} in the Library`} className="font-medium">
                     {label}
                   </Drill>
                   <span className="text-muted-foreground tabular-nums">{plural(q.files, 'file')}</span>
@@ -57,7 +57,7 @@ export function QualityCard({ stats }: { stats: Stats }) {
           })}
           <Legend items={classes.map((label, i) => ({ label, className: mark.quality[i] }))} />
           {stats.below_cutoff > 0 && <p className="text-xs m-0 text-muted-foreground">{`${plural(stats.below_cutoff, 'file')} below their Profile's cutoff: Upgrades wanted.`}</p>}
-          <ChartTable caption="Library quality" head={['Slot', 'Files', ...names]} rows={slots.map((q) => [names_.name(q.slot), q.files, q.remux_bluray, q.web_dl, q.webrip_or_lower])} />
+          <ChartTable caption="Library quality" head={['Version', 'Files', ...names]} rows={slots.map((q) => [names_.name(q.resolution), q.files, q.remux_bluray, q.web_dl, q.webrip_or_lower])} />
         </>
       )}
     </StatCard>
