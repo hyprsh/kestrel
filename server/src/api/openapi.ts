@@ -12,9 +12,13 @@ export function openapi(routes: Route[], info: { version: string; baseUrl: strin
       summary: route.summary,
       ...(route.public === 'always' && { security: [] }),
       ...(parameters.length && { parameters }),
-      ...(route.body && { requestBody: { required: true, content: { 'application/json': { schema: route.body.json } } } }),
+      ...(route.body && { requestBody: { required: !('optional' in route.body), content: { 'application/json': { schema: route.body.json } } } }),
       responses: {
-        [status]: { description: 'OK', ...(route.response && { content: { 'application/json': { schema: route.response.json } } }) },
+        [status]: {
+          description: 'OK',
+          ...(route.response && { content: { 'application/json': { schema: route.response.json } } }),
+          ...(route.contentType && { content: { [route.contentType]: {} } }),
+        },
         default: { description: 'An RFC 9457 problem', content: { 'application/problem+json': {} } },
       },
     }

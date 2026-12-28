@@ -19,9 +19,21 @@ export function createStream({ snapshotMs = 2000, heartbeatMs = 15_000 }: Stream
     for (const listener of listeners) listener(event, text)
   }
 
+  // A pack's Import records an event per episode: the same hint goes out once.
+  const hints = new Set<string>()
+  function changed(resource: Resource, id: number | null = null): void {
+    if (!hints.size) {
+      queueMicrotask(() => {
+        for (const hint of hints) send('changed', JSON.parse(hint))
+        hints.clear()
+      })
+    }
+    hints.add(JSON.stringify({ resource, id }))
+  }
+
   return {
     send,
-    changed: (resource: Resource, id: number | null = null) => send('changed', { resource, id }),
+    changed,
     /** `read` gives the state now; it is sent on connect and whenever it changes. */
     snapshot(event: string, read: () => unknown): void {
       snapshots.set(event, read)

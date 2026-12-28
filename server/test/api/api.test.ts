@@ -20,10 +20,13 @@ const echo = route({
   response: s.object({ id: s.int(), tags: s.array(s.string()), dry: s.boolean(), name: s.string() }),
 })
 
+const late = route({ method: 'POST', path: '/late', operationId: 'late', summary: 'test only', body: s.optional(s.object({ ms: s.optional(s.int()), until: s.optional(s.instant()) })) })
+
 let account = false
 const guard: Guard = {
   accountExists: () => account,
-  authenticate: (request) => {
+  authenticate: (request, _client, headers) => {
+    headers.set('X-Renewed', 'yes')
     if (request.headers.get('X-Api-Key') === 'key') return { method: 'api_key', name: '' }
     return request.headers.get('Cookie') === 'in' ? { method: 'session', name: 'admin' } : null
   },
@@ -39,7 +42,14 @@ beforeAll(() => {
     store,
     guard,
     stream: { snapshotMs: 20, heartbeatMs: 50 },
-    handlers: [handle(echo, ({ params, query, body }) => ({ id: params.id, tags: query.tag ?? [], dry: query.dry ?? false, name: body.name }), ['title'])],
+    handlers: () => [
+      handle(late, async (context) => {
+        await Bun.sleep(Number(context.body?.ms ?? 0))
+        context.status = 202
+        context.headers.set('X-Late', 'yes')
+      }),
+      handle(echo, ({ params, query, body }) => ({ id: params.id, tags: query.tag ?? [], dry: query.dry ?? false, name: body.name }), ['title']),
+    ],
   })
 })
 afterAll(async () => {
@@ -102,10 +112,23 @@ describe('the contract', () => {
     expect(broken.status).toBe(400)
   })
 
+  test('an empty optional body is fine, a time must be one, and the guard and handler headers reach the answer', async () => {
+    const send = (body?: string) => fetch(new URL('/k/api/v2/late', app.server.url), { method: 'POST', headers: { Cookie: 'in', 'Content-Type': 'application/json' }, body })
+    const empty = await send()
+    expect([empty.status, empty.headers.get('X-Renewed'), empty.headers.get('X-Late')]).toEqual([202, 'yes', 'yes'])
+    const bad = await send('{"until":"soon"}')
+    expect([bad.status, bad.headers.get('X-Renewed')]).toEqual([422, 'yes'])
+    expect((await send('{"until":"2026-01-02T03:04:05Z"}')).status).toBe(202)
+  })
+
+  test('a body field named like a path parameter is invalid, not missing', async () => {
+    expect((await post('/echo/1', { id: 'x' })).status).toBe(422)
+  })
+
   test('openapi.json describes every route', async () => {
     const { body } = await call('/openapi.json')
     expect(body.servers).toEqual([{ url: '/k/api/v2' }])
-    expect(Object.keys(body.paths).sort()).toEqual(['/activity', '/echo/{id}', '/events', '/events/histogram', '/events/summary', '/jobs', '/jobs/{name}/run', '/system'])
+    expect(Object.keys(body.paths).sort()).toEqual(['/activity', '/echo/{id}', '/events', '/events/histogram', '/events/summary', '/jobs', '/jobs/{name}/run', '/late', '/stream', '/system'])
     expect(body.paths['/echo/{id}'].post.parameters).toContainEqual({ name: 'id', in: 'path', required: true, schema: { type: 'integer' } })
   })
 
@@ -164,8 +187,28 @@ test('jobs run, keep their last passes, and only a runnable one is run by hand',
   expect(app.history.list({ routine: true, limit: 1 })[0]!.trigger).toEqual({ kind: 'job', actor: null, via: 'search' })
 
   expect((await post('/jobs/search/run', undefined)).status).toBe(202)
-  expect((await post('/jobs/prune/run', undefined)).status).toBe(409)
+  expect((await post('/jobs/prune/run', undefined)).body.code).toBe('not_runnable')
   expect((await post('/jobs/nope/run', undefined)).status).toBe(404)
+})
+
+test('a loop added after the start runs, and one whose busy check fails keeps running', async () => {
+  const logged = spyOn(console, 'error').mockImplementation(() => {})
+  app.jobs.start()
+  let passes = 0
+  const twice = Promise.withResolvers<void>()
+  app.jobs.add({
+    name: 'flaky',
+    everyMs: 5,
+    busy: () => {
+      throw new Error('database is locked')
+    },
+    run: () => {
+      if (++passes === 2) twice.resolve()
+    },
+  })
+  await twice.promise
+  await app.jobs.stop()
+  logged.mockRestore()
 })
 
 test('the stream sends snapshots, hints and heartbeats', async () => {

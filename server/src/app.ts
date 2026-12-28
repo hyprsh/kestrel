@@ -1,14 +1,14 @@
-import { apiRoot } from './api/contract/route.ts'
+import { apiRoot, type Resource } from './api/contract/route.ts'
+import { getStream } from './api/contract/stream.ts'
 import { openapi } from './api/openapi.ts'
 import { Problem } from './api/problem.ts'
-import { apiRoutes, type Guard, type Handler } from './api/router.ts'
-import { createStream, type StreamOptions } from './api/stream.ts'
+import { apiRoutes, type Guard, handle, type Handler } from './api/router.ts'
+import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
-import { createHistory, type NewEvent } from './history/history.ts'
-import { createRunner } from './jobs/runner.ts'
-import type { Resource } from './api/contract/route.ts'
+import { createHistory, type History, type NewEvent } from './history/history.ts'
+import { createRunner, type Runner } from './jobs/runner.ts'
 
 export interface AppOptions {
   config: Pick<Config, 'port' | 'baseUrl'>
@@ -17,9 +17,15 @@ export interface AppOptions {
   commit?: string
   /** Who may call. Until accounts are ported, nobody can log in: everything but the public routes refuses. */
   guard?: Guard
-  /** The routes of the pieces built on top. */
-  handlers?: Handler[]
+  /** The routes of the pieces built on top, built from the core they record to, kick and stream through. */
+  handlers?: (core: Core) => Handler[]
   stream?: StreamOptions
+}
+
+export interface Core {
+  history: History
+  jobs: Runner
+  stream: Stream
 }
 
 const nobody: Guard = { authenticate: () => null, accountExists: () => false }
@@ -38,7 +44,7 @@ function changedBy(event: NewEvent): [Resource, number | null][] {
 }
 
 /** Builds the modules, wires them and serves. Loops run after `jobs.start()`. */
-export function createApp({ config, store, version = 'dev', commit = '', guard = nobody, handlers = [], stream: streamOptions }: AppOptions) {
+export function createApp({ config, store, version = 'dev', commit = '', guard = nobody, handlers, stream: streamOptions }: AppOptions) {
   const history = createHistory(store)
   const jobs = createRunner(store)
   const stream = createStream(streamOptions)
@@ -49,7 +55,14 @@ export function createApp({ config, store, version = 'dev', commit = '', guard =
   stream.snapshot('activity', () => activity(jobs))
   jobs.add({ name: 'prune', run: () => history.prune(), everyMs: 3_600_000, runsEveryMs: 3_600_000 })
 
-  const all = [...systemHandlers({ version, commit, baseUrl: config.baseUrl, history, jobs }), ...handlers]
+  const all = [
+    ...systemHandlers({ version, commit, baseUrl: config.baseUrl, history, jobs }),
+    handle(getStream, ({ request, noTimeout }) => {
+      noTimeout()
+      return stream.response(request)
+    }),
+    ...(handlers?.({ history, jobs, stream }) ?? []),
+  ]
   const root = `${config.baseUrl}${apiRoot}`
   const spec = openapi(
     all.map((handler) => handler.route),
@@ -59,21 +72,11 @@ export function createApp({ config, store, version = 'dev', commit = '', guard =
 
   const server = Bun.serve({
     port: config.port,
+    // Bun cuts a request off after 10 s; a search over slow indexers takes longer.
+    idleTimeout: 60,
     routes: {
       ...apiRoutes({ baseUrl: config.baseUrl, guard, handlers: all, changed: stream.changed }),
       [`${root}/openapi.json`]: { GET: () => Response.json(spec) },
-      [`${root}/stream`]: {
-        GET: async (request: Bun.BunRequest, server: Bun.Server<undefined>) => {
-          try {
-            if (!(await guard.authenticate(request, server.requestIP(request)?.address ?? ''))) return new Problem(401, 'unauthenticated', 'log in first').response()
-          } catch (error) {
-            if (error instanceof Problem) return error.response()
-            throw error
-          }
-          server.timeout(request, 0)
-          return stream.response(request)
-        },
-      },
       [`${config.baseUrl}/api/*`]: unknown,
       [`${config.baseUrl}/ping`]: {
         GET: () => {

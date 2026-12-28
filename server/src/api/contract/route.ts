@@ -14,6 +14,8 @@ export interface Route<P = unknown, Q = unknown, B = unknown, R = unknown> {
   params?: Schema<P>
   query?: Schema<Q>
   body?: Schema<B>
+  /** For a reply that is not JSON, such as an image: the handler returns a Response. */
+  contentType?: string
   /** Left out for a route that answers with no body. */
   response?: Schema<R>
   /** 200 with a response, 204 without one, unless said otherwise. */

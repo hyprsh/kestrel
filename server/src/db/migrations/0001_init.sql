@@ -437,7 +437,7 @@ CREATE INDEX report_units_file ON report_units (file_id);
 
 -- Append-only. Rows outlive what they point at.
 CREATE TABLE events (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT, -- the live stream follows it, so an id is never reused
+    id            INTEGER PRIMARY KEY AUTOINCREMENT, -- never reused: the Log pages by it
     at            INTEGER NOT NULL,
     kind          TEXT    NOT NULL,
     routine       INTEGER NOT NULL DEFAULT 0 CHECK (routine IN (0, 1)),

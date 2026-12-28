@@ -1,7 +1,7 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops and the event
-stream. Nothing can log in yet, so only `{base}/ping` and `{base}/api/v2/system` answer; the Go server is still Kestrel.
+stream. Nothing can log in yet, so only `{base}/ping`, `{base}/api/v2/system` and `{base}/api/v2/openapi.json` answer; the Go server is still Kestrel.
 
 ```sh
 bun install
@@ -23,7 +23,11 @@ scripts. To add a route:
 1. Declare it in your area's contract file with `route()` and the schemas in `schema.ts`.
 2. Answer it with `handle()` (`src/api/router.ts`), which types the parameters, query, body and reply from the route.
    Throw a `Problem` to refuse. The third argument names what open tabs refetch afterwards.
-3. Pass the handlers to `createApp` (`src/app.ts`).
+3. Return the handlers from the `handlers` function `createApp` (`src/app.ts`) takes; it is given `history`, `jobs` and
+   `stream`.
+
+For a reply that is not JSON, give the route a `contentType` and return a `Response`. For a second success status, set
+`status` in the context.
 
 The router asks a `Guard` who is calling, refuses everything but the public routes without a login, and checks `Origin`
 on writes. Until accounts are ported the guard is nobody.

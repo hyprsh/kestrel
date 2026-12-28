@@ -8,7 +8,8 @@ export type Principal = { method: 'session' | 'proxy' | 'api_key'; name: string 
 
 export interface Guard {
   /** The caller, or null when there is no login. Throws a Problem for a bad or throttled credential. */
-  authenticate(request: Request, client: string): Promise<Principal | null> | Principal | null
+  /** `headers` go on the answer whatever it is, so a guard can renew a session cookie. */
+  authenticate(request: Request, client: string, headers: Headers): Promise<Principal | null> | Principal | null
   accountExists(): boolean
 }
 
@@ -23,6 +24,10 @@ export interface Context<P, Q, B> {
   principal: Principal | null
   /** Set on the answer, for cookies. */
   headers: Headers
+  /** Set for a success that is not the route's usual status. */
+  status?: number
+  /** Lets the answer stay open for as long as it likes, as the event stream does. */
+  noTimeout(): void
 }
 
 export interface Handler {
@@ -32,7 +37,10 @@ export interface Handler {
   run(context: Context<unknown, unknown, unknown>): unknown
 }
 
-export function handle<T extends Route>(route: T, run: (context: Context<Params<T>, Query<T>, Body<T>>) => Reply<T> | Promise<Reply<T>>, hints: Resource[] = []): Handler {
+// A route with no response body need not return anything.
+type Answer<T> = (Reply<T> extends undefined ? void : Reply<T>) | Response
+
+export function handle<T extends Route>(route: T, run: (context: Context<Params<T>, Query<T>, Body<T>>) => Answer<T> | Promise<Answer<T>>, hints: Resource[] = []): Handler {
   return { route, run, hints }
 }
 
@@ -54,21 +62,27 @@ export function apiRoutes({ baseUrl, guard, handlers, changed }: RouterOptions):
     const methods = (routes[path] ??= {})
     if (methods[handler.route.method]) throw new Error(`two handlers for ${handler.route.method} ${path}`)
     methods[handler.route.method] = async (request, server) => {
+      const headers = new Headers()
+      let response: Response
       try {
-        return await answer(handler, guard, request, server.requestIP(request)?.address ?? '', changed)
+        const client = server.requestIP(request)?.address ?? ''
+        response = await answer(handler, guard, request, { client, headers, noTimeout: () => server.timeout(request, 0) }, changed)
       } catch (error) {
-        if (error instanceof Problem) return error.response()
-        console.error(`${handler.route.operationId} failed:`, error)
-        return new Problem(500, 'internal', 'internal error').response()
+        if (!(error instanceof Problem)) console.error(`${handler.route.operationId} failed:`, error)
+        response = (error instanceof Problem ? error : new Problem(500, 'internal', 'internal error')).response()
       }
+      for (const [name, value] of headers) response.headers.append(name, value)
+      return response
     }
   }
   return routes
 }
 
-async function answer(handler: Handler, guard: Guard, request: Bun.BunRequest, client: string, changed?: (resource: Resource) => void): Promise<Response> {
+type Call = Pick<Context<unknown, unknown, unknown>, 'client' | 'headers' | 'noTimeout'>
+
+async function answer(handler: Handler, guard: Guard, request: Bun.BunRequest, call: Call, changed?: (resource: Resource) => void): Promise<Response> {
   const { route } = handler
-  const principal = await guard.authenticate(request, client)
+  const principal = await guard.authenticate(request, call.client, call.headers)
   // An API key needs no session and is exempt from the CSRF rules: a browser never sends it on its own.
   if (principal?.method !== 'api_key') checkOrigin(request)
   if (!principal) {
@@ -78,31 +92,31 @@ async function answer(handler: Handler, guard: Guard, request: Bun.BunRequest, c
     }
   }
 
+  // The path first: one that names nothing is not found, whatever else is wrong.
+  const pathIssues: Issue[] = []
+  const params = route.params && route.params.check(fromStrings(route.params, request.params), '', pathIssues)
+  if (pathIssues.length) throw notFound('no such resource')
+
   const issues: Issue[] = []
   const context: Context<unknown, unknown, unknown> = {
-    params: route.params && route.params.check(fromStrings(route.params, request.params), '', issues),
+    ...call,
+    params,
     query: route.query && route.query.check(fromQuery(route.query, new URL(request.url).searchParams), '', issues),
-    body: route.body && route.body.check(await readJson(request), '', issues),
+    body: route.body && route.body.check(await readJson(request, route.body), '', issues),
     request,
-    client,
     principal,
-    headers: new Headers(),
   }
-  if (issues.length) {
-    // A path that names nothing is not found; only what a client sends is invalid.
-    if (route.params && issues.some((issue) => issue.field in (route.params!.json.properties as object))) throw notFound('no such resource')
-    throw invalidFields(issues)
-  }
+  if (issues.length) throw invalidFields(issues)
 
   const via = route.operationId
   const trigger: Trigger = principal?.method === 'api_key' ? { kind: 'api_key', actor: null, via } : { kind: 'person', actor: principal?.name ?? null, via }
   const result = await withTrigger(trigger, async () => handler.run(context))
   for (const resource of handler.hints) changed?.(resource)
 
-  const status = route.status ?? (route.response ? 200 : 204)
-  if (!route.response) return new Response(null, { status, headers: context.headers })
-  context.headers.set('Content-Type', 'application/json')
-  return new Response(JSON.stringify(result), { status, headers: context.headers })
+  if (result instanceof Response) return result
+  const status = context.status ?? route.status ?? (route.response ? 200 : 204)
+  if (!route.response) return new Response(null, { status })
+  return Response.json(result, { status })
 }
 
 // Writes must be JSON and, from a browser, from this origin: Origin's host[:port] must equal Host. The scheme is
@@ -116,9 +130,11 @@ function checkOrigin(request: Request): void {
   if (origin && URL.parse(origin)?.host.toLowerCase() !== request.headers.get('Host')?.toLowerCase()) throw refuse('Origin does not match Host')
 }
 
-async function readJson(request: Request): Promise<unknown> {
+async function readJson(request: Request, schema: Schema<unknown>): Promise<unknown> {
+  const text = await request.text()
+  if (!text && 'optional' in schema) return undefined
   try {
-    return await request.json()
+    return JSON.parse(text)
   } catch {
     throw new Problem(400, 'validation', 'the body is not JSON')
   }

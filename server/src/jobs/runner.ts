@@ -63,9 +63,7 @@ export function createRunner({ db }: Store, now: () => number = Date.now) {
   // One pass at a time: a call during a pass joins it.
   function pass(name: string): Promise<void> {
     const s = state(name)
-    s.pass ??= runPass(s).finally(() => {
-      s.pass = null
-    })
+    s.pass ??= runPass(s)
     return s.pass
   }
 
@@ -96,8 +94,16 @@ export function createRunner({ db }: Store, now: () => number = Date.now) {
     } catch (thrown) {
       console.warn(`saving job ${s.loop.name}'s run failed:`, thrown)
     }
+    // Cleared in the same step as the next pass is scheduled, so no kick falls between them.
+    s.pass = null
     if (!started || stopping.signal.aborted) return
-    const wait = s.again ? 0 : s.loop.busy?.() ? (s.loop.busyEveryMs ?? s.loop.everyMs) : s.loop.everyMs
+    let busy = false
+    try {
+      busy = s.loop.busy?.() ?? false
+    } catch (thrown) {
+      console.error(`job ${s.loop.name}: asking whether it is busy failed:`, thrown)
+    }
+    const wait = s.again ? 0 : busy ? (s.loop.busyEveryMs ?? s.loop.everyMs) : s.loop.everyMs
     s.nextAt = now() + wait
     s.timer = setTimeout(() => void pass(s.loop.name), wait)
   }
@@ -110,6 +116,7 @@ export function createRunner({ db }: Store, now: () => number = Date.now) {
         .all(loop.name, keptRuns)
         .reverse()
       states.set(loop.name, { loop, startedAt: null, nextAt: null, recent, progress: null, outcome: null, pass: null, again: false, timer: undefined })
+      if (started) void pass(loop.name)
     },
     pass,
     has: (name: string) => states.has(name),

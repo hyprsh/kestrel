@@ -86,9 +86,16 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
 
     /** Never throws for a failed write: losing a Log line must not fail the work that caused it. */
     record(event: NewEvent): void {
-      const trigger = event.trigger ?? triggerNow()
-      // A missing trigger or reason is a bug at the call, and its test should say so.
-      if (!trigger || !event.reason) throw new Error(`event ${event.kind} (${event.message}) has no trigger or no reason`)
+      const given = event.trigger ?? triggerNow()
+      if (!given || !event.reason) {
+        // A bug at the call: a test should fail on it, a running server should still write the line.
+        const bug = `event ${event.kind} (${event.message}) has no trigger or no reason`
+        if (process.env.NODE_ENV === 'test') throw new Error(bug)
+        console.error(bug)
+      }
+      const trigger: Trigger = given ?? { kind: 'job', actor: null, via: null }
+      const log = errorKinds.includes(event.kind) ? console.error : warningKinds.includes(event.kind) ? console.warn : routineKinds.has(event.kind) ? null : console.log
+      log?.(`${event.kind}: ${event.message} (${event.reason})`)
       try {
         db.query(
           `INSERT INTO events (at, kind, routine, title_id, version_id, episode_id, grab_id, request_id, trigger_kind, trigger_actor, trigger_via, reason, message, data)
@@ -105,7 +112,7 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
           trigger.kind,
           trigger.actor,
           trigger.via,
-          event.reason,
+          event.reason ?? '',
           event.message,
           event.data ? JSON.stringify(event.data) : null,
         )

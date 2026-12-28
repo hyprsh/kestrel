@@ -4,7 +4,7 @@ import type { Run, Runner } from '../jobs/runner.ts'
 import * as events from './contract/events.ts'
 import * as contract from './contract/system.ts'
 import { apiMajor, type Reply } from './contract/route.ts'
-import { conflict, notFound } from './problem.ts'
+import { notFound, Problem } from './problem.ts'
 import { handle, type Handler } from './router.ts'
 
 export const iso = (ms: number) => new Date(ms).toISOString()
@@ -54,9 +54,8 @@ export function systemHandlers({ version, commit, baseUrl, history, jobs }: Syst
     handle(contract.runJob, ({ params }) => {
       const job = jobs.list().find((j) => j.loop.name === params.name)
       if (!job) throw notFound('no such background job')
-      if (!job.loop.runnable) throw conflict('this background job runs on its own schedule only')
+      if (!job.loop.runnable) throw new Problem(409, 'not_runnable', 'this background job runs on its own schedule only')
       jobs.kick(params.name)
-      return undefined
     }),
     handle(contract.getActivity, () => activity(jobs)),
     handle(events.listEvents, ({ query }) => ({

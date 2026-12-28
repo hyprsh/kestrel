@@ -37,8 +37,15 @@ export function int(range: { min?: number; max?: number } = {}): Schema<number> 
   )
 }
 
+export const number = () => schema<number>({ type: 'number' }, (v, f, issues) => (typeof v === 'number' && Number.isFinite(v) ? v : invalid(issues, f, 'must be a number')))
+
+const rfc3339 = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/
+
 /** An RFC 3339 time in UTC. */
-export const instant = () => schema<string>({ type: 'string', format: 'date-time' }, string().check)
+export const instant = () =>
+  schema<string>({ type: 'string', format: 'date-time' }, (v, f, issues) =>
+    typeof v === 'string' && rfc3339.test(v) && !Number.isNaN(Date.parse(v)) ? v : invalid(issues, f, 'must be an RFC 3339 time in UTC'),
+  )
 
 export function oneOf<const V extends string>(...values: V[]): Schema<V> {
   return schema({ type: 'string', enum: values }, (v, f, issues) => (values.includes(v as V) ? (v as V) : invalid(issues, f, `must be one of ${values.join(', ')}`)))
