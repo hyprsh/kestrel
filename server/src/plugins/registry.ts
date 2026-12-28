@@ -5,7 +5,6 @@ import { sabnzbd } from './adapters/sabnzbd.ts'
 import { silo } from './adapters/silo.ts'
 import type { DownloadClient } from './download-client.ts'
 import type { Indexer } from './indexer.ts'
-import type { MediaServer } from './media-server.ts'
 import { createRegistry, type Plugin } from './plugin.ts'
 
 export type Registry = ReturnType<typeof createRegistry<Plugin>>

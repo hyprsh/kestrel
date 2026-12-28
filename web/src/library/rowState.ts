@@ -1,6 +1,6 @@
 // What a Library row says about its Title besides its name: one line on why it is in its state
 // ("Long Missing · Wanted for 96 days", "S02: 2 Wanted, 1 downloading"), toned by that state, the
-// Slot dots with the Grabs on their way counted in, and the poster badge of the grid. It reads the
+// Slot dots with the Grabs on their way counted in. It reads the
 // row (GET /titles) and the Title's Grabs in the queue (GET /queue, kept live by the stream), so a
 // download's progress moves without the Library being fetched again.
 import type { TitleRow } from '../api/queries'

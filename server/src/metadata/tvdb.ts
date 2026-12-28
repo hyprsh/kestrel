@@ -16,7 +16,7 @@ export interface Episode {
   overview: string
 }
 
-/** A Series on TheTVDB with every episode in aired order. */
+/** A Series on TheTVDB with every episode in aired order, because indexers and Sonarr libraries number that way. */
 export interface TvdbSeries {
   id: number
   name: string

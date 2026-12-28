@@ -42,7 +42,7 @@ on writes. The guard is the accounts (`src/auth/accounts.ts`): a session cookie,
 proxy's login header.
 
 `history.record()` writes the Log and tells the open streams; a request or a loop's pass supplies the trigger.
-`jobs.add()` registers a loop, `jobs.kick()` wakes it. `stream.snapshot()` adds a live state to `/stream`.
+`jobs.add()` registers a loop, `jobs.kick()` wakes it. There is no job queue: each loop works out what is due from the data itself. `stream.snapshot()` adds a live state to `/stream`.
 
 ## Settings
 

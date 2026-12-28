@@ -4,7 +4,7 @@ import type { Infer } from '../api/contract/schema.ts'
 import { iso } from '../api/system.ts'
 import type { Requests } from './requests.ts'
 
-/** Silo asks about an open Request every few hours; after this long it has stopped. */
+/** Silo retries a failed Fulfill 10 times over about 6 hours, holding each try for 10 minutes; quiet for longer than that, it has stopped. */
 export const siloSilenceMs = (6 * 60 + 10) * 60_000
 export const quietRow = 'silo-silent-'
 

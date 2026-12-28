@@ -37,7 +37,7 @@ function foldText(eps: Episode[]): string {
  * The rows have a roving focus: j/k or the arrows up and down move between rows, left and right between a row's cells (Enter or Space on a
  * cell opens its menu), Space on a row ticks it, Enter on a row opens its first cell, x ticks (X a range), s searches, m opens Manual search,
  * Home and End jump to the first and last row.
- * `found` is the episode the Find field matched: its row is highlighted and scrolled into view.
+ * `found` is the episode a search named: its row is highlighted and scrolled into view.
  */
 export function EpisodeRows({
   season,

@@ -28,7 +28,7 @@ It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a S
 - `docs/PRODUCT.md`: read before adding or changing a feature
 - `docs/DESIGN.md`: read before changing the web UI or its text
 - `docs/SECURITY.md`: read before touching logins, secrets or anything read from outside
-- `docs/PLAN.md`: what comes later, what was decided and what is left out; take out what gets built
+- `docs/PLAN.md`: what is left before the switch, what comes later and what is left out; take out what gets built
 - `docs/guide/`: what a person sees and sets; keep it true when that changes
 - `CONTRIBUTING.md`: the layout, releases and conventions
 - `server/src/api/contract/`: the API contract
