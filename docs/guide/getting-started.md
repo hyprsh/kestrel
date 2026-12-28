@@ -237,7 +237,7 @@ You don't need to do anything else. Kestrel does this on its own:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/04-series-dark.png">
-  <img alt="A Series page: a card for its HD and 4K Versions, each with a bar of how many episodes are filled, and the Seasons table below" src="images/04-series-light.png">
+  <img alt="A Series page: a card for its HD and 4K Versions, each with a bar of how many episodes are filled, and the Seasons table" src="images/04-series-light.png">
 </picture>
 
 The Title page shows each Version as a card: its resolution and Profile, what it holds or is waiting for, and its next step, such as **Search Now** or **Search for Upgrade**. A Series' card adds a bar of its episodes, and below the cards comes the Seasons table, with a column per Version. Its rows start closed, and a click opens one. **All**, **Wanted**, **Downloading** and **Not aired** above the table filter the seasons and their episodes. To open seasons by themselves, turn on Open the newest season in Settings > General > Display.

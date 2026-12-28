@@ -296,28 +296,31 @@ export function SeriesSection({
     );
   return (
     <div className="mt-6 flex flex-col gap-6">
-      <VersionTable
-        title={title}
-        slots={slotList}
-        profiles={profiles}
-        profileName={profileName}
-        onManualSearch={manual}
-        seasonCount={seasons.filter((n) => n > 0).length}
-        episodeCount={episodes.length}
-        marked={view.slot}
-        filter={
-          ok && (
-            <Tabs
-              aria-label="Show episodes"
-              tabs={filterTabs}
-              selected={filter}
-              onChange={(v) => setFilter(v as EpisodeFilter)}
-            />
-          )
-        }
-      >
-        {rows}
-      </VersionTable>
+      {/* Where the page is wide, the seasons have the left column and the Version cards stand beside them. */}
+      <div className="flex flex-col gap-6 @min-[56rem]:grid @min-[56rem]:grid-cols-[minmax(0,1fr)_17rem] @min-[56rem]:items-start">
+        <VersionTable
+          title={title}
+          slots={slotList}
+          profiles={profiles}
+          profileName={profileName}
+          onManualSearch={manual}
+          seasonCount={seasons.filter((n) => n > 0).length}
+          episodeCount={episodes.length}
+          marked={view.slot}
+          filter={
+            ok && (
+              <Tabs
+                aria-label="Show episodes"
+                tabs={filterTabs}
+                selected={filter}
+                onChange={(v) => setFilter(v as EpisodeFilter)}
+              />
+            )
+          }
+        >
+          {rows}
+        </VersionTable>
+      </div>
       {ok && <TickedBar actions={actions} />}
     </div>
   );
