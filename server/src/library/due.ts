@@ -35,6 +35,10 @@ export interface Due {
   titleId: number
   /** Never searched: its search is the one on add, which the daily budget's 80 % stop does not hold back. */
   fresh: boolean
+  /** The Wanted episodes of a Series Version; 0 for a Movie, and left out of an Upgrade's. */
+  episodes?: number
+  /** The seasons it is due for; left out of an Upgrade's. */
+  seasons?: number[]
 }
 
 interface State {
@@ -54,6 +58,8 @@ interface Row {
   titleId: number
   /** Null when nothing is Wanted: for a season, when the latest of its Wanted episodes became so. */
   since: number | null
+  /** The season's Wanted episodes. */
+  episodes?: number
   /** A Movie with no release date anywhere that does not yet count as released. */
   dateless: boolean
   recency: number
@@ -101,12 +107,16 @@ export function createDue({ store: { db }, profiles, now = Date.now }: { store: 
         for (const s of states) {
           let since: number | null = null
           let aired = 0
+          let episodes = 0
           for (const u of units.filter((u) => u.season === s.season)) {
             if (u.released !== null && u.released <= at) aired = Math.max(aired, u.released)
             const unit = stateAt(u, at)
-            if (unit.state === 'wanted') since = Math.max(since ?? 0, unit.since!)
+            if (unit.state === 'wanted') {
+              since = Math.max(since ?? 0, unit.since!)
+              episodes++
+            }
           }
-          out.push({ state: s, titleId: id, since, dateless: false, recency: aired || since || 0, filled })
+          out.push({ state: s, titleId: id, since, episodes, dateless: false, recency: aired || since || 0, filled })
         }
       }
     }
@@ -122,16 +132,24 @@ export function createDue({ store: { db }, profiles, now = Date.now }: { store: 
 
   /** The Versions due a search for what they are missing, the most recently released first. */
   function missing(at = now()): Due[] {
-    const due = rows(at).filter((r) => {
+    const all = rows(at)
+    const due = all.filter((r) => {
       const next = dueAt(r)
       return next !== null && next <= at
     })
+    // A search asks for all a Version wants, not only the seasons that came due.
+    const wanted = Map.groupBy(
+      all.filter((r) => r.since !== null),
+      (r) => r.state.version_id,
+    )
     return [...Map.groupBy(due, (r) => r.state.version_id)]
       .map(([versionId, own]) => ({
         versionId,
         titleId: own[0]!.titleId,
         fresh: own.every((r) => r.state.fresh === 1 && r.state.last_missing_at === null),
         recency: Math.max(...own.map((r) => r.recency)),
+        episodes: (wanted.get(versionId) ?? []).reduce((n, r) => n + (r.episodes ?? 0), 0),
+        seasons: (wanted.get(versionId) ?? []).flatMap((r) => (r.state.season === null ? [] : [r.state.season])),
       }))
       .sort((a, b) => b.recency - a.recency)
       .map(({ recency: _, ...d }) => d)

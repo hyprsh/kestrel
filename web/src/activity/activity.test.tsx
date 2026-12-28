@@ -1,3 +1,4 @@
+import { getSearchStatus } from '@contract/acquire.ts'
 import { discardGrab, listQueue, retryImport, searchVersion } from '@contract/acquire.ts'
 import { versionNumber } from '../test/grabs'
 import { QueryClient } from '@tanstack/react-query'
@@ -6,7 +7,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
 import { blockedEntry, fakeGrabs, fakeSteps, grabEntry, stepsOf } from '../test/grabs'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { fakeQueue, queueItem } from '../test/queue'
 import { passOf } from '../test/search'
@@ -545,7 +545,7 @@ describe('Activity', () => {
       }),
     )
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 1, episodes: 1, upgrades: 0 },
           pass: null,
@@ -724,7 +724,7 @@ describe('Activity', () => {
 
   it('shows a running search pass as the first row of In progress: what is searched now, the releases checked and its Progress', async () => {
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 12, episodes: 0, upgrades: 0 },
           pass: passOf({
@@ -732,7 +732,7 @@ describe('Activity', () => {
             total: 12,
             releases_seen: 40,
             grabbed: 1,
-            current: { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: '4K', season: 5, episodes: [], releases_seen: 12 },
+            current: { title_id: 7, title: 'Breaking Bad', has_poster: false, resolution: 'uhd', season: 5 },
           }),
           next_pass_at: null,
           last_pass: null,

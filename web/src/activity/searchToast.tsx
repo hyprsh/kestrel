@@ -29,18 +29,21 @@ function ToastBody({ queued }: { queued: string }) {
   )
 }
 
-/** Starts following the pass a search started here kicks: shows the Toast, with `queued` until the pass begins. */
+/**
+ * Call before asking for a search: it notes the last pass, which a quick one would replace before the answer is back. What
+ * it returns follows the pass that the search kicks: it shows the Toast, with `queued` until the pass begins.
+ */
 export function useWatchSearch() {
   const qc = useQueryClient()
   const toasts = useToasts()
   const open = useOpenPlace()
-  return useCallback(
-    (queued: string) => {
-      following = { lastFinished: qc.getQueryData<SearchStatus>(['search'])?.last_pass?.finished_at ?? null, since: Date.now() }
+  return useCallback(() => {
+    const before = { lastFinished: qc.getQueryData<SearchStatus>(['search'])?.last_pass?.finished_at ?? null, since: Date.now() }
+    return (queued: string) => {
+      following = before
       toasts.message({ id: PROGRESS, text: <ToastBody queued={queued} />, preserve: true, action: { label: 'Watch on Overview', onClick: () => open('/overview') } })
-    },
-    [qc, toasts, open],
-  )
+    }
+  }, [qc, toasts, open])
 }
 
 /** Mounted once, in the Shell: when the followed pass has finished, swaps the Toast for its summary (or an error). */

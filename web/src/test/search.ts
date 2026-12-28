@@ -1,6 +1,4 @@
-import type { components } from '../api/schema.gen'
-
-type SearchStatus = components['schemas']['SearchStatus']
+import type { SearchStatus } from '../api/search'
 type Pass = NonNullable<SearchStatus['pass']>
 type Last = NonNullable<SearchStatus['last_pass']>
 

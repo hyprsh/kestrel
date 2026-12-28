@@ -59,6 +59,8 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 - Not ported with the web app's search and downloads: how many indexers a manual search asked and reusing its
   answers (`reuse.go` above), manual search of several chosen episodes (it searches their season), "checking N
   files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
+- Not ported with the web app's Activity: the episodes and the Release count of the search running now (it names the
+  Title, and the season where it is one).
 - The guide still describes the Go version's Slots; rewrite it for HD and UHD Versions at the switch.
 
 ## Wanted, not built yet

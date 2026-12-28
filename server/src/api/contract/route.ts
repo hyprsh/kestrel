@@ -1,7 +1,7 @@
 import type { Schema } from './schema.ts'
 
 /** What a `changed` frame on the stream tells a client to refetch. */
-export type Resource = 'adoption' | 'attention' | 'blocklist' | 'grab' | 'log' | 'queue' | 'request' | 'title'
+export type Resource = 'adoption' | 'attention' | 'blocklist' | 'grab' | 'log' | 'queue' | 'request' | 'search' | 'title'
 
 export interface Route<P = unknown, Q = unknown, B = unknown, R = unknown> {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'

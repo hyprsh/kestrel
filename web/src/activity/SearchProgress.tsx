@@ -1,6 +1,7 @@
 // How far a search pass has got, drawn like a download row: a poster, what is searched now, a Progress bar with the
 // count and the time left, and the Releases checked and Grabs so far. Between passes, what waits and how the last one went.
 // Activity's Searching stage, the Search job on Health and the "Search all Wanted" Toast all read it.
+import { slotNames } from '../library/slots'
 import { Link } from '../components/Link'
 import { Progress } from '../components/Progress'
 import type { SearchStatus } from '../api/search'
@@ -36,14 +37,14 @@ function timeLeft(p: Pass, now: number): string | null {
   return per > 0 ? `about ${span(per * (phase.total - phase.done))} left` : null
 }
 
-/** "Breaking Bad · S05 · Standard · 12 releases": what is searched now, from the Title's name to the Releases checked for it. */
+/** "Breaking Bad · S05 · HD": what is searched now. */
 export function nowParts(c: NonNullable<Pass['current']>): string[] {
-  return [c.title, whereOf(c), c.slot, c.releases_seen > 0 ? plural(c.releases_seen, 'release') : null].filter((x): x is string => Boolean(x))
+  return [c.title, whereOf(c), c.resolution && slotNames.name(c.resolution)].filter((x): x is string => Boolean(x))
 }
 
-/** The season or episodes a pass is searching in the Title: "S05", "S05E01, S05E02 +1", null for a Movie. */
+/** The season a pass is searching in the Title, "S05"; null for a Movie or a search of several. */
 export function whereOf(c: NonNullable<Pass['current']>): string | null {
-  return c.season != null ? `S${String(c.season).padStart(2, '0')}` : c.episodes.length > 0 ? c.episodes.slice(0, 3).join(', ') + (c.episodes.length > 3 ? ` +${c.episodes.length - 3}` : '') : null
+  return c.season != null ? `S${String(c.season).padStart(2, '0')}` : null
 }
 
 /** The words of a running pass, shared by its rows: the phase, the Now line, the count with the time left and the Releases checked. */

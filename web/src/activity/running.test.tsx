@@ -1,3 +1,5 @@
+import { on } from '../test/v2'
+import { getSearchStatus } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -83,7 +85,7 @@ describe('the rail', () => {
 
   it("shows the search pass's progress", async () => {
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 40, episodes: 0, upgrades: 0 },
           pass: passOf({ done: 15, total: 40 }),
@@ -101,9 +103,9 @@ describe('the rail', () => {
   })
 
   it('adds the Releases checked to the search pass, and what is searched now to the tooltip', async () => {
-    const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'HD', season: 5, episodes: [], releases_seen: 12 }
+    const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, resolution: 'hd' as const, season: 5 }
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 4, episodes: 0, upgrades: 0 },
           pass: passOf({ done: 1, total: 4, releases_seen: 12, current }),
@@ -118,7 +120,7 @@ describe('the rail', () => {
     act(() => vi.advanceTimersByTime(1000))
 
     const button = await topBar().findByRole('button', { name: 'Searching 1/4 · 12 releases' })
-    expect(button).toHaveAttribute('title', expect.stringContaining('Now: Breaking Bad · S05 · HD · 12 releases'))
+    expect(button).toHaveAttribute('title', expect.stringContaining('Now: Breaking Bad · S05 · HD'))
   })
 
   it('shows an Adoption scan with its progress', async () => {
@@ -152,9 +154,9 @@ describe('Running now', () => {
   })
 
   it('shows the search pass as a compact row: what it is on, the releases checked, a Progress and "1 of 4"', async () => {
-    const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: '4K', season: 5, episodes: [], releases_seen: 37 }
+    const current = { title_id: 7, title: 'Breaking Bad', has_poster: false, resolution: 'uhd' as const, season: 5 }
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 4, episodes: 0, upgrades: 0 },
           pass: passOf({ done: 1, total: 4, releases_seen: 37, current }),
@@ -171,7 +173,7 @@ describe('Running now', () => {
     await user().click(topBar().getByRole('button', { name: /^Searching/ }))
 
     const row = runningNow().getByRole('listitem')
-    expect(row).toHaveTextContent('Searching for Wanted and Upgrades · now Breaking Bad · S05 · 4K · 37 releases · 37 releases checked')
+    expect(row).toHaveTextContent('Searching for Wanted and Upgrades · now Breaking Bad · S05 · 4K · 37 releases checked')
     expect(within(row).getByRole('progressbar', { name: 'Searching for Wanted and Upgrades progress' })).toHaveAttribute('aria-valuenow', '1')
     expect(row).toHaveTextContent('1 of 4')
   })

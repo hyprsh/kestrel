@@ -1,3 +1,4 @@
+import { getSearchStatus } from '@contract/acquire.ts'
 import { listOffers } from '@contract/acquire.ts'
 import { listQueue } from '@contract/acquire.ts'
 import { listRecentlyAdded, listTitles, listUpcoming } from '@contract/library.ts'
@@ -91,9 +92,7 @@ export const handlers = [
   }),
   on(listRecentlyAdded, ({ response }) => response(200).json({ items: [], total: 0 })),
   http.get('/requests', ({ response }) => response(200).json({ items: [], next_cursor: null, total: 0 })),
-  http.get('/search/status', ({ response }) =>
-    response(200).json({ due: { versions: 0, episodes: 0, upgrades: 0 }, pass: null, next_pass_at: null, last_pass: null, upgrades_per_pass: 5, indexers: [] }),
-  ),
+  on(getSearchStatus, ({ response }) => response(200).json({ due: { versions: 0, episodes: 0, upgrades: 0 }, pass: null, next_pass_at: null, last_pass: null, upgrades_per_pass: 5, indexers: [] })),
   on(listJobs, ({ response }) => response(200).json({ items: [] })),
   on(getAttention, ({ response }) => response(200).json({ count: 0, severity: null, rows: [], long_missing: { count: 0, items: [] }, originals: { count: 0, items: [] } })),
   on(getSystemStatus, ({ response }) =>

@@ -126,6 +126,17 @@ describe('the acquire API', () => {
     expect((await call('GET', '/events?kind=blocklist_removed')).body.items).toMatchObject([{ grab_id }])
   })
 
+  test('says what the search sweep found due, did and will do', async () => {
+    const { app, call } = await start()
+    await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })
+    expect((await call('GET', '/search/status')).body).toMatchObject({ pass: null, last_pass: null, due: { versions: 0, episodes: 0, upgrades: 0 }, upgrades_per_pass: 5 })
+
+    await app.jobs.pass('search')
+    const status = (await call('GET', '/search/status')).body
+    expect(status).toMatchObject({ pass: null, due: { versions: 0 }, last_pass: { searched: 1, grabbed: 1, releases_seen: 2, upgrades: 0 } })
+    expect(status.indexers).toMatchObject([{ name: 'newznab', search_used: 1, search_max: null, gap_widened: false, held: null }])
+  })
+
   test('Search now runs in the background, and Pause Grabs holds it back', async () => {
     const { app, call, providers, store } = await start()
     expect((await call('PATCH', '/settings/pause-grabs', { paused: true })).body).toEqual({ paused: true, from_config_file: false })

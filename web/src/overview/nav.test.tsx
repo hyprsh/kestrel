@@ -1,3 +1,4 @@
+import { getSearchStatus } from '@contract/acquire.ts'
 import { listQueue } from '@contract/acquire.ts'
 import { on } from '../test/v2'
 import { listRecentlyAdded, listTitles, listUpcoming } from '@contract/library.ts'
@@ -8,7 +9,6 @@ import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import type { Reply } from '@contract/route.ts'
 import { dayString } from '../api/upcoming'
-import { http } from '../test/handlers'
 import { row as titleRow } from '../test/library'
 import { fakeRequests, request } from '../test/requests'
 import { lastPassOf, passOf } from '../test/search'
@@ -170,7 +170,7 @@ describe('Overview rows', () => {
 
   it('shows the running search pass in the Searching card, and j runs through it', async () => {
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 4, episodes: 0, upgrades: 0 },
           pass: passOf({
@@ -178,7 +178,7 @@ describe('Overview rows', () => {
             total: 4,
             releases_seen: 30,
             grabbed: 2,
-            current: { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'HD', season: 5, episodes: [], releases_seen: 12 },
+            current: { title_id: 7, title: 'Breaking Bad', has_poster: false, resolution: 'hd', season: 5 },
           }),
           next_pass_at: null,
           last_pass: null,
@@ -213,7 +213,7 @@ describe('Overview rows', () => {
 
   const fakeLastPass = (last: ReturnType<typeof lastPassOf>) =>
     server.use(
-      http.get('/search/status', ({ response }) =>
+      on(getSearchStatus, ({ response }) =>
         response(200).json({ due: { versions: 0, episodes: 0, upgrades: 0 }, pass: null, next_pass_at: null, last_pass: last, upgrades_per_pass: 5, indexers: [] }),
       ),
     )

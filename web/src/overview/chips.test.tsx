@@ -1,17 +1,15 @@
+import { getSearchStatus } from '@contract/acquire.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
+import type { SearchStatus } from '../api/search'
 import { passOf } from '../test/search'
 import { server } from '../test/server'
 import { getAttention, getSystemStatus } from '@contract/health.ts'
 import { on } from '../test/v2'
 import type { SystemStatus as Status } from '../api/attention'
-
-type SearchStatus = components['schemas']['SearchStatus']
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 const url = () => location.pathname + location.search
@@ -47,7 +45,7 @@ const searchStatus = (over: Partial<SearchStatus> = {}): SearchStatus => ({
   indexers: [],
   ...over,
 })
-const fakeSearch = (s: SearchStatus) => server.use(http.get('/search/status', ({ response }) => response(200).json(s)))
+const fakeSearch = (s: SearchStatus) => server.use(on(getSearchStatus, ({ response }) => response(200).json(s)))
 
 const row = (id: string, severity: 'blocking' | 'warning') => ({
   id,

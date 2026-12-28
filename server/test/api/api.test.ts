@@ -188,6 +188,7 @@ describe('the contract', () => {
       '/requests',
       '/requests/{id}',
       '/requests/{id}/end',
+      '/search/status',
       '/settings/display',
       '/settings/language-region',
       '/settings/metadata',

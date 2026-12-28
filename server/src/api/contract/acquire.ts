@@ -327,3 +327,50 @@ export const discardStalled = route({
   summary: 'Give up on stalled Imports and delete their downloads',
   body: stalledSelect,
 })
+
+export const searchStatus = s.object({
+  /** What the last pass found due and has not searched yet. */
+  due: s.object({ versions: s.int(), episodes: s.int(), upgrades: s.int() }),
+  /** The pass running now; null between passes. */
+  pass: s.nullable(
+    s.object({
+      started_at: s.instant(),
+      /** The Wanted Versions it has got through, of `total`; its Upgrade searches follow and are counted apart. */
+      done: s.int(),
+      total: s.int(),
+      /** The Title being searched; `resolution` is null when both its Versions are, `season` unless it is one season's search. */
+      current: s.nullable(s.object({ title_id: s.int(), title: s.string(), has_poster: s.boolean(), resolution: s.nullable(resolution), season: s.nullable(s.int()) })),
+      releases_seen: s.int(),
+      grabbed: s.int(),
+      upgrades_done: s.int(),
+      upgrades_total: s.int(),
+    }),
+  ),
+  next_pass_at: s.nullable(s.instant()),
+  last_pass: s.nullable(s.object({ finished_at: s.instant(), searched: s.int(), grabbed: s.int(), releases_seen: s.int(), upgrades: s.int(), duration_ms: s.int() })),
+  upgrades_per_pass: s.int(),
+  /** Each enabled indexer's budget, and what holds the sweeps back from it. */
+  indexers: s.array(
+    s.object({
+      instance_id: s.int(),
+      name: s.string(),
+      search_used: s.int(),
+      search_max: s.nullable(s.int()),
+      gap_ms: s.int(),
+      /** Slow answers have made the gap longer than the configured one. */
+      gap_widened: s.boolean(),
+      /** When the last search request queued on the gap is let go. */
+      waiting_until: s.nullable(s.instant()),
+      held: s.nullable(s.oneOf('request_limit', 'backing_off', 'budget')),
+      held_until: s.nullable(s.instant()),
+    }),
+  ),
+})
+
+export const getSearchStatus = route({
+  method: 'GET',
+  path: '/search/status',
+  operationId: 'getSearchStatus',
+  summary: 'The search sweep: what is due, the pass running now, the last one and the indexers',
+  response: searchStatus,
+})

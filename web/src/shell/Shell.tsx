@@ -292,11 +292,13 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         id: 'search-wanted',
         label: 'Search All Wanted',
         keywords: 'missing search catch up',
-        run: () =>
+        run: () => {
+          const follow = watchSearch()
           searchAllWanted(undefined, {
-            onSuccess: (versions) => watchSearch(`${versions} Wanted ${versions === 1 ? 'Version' : 'Versions'} queued for a search`),
+            onSuccess: (versions) => follow(`${versions} Wanted ${versions === 1 ? 'Version' : 'Versions'} queued for a search`),
             onError: (e) => toasts.error(`Search all Wanted failed: ${e.message}`),
-          }),
+          })
+        },
       },
       { id: 'theme', label: 'Switch Theme', keywords: 'dark light mode', run: cycle },
       { id: 'setup', label: 'Run Setup Again', keywords: 'wizard', run: onRunSetup },
