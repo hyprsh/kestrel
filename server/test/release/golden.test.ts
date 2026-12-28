@@ -6,7 +6,9 @@ import { read } from './fixtures.ts'
 const SONARR_SOURCES: Record<string, string> = { television: 'tv', televisionRaw: 'tvraw', web: 'webdl', webRip: 'webrip', blurayRaw: 'blurayraw' }
 
 async function replay(file: string, fields: (got: NonNullable<ReturnType<typeof parse>>, want: any) => [string, unknown, unknown][], kind: 'movie' | 'series') {
-  const { cases } = await read(`golden/${file}`)
+  const { cases, ...pins } = await read(`golden/${file}`)
+  // Recorded from the versions the parser is ported from (testdata/README.md).
+  expect((pins.radarr ?? pins.sonarr).commit).toBe(kind === 'movie' ? '54cbbe05d976ac053744012f8b48d44e384e2d41' : 'cab419ade8ac7fcab5bf80394ee492abd35d5f5a')
   expect(cases.length).toBeGreaterThanOrEqual(kind === 'movie' ? 500 : 1000)
   const failures: unknown[] = []
   for (const { title, parsed: want } of cases) {

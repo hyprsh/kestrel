@@ -1,4 +1,4 @@
-// spec.go: one TRaSH condition compiled to a test, and the rule that says
+// One TRaSH condition compiled to a test, and the rule that says
 // whether a Custom Format's conditions match.
 import { ORIGINAL, UNKNOWN } from '../release/language.ts'
 import { Rx } from '../release/rx.ts'

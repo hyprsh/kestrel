@@ -1,5 +1,5 @@
 // The Custom Formats pinned Radarr and Sonarr matched, with the bundled TRaSH
-// data (scripts/regen-cf-golden.sh), replayed through the parser and the engine.
+// data (scripts/regen-cf-golden.sh on `main`), replayed through the parser and the engine.
 import { expect, test } from 'bun:test'
 import { parse } from '../../src/release/index.ts'
 import { lang } from '../../src/release/language.ts'
@@ -17,7 +17,7 @@ interface Golden {
 }
 
 async function golden(app: 'radarr' | 'sonarr', kind: Kind) {
-  const file: Golden = await Bun.file(`${import.meta.dir}/../../../internal/scoring/testdata/golden/${app}-cf.json`).json()
+  const file: Golden = await Bun.file(`${import.meta.dir}/testdata/golden/${app}-cf.json`).json()
   expect(file.trashCommit).toBe(snap.commit)
   expect(file.cases.length).toBeGreaterThanOrEqual(500)
   const titles = new Map<string, Title>(file.titles.map((t) => [t.key, { name: t.name, year: t.year, originalLanguage: lang(t.originalLanguage.name) }]))

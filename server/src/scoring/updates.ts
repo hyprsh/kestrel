@@ -1,4 +1,4 @@
-// internal/scoring/trashsync and jobs/trash.go: keeps Kestrel on TRaSH's latest Custom Formats and profiles. A daily
+// Keeps Kestrel on TRaSH's latest Custom Formats and profiles. A daily
 // check, or "Update from TRaSH", downloads the newest set and takes it whole or not at all.
 //
 // Stored files are re-scored under the new set before anything else decides on them, or the set is not taken.

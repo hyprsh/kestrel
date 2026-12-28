@@ -1,4 +1,4 @@
-// The words for the codes an Import gives when it leaves a file alone (internal/imports Reason*). The Log, Activity and the
+// The words for the codes an Import gives when it leaves a file alone (the contract's rejectionCodes). The Log, Activity and the
 // Blocklist all show them through here, so a code reads the same wherever it turns up.
 
 /** Why an Import rejected a Release or left an episode's file alone, by the server's code. */

@@ -11,7 +11,7 @@ Kestrel is being rewritten in TypeScript on Bun. This is what comes later, and w
 
 ## The new API
 
-The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path and shape unless this list changes it, so the web app and the Silo plugin move over mostly by renaming.
+The Go API (`api/openapi.yaml` on `main`) was the starting point. A route kept its path and shape unless this list changes it.
 
 - **Base** `/api/v2`, and `api_major` is 2, so a client can tell the two servers apart.
 - **Contract in TypeScript.** `server/src/api/contract/` declares each route with its request and response schemas. The server validates against them, the web app and the Silo plugin import their types, and `openapi.json` for outside scripts is generated from them. No hand-written spec and no committed generated code.
@@ -28,37 +28,25 @@ The Go API (`api/openapi.yaml`) is the starting point. A route keeps its path an
 - **4K per episode.** A Series' UHD Version wants a monitored episode only where the episode's `uhd` is on. Adopting a Series partly in 4K does not fetch the rest; one wholly in 4K stays so.
 - **The update check** has its own section, `/settings/updates`. Statistics and Needs attention name `resolution`s instead of Slots, and Long Missing gives `profile_key`.
 
-## Port order
+## Left of the switch
 
-Each piece ports the Go tests that describe its behaviour to `bun test` and keeps to its own folders under `server/src/`. A piece adds its routes to its own contract file and its loops to the job runner.
-
-| # | Piece | Folders | From Go | Needs |
-|---|---|---|---|---|
-| 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
-| 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
-| 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
-| 12 | Switch over: the image, then removing Go | | | all |
-
-- Pieces 1 to 4 and 6 to 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, Import, Adoption, Requests with Reports and Watch-ahead, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
-- A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
-- Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
-- Left by 7:
-  - Switch over (12), if the web app still wants them: `next_search_at` on a Version,
-    one Log entry for a bulk change (each Title writes its own now), a Log entry of its own for pausing and resuming Grabs (it reads "Settings changed"),
-    naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
-  - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
-- Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
-  platform) with `silo-repository.json`, and give it `cmd/kestrel-silo`'s place.
-- The web app uses the new API, and the demo runs on the new server, which serves the app's
-  build. Docker releases wait.
-- Not ported with the web app's Library: "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page
-  (the API does not say whether a file is below the Cutoff), the time of the next search (`next_search_at` above), and what
-  the last search found, on the Overview's Searching card.
-- Not ported with the web app's search and downloads: how many indexers a manual search asked and reusing its
-  answers (`reuse.go` above), manual search of several chosen episodes (it searches their season), "checking N
-  files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
-- Not ported with the web app's Activity: the episodes and the Release count of the search running now (it names the
-  Title, and the season where it is one).
+- The image (Docker releases wait), with the release and edge workflows.
+- Parser and scoring test data can't be recorded again: the recorders were Go (`scripts/portfixtures` and `scripts/regen-*-golden.sh` on `main`). Port them before moving to a newer TRaSH snapshot or upstream parser.
+- `KESTREL_LOG_LEVEL` is not read, until there are log levels.
+- Releasing the Silo plugin's binaries (one build machine per platform) with `silo-repository.json`.
+- Not ported from the Go version, if still wanted:
+  - `next_search_at` on a Version, so the time of the next search.
+  - One Log entry for a bulk change (each Title writes its own), a Log entry of its own for pausing and resuming
+    Grabs (it reads "Settings changed"), naming who asked for a bulk search or "Search all Wanted", and a deadline
+    on the manual search.
+  - Reusing a search's answers for a moment (`reuse.go` on `main`) and the log of skipped Releases (`skips.go`).
+  - "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page (the API does not say
+    whether a file is below the Cutoff), and what the last search found, on the Overview's Searching card.
+  - How many indexers a manual search asked, manual search of several chosen episodes (it searches their season),
+    "checking N files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
+  - On Activity, the episodes and the Release count of the search running now (it names the Title, and the season
+    where it is one).
+  - Gzip on the API's JSON answers.
 
 ## Wanted, not built yet
 

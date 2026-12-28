@@ -13,7 +13,7 @@ Kestrel is usenet only, and SABnzbd is the one download client it supports today
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/guide/images/04-series-dark.png">
-  <img alt="Kestrel's Library: a Series page with a Standard and a 4K Version, and how many episodes each has" src="docs/guide/images/04-series-light.png">
+  <img alt="Kestrel's Library: a Series page with an HD and a 4K Version, and how many episodes each has" src="docs/guide/images/04-series-light.png">
 </picture>
 
 [![Release](https://img.shields.io/github/v/release/hyprsh/kestrel)](https://github.com/hyprsh/kestrel/releases/latest)
@@ -24,15 +24,15 @@ Kestrel is usenet only, and SABnzbd is the one download client it supports today
 ## Why Kestrel
 
 - **One app for movies and series.** No second install for TV.
-- **Standard and 4K side by side, or Slots of your own.** A Title can keep up to four Versions, such as 1080p and 4K, a Remux, or a dub next to the Original Language. Each is filled and upgraded on its own.
+- **HD and 4K side by side.** A Title can keep a 1080p and a 4K Version. Each is filled and upgraded on its own.
 - **TRaSH Guides scoring, built in.** Kestrel scores every Release with [TRaSH Guides](https://trash-guides.info)' Custom Formats and keeps them up to date. You pick a Profile instead of tuning numbers.
 - **Releases in your language.** Choose English, German or French once. Kestrel wants that audio, and falls back to the original language when you allow it.
 - **Upcoming.** A timeline of what airs and releases next, and where each item stands.
-- **Requests.** People who share your Plex server, and Silo users, can ask for a Title themselves, without a separate request app.
+- **Requests.** Silo users can ask for a Title themselves, without a separate request app.
 - **Jellyfin and Plex refresh.** New files show up in your media server as soon as they are imported.
 - **Moving in is easy.** Kestrel can take in the library Radarr and Sonarr built, so it doesn't download it again.
 
-Kestrel ships as one Docker image that holds a single Go binary with the web UI inside.
+Kestrel ships as one executable, built with Bun, with the web UI inside.
 
 ## Quick start
 
@@ -85,7 +85,7 @@ Then:
 
 1. Run `docker compose up -d`.
 2. Set up SABnzbd at <http://localhost:8080>: your usenet provider, the Temporary Download Folder `/data/usenet/incomplete`, the Completed Download Folder `/data/usenet/complete`, and the categories `movies` and `tv`.
-3. Open <http://localhost:7676> and walk through the setup screen: create the admin account, choose your language, connect SABnzbd (`http://sabnzbd:8080` and its API key), add a Newznab indexer, check the root folders, and choose a Slot preset. **One copy** is the simple choice, and you can change it later.
+3. Open <http://localhost:7676> and walk through the setup screen: create the admin account, choose your language, connect SABnzbd (`http://sabnzbd:8080` and its API key), add a Newznab indexer, check the root folders, and choose the Profile new Titles get. **HD** is the simple choice, and you can change it later.
 4. Choose **+** in the Library (or press <kbd>Ctrl</kbd> <kbd>K</kbd>), search for a movie or series, and add it. Kestrel searches, downloads and imports it.
 
 [Getting started](https://hyprsh.github.io/kestrel/guide/getting-started) does each step with screenshots.
@@ -95,11 +95,11 @@ Then:
 The docs are at **<https://hyprsh.github.io/kestrel/>**.
 
 - [Getting started](https://hyprsh.github.io/kestrel/guide/getting-started): the first run, screen by screen.
-- [Concepts](https://hyprsh.github.io/kestrel/guide/concepts): Title, Slot, Version, Profile and the other words, and how to define your own Slots.
+- [Concepts](https://hyprsh.github.io/kestrel/guide/concepts): Title, Version, Profile and the other words.
 - [Moving from Radarr and Sonarr](https://hyprsh.github.io/kestrel/guide/moving-from-radarr-and-sonarr): adopt your library, and what maps to what.
-- [Configuration](https://hyprsh.github.io/kestrel/guide/configuration): the settings, environment variables, the Config File and Requesters.
+- [Configuration](https://hyprsh.github.io/kestrel/guide/configuration): the settings, environment variables, the Config File and Silo.
 - [Troubleshooting](https://hyprsh.github.io/kestrel/guide/troubleshooting): connecting SABnzbd, hardlinks, permissions, indexer limits, a forgotten password, and where the logs are.
-- [API](https://hyprsh.github.io/kestrel/guide/api): the REST API, defined by [`api/openapi.yaml`](api/openapi.yaml). A running Kestrel serves interactive docs at `/api/docs`.
+- [API](https://hyprsh.github.io/kestrel/guide/api): the REST API, defined by the contract in [`server/src/api/contract`](server/src/api/contract/). A running Kestrel serves its spec at `/api/v2/openapi.json`.
 - [Contributing](https://hyprsh.github.io/kestrel/development/contributing): build it, change it, release it.
 - [Security](SECURITY.md): how to report a vulnerability.
 

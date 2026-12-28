@@ -1,4 +1,4 @@
-// parser.go (the parts both kinds share) and movieparser.go
+// The parts of parsing both kinds share, and Movie names.
 import { parseLanguages } from './language.ts'
 import { re, res } from './patterns.ts'
 import { isMovieExt, parseQuality, parseQualityName, pathExtension } from './quality.ts'

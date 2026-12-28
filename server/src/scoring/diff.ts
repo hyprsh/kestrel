@@ -1,4 +1,4 @@
-// internal/scoring/diff.go: what a TRaSH update changed in what backs the household's Profiles, in plain words.
+// What a TRaSH update changed in what backs the household's Profiles, in plain words.
 import type { Kind } from '../release/types.ts'
 import type { RawSpec } from './conditions.ts'
 import { backingName, formatsFor, type ProfileSpec, trashQualities } from './profile.ts'

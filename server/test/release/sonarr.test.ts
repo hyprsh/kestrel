@@ -1,4 +1,4 @@
-// Sonarr's parser suites (sonarr_fixtures_test.go). Skipped: anime absolute
+// Sonarr's parser suites. Skipped: anime absolute
 // episode numbering, which Kestrel does not support, and subtitle file names.
 import { describe, expect, test } from 'bun:test'
 import { lang, parseLanguagesSeries } from '../../src/release/language.ts'

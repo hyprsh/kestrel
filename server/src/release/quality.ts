@@ -1,4 +1,3 @@
-// quality*.go and qualityparser*.go
 import { re } from './patterns.ts'
 import type { Match } from './rx.ts'
 import type { Kind, Modifier, Quality, QualityModel, Source } from './types.ts'

@@ -1,5 +1,5 @@
-// The household's Profiles, their Version defaults and the Primary Language they are resolved under. internal/scoring/
-// profiles without its Slots: a Profile belongs to HD or UHD, and a new Title gets a default Profile per kind for each.
+// The household's Profiles, their Version defaults and the Primary Language they are resolved under.
+// A Profile belongs to HD or UHD, and a new Title gets a default Profile per kind for each.
 //
 // Nothing branches on a Profile's key: behaviour comes from the fields. A change that can alter what stored files score
 // is told to `changed`.

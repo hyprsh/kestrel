@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "bun check && vite build && touch dist/.keep",
+    "build": "bun check && vite build",
     "typecheck": "bun check",
     "knip": "knip",
     "fmt": "bun fmt --no-script --config .prettierrc.json src scripts ../scripts/demo",

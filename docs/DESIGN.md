@@ -1,6 +1,6 @@
 # Design
 
-The web UI is shadcn on Base UI, preset `b1VlIttI`. The components are in `web/src/components`, the theme tokens in `web/src/theme.css`. The layout rules are at the top of `web/src/layout/conventions.ts`, enforced by `make lint-web`.
+The web UI is shadcn on Base UI, preset `b1VlIttI`. The components are in `web/src/components`, the theme tokens in `web/src/theme.css`. The layout rules are at the top of `web/src/layout/conventions.ts`, enforced by `make lint`.
 
 ## Judgement calls
 

@@ -1,6 +1,10 @@
 import { route } from './route.ts'
 import * as s from './schema.ts'
 
+/** Why an Import rejected a Release or left an episode's file alone. The web app has words for each. */
+export const rejectionCodes = ['invalid', 'resolution', 'language', 'not_upgrade', 'incomplete_archive', 'unmonitored', 'unknown_episode'] as const
+export type RejectionCode = (typeof rejectionCodes)[number]
+
 const cleanupCategory = s.oneOf('junk', 'samples', 'orphaned_subtitles', 'empty_folders', 'other_language_subtitles', 'artwork', 'extras', 'unmanaged_videos')
 
 export const deleteVersionFiles = route({

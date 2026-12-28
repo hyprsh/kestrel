@@ -1,4 +1,4 @@
-// parser.go and titlelanguage.go: the forms titles are compared in, and the
+// The forms titles are compared in, and the
 // languages a Title's own name accounts for.
 import { distinct, parseLanguages, parseLanguagesSeries, UNKNOWN } from './language.ts'
 import { tooLong } from './movie.ts'

@@ -1,4 +1,4 @@
-// media_test.go and what release_test.go says beyond the upstream suites.
+// Media attributes, and what the upstream suites leave out.
 import { expect, test } from 'bun:test'
 import { hasMultipleLanguages, isoOf, lang, languageByIso, languageByName, parse, parseFolder, parseMedia, parsePath, qualities } from '../../src/release/index.ts'
 import { allPatterns } from '../../src/release/patterns.ts'
