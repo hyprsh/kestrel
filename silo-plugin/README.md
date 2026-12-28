@@ -10,9 +10,9 @@ does it.
 
 ```sh
 bun install
-bun run check       # types
+bun run check       # types, lint, format
 bun run hostcheck   # builds, then runs it under the Go host; needs Go
-bun run generate    # after changing proto/
+bun run generate    # src/gen from proto/; check and build do it too
 ```
 
 `proto/silo` is copied from silo-plugin-sdk v0.44.0, the version silo-server
