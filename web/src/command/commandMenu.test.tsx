@@ -20,6 +20,13 @@ const second = (option: HTMLElement) => option.querySelector('[data-row] > span:
 const foundGroup = (menu: HTMLElement) => within(menu).getAllByRole('group').at(-1)!
 
 describe('the command menu', () => {
+  it('keeps a phone keyboard from capitalizing what is typed', async () => {
+    fakeLibrary([])
+    renderApp()
+    const menu = await openMenu()
+    expect(within(menu).getByRole('combobox')).toHaveAttribute('autocapitalize', 'off')
+  })
+
   it('shows a loading line with a spinner only after a short wait', async () => {
     fakeLibrary([])
     let answer: () => void = () => {}
