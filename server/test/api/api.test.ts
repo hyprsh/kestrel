@@ -130,6 +130,7 @@ describe('the contract', () => {
     expect(body.servers).toEqual([{ url: '/k/api/v2' }])
     expect(Object.keys(body.paths).sort()).toEqual([
       '/about',
+      '/about/notices',
       '/account/password',
       '/activity',
       '/adoption',

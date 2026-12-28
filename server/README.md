@@ -3,10 +3,11 @@
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
 stream, accounts, part of the settings, the plugins with indexers and downloads, release parsing and scoring, Profiles,
 TRaSH updates, the Library, Import, Adoption, search and downloads, Requests with Reports and Watch-ahead, health,
-statistics and the update check. The web app in `web/` uses it, all but About's notices, and `make check` does not check it
+statistics and the update check. The web app in `web/` uses it, and `make check` does not check it
 yet; the Go app on `main` is still Kestrel.
 
 ```sh
+bun install --cwd ../web   # the notices test reads it
 bun install
 bun run dev        # on :7676, database in ../.dev/server
 bun test
@@ -71,6 +72,8 @@ bun server/test/parity/compare.ts /tmp/go.json
 
 The patterns in `src/release/patterns.gen.ts` are written from the Go parser by `go run server/test/parity/extract.go`,
 and `src/scoring/trash.gen.ts`, which compiles TRaSH's files in, by `bun scripts/gen-trash.ts`.
+`THIRD_PARTY_NOTICES.md`, which About shows, is written by `bun scripts/gen-notices.ts`; `bun test` fails when the web
+app's dependencies or the TRaSH snapshot have moved on.
 
 Run `bun fmt` on `patterns.gen.ts` after writing it. A name over 512 characters is not read at all, and the few
 patterns that backtrack for seconds in `RegExp` run on `src/release/engine.ts`, which has a deadline.

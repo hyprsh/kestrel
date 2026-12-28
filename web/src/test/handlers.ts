@@ -7,9 +7,6 @@ import { getSetup } from '@contract/auth.ts'
 import { noProfileHandlers } from './profiles'
 import { settingsHandlers } from './settings'
 import { emptyStats } from './statsData'
-import { createOpenApiHttp } from 'openapi-msw'
-import type { paths } from '../api/schema.gen'
-import { apiBaseUrl } from '../api/client'
 import { getApiKey, getMe } from '@contract/auth.ts'
 import { getDownloads, listPluginInstances, listPlugins } from '@contract/plugins.ts'
 import { reverseProxy } from '@contract/settings.ts'
@@ -21,9 +18,6 @@ import { getAttention, getSystemStatus } from '@contract/health.ts'
 import { getStats } from '@contract/stats.ts'
 import { listJobs } from '@contract/system.ts'
 import { getAbout } from '@contract/updates.ts'
-
-/** MSW's `http`, typed from openapi.yaml: unknown paths and mismatched bodies fail to compile. */
-export const http = createOpenApiHttp<paths>({ baseUrl: apiBaseUrl })
 
 /** The SABnzbd manifest as the server describes it. */
 export const sabnzbd: PluginManifest = {
@@ -77,15 +71,9 @@ export const handlers = [
   on(listTitles, ({ response }) => response(200).json({ items: [], next_cursor: null })),
   on(listOffers, ({ response }) => response(200).json({ items: [] })),
   on(listQueue, ({ response }) => response(200).json({ items: [], stalled: [] })),
-  http.get('/grabs', ({ response }) => response(200).json({ items: [], next_cursor: null })),
-  http.get('/grabs/summary', ({ response }) => response(200).json({ imported: 0, failed: 0, oldest: null })),
   on(getAbout, ({ response }) =>
     response(200).json({ version: '0.0.0-test', commit: '', license: 'GPL-3.0-only', trash_commit: 'abc1234', check_github_updates: true, update: null, checked_at: null }),
   ),
-  http.get('/events', ({ response }) => response(200).json({ items: [] })),
-  http.get('/events/summary', ({ response }) => response(200).json({ counts: [], oldest: null, routine_days: 30 })),
-  http.get('/events/histogram', ({ response }) => response(200).json({ bucket: '4h', buckets: [] })),
-  http.get('/blocklist', ({ response }) => response(200).json({ items: [] })),
   on(getStats, ({ request, response }) => response(200).json(emptyStats((new URL(request.url).searchParams.get('range') ?? '30d') as '7d' | '30d' | '90d'))),
   on(listUpcoming, ({ request, response }) => {
     const q = new URL(request.url).searchParams

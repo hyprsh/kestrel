@@ -11,8 +11,7 @@
     "fmt:check": "bun fmt --no-script --config .prettierrc.json --check src scripts ../scripts/demo",
     "chrome": "bun scripts/chrome-check.ts",
     "test": "bun test --parallel ./src ./scripts",
-    "test:watch": "bun test --watch ./src ./scripts",
-    "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.gen.ts"
+    "test:watch": "bun test --watch ./src ./scripts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -22,7 +21,6 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.59.0",
-    "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tw-animate-css": "^1.5.0"
@@ -41,8 +39,6 @@
     "jsdom": "^30.1.3",
     "knip": "^6.39.0",
     "msw": "^3.0.3",
-    "openapi-msw": "^2.1.0",
-    "openapi-typescript": "^7.13.0",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",

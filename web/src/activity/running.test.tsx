@@ -5,14 +5,14 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
-import { http } from '../test/handlers'
+import type { getActivity } from '@contract/system.ts'
+import type { Reply } from '@contract/route.ts'
 import { fakeLibrary, row } from '../test/library'
 import { fakeQueue, queueItem } from '../test/queue'
 import { passOf } from '../test/search'
 import { server } from '../test/server'
 
-type ActivitySnapshot = components['schemas']['ActivitySnapshot']
+type ActivitySnapshot = Reply<typeof getActivity>
 
 function renderApp() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -124,7 +124,7 @@ describe('the rail', () => {
   })
 
   it('shows an Adoption scan with its progress', async () => {
-    await withActivity({ adoption: { state: 'scanning', done: 120, total: 450 } })
+    await withActivity({ adoption: { state: 'scanning', done: 120, total: 450, current: null } })
     act(() => vi.advanceTimersByTime(1000))
 
     expect(topBar().getByRole('button', { name: 'Scanning for files to adopt 120/450' })).toBeInTheDocument()
@@ -179,24 +179,7 @@ describe('Running now', () => {
   })
 
   it('leads from an Adoption scan to the Adoption screen', async () => {
-    server.use(
-      http.get('/adoption', ({ response }) =>
-        response(200).json({
-          state: 'scanning',
-          progress: { done: 120, total: 450 },
-          summary: { matched: 0, needs_choice: 0, skipped: 0, duplicate: 0, replacement: 0, adopting: 0 },
-          revision: 1,
-          error: null,
-          scanned_at: null,
-          monitor: 'all',
-          result: null,
-        }),
-      ),
-      http.get('/adoption/rows', ({ response }) =>
-        response(200).json({ items: [], next_cursor: null, total: 0, counts: { matched: 0, needs_choice: 0, skipped: 0, duplicate: 0, replacement: 0, adopting: 0 } }),
-      ),
-    )
-    await withActivity({ adoption: { state: 'scanning', done: 120, total: 450 } })
+    await withActivity({ adoption: { state: 'scanning', done: 120, total: 450, current: null } })
     act(() => vi.advanceTimersByTime(1000))
     await user().click(topBar().getByRole('button', { name: /Scanning for files to adopt/ }))
 

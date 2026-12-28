@@ -1,3 +1,4 @@
+import notices from '../../THIRD_PARTY_NOTICES.md' with { type: 'text' }
 import * as contract from '../api/contract/updates.ts'
 import { handle, type Handler } from '../api/router.ts'
 import { iso } from '../api/system.ts'
@@ -28,6 +29,7 @@ export function updatesHandlers({ version, commit, releases, trash, configFile, 
       },
       ['attention'],
     ),
+    handle(contract.getNotices, () => ({ markdown: notices })),
     handle(contract.getAbout, () => {
       const checkedAt = releases.checkedAt()
       return {
