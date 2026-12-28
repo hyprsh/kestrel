@@ -52,6 +52,9 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
     a `search_finished` stream frame for Search now, one Log entry for a bulk change (each Title writes its own now),
     naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
   - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
+- Left by the Silo plugin (`silo-plugin/`), for Switch over (12): release its binaries (one build machine per
+  platform) with `silo-repository.json`, give it `cmd/kestrel-silo`'s place, and rewrite the guide's "Silo requests and
+  Slots" for HD and UHD.
 - 10 is free to start.
 - The web app moves to the new API area by area. Docker releases wait.
 

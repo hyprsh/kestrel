@@ -1,8 +1,18 @@
 # Kestrel Silo plugin in TypeScript
 
-Proof that a Silo plugin written in TypeScript on Bun works. The Go plugin
-(`cmd/kestrel-silo`, `internal/silo`) is still the one Kestrel releases: the
-capability methods here are stand-ins until Kestrel's new API exists.
+Kestrel's Silo plugin in TypeScript on Bun, speaking the new server's API with
+its contract types (`server/src/api/contract/`). It replaces the Go plugin
+(`cmd/kestrel-silo`, `internal/silo`) when the TypeScript server replaces the Go
+one; until then the Go plugin is the one Kestrel releases.
+
+| Capability          | File                | What it does                                                   |
+| ------------------- | ------------------- | -------------------------------------------------------------- |
+| `request_router.v1` | `src/router.ts`     | Silo Requests become Kestrel Requests; status and progress back |
+| `issue_tracker.v1`  | `src/tracker.ts`    | A reported file becomes a Kestrel Report, which replaces it    |
+| `scan_source.v1`    | `src/scansource.ts` | Silo Autoscan hears which Title folders changed                |
+
+Silo's 1080p tier asks for the HD Version and its 2160p tier for the UHD one.
+The connection can pick a Profile per tier, a Root folder and Watch-ahead.
 
 Silo publishes a Go SDK only, so `src/serve.ts` speaks its go-plugin protocol.
 `hostcheck` runs the compiled plugin under the Go host, set up as silo-server
@@ -11,8 +21,9 @@ does it.
 ```sh
 bun install
 bun run check       # types, lint, format
+bun run test        # the capabilities, against a fake Kestrel built on the contract
 bun run hostcheck   # builds, then runs it under the Go host; needs Go
-bun run generate    # src/gen from proto/; check and build do it too
+bun run generate    # src/gen from proto/; check, test and build do it too
 ```
 
 `proto/silo` is copied from silo-plugin-sdk v0.44.0, the version silo-server
