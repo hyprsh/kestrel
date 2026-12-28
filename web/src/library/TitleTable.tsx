@@ -39,8 +39,8 @@ const TABLE_ROW = 73;
  */
 export const restCells = (
   <>
+    <TableCell className="p-0 max-[90rem]:hidden" />
     <TableCell className="p-0 max-xl:hidden" />
-    <TableCell className="p-0 max-lg:hidden" />
     <TableCell className="p-0 max-lg:hidden" />
   </>
 );
@@ -151,11 +151,11 @@ export function TitleTable({
             <TableHead className="w-10" />
             {/* The name takes what the others leave. */}
             <TableHead>Title</TableHead>
-            <TableHead className="w-24 max-xl:hidden">Type</TableHead>
-            <TableHead className="w-36 md:w-44 xl:w-64">Status</TableHead>
+            <TableHead className="w-24 max-[90rem]:hidden">Type</TableHead>
+            <TableHead className="w-36 md:w-40 xl:w-52">Status</TableHead>
             <TableHead className="w-48">Versions</TableHead>
-            <TableHead className="w-12 max-lg:hidden" />
-            <TableHead className="w-24 text-right max-lg:hidden">
+            <TableHead className="w-12 max-xl:hidden" />
+            <TableHead className="w-20 text-right max-lg:hidden">
               Size
             </TableHead>
           </TableRow>
@@ -244,7 +244,7 @@ export function TitleTable({
                     </span>
                   </span>
                 </TableCell>
-                <TableCell className="text-muted-foreground max-xl:hidden">
+                <TableCell className="text-muted-foreground max-[90rem]:hidden">
                   {r.kind === "series" ? "Series" : "Movie"}
                 </TableCell>
                 <TableCell>
@@ -271,7 +271,7 @@ export function TitleTable({
                     label={`${r.title} Versions`}
                   />
                 </TableCell>
-                <TableCell className="max-lg:hidden">
+                <TableCell className="max-xl:hidden">
                   <span
                     title={monitored ? "Monitored" : "Not monitored"}
                     data-monitor-mark={monitored ? "on" : "off"}

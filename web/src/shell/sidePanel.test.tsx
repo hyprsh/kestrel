@@ -39,8 +39,9 @@ describe("the desktop shell without a top bar", () => {
       await screen.findByRole("button", { name: "Library" }),
     );
     const panel = await screen.findByRole("main");
+    // main is there before the Library's chunk is, so wait for the screen itself.
     expect(
-      within(panel).getByRole("heading", { level: 1, name: "Library" }),
+      await within(panel).findByRole("heading", { level: 1, name: "Library" }),
     ).toBeInTheDocument();
     expect(
       await within(panel).findByRole("combobox", {
@@ -65,13 +66,25 @@ describe("the desktop shell without a top bar", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["/adoption", "Adopt existing library"],
+    ["/cleanup", "Clean up Unmanaged files"],
+  ])("opens %s at its own screen on a load", async (path, name) => {
+    history.replaceState(null, "", path);
+    renderApp();
+    expect(
+      await screen.findByRole("heading", { level: 1, name }),
+    ).toBeInTheDocument();
+    expect(location.pathname).toBe(path);
+  });
+
   it("shows an active filter as a chip that removes it, and counts it in Filter", async () => {
     fakeLibrary([row(1, "Heat", "Heat")]);
     history.replaceState(null, "", "/library?q=is%3Awanted");
     renderApp();
     const panel = await screen.findByRole("main");
     expect(
-      within(panel).getByRole("button", { name: "Filter · 1" }),
+      await within(panel).findByRole("button", { name: "Filter · 1" }),
     ).toBeInTheDocument();
     await userEvent.click(
       within(panel).getByRole("button", { name: "Remove Wanted" }),

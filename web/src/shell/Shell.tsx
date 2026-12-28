@@ -241,7 +241,7 @@ const panelScreens = [
 ];
 const isTitleId = (section: string) => /^\d+$/.test(section);
 const isPlace = (key: string) =>
-  [...screens, requests, health].some((s) => s.key === key);
+  [...screens, adoption, cleanup, requests, health].some((s) => s.key === key);
 
 export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   // A bookmarked address opens its screen with its filter.
