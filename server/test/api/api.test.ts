@@ -158,6 +158,7 @@ describe('the contract', () => {
       '/events/summary',
       '/folder-changes',
       '/grabs',
+      '/grabs/summary',
       '/grabs/{id}',
       '/grabs/{id}/cancel',
       '/grabs/{id}/discard',

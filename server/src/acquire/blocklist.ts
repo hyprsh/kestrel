@@ -42,11 +42,16 @@ export function createBlocklist({ store: { db }, history, now = Date.now }: { st
 
     /** Takes an entry off, so that the Release can be grabbed again; false when there is none. */
     remove(id: number): boolean {
-      const entry = db.query<{ release_name: string; reason: string; title_id: number | null }, [number]>('DELETE FROM blocklist WHERE id = ? RETURNING release_name, reason, title_id').get(id)
+      const entry = db
+        .query<{ release_name: string; reason: string; title_id: number | null; grab_id: number | null }, [number]>(
+          'DELETE FROM blocklist WHERE id = ? RETURNING release_name, reason, title_id, grab_id',
+        )
+        .get(id)
       if (!entry) return false
       history.record({
         kind: 'blocklist_removed',
         titleId: entry.title_id ?? undefined,
+        grabId: entry.grab_id ?? undefined,
         message: `Took ${entry.release_name} off the Blocklist`,
         reason: 'taken off the Blocklist by hand: it can be grabbed again',
         data: { blocklist_id: id, release: entry.release_name, blocked_for: entry.reason },

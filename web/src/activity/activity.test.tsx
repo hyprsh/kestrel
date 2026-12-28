@@ -1,4 +1,4 @@
-import { searchVersion, listQueue } from '@contract/acquire.ts'
+import { discardGrab, listQueue, retryImport, searchVersion } from '@contract/acquire.ts'
 import { versionNumber } from '../test/grabs'
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
@@ -203,7 +203,6 @@ describe('Activity', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Load Older Grabs' }))
     await waitFor(() => expect(rowsShown()).toHaveLength(120))
     expect(screen.getByText('That is all the history.')).toBeInTheDocument()
-    expect(grabs.queries.some((q) => q.get('stalled') === 'true')).toBe(true)
   })
 
   it('counts and filters over the whole history, not only the loaded page, and says how far back it goes', async () => {
@@ -462,13 +461,8 @@ describe('Activity', () => {
   })
 
   it('retries a stalled Import or discards it after asking', async () => {
-    const sent: string[] = []
-    server.use(
-      http.post('/grabs/{id}/retry-import', ({ params, response }) => (sent.push(`retry ${params.id}`), response(204).empty())),
-      http.post('/grabs/{id}/discard', ({ params, response }) => (sent.push(`discard ${params.id}`), response(204).empty())),
-    )
     const confirm = vi.spyOn(window, 'confirm')
-    fakeGrabs([grabEntry({ grab_id: 6, state: 'importing', stalled })])
+    const { sent } = fakeGrabs([grabEntry({ grab_id: 6, state: 'importing', stalled })])
     await openActivity()
 
     const row = within(await screen.findByRole('region', { name: 'In progress' })).getByRole('listitem')
@@ -630,13 +624,13 @@ describe('Activity', () => {
 
   it('says in a Toast why Retry Now, Discard and Search Now failed, and closes the Discard dialog on confirm', async () => {
     const refuse = (detail: string) => ({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail })
+    fakeGrabs([grabEntry({ grab_id: 6, state: 'importing', stalled }), grabEntry({ grab_id: 7, state: 'failed', failure: 'download_failed', version_id: 11, title: 'Heat' })])
     server.use(
-      http.post('/grabs/{id}/retry-import', ({ response }) => response('default').json(refuse('disk offline'), { status: 500 })),
-      http.post('/grabs/{id}/discard', ({ response }) => response('default').json(refuse('client offline'), { status: 500 })),
+      on(retryImport, ({ response }) => response('default').json(refuse('disk offline'), { status: 500 })),
+      on(discardGrab, ({ response }) => response('default').json(refuse('client offline'), { status: 500 })),
       on(searchVersion, ({ response }) => response('default').json(refuse('the indexer is down'), { status: 500 })),
     )
     fakeSteps([stepsOf({ grab_id: 7, files: [], formats: [] })])
-    fakeGrabs([grabEntry({ grab_id: 6, state: 'importing', stalled }), grabEntry({ grab_id: 7, state: 'failed', failure: 'download_failed', version_id: 11, title: 'Heat' })])
     await openActivity()
 
     const stuck = within(await screen.findByRole('region', { name: 'In progress' })).getByRole('listitem')

@@ -1,5 +1,5 @@
 // The acquire routes against a server with the real Newznab and SABnzbd adapters, pointed at stand-ins.
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { fakeTmdb, stopFakes, tmdbKey } from '../metadata/fake.ts'
 import { startApp } from '../support.ts'
 import { startProviders } from './providers.ts'
@@ -85,6 +85,45 @@ describe('the acquire API', () => {
     expect((await call('DELETE', `/blocklist/${blocked.body.items[0].id}`)).status).toBe(204)
     expect((await call('GET', '/blocklist')).body.items).toEqual([])
     expect((await call('GET', '/grabs')).body.items).toMatchObject([{ release_name: bluray, state: 'sent' }])
+  })
+
+  test('narrows the Grab history and counts it', async () => {
+    const { call, store } = await start()
+    const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
+    const found = await call('GET', `/titles/${movie.id}/versions/hd/releases`)
+    const { grab_id } = (await call('POST', `/titles/${movie.id}/versions/hd/releases/${found.body.items[1].id}/grab`, {})).body
+    const ended = Date.parse('2026-03-04T12:00:00Z')
+    store.db.run("UPDATE grabs SET state = 'failed', failure = 'download_failed', updated_at = ?", [ended])
+    store.db.run("INSERT INTO blocklist (release_name, guid, published_at, size, reason, grab_id, created_at) VALUES ('x', 'g', 0, 1, 'download failed', ?, 0)", [grab_id])
+
+    const ids = async (query: string) => (await call('GET', `/grabs?${query}`)).body.items.map((g: { id: number }) => g.id)
+    const indexer = store.db.query<{ id: number }, []>('SELECT indexer_id AS id FROM grabs').get()!.id
+    const match = ['state=failed&state=imported', 'q=paddington+web-dl', 'kind=movie', 'resolution=hd', `grab=${grab_id}`, `indexer=${indexer}`, 'day=2026-03-04', 'from=2026-03-01&to=2026-03-04']
+    for (const query of match) expect([query, await ids(query)]).toEqual([query, [grab_id]])
+    const miss = ['state=imported', 'q=paddington+nothing', 'kind=series', 'resolution=uhd', 'grab=999', 'indexer=999', 'day=2026-03-05', 'to=2026-03-03', 'from=2026-03-05']
+    for (const query of miss) expect([query, await ids(query)]).toEqual([query, []])
+    expect((await call('GET', '/grabs')).body.items).toMatchObject([{ blocklist_reason: 'download failed' }])
+
+    expect((await call('GET', '/grabs/summary')).body).toEqual({ imported: 0, failed: 1, oldest: '2026-03-04T12:00:00.000Z' })
+    expect((await call('GET', '/grabs/summary?resolution=uhd')).body).toEqual({ imported: 0, failed: 0, oldest: null })
+  })
+
+  test('a retried Import starts at once, and a bad date in the history filter is refused', async () => {
+    const { app, call, store } = await start()
+    const movie = (await call('POST', '/titles', { kind: 'movie', tmdb_id: 116149 })).body
+    const found = await call('GET', `/titles/${movie.id}/versions/hd/releases`)
+    const { grab_id } = (await call('POST', `/titles/${movie.id}/versions/hd/releases/${found.body.items[1].id}/grab`, {})).body
+    store.db.run("UPDATE grabs SET state = 'importing', stalled_reason = 'disk full', stalled_since = 1")
+    const kick = spyOn(app.jobs, 'kick')
+    expect((await call('POST', `/grabs/${grab_id}/retry-import`)).status).toBe(204)
+    expect(kick).toHaveBeenCalledWith('import')
+
+    for (const query of ['day=foo', 'from=2026-3-4', 'to=2026-13-01']) expect([query, (await call('GET', `/grabs?${query}`)).status]).toEqual([query, 422])
+
+    store.db.run("INSERT INTO blocklist (release_name, guid, published_at, size, reason, grab_id, created_at) VALUES ('x', 'g', 0, 1, 'r', ?, 0)", [grab_id])
+    const [blocked] = (await call('GET', '/blocklist')).body.items
+    expect((await call('DELETE', `/blocklist/${blocked.id}`)).status).toBe(204)
+    expect((await call('GET', '/events?kind=blocklist_removed')).body.items).toMatchObject([{ grab_id }])
   })
 
   test('Search now runs in the background, and Pause Grabs holds it back', async () => {

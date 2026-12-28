@@ -38,39 +38,55 @@ export const queueItem = (over: Partial<QueueItem> = {}): QueueItem => ({
 
 type Raw = Reply<typeof listQueue>['items'][number]
 
-/** The server's shape of a fixture item, which the tests write flat, as the screens read it. */
-export const rawQueueItem = ({ grab_id, slot, episodes, episode_ids, eta, ...i }: QueueItem): Raw => {
-  const { phase, phase_since, bytes_total, bytes_left, bytes_per_second, stuck, ...grab } = i
-  return {
-    grab: {
-      ...grab,
-      id: grab_id,
-      resolution: slot,
-      episodes: expandCodes(episodes).map((code, n) => {
-        const [, season, episode] = /S(\d+)E(\d+)/.exec(code)!
-        return { id: episode_ids[n] ?? n + 1, season: Number(season), episode: Number(episode) }
-      }),
-      state: phase === 'importing' ? 'importing' : 'downloading',
-      failure: null,
-      failure_message: null,
-      overridden: false,
-      updated_at: grab.grabbed_at,
-    },
-    phase,
-    phase_since,
-    bytes_total,
-    bytes_left,
-    bytes_per_second: bytes_per_second ?? 0,
-    eta: eta === null ? null : new Date(Date.now() + eta * 1000).toISOString(),
-    stuck,
-  }
+type Grab = Raw['grab']
+type Flat = Pick<QueueItem, 'grab_id' | 'slot' | 'episodes' | 'episode_ids'> &
+  Omit<Grab, 'id' | 'resolution' | 'episodes' | 'state' | 'failure' | 'failure_message' | 'blocklist_reason' | 'overridden' | 'updated_at'>
+
+/** The server's shape of a fixture Grab, which the tests write flat, as the screens read it. */
+export const rawGrab = ({ grab_id, slot, episodes, episode_ids, ...grab }: Flat): Grab => ({
+  ...grab,
+  id: grab_id,
+  size: Math.round(grab.size),
+  resolution: slot,
+  episodes: expandCodes(episodes).map((code, n) => {
+    const [, season, episode] = /S(\d+)E(\d+)/.exec(code)!
+    return { id: episode_ids[n] ?? n + 1, season: Number(season), episode: Number(episode) }
+  }),
+  state: 'downloading',
+  failure: null,
+  failure_message: null,
+  blocklist_reason: null,
+  overridden: false,
+  updated_at: grab.grabbed_at,
+})
+
+export const rawQueueItem = ({ eta, phase, phase_since, bytes_total, bytes_left, bytes_per_second, stuck, ...grab }: QueueItem): Raw => ({
+  grab: { ...rawGrab(grab), state: phase === 'importing' ? 'importing' : 'downloading' },
+  phase,
+  phase_since,
+  bytes_total,
+  bytes_left,
+  bytes_per_second: bytes_per_second ?? 0,
+  eta: eta === null ? null : new Date(Date.now() + eta * 1000).toISOString(),
+  stuck,
+})
+
+/** What GET /queue answers: the downloads of `fakeQueue` and the stalled Imports of `fakeGrabs`. The setup empties it. */
+export const queueServed = { items: () => [] as QueueItem[], stalled: () => [] as Reply<typeof listQueue>['stalled'] }
+
+export const serveQueue = () => on(listQueue, ({ response }) => response(200).json({ items: queueServed.items().map(rawQueueItem), stalled: queueServed.stalled() }))
+
+export function resetQueue() {
+  queueServed.items = () => []
+  queueServed.stalled = () => []
 }
 
 /** GET /queue serving `items`, and POST /grabs/{id}/cancel taking a Grab off it and recording the request. */
 export function fakeQueue(items: QueueItem[]) {
   const state = { items, cancels: [] as { id: string; body: unknown }[] }
+  queueServed.items = () => state.items
   server.use(
-    on(listQueue, ({ response }) => response(200).json({ items: state.items.map(rawQueueItem), stalled: [] })),
+    serveQueue(),
     on(cancelGrab, async ({ params, request, response }) => {
       state.cancels.push({ id: String(params.id), body: await request.clone().json() })
       state.items = state.items.filter((i) => String(i.grab_id) !== String(params.id))

@@ -1,13 +1,23 @@
-// Activity's reads and actions beyond the queue: GET /grabs (stalled and finished Grabs, the finished ones a page at a time) and its summary,
-// POST /grabs/{id}/retry-import and POST /grabs/{id}/discard, and the stream's `activity` frames.
+// Activity's reads and actions beyond the queue: GET /grabs (the finished Grabs a page at a time) and its summary, the queue's stalled
+// Imports with retry and discard, and the stream's `activity` frames.
 import { queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
-import { ApiError, usePluginInstances } from './queries'
+import { usePluginInstances } from './queries'
 import type { components } from './schema.gen'
-import { getGrabSteps, unblock } from '@contract/acquire.ts'
+import { discardGrab, getGrabsSummary, getGrabSteps, listGrabs, listQueue, retryImport, unblock } from '@contract/acquire.ts'
+import type { Query, Reply } from '@contract/route.ts'
+import { grabFields } from './queue'
 import { call } from './v2'
 
-export type GrabEntry = components['schemas']['GrabEntry']
+type Raw = Reply<typeof listGrabs>['items'][number]
+type Stall = { reason: string; since: string; next_at: string | null }
+
+const entry = (g: Raw, stalled: Stall | null = null) => {
+  const { state, failure, failure_message, blocklist_reason, updated_at } = g
+  return { ...grabFields(g), ...{ state, failure, failure_message, blocklist_reason, updated_at }, stalled }
+}
+
+/** A Grab of Activity's lists: stalled, or finished. */
+export type GrabEntry = ReturnType<typeof entry>
 type ActivitySnapshot = components['schemas']['ActivitySnapshot']
 
 /**
@@ -37,16 +47,18 @@ export type GrabsFilter = {
   indexer: number[] | null
 }
 
-function filterQuery(f: GrabsFilter) {
+type Narrow = Query<typeof getGrabsSummary>
+
+function filterQuery(f: GrabsFilter): Narrow {
   return {
-    ...(f.q.trim() && { q: f.q.trim() }),
-    ...(f.kind && { kind: f.kind as components['schemas']['TitleKind'][] }),
-    ...(f.slot && { slot: f.slot as components['schemas']['SlotId'][] }),
-    ...(f.grab && { grab: f.grab }),
-    ...(f.day && { day: f.day }),
-    ...(f.from && { from: f.from }),
-    ...(f.to && { to: f.to }),
-    ...(f.indexer && { indexer: f.indexer }),
+    q: f.q.trim() || undefined,
+    kind: (f.kind ?? undefined) as Narrow['kind'],
+    resolution: (f.slot ?? undefined) as Narrow['resolution'],
+    grab: f.grab ?? undefined,
+    day: f.day ?? undefined,
+    from: f.from ?? undefined,
+    to: f.to ?? undefined,
+    indexer: f.indexer ?? undefined,
   }
 }
 
@@ -59,56 +71,36 @@ export function useFinishedGrabs(f: GrabsFilter, states: readonly ('imported' | 
     queryKey: ['grabs', 'finished', f, states],
     enabled: states.length > 0,
     initialPageParam: null as string | null,
-    getNextPageParam: (last: components['schemas']['GrabList']) => last.next_cursor,
+    getNextPageParam: (last: { items: GrabEntry[]; next_cursor: string | null }) => last.next_cursor,
     queryFn: async ({ pageParam }) => {
-      const query = { state: [...states], limit: PAGE, ...filterQuery(f), ...(pageParam && { cursor: pageParam }) }
-      const { data, error } = await api.GET('/grabs', { params: { query } })
-      if (!data) throw error
-      return data
+      const page = await call(listGrabs, { query: { ...filterQuery(f), state: [...states], limit: PAGE, cursor: pageParam ?? undefined } })
+      return { items: page.items.map((g) => entry(g)), next_cursor: page.next_cursor }
     },
   })
 }
 
 /** How many Done and Failed Grabs pass `f` over all the history, and when the oldest happened. */
 export function useGrabsSummary(f: GrabsFilter) {
-  return useQuery({
-    queryKey: ['grabs', 'summary', f],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/grabs/summary', { params: { query: filterQuery(f) } })
-      if (!data) throw error
-      return data
-    },
-  })
+  return useQuery({ queryKey: ['grabs', 'summary', f], queryFn: () => call(getGrabsSummary, { query: filterQuery(f) }) })
 }
 
-/** Imports that wait for the environment, newest Grab first. */
+/** Imports that wait for the environment, longest first. */
 export function useStalledGrabs() {
   return useQuery({
-    queryKey: ['grabs', 'stalled'],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/grabs', { params: { query: { stalled: true, limit: PAGE } } })
-      if (!data) throw error
-      return data.items
-    },
+    // Under ['queue']: the stream's `queue` hints cover a stalled Grab that was removed with its Title.
+    queryKey: ['queue', 'stalled'],
+    queryFn: async () => (await call(listQueue)).stalled.map(({ grab, ...stall }) => entry(grab, stall)),
   })
-}
-
-function problemOf(error: unknown, status: number, fallback: string) {
-  const p = error as { code?: string; detail?: string } | undefined
-  return new ApiError(p?.code ?? 'internal', status, p?.detail ?? fallback)
 }
 
 /** Retry a stalled Import now, or discard it (its files go and the Version is Wanted again). */
 export function useStalledImport() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, action }: { id: number; action: 'retry' | 'discard' }) => {
-      const path = action === 'retry' ? '/grabs/{id}/retry-import' : '/grabs/{id}/discard'
-      const { error, response } = await api.POST(path, { params: { path: { id } } })
-      if (!response.ok) throw problemOf(error, response.status, action === 'retry' ? 'Retry failed' : 'Discard failed')
-    },
+    mutationFn: ({ id, action }: { id: number; action: 'retry' | 'discard' }) => call(action === 'retry' ? retryImport : discardGrab, { params: { id } }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['grabs'] })
+      void qc.invalidateQueries({ queryKey: ['queue'] })
       void qc.invalidateQueries({ queryKey: ['attention'] })
     },
   })

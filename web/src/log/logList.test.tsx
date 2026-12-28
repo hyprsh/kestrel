@@ -343,6 +343,7 @@ describe('an opened event', () => {
           state: 'downloading',
           failure: null,
           failure_message: null,
+          blocklist_reason: null,
           overridden: false,
           is_upgrade: false,
           score_delta: null,
