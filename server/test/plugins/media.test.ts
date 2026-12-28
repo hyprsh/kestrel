@@ -1,156 +1,221 @@
-import { describe, expect, test } from 'bun:test'
-import { jellyfin } from '../../src/plugins/adapters/jellyfin.ts'
-import { plex } from '../../src/plugins/adapters/plex.ts'
-import { silo } from '../../src/plugins/adapters/silo.ts'
-import type { Change } from '../../src/plugins/media-server.ts'
-import type { Connection } from '../../src/plugins/plugin.ts'
-import { deadUrl, serve } from '../fakes.ts'
+import { describe, expect, test } from "bun:test";
+import { jellyfin } from "../../src/plugins/adapters/jellyfin.ts";
+import { plex } from "../../src/plugins/adapters/plex.ts";
+import { silo } from "../../src/plugins/adapters/silo.ts";
+import type { Change } from "../../src/plugins/media-server.ts";
+import type { Connection } from "../../src/plugins/plugin.ts";
+import { deadUrl, serve } from "../fakes.ts";
 
-const fixture = (name: string) => Bun.file(`${import.meta.dir}/testdata/${name}`)
+const fixture = (name: string) =>
+  Bun.file(`${import.meta.dir}/testdata/${name}`);
 
 interface Call {
-  method: string
-  path: string
-  query: Record<string, string>
-  headers: Headers
-  body: unknown
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  headers: Headers;
+  body: unknown;
 }
-let calls: Call[] = []
-let answer: (call: Call) => Response = () => new Response()
+let calls: Call[] = [];
+let answer: (call: Call) => Response = () => new Response();
 const url = serve(async (request, at) => {
-  const text = await request.text()
-  const call = { method: request.method, path: at.pathname, query: Object.fromEntries(at.searchParams), headers: request.headers, body: text ? JSON.parse(text) : null }
-  calls.push(call)
-  return answer(call)
-})
+  const text = await request.text();
+  const call = {
+    method: request.method,
+    path: at.pathname,
+    query: Object.fromEntries(at.searchParams),
+    headers: request.headers,
+    body: text ? JSON.parse(text) : null,
+  };
+  calls.push(call);
+  return answer(call);
+});
 const serving = (next: typeof answer) => {
-  answer = next
-  calls = []
-}
-const conn = (config: Record<string, unknown>): Connection => ({ id: 1, config: { url, ...config } })
+  answer = next;
+  calls = [];
+};
+const conn = (config: Record<string, unknown>): Connection => ({
+  id: 1,
+  config: { url, ...config },
+});
 const changes: Change[] = [
-  { path: '/media/movies/A (2020)', kind: 'created' },
-  { path: '/media/tv/B', kind: 'deleted' },
-]
+  { path: "/media/movies/A (2020)", kind: "created" },
+  { path: "/media/tv/B", kind: "deleted" },
+];
 
-describe('jellyfin', () => {
-  const c = conn({ api_key: 'jf-secret' })
+describe("jellyfin", () => {
+  const c = conn({ api_key: "jf-secret" });
 
-  test('tests with the key and sends each change’s type', async () => {
-    serving((call) => (call.path === '/System/Info' ? new Response(fixture('jellyfin/system_info.json')) : new Response(null, { status: 204 })))
-    expect((await jellyfin.test(c)).message).toStartWith('Jellyfin ')
-    await jellyfin.refresh(c, [...changes, { path: '/x', kind: 'modified' }])
-    expect(calls[1]!.headers.get('Authorization')).toBe('MediaBrowser Token="jf-secret"')
+  test("tests with the key and sends each change’s type", async () => {
+    serving((call) =>
+      call.path === "/System/Info"
+        ? new Response(fixture("jellyfin/system_info.json"))
+        : new Response(null, { status: 204 }),
+    );
+    expect((await jellyfin.test(c)).message).toStartWith("Jellyfin ");
+    await jellyfin.refresh(c, [...changes, { path: "/x", kind: "modified" }]);
+    expect(calls[1]!.headers.get("Authorization")).toBe(
+      'MediaBrowser Token="jf-secret"',
+    );
     expect(calls[1]!.body).toEqual({
       Updates: [
-        { Path: '/media/movies/A (2020)', UpdateType: 'Created' },
-        { Path: '/media/tv/B', UpdateType: 'Deleted' },
-        { Path: '/x', UpdateType: 'Modified' },
+        { Path: "/media/movies/A (2020)", UpdateType: "Created" },
+        { Path: "/media/tv/B", UpdateType: "Deleted" },
+        { Path: "/x", UpdateType: "Modified" },
       ],
-    })
-  })
+    });
+  });
 
   test.each([
-    [401, 'auth'],
-    [429, 'rate_limited'],
-    [500, 'unavailable'],
-  ])('HTTP %i is %s', async (status, code) => {
-    serving(() => new Response('', { status }))
-    await expect(jellyfin.test(c)).rejects.toMatchObject({ code })
-  })
+    [401, "auth"],
+    [429, "rate_limited"],
+    [500, "unavailable"],
+  ])("HTTP %i is %s", async (status, code) => {
+    serving(() => new Response("", { status }));
+    await expect(jellyfin.test(c)).rejects.toMatchObject({ code });
+  });
 
-  test('something else, or nothing, is unavailable', async () => {
-    serving(() => new Response('<html>'))
-    await expect(jellyfin.test(c)).rejects.toMatchObject({ code: 'unavailable' })
-    await expect(jellyfin.test(conn({ url: deadUrl(), api_key: 'k' }))).rejects.toMatchObject({ code: 'unavailable' })
-  })
-})
+  test("something else, or nothing, is unavailable", async () => {
+    serving(() => new Response("<html>"));
+    await expect(jellyfin.test(c)).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await expect(
+      jellyfin.test(conn({ url: deadUrl(), api_key: "k" })),
+    ).rejects.toMatchObject({ code: "unavailable" });
+  });
+});
 
-describe('plex', () => {
-  const c = conn({ token: 'plex-secret' })
-  const sections = (call: Call) => (call.path === '/library/sections' ? new Response(fixture('plex/sections.json')) : new Response())
+describe("plex", () => {
+  const c = conn({ token: "plex-secret" });
+  const sections = (call: Call) =>
+    call.path === "/library/sections"
+      ? new Response(fixture("plex/sections.json"))
+      : new Response();
 
-  test('counts the sections', async () => {
-    serving(sections)
-    expect((await plex.test(c)).message).toMatch(/^Plex \(\d+ library sections?\)$/)
-    expect(calls[0]!.headers.get('X-Plex-Token')).toBe('plex-secret')
-  })
+  test("counts the sections", async () => {
+    serving(sections);
+    expect((await plex.test(c)).message).toMatch(
+      /^Plex \(\d+ library sections?\)$/,
+    );
+    expect(calls[0]!.headers.get("X-Plex-Token")).toBe("plex-secret");
+  });
 
-  test('scans the section holding each folder, and names the ones none holds', async () => {
-    const { MediaContainer } = await fixture('plex/sections.json').json()
-    const [first] = MediaContainer.Directory
-    const inside = `${first.Location[0].path}/Title`
-    serving(sections)
+  test("scans the section holding each folder, and names the ones none holds", async () => {
+    const { MediaContainer } = await fixture("plex/sections.json").json();
+    const [first] = MediaContainer.Directory;
+    const inside = `${first.Location[0].path}/Title`;
+    serving(sections);
     await expect(
       plex.refresh(c, [
-        { path: '/nowhere/x', kind: 'created' },
-        { path: inside, kind: 'created' },
-        { path: `${first.Location[0].path}-other/x`, kind: 'created' },
+        { path: "/nowhere/x", kind: "created" },
+        { path: inside, kind: "created" },
+        { path: `${first.Location[0].path}-other/x`, kind: "created" },
       ]),
     ).rejects.toMatchObject({
-      code: 'not_found',
+      code: "not_found",
       message: `no Plex library section contains /nowhere/x, ${first.Location[0].path}-other/x`,
-    })
-    expect(calls.slice(1).map((call) => [call.path, call.query.path])).toEqual([[`/library/sections/${first.key}/refresh`, inside]])
-  })
-})
+    });
+    expect(calls.slice(1).map((call) => [call.path, call.query.path])).toEqual([
+      [`/library/sections/${first.key}/refresh`, inside],
+    ]);
+  });
+});
 
-describe('silo', () => {
-  const c = conn({ api_key: 'sa_secret' })
+describe("silo", () => {
+  const c = conn({ api_key: "sa_secret" });
 
-  test('proves the key by scanning a path no library holds', async () => {
-    serving(() => new Response('', { status: 404 }))
-    expect((await silo.test(c)).message).toBe('Silo accepted the API key')
-    expect(calls[0]).toMatchObject({ method: 'POST', path: '/api/v2/scan', body: { path: '/kestrel-connection-test' } })
-    serving(() => new Response('', { status: 403 }))
-    await expect(silo.test(c)).rejects.toMatchObject({ code: 'auth' })
-  })
+  test("proves the key by scanning a path no library holds", async () => {
+    serving(() => new Response("", { status: 404 }));
+    expect((await silo.test(c)).message).toBe("Silo accepted the API key");
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      path: "/api/v2/scan",
+      body: { path: "/kestrel-connection-test" },
+    });
+    serving(() => new Response("", { status: 403 }));
+    await expect(silo.test(c)).rejects.toMatchObject({ code: "auth" });
+  });
 
-  test('scans once per folder, and a rate limit ends the batch', async () => {
-    serving(() => new Response(fixture('silo/scan.json')))
-    await silo.refresh(c, changes)
-    expect(calls.map((call) => call.body)).toEqual(changes.map(({ path }) => ({ path })))
-    serving(() => new Response('', { status: 429, headers: { 'Retry-After': '5' } }))
-    await expect(silo.refresh(c, changes)).rejects.toMatchObject({ code: 'rate_limited', retryAfterMs: 5000 })
-    expect(calls).toHaveLength(1)
-  })
+  test("scans once per folder, and a rate limit ends the batch", async () => {
+    serving(() => new Response(fixture("silo/scan.json")));
+    await silo.refresh(c, changes);
+    expect(calls.map((call) => call.body)).toEqual(
+      changes.map(({ path }) => ({ path })),
+    );
+    serving(
+      () => new Response("", { status: 429, headers: { "Retry-After": "5" } }),
+    );
+    await expect(silo.refresh(c, changes)).rejects.toMatchObject({
+      code: "rate_limited",
+      retryAfterMs: 5000,
+    });
+    expect(calls).toHaveLength(1);
+  });
 
   const history = (profiles: unknown) => (call: Call) => {
-    if (call.path === '/api/v2/profiles') return profiles ? Response.json(profiles) : new Response(fixture('silo/profiles.json'))
-    if (call.path === '/api/v2/admin/playback-history') return new Response(fixture(`silo/history_page${call.query.cursor ? 2 : 1}.json`))
-    const id = call.path.split('/').at(-1)!
-    if (id.includes('gone')) return new Response('', { status: 404 })
-    return new Response(fixture(id.startsWith('series') || id.startsWith('show') ? 'silo/show.json' : 'silo/episode.json'))
-  }
+    if (call.path === "/api/v2/profiles")
+      return profiles
+        ? Response.json(profiles)
+        : new Response(fixture("silo/profiles.json"));
+    if (call.path === "/api/v2/admin/playback-history")
+      return new Response(
+        fixture(`silo/history_page${call.query.cursor ? 2 : 1}.json`),
+      );
+    const id = call.path.split("/").at(-1)!;
+    if (id.includes("gone")) return new Response("", { status: 404 });
+    return new Response(
+      fixture(
+        id.startsWith("series") || id.startsWith("show")
+          ? "silo/show.json"
+          : "silo/episode.json",
+      ),
+    );
+  };
 
-  test('pages the history and lists episode plays oldest first', async () => {
-    serving(history(null))
-    const plays = await silo.plays(c, Date.UTC(2026, 0, 1))
-    expect(plays.items.length).toBeGreaterThan(1)
-    expect(plays.items.map((p) => p.viewedAt)).toEqual(plays.items.map((p) => p.viewedAt).toSorted((a, b) => a - b))
-    expect(plays.through).toBeGreaterThanOrEqual(plays.items.at(-1)!.viewedAt)
-    const reads = calls.filter((call) => call.path === '/api/v2/admin/playback-history')
-    expect(reads.map((call) => [call.query.limit, call.query.completed, call.query.ended_after, !!call.query.cursor])).toEqual([
-      ['200', 'true', '2026-01-01T00:00:00Z', false],
-      ['200', 'true', '2026-01-01T00:00:00Z', true],
-    ])
-    serving(history(null))
-    await silo.plays(c, 0)
-    expect(calls[0]!.query.ended_after).toBeUndefined()
-  })
+  test("pages the history and lists episode plays oldest first", async () => {
+    serving(history(null));
+    const plays = await silo.plays(c, Date.UTC(2026, 0, 1));
+    expect(plays.items.length).toBeGreaterThan(1);
+    expect(plays.items.map((p) => p.viewedAt)).toEqual(
+      plays.items.map((p) => p.viewedAt).toSorted((a, b) => a - b),
+    );
+    expect(plays.through).toBeGreaterThanOrEqual(plays.items.at(-1)!.viewedAt);
+    const reads = calls.filter(
+      (call) => call.path === "/api/v2/admin/playback-history",
+    );
+    expect(
+      reads.map((call) => [
+        call.query.limit,
+        call.query.completed,
+        call.query.ended_after,
+        !!call.query.cursor,
+      ]),
+    ).toEqual([
+      ["200", "true", "2026-01-01T00:00:00Z", false],
+      ["200", "true", "2026-01-01T00:00:00Z", true],
+    ]);
+    serving(history(null));
+    await silo.plays(c, 0);
+    expect(calls[0]!.query.ended_after).toBeUndefined();
+  });
 
-  test('looks items up as a profile that sees everything', async () => {
-    serving(history({ items: [{ id: 'kid', is_child: true }, { id: 'all' }] }))
-    await silo.showGuids(c, 'show-1')
-    expect(calls.at(-1)!.headers.get('X-Profile-Id')).toBe('all')
-    serving(history({ items: [{ id: 'kid', is_child: true }] }))
-    await expect(silo.showGuids(c, 'show-1')).rejects.toMatchObject({ code: 'unavailable' })
-  })
+  test("looks items up as a profile that sees everything", async () => {
+    serving(history({ items: [{ id: "kid", is_child: true }, { id: "all" }] }));
+    await silo.showGuids(c, "show-1");
+    expect(calls.at(-1)!.headers.get("X-Profile-Id")).toBe("all");
+    serving(history({ items: [{ id: "kid", is_child: true }] }));
+    await expect(silo.showGuids(c, "show-1")).rejects.toMatchObject({
+      code: "unavailable",
+    });
+  });
 
-  test('names a show’s external ids, and says when it is gone', async () => {
-    serving(history(null))
-    const guids = await silo.showGuids(c, 'show-1')
-    expect(guids[0]).toStartWith('tvdb://')
-    await expect(silo.showGuids(c, 'gone')).rejects.toMatchObject({ code: 'not_found' })
-  })
-})
+  test("names a show’s external ids, and says when it is gone", async () => {
+    serving(history(null));
+    const guids = await silo.showGuids(c, "show-1");
+    expect(guids[0]).toStartWith("tvdb://");
+    await expect(silo.showGuids(c, "gone")).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+});

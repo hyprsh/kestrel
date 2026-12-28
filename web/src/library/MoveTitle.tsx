@@ -1,11 +1,18 @@
-import { useState } from 'react'
-import { useMoveTitle } from '../api/titleActions'
-import type { TitleDetail } from '../api/queries'
-import { useRootFolders } from '../api/settings'
-import { useReport } from '../toasts'
-import { Note } from '../components/Note'
-import { RadioGroup, RadioGroupItem } from '../components/RadioGroup'
-import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } from '../components/Modal'
+import { useState } from "react";
+import { useMoveTitle } from "../api/titleActions";
+import type { TitleDetail } from "../api/queries";
+import { useRootFolders } from "../api/settings";
+import { useReport } from "../toasts";
+import { Note } from "../components/Note";
+import { RadioGroup, RadioGroupItem } from "../components/RadioGroup";
+import {
+  Modal,
+  ModalAction,
+  ModalActions,
+  ModalBody,
+  ModalHeader,
+  ModalTitle,
+} from "../components/Modal";
 
 /**
  * "Move" (in the Title actions' "…" menu): puts the Title in another of its
@@ -14,31 +21,50 @@ import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } 
  * target is on another filesystem, already holds a folder of that name, or an
  * Import into the Title is running.
  */
-export function MoveTitle({ title, onClose }: { title: TitleDetail; onClose: () => void }) {
-  const roots = useRootFolders()
-  const move = useMoveTitle(title.id)
-  const report = useReport()
-  const [picked, setPicked] = useState(title.root_folder)
-  const folders = roots.data ? roots.data[title.kind === 'series' ? 'series' : 'movies'] : []
-  const name = `move-${title.id}`
+export function MoveTitle({
+  title,
+  onClose,
+}: {
+  title: TitleDetail;
+  onClose: () => void;
+}) {
+  const roots = useRootFolders();
+  const move = useMoveTitle(title.id);
+  const report = useReport();
+  const [picked, setPicked] = useState(title.root_folder);
+  const folders = roots.data
+    ? roots.data[title.kind === "series" ? "series" : "movies"]
+    : [];
+  const name = `move-${title.id}`;
   const confirm = () => {
-    onClose()
-    void report(move.mutateAsync(picked), { done: `${title.title} moved to ${picked}`, failed: `Could not move ${title.title}` })
-  }
+    onClose();
+    void report(move.mutateAsync(picked), {
+      done: `${title.title} moved to ${picked}`,
+      failed: `Could not move ${title.title}`,
+    });
+  };
   return (
     <Modal inline open onClose={onClose}>
       <ModalBody>
         <ModalHeader>
           <ModalTitle>Move Title</ModalTitle>
         </ModalHeader>
-        <RadioGroup aria-label="Root folder" name={name} value={picked} onChange={setPicked} className="gap-2">
+        <RadioGroup
+          aria-label="Root folder"
+          name={name}
+          value={picked}
+          onChange={setPicked}
+          className="gap-2"
+        >
           {folders.map((f) => (
             <RadioGroupItem key={f} value={f}>
               <span className="font-mono text-xs">{f}</span>
               {f === title.root_folder && (
                 <>
-                  {' '}
-                  <span className="text-xs text-muted-foreground">(current)</span>
+                  {" "}
+                  <span className="text-xs text-muted-foreground">
+                    (current)
+                  </span>
                 </>
               )}
             </RadioGroupItem>
@@ -61,5 +87,5 @@ export function MoveTitle({ title, onClose }: { title: TitleDetail; onClose: () 
         </ModalAction>
       </ModalActions>
     </Modal>
-  )
+  );
 }

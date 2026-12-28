@@ -1,36 +1,46 @@
-import { Entity } from '../components/Entity'
-import { Note } from '../components/Note'
-import { forwardRef, type ReactNode } from 'react'
-import { useProfiles, useTitle, type EpisodeScope, type TitleDetail as Detail, type TitleRow } from '../api/queries'
-import { TitlePoster } from '../poster'
-import { plural } from '../format'
-import { usePhone } from '../responsive'
-import { rated, Ratings } from './Ratings'
-import { SeriesSection } from './SeriesSection'
-import { MovieSection } from './MovieSection'
-import { TitleHistory } from './TitleHistory'
-import { TitleActions } from './TitleActions'
-import { TitleBadges } from './TitleBadges'
-import { Skeleton } from '../components/Skeleton'
+import { Entity } from "../components/Entity";
+import { Note } from "../components/Note";
+import { forwardRef, type ReactNode } from "react";
+import {
+  useProfiles,
+  useTitle,
+  type EpisodeScope,
+  type TitleDetail as Detail,
+  type TitleRow,
+} from "../api/queries";
+import { TitlePoster } from "../poster";
+import { plural } from "../format";
+import { usePhone } from "../responsive";
+import { rated, Ratings } from "./Ratings";
+import { SeriesSection } from "./SeriesSection";
+import { MovieSection } from "./MovieSection";
+import { TitleHistory } from "./TitleHistory";
+import { TitleActions } from "./TitleActions";
+import { TitleBadges } from "./TitleBadges";
+import { Skeleton } from "../components/Skeleton";
 
 /**
  * The right pane of the Library: the selected Title's header with its search button and menu, its Versions, and a Series' episodes under them.
  * It takes the width it is given.
  */
-export const TitleDetail = forwardRef<HTMLElement, { row: TitleRow; onEscape: () => void; onManualSearch: (search: ManualSearchTarget) => void }>(function TitleDetail(
-  { row, onEscape, onManualSearch },
-  ref,
-) {
-  const { data, isError } = useTitle(row.id)
+export const TitleDetail = forwardRef<
+  HTMLElement,
+  {
+    row: TitleRow;
+    onEscape: () => void;
+    onManualSearch: (search: ManualSearchTarget) => void;
+  }
+>(function TitleDetail({ row, onEscape, onManualSearch }, ref) {
+  const { data, isError } = useTitle(row.id);
   return (
     <section
       ref={ref}
       tabIndex={-1}
       aria-label={row.title}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          onEscape()
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onEscape();
         }
       }}
       className="min-w-0 flex-1 overflow-auto tab-clear p-4 outline-none sm:px-8 sm:py-6"
@@ -50,8 +60,8 @@ export const TitleDetail = forwardRef<HTMLElement, { row: TitleRow; onEscape: ()
         </>
       )}
     </section>
-  )
-})
+  );
+});
 
 /**
  * What the Title page will hold, sized like it: the header (poster, name, meta, a line of text), the Versions card and the
@@ -76,7 +86,11 @@ function TitleSkeleton() {
           <Entity.List>
             {[0, 1].map((i) => (
               <Entity key={i} left={<Skeleton width={16} height={16} />}>
-                <Entity.Content fill title={<Skeleton width={120} height={16} />} description={<Skeleton width="60%" height={14} />} />
+                <Entity.Content
+                  fill
+                  title={<Skeleton width={120} height={16} />}
+                  description={<Skeleton width="60%" height={14} />}
+                />
               </Entity>
             ))}
           </Entity.List>
@@ -89,55 +103,92 @@ function TitleSkeleton() {
           <Entity.List>
             {[0, 1, 2, 3].map((i) => (
               <Entity key={i} left={<Skeleton width={16} height={16} />}>
-                <Entity.Content fill title={<Skeleton width={`${28 + ((i * 9) % 20)}%`} height={16} />} description={<Skeleton height={8} />} />
+                <Entity.Content
+                  fill
+                  title={
+                    <Skeleton width={`${28 + ((i * 9) % 20)}%`} height={16} />
+                  }
+                  description={<Skeleton height={8} />}
+                />
               </Entity>
             ))}
           </Entity.List>
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 /** The Title pane while the Library list, which names the Title, is still on its way. */
 export function TitlePending() {
   return (
-    <section aria-busy="true" className="min-w-0 flex-1 overflow-auto tab-clear p-4 sm:px-8 sm:py-6">
+    <section
+      aria-busy="true"
+      className="min-w-0 flex-1 overflow-auto tab-clear p-4 sm:px-8 sm:py-6"
+    >
       <p role="status" className="sr-only">
         Loading
       </p>
       <TitleSkeleton />
     </section>
-  )
+  );
 }
 
 /** TheTVDB's status as the meta line says it: "Ended", "Continuing", "Upcoming". */
-const statusWord = (status: string) => status.charAt(0).toUpperCase() + status.slice(1)
+const statusWord = (status: string) =>
+  status.charAt(0).toUpperCase() + status.slice(1);
 
 /** The Version a manual search is opened for, of a Series maybe narrowed to a season or episodes. */
-export type ManualSearchTarget = { versionId: number; slot: string; profileName: string; scope?: { body: EpisodeScope; label: string; code: string | null } }
+export type ManualSearchTarget = {
+  versionId: number;
+  slot: string;
+  profileName: string;
+  scope?: { body: EpisodeScope; label: string; code: string | null };
+};
 
-function Body({ title, onManualSearch }: { title: Detail; onManualSearch: (search: ManualSearchTarget) => void }) {
-  const phone = usePhone()
-  const profiles = useProfiles()
-  const names = new Map((profiles.data ?? []).map((p) => [p.key, p.name]))
-  const profileName = (key: string) => names.get(key) ?? key
-  const seasons = title.seasons.filter((s) => s.number > 0).length
+function Body({
+  title,
+  onManualSearch,
+}: {
+  title: Detail;
+  onManualSearch: (search: ManualSearchTarget) => void;
+}) {
+  const phone = usePhone();
+  const profiles = useProfiles();
+  const names = new Map((profiles.data ?? []).map((p) => [p.key, p.name]));
+  const profileName = (key: string) => names.get(key) ?? key;
+  const seasons = title.seasons.filter((s) => s.number > 0).length;
   const meta: ReactNode[] = [
     title.year,
-    title.kind === 'series' ? (seasons > 0 ? plural(seasons, 'season') : null) : runtime(title.runtime_minutes),
-    title.kind === 'series' && title.series_status ? statusWord(title.series_status) : null,
+    title.kind === "series"
+      ? seasons > 0
+        ? plural(seasons, "season")
+        : null
+      : runtime(title.runtime_minutes),
+    title.kind === "series" && title.series_status
+      ? statusWord(title.series_status)
+      : null,
     title.certification,
     rated(title.ratings) ? <Ratings ratings={title.ratings} compact /> : null,
-    title.kind === 'movie' && title.original_language ? `Original ${title.original_language.toUpperCase()}` : null,
-  ].filter((m) => m !== null && m !== '')
+    title.kind === "movie" && title.original_language
+      ? `Original ${title.original_language.toUpperCase()}`
+      : null,
+  ].filter((m) => m !== null && m !== "");
 
-  const muted = title.kind === 'movie' && !title.monitored
+  const muted = title.kind === "movie" && !title.monitored;
   return (
     <div className="@container">
       <div className="flex gap-5 max-sm:gap-3">
-        <span data-muted={muted ? '' : undefined} className={`shrink-0 self-start ${muted ? 'opacity-70 grayscale' : ''}`}>
-          <TitlePoster id={title.id} hasPoster={title.has_poster} alt={`${title.title} poster`} size="title" />
+        <span
+          data-muted={muted ? "" : undefined}
+          className={`shrink-0 self-start ${muted ? "opacity-70 grayscale" : ""}`}
+        >
+          <TitlePoster
+            id={title.id}
+            hasPoster={title.has_poster}
+            alt={`${title.title} poster`}
+            size="title"
+          />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -145,33 +196,66 @@ function Body({ title, onManualSearch }: { title: Detail; onManualSearch: (searc
             {phone ? (
               <div className="min-w-0 flex-1 basis-48" />
             ) : (
-              <h2 className={`text-3xl font-semibold tracking-tight min-w-0 flex-1 basis-48 ${muted ? 'text-muted-foreground' : ''}`}>{title.title}</h2>
+              <h2
+                className={`text-3xl font-semibold tracking-tight min-w-0 flex-1 basis-48 ${muted ? "text-muted-foreground" : ""}`}
+              >
+                {title.title}
+              </h2>
             )}
-            <TitleActions title={title} profiles={profiles.data ?? []} profileName={profileName} onManualSearch={onManualSearch} />
+            <TitleActions
+              title={title}
+              profiles={profiles.data ?? []}
+              profileName={profileName}
+              onManualSearch={onManualSearch}
+            />
           </div>
-          {title.primary_title !== title.title && <div className="text-sm text-muted-foreground">{title.primary_title}</div>}
+          {title.primary_title !== title.title && (
+            <div className="text-sm text-muted-foreground">
+              {title.primary_title}
+            </div>
+          )}
           <div className="text-sm flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
             {meta.map((m, i) => (
               <span key={i}>{i < meta.length - 1 ? <>{m}&nbsp;·</> : m}</span>
             ))}
           </div>
-          {title.overview && <p className="text-sm line-clamp-2 max-w-prose text-muted-foreground">{title.overview}</p>}
-          <TitleBadges title={title} profileName={profileName} onManualSearch={onManualSearch} />
+          {title.overview && (
+            <p className="text-sm line-clamp-2 max-w-prose text-muted-foreground">
+              {title.overview}
+            </p>
+          )}
+          <TitleBadges
+            title={title}
+            profileName={profileName}
+            onManualSearch={onManualSearch}
+          />
         </div>
       </div>
 
-      {title.kind === 'series' ? (
-        <SeriesSection title={title} profiles={profiles.data ?? []} profileName={profileName} onManualSearch={onManualSearch} />
+      {title.kind === "series" ? (
+        <SeriesSection
+          title={title}
+          profiles={profiles.data ?? []}
+          profileName={profileName}
+          onManualSearch={onManualSearch}
+        />
       ) : (
-        <MovieSection title={title} profiles={profiles.data ?? []} profileName={profileName} onManualSearch={onManualSearch} />
+        <MovieSection
+          title={title}
+          profiles={profiles.data ?? []}
+          profileName={profileName}
+          onManualSearch={onManualSearch}
+        />
       )}
       <TitleHistory title={title} />
     </div>
-  )
+  );
 }
 
 /** 106 minutes as "1 h 46 min". */
 function runtime(minutes: number | null): string | null {
-  if (!minutes) return null
-  return minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`
+  if (!minutes) return null;
+  return minutes >= 60
+    ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`
+    : `${minutes} min`;
 }

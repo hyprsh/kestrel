@@ -1,37 +1,45 @@
 // The Releases never to grab again. Entries never expire.
-import type { Store } from '../db/store.ts'
-import type { History } from '../history/history.ts'
+import type { Store } from "../db/store.ts";
+import type { History } from "../history/history.ts";
 
 export interface BlockEntry {
-  releaseName: string
-  indexerId: number | null
-  guid: string
-  publishedAt: number
-  size: number
-  reason: string
+  releaseName: string;
+  indexerId: number | null;
+  guid: string;
+  publishedAt: number;
+  size: number;
+  reason: string;
   /** What it was blocked for, when known. */
-  titleId?: number
-  versionId?: number
-  grabId?: number
+  titleId?: number;
+  versionId?: number;
+  grabId?: number;
 }
 
-export function createBlocklist({ store: { db }, history, now = Date.now }: { store: Store; history: History; now?: () => number }) {
+export function createBlocklist({
+  store: { db },
+  history,
+  now = Date.now,
+}: {
+  store: Store;
+  history: History;
+  now?: () => number;
+}) {
   return {
     /** Newest first, of one Title or of all. */
     list: (titleId?: number) =>
       db
         .query<
           {
-            id: number
-            release_name: string
-            indexer_id: number | null
-            size: number
-            published_at: number
-            reason: string
-            title_id: number | null
-            title: string | null
-            grab_id: number | null
-            created_at: number
+            id: number;
+            release_name: string;
+            indexer_id: number | null;
+            size: number;
+            published_at: number;
+            reason: string;
+            title_id: number | null;
+            title: string | null;
+            grab_id: number | null;
+            created_at: number;
           },
           [number | null]
         >(
@@ -43,24 +51,38 @@ export function createBlocklist({ store: { db }, history, now = Date.now }: { st
     /** Takes an entry off, so that the Release can be grabbed again; false when there is none. */
     remove(id: number): boolean {
       const entry = db
-        .query<{ release_name: string; reason: string; title_id: number | null; grab_id: number | null }, [number]>(
-          'DELETE FROM blocklist WHERE id = ? RETURNING release_name, reason, title_id, grab_id',
+        .query<
+          {
+            release_name: string;
+            reason: string;
+            title_id: number | null;
+            grab_id: number | null;
+          },
+          [number]
+        >(
+          "DELETE FROM blocklist WHERE id = ? RETURNING release_name, reason, title_id, grab_id",
         )
-        .get(id)
-      if (!entry) return false
+        .get(id);
+      if (!entry) return false;
       history.record({
-        kind: 'blocklist_removed',
+        kind: "blocklist_removed",
         titleId: entry.title_id ?? undefined,
         grabId: entry.grab_id ?? undefined,
         message: `Took ${entry.release_name} off the Blocklist`,
-        reason: 'taken off the Blocklist by hand: it can be grabbed again',
-        data: { blocklist_id: id, release: entry.release_name, blocked_for: entry.reason },
-      })
-      return true
+        reason: "taken off the Blocklist by hand: it can be grabbed again",
+        data: {
+          blocklist_id: id,
+          release: entry.release_name,
+          blocked_for: entry.reason,
+        },
+      });
+      return true;
     },
 
     block(e: BlockEntry): void {
-      db.query('INSERT INTO blocklist (release_name, indexer_id, guid, published_at, size, reason, title_id, grab_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      db.query(
+        "INSERT INTO blocklist (release_name, indexer_id, guid, published_at, size, reason, title_id, grab_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run(
         e.releaseName,
         e.indexerId,
         e.guid,
@@ -70,17 +92,17 @@ export function createBlocklist({ store: { db }, history, now = Date.now }: { st
         e.titleId ?? null,
         e.grabId ?? null,
         now(),
-      )
+      );
       history.record({
-        kind: 'blocklist',
+        kind: "blocklist",
         titleId: e.titleId,
         versionId: e.versionId,
         grabId: e.grabId,
         message: `Blocklisted ${e.releaseName}: ${e.reason}`,
         reason: e.reason,
-      })
+      });
     },
-  }
+  };
 }
 
-export type Blocklist = ReturnType<typeof createBlocklist>
+export type Blocklist = ReturnType<typeof createBlocklist>;

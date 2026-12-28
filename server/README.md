@@ -7,7 +7,7 @@ bun install        # at the root or here: the whole workspace
 bun run dev        # on :7676, database in ../.dev/server
 bun test
 bun run test:aot   # the same tests, compiled ahead of time, as CI runs them
-bun run check      # types, lint, format
+bun run check      # types and lint
 bun run build      # dist/kestrel, one executable
 ```
 
@@ -93,7 +93,15 @@ than stop the start; a new or changed one without a TRaSH profile ends it.
 ```yaml
 profiles:
   hd-primary: { enabled: true, original_language: offer }
-  remux-4k: { enabled: true, original_language: reject, name: 4K Remux, release_family: remux-web, resolution: uhd, language_rule: primary }
+  remux-4k:
+    {
+      enabled: true,
+      original_language: reject,
+      name: 4K Remux,
+      release_family: remux-web,
+      resolution: uhd,
+      language_rule: primary,
+    }
 version_defaults:
   movie: { hd: hd-primary, uhd: remux-4k }
   series: { hd: hd-primary }
@@ -223,6 +231,7 @@ itself, and an edge build its commit too:
 ```sh
 bun run build --define KESTREL_VERSION='"1.2.3"' --define KESTREL_COMMIT='"abc1234"'
 ```
+
 Measured on the first skeleton with Bun 1.5.0 on Linux x64:
 
 | Build                  | Executable | Start to first ping | Idle memory |

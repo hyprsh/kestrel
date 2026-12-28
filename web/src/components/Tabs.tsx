@@ -1,12 +1,26 @@
 // Segments that switch what is shown below, on Base UI's Tabs with shadcn's pill list.
-import { Tabs as Base } from '@base-ui/react/tabs'
+import { Tabs as Base } from "@base-ui/react/tabs";
 
-type Tab = { value: string; title: string }
+type Tab = { value: string; title: string };
 
-export function Tabs({ tabs, selected, onChange, ...rest }: { tabs: readonly Tab[]; selected: string; onChange: (value: string) => void; 'aria-label': string }) {
+export function Tabs({
+  tabs,
+  selected,
+  onChange,
+  ...rest
+}: {
+  tabs: readonly Tab[];
+  selected: string;
+  onChange: (value: string) => void;
+  "aria-label": string;
+}) {
   return (
     <Base.Root value={selected} onValueChange={(v) => onChange(v as string)}>
-      <Base.List activateOnFocus className="flex max-w-full gap-1 overflow-x-auto rounded-4xl bg-muted p-1" {...rest}>
+      <Base.List
+        activateOnFocus
+        className="flex max-w-full gap-1 overflow-x-auto rounded-4xl bg-muted p-1"
+        {...rest}
+      >
         {tabs.map((t) => (
           <Base.Tab
             key={t.value}
@@ -18,5 +32,5 @@ export function Tabs({ tabs, selected, onChange, ...rest }: { tabs: readonly Tab
         ))}
       </Base.List>
     </Base.Root>
-  )
+  );
 }

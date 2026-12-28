@@ -51,14 +51,14 @@ You can switch a Version to another Profile of the same resolution at any time, 
 
 **New Profile…** copies a Profile to start from, and **Edit** opens its sheet:
 
-| Setting | What it does |
-| --- | --- |
-| **Enabled** | Whether you can use the Profile. One that is a Version default stays enabled. |
-| **Qualities, best first** | Reorder them, or switch one off so it is never grabbed. |
-| **Good enough at**, **Upgrade until Score** | Where [Upgrades](#upgrade) stop. |
-| **Minimum Score** | A Release below it is rejected. |
-| **Size per episode**, **Size per Movie** | The smallest and largest a Release may be, in GB. Empty for no limit. |
-| **Audio** | What to do with a Release that has only the Original Language: reject it, offer it in Needs attention, or accept it. |
+| Setting                                     | What it does                                                                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Enabled**                                 | Whether you can use the Profile. One that is a Version default stays enabled.                                        |
+| **Qualities, best first**                   | Reorder them, or switch one off so it is never grabbed.                                                              |
+| **Good enough at**, **Upgrade until Score** | Where [Upgrades](#upgrade) stop.                                                                                     |
+| **Minimum Score**                           | A Release below it is rejected.                                                                                      |
+| **Size per episode**, **Size per Movie**    | The smallest and largest a Release may be, in GB. Empty for no limit.                                                |
+| **Audio**                                   | What to do with a Release that has only the Original Language: reject it, offer it in Needs attention, or accept it. |
 
 The sheet also lists the Custom Formats behind the Score.
 

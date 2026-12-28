@@ -7,8 +7,3 @@ environment = "jsdom"
 preload = ["./src/test/setup.ts"]
 # A test is ~0.1-1 s alone but several times that while the whole suite runs at once; the default 5 s is too short.
 timeout = 20000
-
-[fmt]
-printWidth = 200
-semi = false
-singleQuote = true

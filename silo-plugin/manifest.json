@@ -4,9 +4,9 @@
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "supported_platforms": [
-    {"os": "linux", "arch": "amd64"},
-    {"os": "linux", "arch": "arm64"},
-    {"os": "darwin", "arch": "arm64"}
+    { "os": "linux", "arch": "amd64" },
+    { "os": "linux", "arch": "arm64" },
+    { "os": "darwin", "arch": "arm64" }
   ],
   "presentation": {
     "display_name": "Kestrel",
@@ -32,8 +32,11 @@
         "reports_download_progress": true,
         "wording": {
           "step": "Finding it",
-          "queued": {"label": "Searching", "detail": "Looking for a copy."},
-          "downloading": {"label": "Downloading", "detail": "On its way to your library."}
+          "queued": { "label": "Searching", "detail": "Looking for a copy." },
+          "downloading": {
+            "label": "Downloading",
+            "detail": "On its way to your library."
+          }
         }
       },
       "config_schema": [
@@ -43,18 +46,49 @@
           "json_schema": "{\"type\":\"object\",\"properties\":{\"1080p_profile\":{\"type\":\"string\"},\"2160p_profile\":{\"type\":\"string\"},\"root_folder\":{\"type\":\"string\"},\"watch_ahead\":{\"type\":\"string\"}}}",
           "admin_form": {
             "fields": [
-              {"key": "1080p_profile", "label": "Profile for the 1080p tier", "control": "ADMIN_FORM_CONTROL_SELECT", "description": "The Profile of the HD Version a 1080p request asks for.", "dynamic_options": true},
-              {"key": "2160p_profile", "label": "Profile for the 2160p tier", "control": "ADMIN_FORM_CONTROL_SELECT", "description": "The Profile of the UHD Version a 2160p (4K) request asks for. Left on the Kestrel default while Kestrel gives new Titles no UHD Profile, a 2160p request asks for HD.", "dynamic_options": true},
-              {"key": "root_folder", "label": "Root folder", "control": "ADMIN_FORM_CONTROL_SELECT", "dynamic_options": true},
-              {"key": "watch_ahead", "label": "Watch-ahead", "control": "ADMIN_FORM_CONTROL_SELECT", "description": "For a Series requested whole: On starts with season 1 and lets Kestrel add the next season as people watch, Off requests every season now, Kestrel default follows Kestrel's own Silo setting. A request that names seasons always gets those seasons.", "options": [
-                {"value": "default", "label": "Kestrel default"},
-                {"value": "on", "label": "On"},
-                {"value": "off", "label": "Off"}
-              ]}
+              {
+                "key": "1080p_profile",
+                "label": "Profile for the 1080p tier",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "description": "The Profile of the HD Version a 1080p request asks for.",
+                "dynamic_options": true
+              },
+              {
+                "key": "2160p_profile",
+                "label": "Profile for the 2160p tier",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "description": "The Profile of the UHD Version a 2160p (4K) request asks for. Left on the Kestrel default while Kestrel gives new Titles no UHD Profile, a 2160p request asks for HD.",
+                "dynamic_options": true
+              },
+              {
+                "key": "root_folder",
+                "label": "Root folder",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "dynamic_options": true
+              },
+              {
+                "key": "watch_ahead",
+                "label": "Watch-ahead",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "description": "For a Series requested whole: On starts with season 1 and lets Kestrel add the next season as people watch, Off requests every season now, Kestrel default follows Kestrel's own Silo setting. A request that names seasons always gets those seasons.",
+                "options": [
+                  { "value": "default", "label": "Kestrel default" },
+                  { "value": "on", "label": "On" },
+                  { "value": "off", "label": "Off" }
+                ]
+              }
             ],
             "sections": [
-              {"key": "profiles", "title": "Profiles and folder", "field_keys": ["1080p_profile", "2160p_profile", "root_folder"]},
-              {"key": "series", "title": "Series", "field_keys": ["watch_ahead"]}
+              {
+                "key": "profiles",
+                "title": "Profiles and folder",
+                "field_keys": ["1080p_profile", "2160p_profile", "root_folder"]
+              },
+              {
+                "key": "series",
+                "title": "Series",
+                "field_keys": ["watch_ahead"]
+              }
             ]
           }
         }
@@ -73,7 +107,7 @@
           "key": "connection",
           "title": "Kestrel",
           "json_schema": "{\"type\":\"object\",\"properties\":{}}",
-          "admin_form": {"fields": []}
+          "admin_form": { "fields": [] }
         }
       ]
     },

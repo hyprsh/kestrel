@@ -4,10 +4,10 @@
  */
 export function fold(s: string): string {
   return s
-    .replaceAll('&', ' and ')
-    .normalize('NFD')
-    .replace(/[\p{Mn}'’`]/gu, '')
-    .replace(/[^\p{L}\p{Nd}]+/gu, ' ')
+    .replaceAll("&", " and ")
+    .normalize("NFD")
+    .replace(/[\p{Mn}'’`]/gu, "")
+    .replace(/[^\p{L}\p{Nd}]+/gu, " ")
     .trim()
-    .toLowerCase()
+    .toLowerCase();
 }

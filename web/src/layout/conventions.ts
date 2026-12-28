@@ -121,4 +121,4 @@
 //
 // Pieces are not used by screens until their area ticket adopts them, so knip lists `src/layout/*.tsx` as
 // entry files (web/knip.json).
-export {}
+export {};

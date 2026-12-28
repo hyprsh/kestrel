@@ -1,0 +1,10 @@
+# `bun fmt` with its default settings, for the whole repository. Only what is not ours to lay out is skipped.
+[fmt]
+ignorePatterns = [
+  "CHANGELOG.md", # written by the release
+  "server/THIRD_PARTY_NOTICES.md", # written by server/scripts/gen-notices.ts
+  "server/src/scoring/trash.gen.ts", # written by server/scripts/gen-trash.ts
+  "server/trash", # the TRaSH snapshot, as it came
+  "server/test/*/testdata", # recorded from Radarr, Sonarr and ffprobe
+  "silo-plugin/proto/silo", # copied from Silo's plugin SDK
+]

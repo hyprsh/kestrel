@@ -1,4 +1,4 @@
-import { InstanceList } from './InstanceList'
+import { InstanceList } from "./InstanceList";
 
 /**
  * Settings' media-server list: Silo, Jellyfin and Plex instances as compact rows,
@@ -16,5 +16,5 @@ export function MediaServers() {
       empty="No media servers yet. Without one, new files show up only after the server's own library scan."
       managed
     />
-  )
+  );
 }

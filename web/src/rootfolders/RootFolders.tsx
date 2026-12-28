@@ -1,21 +1,25 @@
-import { Entity } from '../components/Entity'
-import { Note } from '../components/Note'
-import { MiddlePath } from '../layout/MiddlePath'
-import { SkeletonForm } from '../loading'
-import { useState, type FormEvent } from 'react'
-import { ApiError } from '../api/queries'
-import { useRootFolders, useSaveRootFolders, type RootFolders } from '../api/settings'
-import { Badge } from '../components/Badge'
-import { Button } from '../components/Button'
-import { Input } from '../components/Input'
+import { Entity } from "../components/Entity";
+import { Note } from "../components/Note";
+import { MiddlePath } from "../layout/MiddlePath";
+import { SkeletonForm } from "../loading";
+import { useState, type FormEvent } from "react";
+import { ApiError } from "../api/queries";
+import {
+  useRootFolders,
+  useSaveRootFolders,
+  type RootFolders,
+} from "../api/settings";
+import { Badge } from "../components/Badge";
+import { Button } from "../components/Button";
+import { Input } from "../components/Input";
 
-type Kind = 'movies' | 'series'
-type Folders = RootFolders
+type Kind = "movies" | "series";
+type Folders = RootFolders;
 
 const kinds: { key: Kind; label: string }[] = [
-  { key: 'movies', label: 'Movies' },
-  { key: 'series', label: 'Series' },
-]
+  { key: "movies", label: "Movies" },
+  { key: "series", label: "Series" },
+];
 
 /**
  * The Root folders, shared by the wizard and Settings: one or more per kind,
@@ -24,34 +28,54 @@ const kinds: { key: Kind; label: string }[] = [
  * `compact` (Settings) reads them as a list first and opens the form on Edit.
  */
 export function RootFoldersForm({ compact }: { compact?: boolean }) {
-  const { data, isError } = useRootFolders()
+  const { data, isError } = useRootFolders();
   if (isError)
     return (
       <Note variant="error" size="small">
         Could not load the root folders.
       </Note>
-    )
-  if (!data) return <SkeletonForm rows={2} />
-  return <Form saved={data} declared={data.from_config_file} compact={compact} />
+    );
+  if (!data) return <SkeletonForm rows={2} />;
+  return (
+    <Form saved={data} declared={data.from_config_file} compact={compact} />
+  );
 }
 
-function Form({ saved, declared, compact }: { saved: Folders; declared: boolean; compact?: boolean }) {
-  const [folders, setFolders] = useState<Pick<Folders, Kind>>({ movies: saved.movies, series: saved.series })
-  const [editing, setEditing] = useState(!compact)
-  const save = useSaveRootFolders()
+function Form({
+  saved,
+  declared,
+  compact,
+}: {
+  saved: Folders;
+  declared: boolean;
+  compact?: boolean;
+}) {
+  const [folders, setFolders] = useState<Pick<Folders, Kind>>({
+    movies: saved.movies,
+    series: saved.series,
+  });
+  const [editing, setEditing] = useState(!compact);
+  const save = useSaveRootFolders();
 
-  const set = (kind: Kind, list: string[]) => setFolders((f) => ({ ...f, [kind]: list }))
+  const set = (kind: Kind, list: string[]) =>
+    setFolders((f) => ({ ...f, [kind]: list }));
   const submit = (e: FormEvent) => {
-    e.preventDefault()
-    save.mutate({ movies: folders.movies.map((p) => p.trim()), series: folders.series.map((p) => p.trim()) }, { onSuccess: () => compact && setEditing(false) })
-  }
+    e.preventDefault();
+    save.mutate(
+      {
+        movies: folders.movies.map((p) => p.trim()),
+        series: folders.series.map((p) => p.trim()),
+      },
+      { onSuccess: () => compact && setEditing(false) },
+    );
+  };
   const cancel = () => {
-    setFolders({ movies: saved.movies, series: saved.series })
-    save.reset()
-    setEditing(false)
-  }
-  const fields = save.error instanceof ApiError ? save.error.fields : []
-  const otherError = save.isError && fields.length === 0
+    setFolders({ movies: saved.movies, series: saved.series });
+    save.reset();
+    setEditing(false);
+  };
+  const fields = save.error instanceof ApiError ? save.error.fields : [];
+  const otherError = save.isError && fields.length === 0;
 
   if (!editing)
     return (
@@ -65,33 +89,52 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
                   key={path}
                   right={
                     i === 0 && (
-                      <Badge contrast="low" size="sm" title={`The default ${label} folder`}>
+                      <Badge
+                        contrast="low"
+                        size="sm"
+                        title={`The default ${label} folder`}
+                      >
                         Default
                       </Badge>
                     )
                   }
                 >
-                  <Entity.Content fill title={<MiddlePath path={path} code />} />
+                  <Entity.Content
+                    fill
+                    title={<MiddlePath path={path} code />}
+                  />
                 </Entity>
               ))}
             </Entity.List>
           </section>
         ))}
-        <Button size="small" className="self-start" disabled={declared} onClick={() => setEditing(true)}>
+        <Button
+          size="small"
+          className="self-start"
+          disabled={declared}
+          onClick={() => setEditing(true)}
+        >
           Edit Root Folders
         </Button>
-        {declared && <Note size="small">The Config File sets the root folders, so they cannot be changed here. Change the file and restart Kestrel instead.</Note>}
+        {declared && (
+          <Note size="small">
+            The Config File sets the root folders, so they cannot be changed
+            here. Change the file and restart Kestrel instead.
+          </Note>
+        )}
       </div>
-    )
+    );
 
   return (
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-5">
       {kinds.map(({ key, label }) => (
         <fieldset key={key} disabled={declared} className="flex flex-col gap-2">
-          <legend className="text-[13px]/4 mb-1 text-muted-foreground">{label}</legend>
+          <legend className="text-[13px]/4 mb-1 text-muted-foreground">
+            {label}
+          </legend>
           {folders[key].map((path, i) => {
-            const name = `${label} folder ${i + 1}`
-            const problem = fields.find((f) => f.field === `${key}[${i}]`)
+            const name = `${label} folder ${i + 1}`;
+            const problem = fields.find((f) => f.field === `${key}[${i}]`);
             return (
               <div key={i} className="flex items-start gap-2">
                 <Input
@@ -104,14 +147,28 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
                   onChange={(e) =>
                     set(
                       key,
-                      folders[key].map((p, j) => (j === i ? e.target.value : p)),
+                      folders[key].map((p, j) =>
+                        j === i ? e.target.value : p,
+                      ),
                     )
                   }
                 />
                 {i === 0 ? (
-                  <span className="text-[13px]/4 flex h-8 w-[5.5rem] shrink-0 items-center justify-center text-muted-foreground">Default</span>
+                  <span className="text-[13px]/4 flex h-8 w-[5.5rem] shrink-0 items-center justify-center text-muted-foreground">
+                    Default
+                  </span>
                 ) : (
-                  <Button size="small" aria-label={`Make ${name} the default`} className="shrink-0" onClick={() => set(key, [path, ...folders[key].filter((_, j) => j !== i)])}>
+                  <Button
+                    size="small"
+                    aria-label={`Make ${name} the default`}
+                    className="shrink-0"
+                    onClick={() =>
+                      set(key, [
+                        path,
+                        ...folders[key].filter((_, j) => j !== i),
+                      ])
+                    }
+                  >
                     Make Default
                   </Button>
                 )}
@@ -129,9 +186,14 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
                   Remove
                 </Button>
               </div>
-            )
+            );
           })}
-          <Button size="small" aria-label={`Add ${label} folder`} className="self-start" onClick={() => set(key, [...folders[key], ''])}>
+          <Button
+            size="small"
+            aria-label={`Add ${label} folder`}
+            className="self-start"
+            onClick={() => set(key, [...folders[key], ""])}
+          >
             Add Folder
           </Button>
           {fields
@@ -143,7 +205,10 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
             ))}
         </fieldset>
       ))}
-      <p className="text-[13px]/4.5 text-muted-foreground">Each folder must exist and be writable by Kestrel. Keep them on the same mount as your downloads so Imports can hardlink.</p>
+      <p className="text-[13px]/4.5 text-muted-foreground">
+        Each folder must exist and be writable by Kestrel. Keep them on the same
+        mount as your downloads so Imports can hardlink.
+      </p>
       {otherError && (
         <Note variant="error" size="small">
           Could not save. Try again.
@@ -155,7 +220,12 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
         </Note>
       )}
       <div className="flex gap-2">
-        <Button size="small" variant="primary" typeName="submit" disabled={save.isPending || declared}>
+        <Button
+          size="small"
+          variant="primary"
+          typeName="submit"
+          disabled={save.isPending || declared}
+        >
           Save Root Folders
         </Button>
         {compact && (
@@ -164,7 +234,12 @@ function Form({ saved, declared, compact }: { saved: Folders; declared: boolean;
           </Button>
         )}
       </div>
-      {declared && <Note size="small">The Config File sets the root folders, so they cannot be changed here. Change the file and restart Kestrel instead.</Note>}
+      {declared && (
+        <Note size="small">
+          The Config File sets the root folders, so they cannot be changed here.
+          Change the file and restart Kestrel instead.
+        </Note>
+      )}
     </form>
-  )
+  );
 }

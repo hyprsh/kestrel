@@ -2,59 +2,95 @@
 // A row is the Entity's disclosure row: it opens in place (click or ↵) onto its steps, files and next actions, one at a time.
 // On a phone a row is two lines.
 // chrome: domain-visual
-import { Entity, EntityContent } from '../components/Entity'
-import { StatusDot } from '../components/StatusDot'
-import type { GrabEntry } from '../api/activity'
-import type { TitleRow } from '../api/queries'
-import { size } from '../library/bits'
-import type { RowNav } from '../keys'
-import { TitlePoster } from '../poster'
-import { reasonWords } from '../rejection'
-import { usePhone } from '../responsive'
-import { cx } from '../ui'
-import { GrabDetail } from './GrabDetail'
-import type { Entry } from './stages'
-import { SlotTag } from '../library/SlotPills'
-import { dayName, hhmm, shortWhy, whatOf, whyFailed } from './words'
-import type { BlocklistEntry } from './stages'
+import { Entity, EntityContent } from "../components/Entity";
+import { StatusDot } from "../components/StatusDot";
+import type { GrabEntry } from "../api/activity";
+import type { TitleRow } from "../api/queries";
+import { size } from "../library/bits";
+import type { RowNav } from "../keys";
+import { TitlePoster } from "../poster";
+import { reasonWords } from "../rejection";
+import { usePhone } from "../responsive";
+import { cx } from "../ui";
+import { GrabDetail } from "./GrabDetail";
+import type { Entry } from "./stages";
+import { SlotTag } from "../library/SlotPills";
+import { dayName, hhmm, shortWhy, whatOf, whyFailed } from "./words";
+import type { BlocklistEntry } from "./stages";
 
-export type Ended = Extract<Entry, { type: 'grab' | 'blocked' }>
+export type Ended = Extract<Entry, { type: "grab" | "blocked" }>;
 
 /** When the row's Grab ended: an imported or failed Grab, or the Release blocklisted without a Grab. */
-const endedAt = (e: Ended): string => (e.type === 'grab' ? e.grab.updated_at : e.entry.created_at)
+const endedAt = (e: Ended): string =>
+  e.type === "grab" ? e.grab.updated_at : e.entry.created_at;
 
 /** Day by day, newest first: the rows of each day under its name. */
-export function byDay<T extends Ended>(rows: readonly T[], now: number): { day: string; rows: T[] }[] {
-  const days: { day: string; rows: T[] }[] = []
+export function byDay<T extends Ended>(
+  rows: readonly T[],
+  now: number,
+): { day: string; rows: T[] }[] {
+  const days: { day: string; rows: T[] }[] = [];
   for (const r of rows) {
-    const day = dayName(Date.parse(endedAt(r)), now)
-    const last = days.at(-1)
-    if (last?.day === day) last.rows.push(r)
-    else days.push({ day, rows: [r] })
+    const day = dayName(Date.parse(endedAt(r)), now);
+    const last = days.at(-1);
+    if (last?.day === day) last.rows.push(r);
+    else days.push({ day, rows: [r] });
   }
-  return days
+  return days;
 }
 
 /** The columns of a History row after its time and poster, and of the head: the Entity's own gap is 12px, and a trailing 20px holds its chevron. */
-const columns = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_190px_64px_56px] items-center gap-x-3'
-const headColumns = 'grid grid-cols-[52px_28px_minmax(0,1fr)_minmax(0,1.6fr)_190px_64px_56px_20px] items-center gap-x-3'
+const columns =
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_190px_64px_56px] items-center gap-x-3";
+const headColumns =
+  "grid grid-cols-[52px_28px_minmax(0,1fr)_minmax(0,1.6fr)_190px_64px_56px_20px] items-center gap-x-3";
 
 /** The Result cell and its tooltip: a green dot and "Imported", or a red one and "Failed · why". */
 function result(e: Ended): { failed: boolean; text: string; why: string } {
-  if (e.type === 'blocked') return { failed: true, text: `Failed · ${reasonWords(e.entry.reason)}`, why: `Blocklisted: ${reasonWords(e.entry.reason)}` }
-  const g = e.grab
-  if (g.state === 'imported') return { failed: false, text: 'Imported', why: g.blocklist_reason ? `Imported; since blocklisted: ${reasonWords(g.blocklist_reason)}` : 'Imported' }
-  return { failed: true, text: `Failed · ${shortWhy(g)}`, why: whyFailed(g) }
+  if (e.type === "blocked")
+    return {
+      failed: true,
+      text: `Failed · ${reasonWords(e.entry.reason)}`,
+      why: `Blocklisted: ${reasonWords(e.entry.reason)}`,
+    };
+  const g = e.grab;
+  if (g.state === "imported")
+    return {
+      failed: false,
+      text: "Imported",
+      why: g.blocklist_reason
+        ? `Imported; since blocklisted: ${reasonWords(g.blocklist_reason)}`
+        : "Imported",
+    };
+  return { failed: true, text: `Failed · ${shortWhy(g)}`, why: whyFailed(g) };
 }
 
 function subjectOf(e: Ended, titles: readonly TitleRow[]) {
-  if (e.type === 'grab') {
-    const g = e.grab
-    return { titleId: g.title_id, hasPoster: g.has_poster, title: g.title || 'Deleted Title', what: whatOf(g), slot: g.slot, release: g.release_name, size: g.size, score: g.score as number | null }
+  if (e.type === "grab") {
+    const g = e.grab;
+    return {
+      titleId: g.title_id,
+      hasPoster: g.has_poster,
+      title: g.title || "Deleted Title",
+      what: whatOf(g),
+      slot: g.slot,
+      release: g.release_name,
+      size: g.size,
+      score: g.score as number | null,
+    };
   }
-  const b: BlocklistEntry = e.entry
-  const t = titles.find((x) => x.id === b.title_id)
-  return { titleId: b.title_id, hasPoster: t?.has_poster ?? false, title: t?.title || 'Deleted Title', what: '', slot: null as string | null, release: b.release_name, size: b.size, score: null }
+  const b: BlocklistEntry = e.entry;
+  const t = titles.find((x) => x.id === b.title_id);
+  return {
+    titleId: b.title_id,
+    hasPoster: t?.has_poster ?? false,
+    title: t?.title || "Deleted Title",
+    what: "",
+    slot: null as string | null,
+    release: b.release_name,
+    size: b.size,
+    score: null,
+  };
 }
 
 export function HistoryRow({
@@ -66,80 +102,123 @@ export function HistoryRow({
   onOpenTitle,
   onManualSearch,
 }: {
-  entry: Ended
-  titles: readonly TitleRow[]
-  nav: RowNav
-  open: boolean
-  onToggle: () => void
-  onOpenTitle: (id: number) => void
-  onManualSearch: (g: GrabEntry) => void
+  entry: Ended;
+  titles: readonly TitleRow[];
+  nav: RowNav;
+  open: boolean;
+  onToggle: () => void;
+  onOpenTitle: (id: number) => void;
+  onManualSearch: (g: GrabEntry) => void;
 }) {
-  const phone = usePhone()
-  const s = subjectOf(e, titles)
-  const r = result(e)
-  const time = hhmm(endedAt(e))
-  const dot = <StatusDot state={r.failed ? 'error' : 'success'} label={false} aria-hidden className="shrink-0" />
-  const poster = s.titleId != null ? <TitlePoster id={s.titleId} hasPoster={s.hasPoster} size="xs" /> : <span className="w-7" />
+  const phone = usePhone();
+  const s = subjectOf(e, titles);
+  const r = result(e);
+  const time = hhmm(endedAt(e));
+  const dot = (
+    <StatusDot
+      state={r.failed ? "error" : "success"}
+      label={false}
+      aria-hidden
+      className="shrink-0"
+    />
+  );
+  const poster =
+    s.titleId != null ? (
+      <TitlePoster id={s.titleId} hasPoster={s.hasPoster} size="xs" />
+    ) : (
+      <span className="w-7" />
+    );
   const slot = s.slot && (
     <>
-      {' '}
-      <SlotTag slot={s.slot} state={r.failed ? 'wanted' : 'filled'} />
+      {" "}
+      <SlotTag slot={s.slot} state={r.failed ? "wanted" : "filled"} />
     </>
-  )
+  );
   const what = (
     <>
-      <b>{s.title}</b> <span className="font-normal text-muted-foreground">{s.what}</span>
+      <b>{s.title}</b>{" "}
+      <span className="font-normal text-muted-foreground">{s.what}</span>
       {slot}
     </>
-  )
+  );
   // The row is the disclosure button of a Grab; a blocklisted Release has nothing to open, so it is a plain row.
   // Its right side holds the chevron's width, so the columns line up under the head.
   const shared = {
-    'data-nav': `${nav.scope}-${nav.index}`,
+    "data-nav": `${nav.scope}-${nav.index}`,
     current: nav.index === nav.sel,
-  }
+  };
   const row = phone ? (
     <EntityContent
       fill
       title={what}
       description={
-        <span className={cx('text-xs inline-flex max-w-full items-center gap-1.5', r.failed && 'text-destructive')} title={r.why}>
+        <span
+          className={cx(
+            "text-xs inline-flex max-w-full items-center gap-1.5",
+            r.failed && "text-destructive",
+          )}
+          title={r.why}
+        >
           {dot}
-          <span className="truncate">{e.type === 'grab' && !r.failed ? `Imported · ${size(s.size)}` : r.text}</span>
+          <span className="truncate">
+            {e.type === "grab" && !r.failed
+              ? `Imported · ${size(s.size)}`
+              : r.text}
+          </span>
         </span>
       }
     />
   ) : (
     <EntityContent fill>
-      <span className={cx(columns, 'text-[13px]')}>
+      <span className={cx(columns, "text-[13px]")}>
         <span className="truncate">{what}</span>
-        <span className="font-mono text-xs truncate text-muted-foreground" title={s.release}>
+        <span
+          className="font-mono text-xs truncate text-muted-foreground"
+          title={s.release}
+        >
           {s.release}
         </span>
-        <span className={cx('flex min-w-0 items-center gap-1.5', r.failed && 'text-destructive')} title={r.why}>
+        <span
+          className={cx(
+            "flex min-w-0 items-center gap-1.5",
+            r.failed && "text-destructive",
+          )}
+          title={r.why}
+        >
           {dot}
           <span className="truncate">{r.text}</span>
         </span>
         <span className="text-right tabular-nums">{size(s.size)}</span>
-        <span className="text-right tabular-nums text-muted-foreground">{s.score === null ? '' : s.score.toLocaleString()}</span>
+        <span className="text-right tabular-nums text-muted-foreground">
+          {s.score === null ? "" : s.score.toLocaleString()}
+        </span>
       </span>
     </EntityContent>
-  )
+  );
   const left = phone ? (
     poster
   ) : (
     <>
-      <span className="font-mono text-xs w-[52px] text-muted-foreground">{time}</span>
+      <span className="font-mono text-xs w-[52px] text-muted-foreground">
+        {time}
+      </span>
       {poster}
     </>
-  )
-  const right = phone ? <span className="font-mono text-xs text-muted-foreground">{time}</span> : undefined
-  if (e.type !== 'grab') {
+  );
+  const right = phone ? (
+    <span className="font-mono text-xs text-muted-foreground">{time}</span>
+  ) : undefined;
+  if (e.type !== "grab") {
     return (
-      <Entity {...shared} left={left} right={right ?? <span aria-hidden className="w-4" />} onClickCapture={nav.onSelect}>
+      <Entity
+        {...shared}
+        left={left}
+        right={right ?? <span aria-hidden className="w-4" />}
+        onClickCapture={nav.onSelect}
+      >
         {row}
       </Entity>
-    )
+    );
   }
   return (
     <Entity
@@ -149,17 +228,33 @@ export function HistoryRow({
       expanded={open}
       onExpandedChange={onToggle}
       onClick={nav.onSelect}
-      detail={open ? <GrabDetail grab={e.grab} onOpenTitle={onOpenTitle} onManualSearch={onManualSearch} /> : ''}
+      detail={
+        open ? (
+          <GrabDetail
+            grab={e.grab}
+            onOpenTitle={onOpenTitle}
+            onManualSearch={onManualSearch}
+          />
+        ) : (
+          ""
+        )
+      }
     >
       {row}
     </Entity>
-  )
+  );
 }
 
 /** The table header row, wide screens only. */
 export function HistoryHead() {
   return (
-    <div aria-hidden className={cx(headColumns, 'text-xs px-4 text-muted-foreground max-sm:hidden')}>
+    <div
+      aria-hidden
+      className={cx(
+        headColumns,
+        "text-xs px-4 text-muted-foreground max-sm:hidden",
+      )}
+    >
       <span>Time</span>
       <span />
       <span>Title</span>
@@ -169,9 +264,13 @@ export function HistoryHead() {
       <span className="text-right">Score</span>
       <span />
     </div>
-  )
+  );
 }
 
 export function DayHeader({ day }: { day: string }) {
-  return <h3 className="text-xs m-0 px-4 font-semibold text-muted-foreground">{day}</h3>
+  return (
+    <h3 className="text-xs m-0 px-4 font-semibold text-muted-foreground">
+      {day}
+    </h3>
+  );
 }
