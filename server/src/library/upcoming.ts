@@ -1,4 +1,5 @@
 // What is coming: episodes airing and Movie release dates in a window of days, and what was last imported.
+import { qualityOf } from '../imports/facts.ts'
 import type { Database } from 'bun:sqlite'
 import type * as contract from '../api/contract/library.ts'
 import type { Infer } from '../api/contract/schema.ts'
@@ -38,11 +39,13 @@ function aDay(value: string | undefined, field: string): string | undefined {
   return value
 }
 
-const versionState = (v: VersionRecord, { state, since }: { state: VersionState; since: number | null }, long: boolean) => ({
+/** `file` is the stored parse of the file a filled Version holds. */
+const versionState = (v: VersionRecord, { state, since }: { state: VersionState; since: number | null }, long: boolean, file: string | null = null) => ({
   id: v.id,
   state,
   long_missing: long,
   wanted_since: iso(since),
+  quality: state === 'filled' ? qualityOf(file) : null,
 })
 
 function perResolution(versions: VersionRecord[], of: (v: VersionRecord) => ReturnType<typeof versionState>): Versions {
@@ -66,10 +69,10 @@ export function createUpcoming({ store: { db }, profiles, now = Date.now }: { st
   const ofTitles = <T>(sql: string, ids: number[]) => all<T>(sql, JSON.stringify(ids))
 
   /** Each Movie Version's state for one Movie. */
-  function movieVersions(t: TitleRecord, versions: VersionRecord[], filled: Set<number>, released: number | null, at: number): Versions {
+  function movieVersions(t: TitleRecord, versions: VersionRecord[], filled: Map<number, string | null>, released: number | null, at: number): Versions {
     return perResolution(versions, (v) => {
       const unit = movieUnit(t, v, filled.has(v.id), released)
-      return versionState(v, stateAt(unit, at), isLongMissing(unit, at))
+      return versionState(v, stateAt(unit, at), isLongMissing(unit, at), filled.get(v.id))
     })
   }
 
@@ -89,7 +92,7 @@ export function createUpcoming({ store: { db }, profiles, now = Date.now }: { st
     const titles = new Map(all<TitleRecord>('SELECT * FROM titles ORDER BY title, id').map((t) => [t.id, t]))
     const versions = group(all<VersionRecord>('SELECT * FROM versions'), (v) => v.title_id)
     const dates = group(all<ReleaseDate & { title_id: number }>('SELECT title_id, country, type, date, certification FROM title_release_dates'), (d) => d.title_id)
-    const filled = new Set(all<{ version_id: number }>('SELECT DISTINCT version_id FROM files WHERE misfit = 0').map((f) => f.version_id))
+    const filled = new Map(all<{ version_id: number; parsed_release: string | null }>('SELECT version_id, parsed_release FROM files WHERE misfit = 0').map((f) => [f.version_id, f.parsed_release]))
 
     const items: Entry[] = []
     const undated: Upcoming['undated'] = []
@@ -145,6 +148,12 @@ export function createUpcoming({ store: { db }, profiles, now = Date.now }: { st
   function episodesBetween(from: string, to: string, titles: Map<number, TitleRecord>, versions: Map<number, VersionRecord[]>, unmonitored: boolean, at: number, items: Entry[]): void {
     const episodes = all<EpisodeRecord>(`SELECT ${episodeColumns} FROM episodes WHERE air_date BETWEEN ? AND ?`, from, to).filter((e) => unmonitored || e.monitored === 1)
     const { held, filed } = holdings(db, { episodeIds: episodes.map((e) => e.id) })
+    const parses = new Map(
+      ofTitles<{ version_id: number; episode_id: number; parsed_release: string | null }>(
+        'SELECT fe.version_id, fe.episode_id, f.parsed_release FROM file_episodes fe JOIN files f ON f.id = fe.file_id WHERE fe.episode_id IN (SELECT value FROM json_each(?))',
+        episodes.map((e) => e.id),
+      ).map((f) => [`${f.version_id}:${f.episode_id}`, f.parsed_release]),
+    )
     const bounds = group(
       ofTitles<{ titleId: number; season: number; first: number; last: number }>(
         `SELECT title_id AS titleId, season, min(number) AS first, max(number) AS last FROM episodes
@@ -174,7 +183,7 @@ export function createUpcoming({ store: { db }, profiles, now = Date.now }: { st
         released: released.get(e.id)! <= at,
         versions: perResolution(versions.get(t.id) ?? [], (v) => {
           const unit = episodeUnit(e, v, released, held)
-          return versionState(v, stateAt(unit, at), isLongMissing(unit, at))
+          return versionState(v, stateAt(unit, at), isLongMissing(unit, at), parses.get(`${v.id}:${e.id}`))
         }),
         release: null,
         episode: {

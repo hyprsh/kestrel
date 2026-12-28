@@ -14,6 +14,16 @@ import type { ContractId } from './plugins/plugin.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
 import { createDownloads } from './downloads/downloads.ts'
+import { createCleanup } from './imports/cleanup.ts'
+import { createContext } from './imports/context.ts'
+import { createFolderFeed } from './imports/folder-feed.ts'
+import { createImporter } from './imports/import.ts'
+import { importLoop } from './imports/loop.ts'
+import { createOrganiser } from './imports/organise.ts'
+import { createMediaRefresher } from './imports/refresher.ts'
+import { createRescorer } from './imports/rescore.ts'
+import { importsHandlers } from './imports/routes.ts'
+import { ffprobe, type Prober } from './probe/probe.ts'
 import { createChecks } from './health/checks.ts'
 import { createIssues } from './health/health.ts'
 import { healthHandlers, providerNames } from './health/routes.ts'
@@ -63,6 +73,8 @@ export interface AppOptions {
   /** The routes of the pieces built on top, built from the core they record to, kick and stream through. */
   handlers?: (core: Core) => Handler[]
   stream?: StreamOptions
+  /** What reads a video file. Default: ffprobe on the PATH. */
+  prober?: Prober
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource
   /** GitHub's API, for the update check. `main` passes it; without one GitHub is not asked. */
@@ -95,7 +107,19 @@ function changedBy(event: NewEvent): [Resource, number | null][] {
 }
 
 /** Builds the modules, wires them and serves. Loops run after `jobs.start()`. */
-export function createApp({ config, store, version = 'dev', commit = '', env = process.env, guard: givenGuard, handlers, stream: streamOptions, trash = noTrash, github }: AppOptions) {
+export function createApp({
+  config,
+  store,
+  version = 'dev',
+  commit = '',
+  env = process.env,
+  guard: givenGuard,
+  handlers,
+  stream: streamOptions,
+  trash = noTrash,
+  github,
+  prober = ffprobe,
+}: AppOptions) {
   const history = createHistory(store)
   const jobs = createRunner(store)
   const stream = createStream(streamOptions)
@@ -115,6 +139,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   })
 
   const instances = createInstances(store, builtins())
+  // What a change to a Profile, the Primary Language or TRaSH's data does to the files already stored.
+  const rescore = (why: string, key?: string) => (key === undefined ? rescorer.all(why) : rescorer.profileKey(key, why))
   const issues = createIssues(store, history)
   const releases = createReleaseCheck({ store, documents, history, issues, version, api: github })
   const updates = createUpdates({
@@ -122,12 +148,13 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     history,
     source: trash,
     used: () => profiles.used(),
+    rescore,
     kick: () => jobs.kick('trash'),
     githubAllowed: releases.enabled,
     onRejected: (message) => issues.raise({ key: 'trash_rejected', kind: 'trash_update_rejected', severity: 'warning', message }),
     onUpdated: () => issues.clear('trash_rejected'),
   })
-  const profiles = createProfiles({ store, history, snapshot: updates.current })
+  const profiles = createProfiles({ store, history, snapshot: updates.current, changed: rescore })
 
   const tmdb = new Tmdb({
     key: () => keys.key('tmdb'),
@@ -138,13 +165,26 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   })
   const tvdb = new Tvdb({ key: () => keys.key('tvdb'), baseUrl: config.tvdbApiUrl || undefined, onCall: (error) => checks.observeMetadata(providerNames.tvdb, error) })
   const posters = new Posters({ configDir: config.configDir ?? dataDir, imageBase: config.tmdbImageUrl || undefined })
-  const library = createLibrary({ store, history, profiles })
+  const library = createLibrary({
+    store,
+    history,
+    profiles,
+    switched: (titleId, versionId, profile) => rescorer.version(titleId, versionId, `the Version moved to the Profile ${profile}`),
+    formats: (titleId) => rescorer.formats(titleId),
+  })
   const upcoming = createUpcoming({ store, profiles })
   const roots = () => {
     const folders = rootFolders(documents, dataDir)
     return [...folders.movies, ...folders.series]
   }
   const indexers = createIndexers({ instances, store, history })
+
+  const feed = createFolderFeed(store)
+  const health = { raise: issues.raise, clear: issues.clear, checkRootFolder: (path: string) => checks.checkRootFolder(path) }
+  const media = createMediaRefresher({ instances, feed, health })
+  const imports = createContext({ store, history, profiles, prober, health, placeholders: library.addPlaceholders, folderChanged: media.changed })
+  const rescorer = createRescorer(imports)
+
   // A download client may never delete in or above where the Library lives.
   const downloads = createDownloads({ instances, keep: roots })
   const enabled = (contract: ContractId) => instances.enabled(contract).map(({ id, name }) => ({ id, name }))
@@ -185,6 +225,8 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     // A failed Test of the download client or an indexer says nothing: their rows and grace timers follow real calls.
     // A media server has no other calls to go by.
     if (error && tested && instance.contract !== 'media_server.v1') return
+    // A passed Test also ends the warning about a refresh that failed.
+    if (!error && tested && instance.contract === 'media_server.v1') issues.clear(`refresh_failed:${instance.id}`)
     const failure = error ? { auth: error.code === 'auth', message: error.message } : null
     if (instance.contract === 'download_client.v1') checks.observeClient(instance, failure)
     else if (instance.contract === 'indexer.v1') checks.observeIndexer(instance, failure)
@@ -205,6 +247,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
       issues.raise({ key: gone(titleId), kind: 'title_gone_upstream', severity: 'warning', subject: { titleId }, message })
     },
     found: (titleId) => issues.clear(gone(titleId)),
+    renamed: (titleId) => organiser.rename(titleId),
   })
   stream.snapshot('attention', () => {
     const rows = issues.list()
@@ -212,6 +255,10 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
   })
 
   const acquire = createAcquire({ store, history, downloads })
+  const organiser = createOrganiser(imports, (grabId, reason) => {
+    if (!acquire.blockGrab(grabId, reason)) throw new Error('the Grab is gone')
+  })
+  const cleanup = createCleanup(imports)
 
   const configFile = createConfigFile(config.configFile ?? '')
   withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
@@ -226,6 +273,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
       env,
     )
   })
+  updates.start()
   // What an earlier file declared goes back to the UI.
   if (!configFile.declares('plugin_instances')) instances.undeclare()
   else testDeclared(instances)
@@ -237,11 +285,13 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     run: () => {
       history.prune()
       accounts.pruneSessions()
+      feed.prune()
     },
     everyMs: 3_600_000,
   })
   jobs.add(updates.loop)
   jobs.add(refresher.loop)
+  jobs.add(importLoop(acquire, createImporter(imports)))
   jobs.add({ name: 'health', run: () => checks.run(), everyMs: 5 * 60_000, runnable: true })
   jobs.add(releases.loop)
   jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
@@ -254,11 +304,11 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     }),
     ...authHandlers({ store, documents, accounts, configFile }),
     ...settingsHandlers({ store, documents, history, configFile, keys, dataDir }),
-    ...profileHandlers(profiles, configFile, history),
+    ...profileHandlers(profiles, configFile, history, rescorer.belowCutoff),
     ...trashHandlers(updates),
     ...pluginHandlers(instances),
     ...downloadHandlers(instances, store),
-    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, settled: (titleId) => issues.clear(gone(titleId)) }),
+    ...libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser, settled: (titleId) => issues.clear(gone(titleId)) }),
     ...healthHandlers({
       version,
       startedAt: Date.now(),
@@ -288,8 +338,10 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
           }
         }),
       clientFailing: () => !!checks.client(),
+      belowCutoff: () => [...rescorer.belowCutoff().values()].reduce((sum, n) => sum + n, 0),
     }),
     ...updatesHandlers({ version, commit, releases, trash: updates, configFile, kick: () => jobs.kick('updates') }),
+    ...importsHandlers({ library, organiser, cleanup, feed }),
     ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
   const guard = givenGuard ?? accounts.guard
@@ -330,6 +382,7 @@ export function createApp({ config, store, version = 'dev', commit = '', env = p
     stream,
     async stop(): Promise<void> {
       await Promise.all([jobs.stop(), refresher.stop()])
+      await media.stop()
       stream.close()
       await server.stop()
     },

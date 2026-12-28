@@ -30,6 +30,8 @@ export interface RefresherDeps {
   history: History
   profiles: Profiles
   documents: Documents
+  /** Told of a Title whose English title or year a refresh changed, so that its folder and files follow. */
+  renamed?: (titleId: number) => Promise<void>
   /** A Title the provider no longer has, and one a refresh could read again. */
   gone?: (titleId: number) => void
   found?: (titleId: number) => void
@@ -38,7 +40,7 @@ export interface RefresherDeps {
 
 type Ref = ReturnType<Library['refreshable']>[number]
 
-export function createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, gone, found, now = Date.now }: RefresherDeps) {
+export function createRefresher({ library, tmdb, tvdb, posters, history, profiles, documents, renamed, gone, found, now = Date.now }: RefresherDeps) {
   const stopping = new AbortController()
   const running = new Set<Promise<void>>()
   const waiting: number[] = []
@@ -48,6 +50,8 @@ export function createRefresher({ library, tmdb, tvdb, posters, history, profile
 
   /** Refreshes one Title and says why nothing was written, if so: a frozen Title and one gone upstream keep what is stored. */
   async function one({ id, kind, tmdbId, tvdbId }: Ref, signal: AbortSignal): Promise<string | null> {
+    const named = () => JSON.stringify(library.naming(id))
+    const before = named()
     try {
       let written: boolean
       if (kind === 'movie') {
@@ -64,6 +68,8 @@ export function createRefresher({ library, tmdb, tvdb, posters, history, profile
       return 'the metadata provider no longer has it'
     }
     found?.(id)
+    // The refresh stands whether or not the files could follow.
+    if (named() !== before) await renamed?.(id).catch((error) => console.warn(`renaming title ${id} failed:`, error instanceof Error ? error.message : error))
     report(id, (title) => `Refreshed "${title}" from the metadata providers`)
     return null
   }
