@@ -1,8 +1,8 @@
 // chrome: domain-visual
-// Upcoming's Month display: the design MonthView (header, Monday-first grid, up to three entries a day and "+N more") fed with the
+// Upcoming's Month display: the MonthView component (header, Monday-first grid, up to three entries a day and "+N more") fed with the
 // entries as Kestrel states them. This only maps Kestrel's entries and statuses onto it, and adds what it has no place for: the
 // month's counts above it and the Slot legend below. An entry opens its Title; a day or "+N more" switches to the Agenda at that day.
-import { MonthView as DesignMonthView, type MonthViewEntry } from '@hyprsh/design'
+import { MonthView, type MonthViewEntry } from '../components/MonthView'
 import { dayString, localDay, type UpcomingItem } from '../api/upcoming'
 import { plural } from '../format'
 import { SlotLegend } from '../ui/slotState'
@@ -25,11 +25,6 @@ function tone({ kind, long }: EntryStatus): MonthViewEntry['tone'] {
   }
 }
 
-/** Grey comes in two: a release still to come is a ring, an entry not monitored a solid dot (the label says which). */
-function variant({ kind }: EntryStatus): MonthViewEntry['variant'] {
-  return kind === 'searching' ? 'outline' : undefined
-}
-
 /** The entry's label (the Title and the code), with the tooltip and name that say all of it. */
 function entryOf(item: UpcomingItem, status: EntryStatus, onOpenTitle: (id: number) => void): MonthViewEntry {
   const code = item.kind === 'series' ? episodeCode(item.season!, item.episode!) : null
@@ -45,7 +40,8 @@ function entryOf(item: UpcomingItem, status: EntryStatus, onOpenTitle: (id: numb
       </span>
     ),
     tone: tone(status),
-    variant: variant(status),
+    // Grey comes in two: a release still to come is a ring, an entry not monitored a solid dot (the label says which).
+    outline: status.kind === 'searching',
     onOpen: () => onOpenTitle(item.title_id),
   }
 }
@@ -72,11 +68,10 @@ export function MonthDisplay({
       <span className="label-14 text-gray-900">
         {plural(here.length, 'release')} · {searching} searched when out
       </span>
-      <DesignMonthView
+      <MonthView
         label="Upcoming"
         month={at(month)}
         onMonthChange={(next) => onMonth(monthOf(dayString(0, next)))}
-        firstDayOfWeek={1}
         entries={items.map((item) => entryOf(item, statusOf(item), onOpenTitle))}
         onDayOpen={(day) => onDay(dayString(0, day))}
       />

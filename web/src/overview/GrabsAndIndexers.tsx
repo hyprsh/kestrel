@@ -1,6 +1,7 @@
 // "Grabs per day" (stacked columns of imported and failed Grabs, with the sentence on what stands out) and "Indexers" (a bar of
 // imported Grabs per indexer with its Hit rate, Answer time and failures, and the Best badge).
-import { BarList, ColumnChart } from '@hyprsh/design'
+import { BarList } from '../components/BarList'
+import { ColumnChart } from '../components/ColumnChart'
 import type { Stats } from '../api/stats'
 import { StatCard } from '../layout/StatCard'
 import { placePath, useOpenPlace } from '../place'
@@ -31,7 +32,6 @@ export function GrabsCard({ stats }: { stats: Stats }) {
         <>
           <ColumnChart
             height={120}
-            legend={false}
             aria-label={grabsAlternative(stats)}
             series={[
               { key: 'imported', label: 'Imported', tone: 'success' },
@@ -79,9 +79,9 @@ export function IndexersCard({ stats }: { stats: Stats }) {
             valueHeader="Grabs imported"
             unit="imported"
             columns={[
-              { key: 'hit', label: 'Hit', priority: 1, hideable: false },
-              { key: 'answer', label: 'Answer', priority: 2 },
-              { key: 'failed', label: 'Failed', priority: 3 },
+              { key: 'hit', label: 'Hit' },
+              { key: 'answer', label: 'Answer', narrow: 'first' },
+              { key: 'failed', label: 'Failed', narrow: 'second' },
             ]}
             items={ixs.map((i) => ({
               key: String(i.id),
