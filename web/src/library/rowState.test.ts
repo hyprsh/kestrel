@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import type { components } from '../api/schema.gen'
 import { row, type FixtureSlot } from '../test/library'
 import { posterBadge, shownSlots, stateLine } from './rowState'

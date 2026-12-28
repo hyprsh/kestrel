@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import type { Release } from '../api/grabs'
 import { ageLong, ageShort, coverRange, deltaText, rejectionAdvice, rejectedSummary, signed, sizeLine, whyLine } from './releaseView'
 

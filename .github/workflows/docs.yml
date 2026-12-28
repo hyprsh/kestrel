@@ -26,12 +26,10 @@ jobs:
         with:
           # The release's tag, or the branch the run was started on.
           ref: ${{ github.event.release.tag_name || github.ref }}
-      - uses: actions/setup-node@v5
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm --prefix web ci
+          bun-version: 1.5.0
+      - run: bun install --cwd web --frozen-lockfile
       - run: make docs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
