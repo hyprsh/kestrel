@@ -1,4 +1,12 @@
-import { Badge, Button, DotsMenu, Entity, EmptyState, Link, Menu, MenuDivider, MenuItem, Note, Pager, Pane, LoadingDots, Skeleton, Table, Tabs, useToasts } from '@hyprsh/design'
+import { Pane } from '../components/Pane'
+import { Entity } from '../components/Entity'
+import { Link } from '../components/Link'
+import { Pager } from '../components/Pager'
+import { Table } from '../components/Table'
+import { EmptyState } from '../components/EmptyState'
+import { Note } from '../components/Note'
+import { LoadingDots } from '../components/LoadingDots'
+import { useToasts } from '../components/Toast'
 import { ArrowLeft, ChevronRight, ChevronUp, Download, RefreshCw } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { ApiError } from '../api/queries'
@@ -38,6 +46,11 @@ import {
   type Sort,
   type SortKey,
 } from './releaseView'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
+import { DotsMenu, Menu, MenuDivider, MenuItem } from '../components/Menu'
+import { Tabs } from '../components/Tabs'
 
 /** Releases per page. */
 const PAGE_SIZE = 50
@@ -488,7 +501,7 @@ export function ManualSearch({
               <section aria-label="Releases" className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="max-w-full min-w-0">
-                    <Tabs variant="secondary" aria-label="Show" tabs={segments} selected={segment} onChange={(v) => toSegment(v as Segment)} />
+                    <Tabs aria-label="Show" tabs={segments} selected={segment} onChange={(v) => toSegment(v as Segment)} />
                   </div>
                   <span className="flex-1" />
                   {!phone && sortButton}

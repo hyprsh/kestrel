@@ -1,10 +1,11 @@
 // The Original Offer of a Version on the Title page: a Release with the Title's Original Language only is
 // waiting for the admin, who can accept it here or in Needs attention.
-import { Button, Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { Languages } from 'lucide-react'
 import { offerUnits, useAcceptOffer, useDismissOffer, type OriginalOffer } from '../api/offers'
 import { useReport } from '../toasts'
 import { useSlotNames } from './slots'
+import { Button } from '../components/Button'
 
 /** A slim row under its Version (`row` makes it a row of the Versions list): the offer in words, Accept and, while it is open, Dismiss. */
 export function OriginalOfferNote({ offer, row = false }: { offer?: OriginalOffer | null; row?: boolean }) {

@@ -1,7 +1,8 @@
 # Kestrel server (TypeScript)
 
-The new server, on Bun 1.5. So far it opens the database, migrates it and answers `{base}/ping`, and it can parse release
-names and score them, which nothing calls yet. The Go server is still Kestrel.
+The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
+stream, and release parsing and scoring, which nothing calls yet. Nothing can log in yet, so only `{base}/ping`,
+`{base}/api/v2/system` and `{base}/api/v2/openapi.json` answer; the Go server is still Kestrel.
 
 ```sh
 bun install
@@ -13,6 +14,27 @@ bun run build      # dist/kestrel, one executable
 ```
 
 It reads `KESTREL_PORT`, `KESTREL_BASE_URL` and `KESTREL_CONFIG_DIR`.
+
+## API
+
+The contract is TypeScript: `src/api/contract/`, one file per area, imported by the server, the web app and the Silo
+plugin. There is no spec to edit and nothing to generate; `{base}/api/v2/openapi.json` is built from it for outside
+scripts. To add a route:
+
+1. Declare it in your area's contract file with `route()` and the schemas in `schema.ts`.
+2. Answer it with `handle()` (`src/api/router.ts`), which types the parameters, query, body and reply from the route.
+   Throw a `Problem` to refuse. The third argument names what open tabs refetch afterwards.
+3. Return the handlers from the `handlers` function `createApp` (`src/app.ts`) takes; it is given `history`, `jobs` and
+   `stream`.
+
+For a reply that is not JSON, give the route a `contentType` and return a `Response`. For a second success status, set
+`status` in the context.
+
+The router asks a `Guard` who is calling, refuses everything but the public routes without a login, and checks `Origin`
+on writes. Until accounts are ported the guard is nobody.
+
+`history.record()` writes the Log and tells the open streams; a request or a loop's pass supplies the trigger.
+`jobs.add()` registers a loop, `jobs.kick()` wakes it. `stream.snapshot()` adds a live state to `/stream`.
 
 ## Release names and scoring
 
@@ -49,6 +71,12 @@ disk.
 Against the Go schema: one account and API key table instead of JSON in settings, every instant in Unix milliseconds,
 foreign keys to plugin instances and Profiles, and no Slots. A Title has at most one HD and one UHD Version. Each Profile
 belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off).
+
+## Metadata
+
+`src/metadata/` talks to TMDB and TheTVDB and caches posters. Nothing serves it yet. Whoever wires it up reads
+`KESTREL_TMDB_API_KEY` and `KESTREL_TVDB_API_KEY` in `src/config.ts`, and passes the release build the project's keys
+(`--define KESTREL_EMBEDDED_TMDB_KEY` and `..._TVDB_KEY`, see `keys.ts`).
 
 ## Build
 

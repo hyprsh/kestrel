@@ -1,4 +1,6 @@
-import { Badge, Button, Fieldset, Input, Link, Note, Separator } from '@hyprsh/design'
+import { Fieldset } from '../components/Fieldset'
+import { Link } from '../components/Link'
+import { Note } from '../components/Note'
 import { Check } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { ApiError, useCompleteSetup, useCreateAccount, usePluginInstances, usePlugins, useProfiles, useSetup, useSettings } from '../api/queries'
@@ -15,6 +17,10 @@ import { SlotPresets } from '../slots/SlotPresets'
 import { SlotsSection } from '../slots/SlotsSection'
 import { showPlace } from '../place'
 import { KestrelLogo } from '../ui'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
+import { Separator } from '../components/ui/separator'
+import { Input } from '../components/Input'
 
 const MIN_PASSWORD = 8
 

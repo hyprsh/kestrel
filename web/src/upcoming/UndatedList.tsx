@@ -1,4 +1,4 @@
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { RowList, stackedRow, stackedRight } from '../layout/RowList'
 import type { ReactNode } from 'react'
 

@@ -1,4 +1,5 @@
-import { Button, Input, Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle, Note, Select } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useState } from 'react'
 import { useProfileDetails, type ProfileDetail, type ProfileScoring } from '../api/downloads'
 import { useCreateProfile, useProfiles, type Profile } from '../api/queries'
@@ -14,6 +15,9 @@ import { cardLadder, qualityLabel, sizeFacts, upgradeFact } from './ladder'
 import { ProfileSheet } from './ProfileSheet'
 import { audioText, familyName, kindsText } from './recipe'
 import { Suggested } from './Suggested'
+import { Button } from '../components/Button'
+import { Input } from '../components/Input'
+import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } from '../components/Modal'
 
 /** The kind whose scoring a card shows: Series, or Movies when the Profile has no Series qualities. */
 const mainScoring = (d?: ProfileDetail): ProfileScoring | undefined => (d && d.series.qualities.length > 0 ? d.series : d?.movies)

@@ -4,7 +4,6 @@
 // seasons and episodes over a column per Version, headed by its name (a short label, STD or 4K, on a phone), and the rows below it
 // (SeasonRows.tsx, EpisodeRows.tsx) have a cell per Version in the same columns, so one Version's state down a season or an episode
 // reads straight down. A legend under the table names the dots.
-import { Button } from '@hyprsh/design'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
@@ -18,6 +17,7 @@ import { gridOf, TRACKS } from './tableGrid'
 import { useTitleDownloads } from './TitleDownloads'
 import type { ManualSearchTarget } from './TitleDetail'
 import { VersionCard } from './VersionCards'
+import { Button } from '../components/Button'
 
 type Version = TitleDetail['versions'][number]
 

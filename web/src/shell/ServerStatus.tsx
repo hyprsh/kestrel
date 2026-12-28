@@ -1,4 +1,4 @@
-import { StatusDot } from '@hyprsh/design'
+import { StatusDot } from '../components/StatusDot'
 import { useSystem } from '../api/queries'
 import { versionLabel } from '../about/versionLabel'
 

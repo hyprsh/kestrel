@@ -2,11 +2,12 @@
 // The Agenda's drawing: per day, a date column (weekday, big number, how far away) beside one bordered card of that day's
 // rows; a muted line for the stretches with nothing; the week header with its four stat cards. Everything else in Upcoming is
 // design components and layout.
-import { Button, Skeleton } from '@hyprsh/design'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { CSSProperties, ReactNode, Ref } from 'react'
 import { PosterSkeleton } from '../poster'
 import { weekdayShort, type WeekStats } from './state'
+import { Button } from '../components/Button'
+import { Skeleton } from '../components/Skeleton'
 
 /** The gap between a desktop's day blocks, in px (gap-3.5): the windowing adds it to the heights it estimates. */
 export const DAY_GAP = 14

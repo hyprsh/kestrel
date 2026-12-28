@@ -1,5 +1,4 @@
 // chrome: domain-visual
-import { Button } from '@hyprsh/design'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Episode } from '../api/queries'
@@ -15,6 +14,7 @@ import { episodeCellView, useCellItems } from './cellItems'
 import { episodeCode, episodeRow } from './episodes'
 import { cellOf, type SlotInfo } from './slots'
 import { gridOf } from './tableGrid'
+import { Button } from '../components/Button'
 
 /** The episodes not aired yet, folded into one row of the list under `episodes`: `expanded` has them among the rows, with this row to fold them again. */
 export type UnairedFold = { episodes: Episode[]; expanded: boolean; onToggle: () => void; atStart: boolean }

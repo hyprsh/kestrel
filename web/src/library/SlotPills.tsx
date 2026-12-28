@@ -1,12 +1,14 @@
 // chrome: domain-visual
-// A Slot's state as a design Pill: the Slot's short label (STD, 4K, DE) with a status dot for its state, and the full state in
+// A Slot's state as a Pill: the Slot's short label (STD, 4K, DE) with a status dot for its state, and the full state in
 // its tooltip. The Series' episode rows, the Movie header and the phone's rows share it; a list longer than `max` ends in a
 // "+N" chip that lists the rest in its tooltip. It takes any number of Slots. A chip with a `wrap` is a button: the wrap
 // puts a popover on it with just that Slot (its file, its search, its download or its monitoring).
-import { Popover, Pill, type PillProps } from '@hyprsh/design'
+import { Pill } from '../components/Pill'
+import type { DotState, DotVariant } from '../components/StatusDot'
 import type { ReactElement } from 'react'
 import { StateDot, stateName, dotState, type SlotDotState } from '../ui/slotState'
 import { useSlotNames } from './slots'
+import { Popover } from '../components/Popover'
 
 export { StateDot }
 
@@ -24,8 +26,8 @@ export type ChipData = {
   wrap?: (trigger: ReactElement) => ReactElement
 }
 
-/** The design's status for each of the Slot's seven states: Upgrade wanted is a Have; Not out yet and Not monitored are both gray, told apart by `pillVariant`. */
-const pillStatus: Record<SlotDotState, NonNullable<PillProps['status']>> = {
+/** The dot's state for each of the Slot's seven states: Upgrade wanted is a Have; Not out yet and Not monitored are both gray, told apart by `pillVariant`. */
+const pillStatus: Record<SlotDotState, DotState> = {
   filled: 'success',
   downloading: 'info',
   wanted: 'warning',
@@ -36,7 +38,7 @@ const pillStatus: Record<SlotDotState, NonNullable<PillProps['status']>> = {
 }
 
 /** Not out yet is a gray ring and Not monitored a solid gray dot; the tooltip and accessible name say which. */
-const pillVariant: Partial<Record<SlotDotState, NonNullable<PillProps['statusVariant']>>> = { unreleased: 'outline' }
+const pillVariant: Partial<Record<SlotDotState, DotVariant>> = { unreleased: 'outline' }
 
 /** One chip: a Pill with the state's dot, the Slot's label and `text` after it ("40%", "Wanted"). */
 function SlotPill({ chip, tabIndex }: { chip: ChipData; tabIndex?: number }) {

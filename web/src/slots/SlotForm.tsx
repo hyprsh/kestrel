@@ -1,10 +1,15 @@
-import { Checkbox, Input, Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle, Note, Select, Toggle } from '@hyprsh/design'
+import { Note } from '../components/Note'
+import { Select } from '../components/Select'
 import { useEffect, useState } from 'react'
 import { useBulkTitles } from '../api/bulk'
 import { ApiError, type Profile, type TitleRow } from '../api/queries'
 import { useCreateSlot, usePatchSlot, useRenamePreview, type Slot, type SlotCreate, type SlotPatch } from '../api/slots'
 import { plural } from '../format'
 import { useReport } from '../toasts'
+import { Checkbox } from '../components/Checkbox'
+import { Toggle } from '../components/Toggle'
+import { Input } from '../components/Input'
+import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalTitle } from '../components/Modal'
 
 /** The file name the label shows in: `Title (Year) {tmdb-693134} - [Label][Bluray-1080p]-Group.mkv`. */
 const previewName = (label: string, resolution: number) => `… {tmdb-693134} - [${label.trim() || 'Label'}][Bluray-${resolution}p]…`
@@ -124,11 +129,11 @@ export function SlotForm({ slot, profiles, titles, onClose }: { slot?: Slot; pro
           <Select size="small" label="Default for Series" value={series} error={fieldOf(problem, 'default_series')} onChange={(e) => setSeries(e.target.value)}>
             {profileOptions}
           </Select>
-          <Toggle labelCasing="normal" checked={on} onChange={setOn}>
+          <Toggle checked={on} onChange={setOn}>
             On for new Titles
           </Toggle>
           {!slot && (
-            <Checkbox checked={existing} onChange={(e) => setExisting(e.target.checked)}>
+            <Checkbox checked={existing} onChange={setExisting}>
               {`Also add to existing Movies (${nMovies}) / Series (${nSeries})`}
             </Checkbox>
           )}

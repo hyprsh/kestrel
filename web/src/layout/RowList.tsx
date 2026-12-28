@@ -1,5 +1,5 @@
 // chrome: layout
-import { Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import type { ComponentProps } from 'react'
 
 /**

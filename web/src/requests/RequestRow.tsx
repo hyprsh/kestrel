@@ -1,6 +1,6 @@
 // One Request as the Overview's Recent requests and the Requests screen draw it: the Title,
 // who asked through what and when, the seasons asked for, and where each Slot stands.
-import { Badge, Button, Entity } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
 import { stackedRow, stackedRight } from '../layout/RowList'
 import type { Request } from '../api/requests'
 import type { RowNav } from '../keys'
@@ -12,6 +12,8 @@ import { RequestSlots, requestStatus } from './RequestSlots'
 import { useQueue } from '../api/queue'
 import { useSlotNames } from '../library/slots'
 import { reasons, seasonsText } from './status'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
 
 /** A Request's row; clicking it, or Enter on it, opens the Title when there is one. */
 /** `posterSize` is `sm` on the Requests screen; the Overview's rows are `md`, like its Downloading now rows. */

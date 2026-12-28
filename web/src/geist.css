@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@hyprsh/design/tailwind.css';
+@import './theme.css';
 
 html,
 body,

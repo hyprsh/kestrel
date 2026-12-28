@@ -1,4 +1,5 @@
-import { Button, DotsMenu, Entity, MenuItem, Note, Toggle } from '@hyprsh/design'
+import { Entity } from '../components/Entity'
+import { Note } from '../components/Note'
 import { useState } from 'react'
 import { ApiError, useProfiles, useTitles, type Profile } from '../api/queries'
 import { declaresSlots, useDeleteSlot, usePatchSlot, useSlots, type Slot } from '../api/slots'
@@ -8,6 +9,9 @@ import { SkeletonRows } from '../loading'
 import { DeleteSlot } from './DeleteSlot'
 import { SlotForm } from './SlotForm'
 import { SlotWarnings } from './SlotWarnings'
+import { Button } from '../components/Button'
+import { Toggle } from '../components/Toggle'
+import { DotsMenu, MenuItem } from '../components/Menu'
 
 const MAX_SLOTS = 4
 

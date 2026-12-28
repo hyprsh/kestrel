@@ -1,7 +1,9 @@
-import { Button, Input, Note } from '@hyprsh/design'
+import { Note } from '../components/Note'
 import { SkeletonForm } from '../loading'
 import { useState, type FormEvent } from 'react'
 import { ApiError, usePatchSettings, useSettings } from '../api/queries'
+import { Button } from '../components/Button'
+import { Input } from '../components/Input'
 
 /**
  * The metadata provider keys: an override of the TMDB and TheTVDB keys Kestrel
