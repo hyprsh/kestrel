@@ -54,7 +54,7 @@ func resetPassword(ctx context.Context, args []string, stdin io.Reader, stdout i
 
 // refuseDeclaredAccount fails when the Config File at path declares the
 // account: its password comes from the file's variable on every start, so a
-// reset here would not last (ADR 0014). The file is read without resolving
+// reset here would not last. The file is read without resolving
 // its variables, which the shell running the command may not have.
 func refuseDeclaredAccount(path string) error {
 	if path == "" {

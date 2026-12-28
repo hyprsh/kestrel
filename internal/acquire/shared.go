@@ -3,7 +3,7 @@ package acquire
 import "slices"
 
 // One Release can be the pick for several Versions of a Title: their Profiles may overlap, because the Slots are the
-// admin's own (ADR 0024). Each Version is still decided on its own Profile; only the download is shared. The Grab
+// admin's own. Each Version is still decided on its own Profile; only the download is shared. The Grab
 // belongs to the first Version and lists the others in grab_versions, and Import links the one file under each
 // Version's own name.
 

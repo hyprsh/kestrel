@@ -9,7 +9,7 @@ import (
 	"github.com/hyprsh/kestrel/internal/release"
 )
 
-// MatchTimeout bounds every Custom Format regex match (ADR 0006). A match that
+// MatchTimeout bounds every Custom Format regex match. A match that
 // times out counts as no match and logs a warning. It is read when a snapshot
 // is loaded.
 var MatchTimeout = 100 * time.Millisecond

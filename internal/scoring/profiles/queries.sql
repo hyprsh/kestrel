@@ -12,7 +12,7 @@ UPDATE profiles SET enabled = ? WHERE key = ?;
 -- original_fallback is kept in step for older readers (scoring.OriginalChoice.DeprecatedFlag).
 UPDATE profiles SET original_language = ?, original_fallback = ? WHERE key = ?;
 
--- The Slots that name the Profile as their default for either kind, in order (ADR 0024).
+-- The Slots that name the Profile as their default for either kind, in order.
 -- name: SlotsDefaulting :many
 SELECT id, label FROM slots WHERE default_movies = ?1 OR default_series = ?1 ORDER BY position;
 
@@ -27,11 +27,11 @@ SELECT label, default_movies, default_series FROM slots ORDER BY position;
 UPDATE profiles SET trash_profile_movies = ?, trash_profile_series = ? WHERE key = ?;
 
 -- name: SetProfileRecipe :exec
--- The Release Family and language rule of a Profile (ADR 0026); the caller sets its backing profiles with SetProfileTrash.
+-- The Release Family and language rule of a Profile; the caller sets its backing profiles with SetProfileTrash.
 UPDATE profiles SET release_family = ?, language_rule = ? WHERE key = ?;
 
 -- name: SetProfileOverlay :exec
--- What the household set on top of TRaSH (ADR 0023); NULL is as TRaSH has it, or no limit.
+-- What the household set on top of TRaSH; NULL is as TRaSH has it, or no limit.
 UPDATE profiles SET series_qualities = ?, movie_qualities = ?, series_cutoff = ?, movie_cutoff = ?, upgrade_until = ?,
     min_score = ?, movie_min_size = ?, movie_max_size = ?, episode_min_size = ?, episode_max_size = ?
 WHERE key = ?;

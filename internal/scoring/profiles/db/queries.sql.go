@@ -348,7 +348,7 @@ type SetProfileOverlayParams struct {
 	Key             string
 }
 
-// What the household set on top of TRaSH (ADR 0023); NULL is as TRaSH has it, or no limit.
+// What the household set on top of TRaSH; NULL is as TRaSH has it, or no limit.
 func (q *Queries) SetProfileOverlay(ctx context.Context, arg SetProfileOverlayParams) error {
 	_, err := q.db.ExecContext(ctx, setProfileOverlay,
 		arg.SeriesQualities,
@@ -376,7 +376,7 @@ type SetProfileRecipeParams struct {
 	Key           string
 }
 
-// The Release Family and language rule of a Profile (ADR 0026); the caller sets its backing profiles with SetProfileTrash.
+// The Release Family and language rule of a Profile; the caller sets its backing profiles with SetProfileTrash.
 func (q *Queries) SetProfileRecipe(ctx context.Context, arg SetProfileRecipeParams) error {
 	_, err := q.db.ExecContext(ctx, setProfileRecipe, arg.ReleaseFamily, arg.LanguageRule, arg.Key)
 	return err
@@ -461,7 +461,7 @@ type SlotsDefaultingRow struct {
 	Label string
 }
 
-// The Slots that name the Profile as their default for either kind, in order (ADR 0024).
+// The Slots that name the Profile as their default for either kind, in order.
 func (q *Queries) SlotsDefaulting(ctx context.Context, defaultMovies sql.NullString) ([]SlotsDefaultingRow, error) {
 	rows, err := q.db.QueryContext(ctx, slotsDefaulting, defaultMovies)
 	if err != nil {

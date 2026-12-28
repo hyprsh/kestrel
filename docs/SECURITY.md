@@ -1,0 +1,22 @@
+# Security
+
+Kestrel holds the admin's password, API keys for indexers, download clients and media servers, and the right to move and delete files in the library. Reporting a vulnerability is in the root `SECURITY.md`.
+
+This is what the Go server does. The rewrite keeps these unless a change is decided.
+
+## Logins
+
+- The admin password is hashed with argon2id.
+- The session cookie is `HttpOnly` and `SameSite=Lax`, and requests made with it pass a CSRF check.
+- `X-Api-Key` works without a session. Failed keys are throttled like failed logins.
+- A login header from a reverse proxy is believed only from a trusted address. Trusted proxies are a separate setting from header login.
+
+## Secrets
+
+- A plugin's secrets never leave through the API, which only says which are set.
+- Adapters strip the key from errors before they are logged or shown.
+- No real names, keys or household details in the repo, tests included.
+
+## Outside input
+
+- Release names come from indexers and are untrusted. Every regular expression over them has a time limit (100 ms in Go). JavaScript regular expressions have none, so the TypeScript server needs its own bound.

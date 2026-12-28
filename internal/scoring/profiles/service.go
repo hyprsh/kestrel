@@ -19,7 +19,7 @@ import (
 )
 
 // Language is the household's Primary Language as ISO 639-1: English, German
-// or French (ADR 0005).
+// or French.
 type Language string
 
 const (
@@ -69,7 +69,7 @@ type Patch struct {
 	OriginalChoice *scoring.OriginalChoice
 	// Name renames a custom Profile; a builtin one keeps its name.
 	Name *string
-	// Overlay replaces everything the household set on top of TRaSH (ADR 0023).
+	// Overlay replaces everything the household set on top of TRaSH.
 	Overlay *scoring.Overlay
 }
 
@@ -79,7 +79,7 @@ var ErrNotFound = errors.New("profile not found")
 // ErrInUse is returned when deleting a Profile that Versions still use.
 var ErrInUse = errors.New("profile is in use")
 
-// DefaultError is returned when disabling or deleting a Profile that Slots name as their default (ADR 0024):
+// DefaultError is returned when disabling or deleting a Profile that Slots name as their default:
 // the default has to change first. Slots holds their ids.
 type DefaultError struct {
 	Profile string
@@ -277,7 +277,7 @@ func b2i(b bool) int64 {
 }
 
 // Patch changes one Profile. A rejected patch changes nothing. The rules
-// (PRD Settled 1 and ADR 0024): Original-Language Profiles always
+// (PRD Settled 1): Original-Language Profiles always
 // reject Original-only Releases, and a Profile that a Slot names as its default cannot be disabled
 // until that default changes (*DefaultError).
 func (s *Service) Patch(ctx context.Context, key string, p Patch) (Profile, error) {
@@ -520,7 +520,7 @@ func (s *Service) setRegion(ctx context.Context, p RegionPatch, check bool) (Reg
 // checkBacked is nil when every Profile that is used for a kind has a backing profile for it under the Primary
 // Language, enabled or not: a Profile is used for a kind by a Slot that names it as its default for the kind, or
 // by a Version of a Title of the kind. Else it is a *ValidationError on primary_language naming each Profile
-// that would lose the backing profile of a kind it is used for (ADR 0026). A Profile nothing uses may lose it.
+// that would lose the backing profile of a kind it is used for. A Profile nothing uses may lose it.
 func checkBacked(ctx context.Context, q *db.Queries, all []Profile, primary Language) error {
 	used := map[string]map[release.Kind]string{} // key -> kind -> what uses it
 	use := func(key string, kind release.Kind, by string) {
@@ -577,7 +577,7 @@ func checkBacked(ctx context.Context, q *db.Queries, all []Profile, primary Lang
 }
 
 // CheckPrimary applies SetRegion's backing rule to a Primary Language without saving anything: a *ValidationError
-// naming each Profile that would lose its backing profile for a kind it is used for (ADR 0026). The API asks it
+// naming each Profile that would lose its backing profile for a kind it is used for. The API asks it
 // before it queues a change.
 func (s *Service) CheckPrimary(ctx context.Context, primary Language) error {
 	all, err := s.List(ctx)

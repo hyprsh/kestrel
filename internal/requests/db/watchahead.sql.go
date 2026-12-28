@@ -65,7 +65,7 @@ const markWatchAhead = `-- name: MarkWatchAhead :exec
 INSERT OR IGNORE INTO request_watch_ahead (request_id) VALUES (?)
 `
 
-// Watch-ahead (ADR 0019): the Requests that asked for their Series one season at a time.
+// Watch-ahead: the Requests that asked for their Series one season at a time.
 func (q *Queries) MarkWatchAhead(ctx context.Context, requestID int64) error {
 	_, err := q.db.ExecContext(ctx, markWatchAhead, requestID)
 	return err

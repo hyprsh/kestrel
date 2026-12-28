@@ -2,7 +2,7 @@ name: Docs
 
 # Publishing a vX.Y.Z GitHub release builds the docs site and deploys it to GitHub Pages
 # (https://hyprsh.github.io/kestrel/), so the site matches :latest. Run it by hand for a
-# docs-only fix. A push to main does not publish. See ADR 0021.
+# docs-only fix. A push to main does not publish.
 #
 # One-time setting: Settings > Pages > Source must be "GitHub Actions".
 on:

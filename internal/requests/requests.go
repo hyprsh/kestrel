@@ -1,4 +1,4 @@
-// Package requests is Kestrel's native, source-neutral Request API (ADR 0004).
+// Package requests is Kestrel's native, source-neutral Request API.
 // A Request is an ask from outside Kestrel, such as a Silo user, for a Title in
 // one or more Slots. It is accepted at once, adds the Title or only its missing
 // Versions, never changes an existing Version, and carries who asked and from
@@ -92,7 +92,7 @@ type Input struct {
 	RootFolder string
 	// Seasons is the Series seasons asked for; nil asks for the whole Series.
 	Seasons []int
-	// WatchAhead asks for a Series one season at a time (ADR 0019): with no
+	// WatchAhead asks for a Series one season at a time: with no
 	// Seasons given, the Request asks for season 1 only and remembers that it
 	// is a Watch-ahead Request, so that AddSeason can add the next seasons.
 	WatchAhead bool
@@ -160,7 +160,7 @@ type Deps struct {
 	Library     *library.Service
 	Profiles    *profiles.Service
 	RootFolders *rootfolders.Service
-	// Slots lists the Slots, for a Request that names none (ADR 0024). Nil
+	// Slots lists the Slots, for a Request that names none. Nil
 	// leaves such a Request a validation error.
 	Slots interface {
 		List(ctx context.Context) ([]slot.Record, error)
@@ -323,7 +323,7 @@ func (s *Service) Submit(ctx context.Context, in Input) (Result, error) {
 			if !sl.Filled {
 				return Result{}, taken
 			}
-			// Slots sharing a default Profile is only a warning (ADR 0024): the first Slot in order gets it.
+			// Slots sharing a default Profile is only a warning: the first Slot in order gets it.
 			slog.Info("request: leaving a Slot out, its default Profile is already used by another Version of the Title", "slot", sl.Slot, "profile", key, "source", in.Source, "source_request_id", in.SourceRequestID)
 			skipped = taken
 			continue
@@ -369,7 +369,7 @@ func slotRecord(all []slot.Record, id slot.Slot) slot.Record {
 }
 
 // fillSlots gives a Request that names no Slot every Slot that is on for new
-// Titles (ADR 0024); Profile resolution then picks each one's default Profile.
+// Titles; Profile resolution then picks each one's default Profile.
 // A Request that names Slots is left as it is.
 func (s *Service) fillSlots(ctx context.Context, in *Input) error {
 	if len(in.Slots) > 0 || s.d.Slots == nil {

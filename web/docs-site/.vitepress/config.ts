@@ -1,4 +1,4 @@
-import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync } from 'node:fs'
 import { posix, relative, resolve, sep } from 'node:path'
 import { defineConfig, type MarkdownRenderer } from 'vitepress'
 import type { Plugin } from 'vite'
@@ -12,25 +12,16 @@ const base = '/kestrel/'
 // The newest release in the changelog, so a release updates the header by itself.
 const version = /^## \[(.+?)\]/m.exec(readFileSync(resolve(repoRoot, 'CHANGELOG.md'), 'utf8'))![1]
 
-// Every Markdown file in the repo that is not a site source (README.md, CLAUDE.md, docs/agents/, docs/research/,
+// Every Markdown file in the repo that is not a site source (README.md, AGENTS.md, docs/research/,
 // the SPA's and the Go packages' own files). srcExclude takes no negated globs, so the list is built here.
 const notSite = globSync('**/*.md', { cwd: repoRoot, exclude: (name) => ['node_modules', '.git', 'dist'].includes(name) }).filter((f) => !rewrite(f))
-
-// docs/adr/*.md, listed from the directory, so a new ADR needs no edit here.
-const adrs = readdirSync(resolve(repoRoot, 'docs/adr'))
-  .filter((f) => /^\d{4}-.*\.md$/.test(f))
-  .sort()
-  .map((f) => {
-    const title = /^# (.+)$/m.exec(readFileSync(resolve(repoRoot, 'docs/adr', f), 'utf8'))?.[1] ?? f
-    return { text: `${f.slice(0, 4)} ${title}`, link: `/adr/${f.replace(/\.md$/, '')}` }
-  })
 
 /** The path of the Markdown file being rendered, relative to the repo root (env.relativePath is the rewritten one). */
 function sourceOf(env: { realPath?: string }): string | undefined {
   return env.realPath ? posix.normalize(relative(repoRoot, env.realPath).split(sep).join('/')) : undefined
 }
 
-// A relative link in a source file that points at a repo file the site does not render (CLAUDE.md,
+// A relative link in a source file that points at a repo file the site does not render (AGENTS.md,
 // api/openapi.yaml, a workflow) goes to that file on GitHub, so the sources stay readable on GitHub
 // and on the site without edits.
 function repoLinks(md: MarkdownRenderer) {
@@ -44,8 +35,6 @@ function repoLinks(md: MarkdownRenderer) {
       if (page) {
         // A page of the site: link to where it is rendered, whatever the source's relative path was.
         tokens[i].attrSet('href', `/${page.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')}${hash ? `#${hash}` : ''}`)
-      } else if (target === 'docs/adr/') {
-        tokens[i].attrSet('href', `/adr/${hash ? `#${hash}` : ''}`)
       } else if (existsSync(resolve(repoRoot, target)) && !target.startsWith('..')) {
         const kind = path.endsWith('/') ? 'tree' : 'blob'
         tokens[i].attrSet('href', `${repoUrl}/${kind}/main/${target.replace(/\/$/, '')}${hash ? `#${hash}` : ''}`)
@@ -55,12 +44,12 @@ function repoLinks(md: MarkdownRenderer) {
   }
 }
 
-// Changelog entries, ADRs and the glossary are prose with `<name>` and `{{ }}` as plain text. Show their raw
+// Changelog entries are prose with `<name>` and `{{ }}` as plain text. Show their raw
 // HTML as text, and keep Vue away from them, so a stray angle bracket cannot break the build.
 function plainProse(md: MarkdownRenderer) {
   md.core.ruler.push('plain-prose', (state) => {
     const source = sourceOf(state.env)
-    if (!source || !/^(CHANGELOG\.md|GLOSSARY\.md|docs\/adr\/)/.test(source)) return
+    if (source !== 'CHANGELOG.md') return
     for (const block of state.tokens) {
       if (block.type === 'html_block') block.type = 'code_block'
       for (const t of block.children ?? []) if (t.type === 'html_inline') t.type = 'text'
@@ -121,9 +110,6 @@ export default defineConfig({
       relativeAssets(md)
     },
   },
-  transformPageData(page) {
-    if (page.filePath === 'GLOSSARY.md') page.title = 'Glossary'
-  },
   vite: { plugins: [resolveFromWeb, apiReferenceDev(base)] },
   buildEnd(site) {
     writeExtraFiles(site.outDir, base)
@@ -139,7 +125,6 @@ export default defineConfig({
       { text: `v${version}`, link: '/changelog' },
     ],
     sidebar: {
-      '/adr/': [{ text: 'Decisions', items: [{ text: 'All decisions', link: '/adr/' }, ...adrs] }],
       '/': [
         {
           text: 'Getting started',
@@ -151,10 +136,7 @@ export default defineConfig({
         { text: 'Configuration', items: [{ text: 'Configuration', link: '/guide/configuration' }] },
         {
           text: 'Concepts',
-          items: [
-            { text: 'Concepts in plain words', link: '/guide/concepts' },
-            { text: 'Glossary', link: '/glossary' },
-          ],
+          items: [{ text: 'Concepts in plain words', link: '/guide/concepts' }],
         },
         {
           text: 'Guides',
@@ -173,10 +155,7 @@ export default defineConfig({
         },
         {
           text: 'Development',
-          items: [
-            { text: 'Contributing', link: '/development/contributing' },
-            { text: 'Decisions', link: '/adr/' },
-          ],
+          items: [{ text: 'Contributing', link: '/development/contributing' }],
         },
         { text: 'Changelog', items: [{ text: 'Changelog', link: '/changelog' }] },
       ],

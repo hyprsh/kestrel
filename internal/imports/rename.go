@@ -37,7 +37,7 @@ type Renamed struct {
 }
 
 // Rename brings a Title's folder and every Version's files in line with its
-// current English title and year (ADR 0003), as one unit: the folder first,
+// current English title and year, as one unit: the folder first,
 // then each file with its subtitles, then one database write. Episode titles
 // are not part of a name, so they never cause a rename. It is idempotent and
 // finishes what a run that died half way left: a folder already moved or a
@@ -138,7 +138,7 @@ func (s *Service) Rename(ctx context.Context, titleID int64) (Renamed, error) {
 }
 
 // RenameSlot renames the files of every Title that has a Version in the Slot
-// after its current label (ADR 0024), through Rename: the same moves, the same
+// after its current label, through Rename: the same moves, the same
 // idempotence, and a Log entry for each Title whose files changed. It returns
 // how many files it renamed. A Title that fails to rename is skipped and
 // reported in the error, so the rest still follow the new label.
