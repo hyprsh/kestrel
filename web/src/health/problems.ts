@@ -1,5 +1,5 @@
 // The Health verdict: what is wrong, in one plain sentence per problem, and where it gets fixed. The problems are the
-// health rows of Needs attention (the same ones the rail's Health button counts) plus any failing check that has no row
+// health rows of Needs attention (the same ones the sidebar's Health button counts) plus any failing check that has no row
 // yet (a download client or an indexer inside its grace period).
 import {
   useAttention,
