@@ -1,7 +1,7 @@
 import { on } from "../test/v2";
 import { bulkTitles } from "@contract/library.ts";
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "bun:test";
 import { App } from "../App";
@@ -48,6 +48,8 @@ async function openLibrary() {
   await userEvent.click(await screen.findByRole("button", { name: "Library" }));
   const list = await screen.findByRole("listbox", { name: /library/i });
   await within(list).findAllByRole("option");
+  // The list takes focus in the same effects that start listening for keys: a key pressed before them is lost.
+  await waitFor(() => expect(list).toHaveFocus());
   return list;
 }
 
