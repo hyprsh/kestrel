@@ -1,4 +1,5 @@
 import type { Acquire } from '../acquire/acquire.ts'
+import type { createOrganiser } from '../imports/organise.ts'
 import * as contract from '../api/contract/library.ts'
 import { cursorOf, readCursor } from '../api/cursor.ts'
 import { invalidFields, notFound, Problem } from '../api/problem.ts'
@@ -34,6 +35,7 @@ export interface LibraryRoutesDeps {
   /** A Title removed or frozen: nothing about its metadata is left to decide. */
   settled?: (titleId: number) => void
   acquire: Pick<Acquire, 'cancelDownloads' | 'searchWanted'>
+  organiser: Pick<ReturnType<typeof createOrganiser>, 'move' | 'removeWithFiles'>
   /** Wakes the sweep. */
   kickSearch: () => void
 }
@@ -59,7 +61,7 @@ async function provider<T>(call: Promise<T>): Promise<T> {
   }
 }
 
-export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, settled, kickSearch }: LibraryRoutesDeps): Handler[] {
+export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, tvdb, posters, refresher, upcoming, acquire, organiser, settled, kickSearch }: LibraryRoutesDeps): Handler[] {
   /** The poster is a nicety: one that fails to download is tried again when it is first asked for. */
   async function fetchPoster(id: number): Promise<void> {
     const { kind, tmdbId, posterPath } = library.poster(id)
@@ -95,16 +97,23 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
     return { ...d, dates: d.ratings }
   }
 
-  async function remove(id: number): Promise<void> {
+  async function remove(id: number, deleteFiles: boolean): Promise<void> {
     const { kind, tmdbId } = library.poster(id)
     await cancelDownloads(Object.values(library.detail(id).versions))
-    library.removeTitle(id)
+    if (deleteFiles) await organiser.removeWithFiles(id, null, () => library.removeTitle(id))
+    else library.removeTitle(id)
     settled?.(id)
     await posters.remove(kind, tmdbId)
   }
 
+  async function removeVersion(id: number, resolution: 'hd' | 'uhd', deleteFiles: boolean): Promise<void> {
+    await cancelDownloads([library.detail(id).versions[resolution]])
+    if (deleteFiles) await organiser.removeWithFiles(id, resolution, () => library.removeVersion(id, resolution))
+    else library.removeVersion(id, resolution)
+  }
+
   return [
-    bulkHandler({ library, profiles, refresher, acquire, cancelDownloads, remove, settled, kickSearch }),
+    bulkHandler({ library, profiles, refresher, acquire, remove, removeVersion, settled, kickSearch }),
     handle(contract.lookup, async ({ query }) => {
       const q = query.q.trim()
       if (!q) throw invalidFields([{ field: 'q', code: 'required', message: 'Say what to search for' }])
@@ -197,27 +206,29 @@ export function libraryHandlers({ library, profiles, documents, dataDir, tmdb, t
     handle(contract.getTitle, ({ params }) => library.detail(params.id)),
     handle(
       contract.patchTitle,
-      ({ params, body }) => {
-        library.patch(params.id, body)
-        if (body.metadata_frozen) settled?.(params.id)
+      async ({ params, body }) => {
+        const { root_folder: root, ...change } = body
+        if (root !== undefined) {
+          const { kind } = library.poster(params.id)
+          const folders = rootFolders(documents, dataDir)[kind === 'movie' ? 'movies' : 'series']
+          if (!folders.includes(root)) {
+            throw invalidFields([{ field: 'root_folder', code: 'invalid', message: `That is not one of the ${kind === 'movie' ? 'Movie' : 'Series'} Root folders` }])
+          }
+          await organiser.move(params.id, root)
+        }
+        library.patch(params.id, change)
+        if (change.metadata_frozen) settled?.(params.id)
         return library.detail(params.id)
       },
       ['title'],
     ),
-    handle(contract.removeTitle, ({ params }) => remove(params.id), ['title']),
+    handle(contract.removeTitle, ({ params, query }) => remove(params.id, !!query.delete_files), ['title']),
     handle(contract.refreshTitle, ({ params }) => {
       library.poster(params.id)
       refresher.enqueue(params.id)
     }),
     handle(contract.putVersion, ({ params, body }) => library.putVersion(params.id, params.resolution, body.profile_key), ['title']),
-    handle(
-      contract.removeVersion,
-      async ({ params }) => {
-        await cancelDownloads([library.detail(params.id).versions[params.resolution]])
-        library.removeVersion(params.id, params.resolution)
-      },
-      ['title'],
-    ),
+    handle(contract.removeVersion, ({ params, query }) => removeVersion(params.id, params.resolution, !!query.delete_files), ['title']),
     handle(contract.listUpcoming, ({ query }) => upcoming.agenda(query)),
     handle(contract.listRecentlyAdded, () => upcoming.recent()),
     handle(contract.listEpisodes, ({ params }) => ({ items: library.episodes(params.id) })),

@@ -33,32 +33,27 @@ Each piece ports the Go tests that describe its behaviour to `bun test` and keep
 |---|---|---|---|---|
 | 3 | Release parsing, scoring, Profiles and TRaSH updates | `release/`, `scoring/`, `profiles/` | `release`, `scoring`, `resolution` | skeleton |
 | 7 | Acquire: search, RSS, Grabs, tracking, blocklist, Original Offers, queue | `acquire/` | `acquire` | 3, 4, 6 |
-| 8 | Import: probe, naming, renames, deletes, Clean up, media server refresh | `imports/`, `probe/` | `imports`, `probe` | 3, 4, 6 |
 | 9 | Adoption | `adoption/` | `imports/adopt*` | 6, 8 |
 | 10 | Requests, Reports and Watch-ahead | `requests/`, `reports/` | `requests`, `reports`, `watchahead` | 6, 7 |
 | 11 | Health, Needs attention, statistics, update check, About | `health/`, `stats/`, `updates/` | `health`, `stats`, `updates` | 1, 4 |
 | 12 | Switch over: the web app and demo on the new server, the image, then removing Go | | | all |
 
-- Pieces 1 to 4, 6, 7 and 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
+- Pieces 1 to 4, 6, 7, 8 and 11 are built: the HTTP core, accounts with settings, release parsing with Profiles and TRaSH updates, the plugins with indexers and downloads, the Library, search with downloads, Import, and health with statistics and the update check. `server/README.md` says how to add a route and a Config File section.
 - A piece brings its own settings and Config File sections: pausing Grabs, the update check, the Silo router.
 - Not read yet: `KESTREL_LOG_LEVEL` has nothing to set until there are log levels.
 - Left by 6 for the pieces that own them:
-  - Import (8): moving a Title to another Root folder, deleting files with a Title or Version, re-scoring files when a Profile is switched, a file's quality, languages and Custom Formats (Upcoming lists no quality yet), and renaming a Title's folder and files when a refresh changes its English title or year.
   - Requests and Reports (10): who asked for a Title and which files are reported.
 - Left by 3 for the pieces that own them:
-  - Import (8): re-score stored files when the TRaSH data, a Profile or the Primary Language changes, and say so in the TRaSH update's Log entry. Count the files below their cutoff in `/profiles/details`.
   - Adoption (9): file an SD file under the Any Profile.
 - Left by 11 for the pieces that own them:
-  - Import (8): raising its own Warnings (`exdev`, `refresh_failed`, `plex_no_section`), clearing `refresh_failed` when a media server passes a Test from Settings, asking `checkRootFolder` before each Import, and `below_cutoff` in the statistics.
   - Requests (10): the "Silo stopped asking" rows.
   - Switch over (12): `GET /about/notices`, once the notices are generated for this server.
-- Left by 7 for the pieces that own them:
-  - Import (8): blocklisting the Release a file came from, leaving out episodes already being fetched where an Import
-    needs that, and `delete_files` on `POST /titles/bulk`.
+- Left by 7:
   - Switch over (12), if the web app still wants them: `next_search_at` on a Version, the summary and steps of a Grab,
-    a `search_finished` stream frame for Search now, and one Log entry for a bulk change (each Title writes its own now).
+    a `search_finished` stream frame for Search now, one Log entry for a bulk change (each Title writes its own now),
+    naming who asked for a bulk search or "Search all Wanted", and a deadline on the manual search.
   - Not ported: reusing a search's answers for a moment (`reuse.go`) and the log of skipped Releases (`skips.go`).
-- After 7 and 8: 9 and 10 in parallel.
+- 9 is free to start; 10 after 7.
 - The web app moves to the new API area by area. Docker releases wait.
 
 ## Wanted, not built yet

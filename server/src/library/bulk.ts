@@ -13,8 +13,8 @@ export interface BulkDeps {
   profiles: Profiles
   refresher: Refresher
   acquire: Pick<Acquire, 'searchWanted'>
-  cancelDownloads: (versions: ({ id: number } | null)[]) => Promise<void>
-  remove: (titleId: number) => Promise<void>
+  remove: (titleId: number, deleteFiles: boolean) => Promise<void>
+  removeVersion: (titleId: number, resolution: 'hd' | 'uhd', deleteFiles: boolean) => Promise<void>
   /** A frozen Title no longer counts as gone upstream. */
   settled?: (titleId: number) => void
   kickSearch: () => void
@@ -33,7 +33,7 @@ const messages: Record<Exclude<Reason, 'download_client' | 'internal'>, string> 
   frozen: 'Metadata frozen',
 }
 
-export function bulkHandler({ library, profiles, refresher, acquire, cancelDownloads, remove, settled, kickSearch }: BulkDeps): Handler {
+export function bulkHandler({ library, profiles, refresher, acquire, remove, removeVersion, settled, kickSearch }: BulkDeps): Handler {
   const changed = (title_id: number): Item => ({ title_id, outcome: 'changed', reason: null, message: null })
   const skipped = (title_id: number, reason: keyof typeof messages): Item => ({ title_id, outcome: 'skipped', reason, message: messages[reason] })
 
@@ -91,10 +91,8 @@ export function bulkHandler({ library, profiles, refresher, acquire, cancelDownl
       } else if (body.action === 'remove_version') {
         const resolution = need(body.resolution, 'resolution')
         act = async (d) => {
-          const version = d.versions[resolution]
-          if (!version) return skipped(d.id, 'no_version')
-          await cancelDownloads([version])
-          library.removeVersion(d.id, resolution)
+          if (!d.versions[resolution]) return skipped(d.id, 'no_version')
+          await removeVersion(d.id, resolution, !!body.delete_files)
           return changed(d.id)
         }
       } else if (body.action === 'search') {
@@ -117,7 +115,7 @@ export function bulkHandler({ library, profiles, refresher, acquire, cancelDownl
         }
       } else {
         act = async (d) => {
-          await remove(d.id)
+          await remove(d.id, !!body.delete_files)
           return changed(d.id)
         }
       }
