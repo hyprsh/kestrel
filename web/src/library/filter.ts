@@ -1,9 +1,9 @@
 // The Library's qualifiers (kind:, is:, slot:, profile:, sort:) and what a parsed filter keeps
-// of GET /titles. The grammar is the design's (parseQuery); all of it runs in the SPA. The state
+// of GET /titles. The grammar is filter/query.ts's (parseQuery); all of it runs in the SPA. The state
 // tabs above the list are `is:` written for you: a tab sets the one `is:` term, All takes it out.
 import type { TitleRow } from '../api/queries'
 import { foldText, matchFolded, type FoldedText } from '../fuzzy'
-import { parseQuery, withoutTerm, withValue, type Query, type Term } from '@hyprsh/design'
+import { parseQuery, withoutTerm, withValue, type Query, type Term } from '../filter/query'
 import { kindQualifier, slotQualifier, type Facet } from '../filter/qualifiers'
 import { slotNamesOf, type SlotNames } from './slots'
 import { shownState } from '../ui/slotState'

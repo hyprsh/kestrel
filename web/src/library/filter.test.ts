@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { parseQuery } from '@hyprsh/design'
+import { parseQuery } from '../filter/query'
 import { row } from '../test/library'
 import { filterLibrary, libraryQualifiers, stateTabs, tabCounts, tabOf, withTab } from './filter'
 

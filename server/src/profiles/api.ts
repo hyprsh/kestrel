@@ -1,8 +1,12 @@
 import * as contract from '../api/contract/profiles.ts'
 import type { Body, Reply } from '../api/contract/route.ts'
+import { languageRegion } from '../api/contract/settings.ts'
 import { invalidFields } from '../api/problem.ts'
 import { handle, type Handler } from '../api/router.ts'
 import type { Kind } from '../release/types.ts'
+import { changedKeys, recordChange } from '../settings/changes.ts'
+import type { ConfigFile } from '../settings/config-file.ts'
+import type { History } from '../history/history.ts'
 import type { FormatSet, KindOverlay, Overlay, SizeLimit } from '../scoring/profile.ts'
 import { familyName, kindsOf, type Profile, type Profiles, type Recipe } from './service.ts'
 
@@ -34,7 +38,7 @@ const toOverlay = (o: Overlay): ApiOverlay => {
   }
 }
 
-export function profileHandlers(profiles: Profiles): Handler[] {
+export function profileHandlers(profiles: Profiles, configFile: ConfigFile, history: History): Handler[] {
   const toApi = (p: Profile): Reply<typeof contract.createProfile> => ({
     key: p.key,
     name: p.name,
@@ -71,9 +75,16 @@ export function profileHandlers(profiles: Profiles): Handler[] {
     }
   }
 
+  const defaults = () => ({ ...profiles.defaults(), from_config_file: configFile.declares('version_defaults') })
+  const region = () => ({ ...profiles.region(), from_config_file: configFile.declares('language_region') })
+  const editable = () => configFile.refuse('profiles')
+
   return [
-    handle(contract.listProfiles, () => ({ items: profiles.list().map(toApi) })),
-    handle(contract.createProfile, ({ body }) => toApi(create(body))),
+    handle(contract.listProfiles, () => ({ items: profiles.list().map(toApi), from_config_file: configFile.declares('profiles') })),
+    handle(contract.createProfile, ({ body }) => {
+      editable()
+      return toApi(create(body))
+    }),
     handle(contract.listProfileSuggestions, () => {
       const groups: Reply<typeof contract.listProfileSuggestions>['groups'] = []
       for (const s of profiles.suggestions()) {
@@ -95,11 +106,26 @@ export function profileHandlers(profiles: Profiles): Handler[] {
         }),
       }
     }),
-    handle(contract.patchProfile, ({ params, body }) =>
-      toApi(profiles.patch(params.key, { enabled: body.enabled, name: body.name, originalLanguage: body.original_language, overlay: body.overlay && fromOverlay(body.overlay) })),
-    ),
-    handle(contract.deleteProfile, ({ params }) => profiles.remove(params.key)),
-    handle(contract.getVersionDefaults, () => profiles.defaults()),
-    handle(contract.patchVersionDefaults, ({ body }) => profiles.setDefaults(body)),
+    handle(contract.patchProfile, ({ params, body }) => {
+      editable()
+      return toApi(profiles.patch(params.key, { enabled: body.enabled, name: body.name, originalLanguage: body.original_language, overlay: body.overlay && fromOverlay(body.overlay) }))
+    }),
+    handle(contract.deleteProfile, ({ params }) => {
+      editable()
+      profiles.remove(params.key)
+    }),
+    handle(contract.getVersionDefaults, defaults),
+    handle(contract.patchVersionDefaults, ({ body }) => {
+      configFile.refuse('version_defaults')
+      profiles.setDefaults(body)
+      return defaults()
+    }),
+    handle(languageRegion.get, region),
+    handle(languageRegion.patch, ({ body }) => {
+      configFile.refuse('language_region')
+      const before = profiles.regionSaved() ? profiles.region() : {}
+      recordChange(history, changedKeys('language_region', before, profiles.setRegion(body)))
+      return region()
+    }),
   ]
 }

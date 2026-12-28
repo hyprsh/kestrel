@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createApp } from '../../src/app.ts'
-import { pieces } from '../../src/pieces.ts'
 import type { TrashSource } from '../../src/scoring/github.ts'
 import { embeddedSnapshot } from '../../src/scoring/snapshot.ts'
 import { tempStore } from './setup.ts'
@@ -15,7 +14,7 @@ let app: ReturnType<typeof createApp>
 beforeAll(() => {
   const store = tempStore()
   const guard = { accountExists: () => true, authenticate: () => ({ method: 'session' as const, name: 'admin' }) }
-  app = createApp({ config: { port: 0, baseUrl: '' }, store, guard, handlers: pieces({ store, trash }) })
+  app = createApp({ config: { port: 0, baseUrl: '' }, store, guard, trash })
 })
 afterAll(() => app.stop())
 
@@ -66,8 +65,14 @@ test('Profiles over the API', async () => {
 
 test('Version defaults over the API', async () => {
   const patched = await call('PATCH', '/settings/version-defaults', { series: { uhd: '4k-primary' } })
-  expect(patched.body).toEqual({ movie: { hd: 'hd-primary', uhd: null }, series: { hd: 'hd-primary', uhd: '4k-primary' } })
+  expect(patched.body).toEqual({ movie: { hd: null, uhd: null }, series: { hd: null, uhd: '4k-primary' }, from_config_file: false })
   expect((await call('GET', '/settings/version-defaults')).body).toEqual(patched.body)
+})
+
+test('the language settings over the API', async () => {
+  expect((await call('GET', '/settings/language-region')).body).toEqual({ primary_language: 'en', release_date_country: 'US', from_config_file: false })
+  expect((await call('PATCH', '/settings/language-region', { primary_language: 'fr' })).body).toMatchObject({ primary_language: 'fr', release_date_country: 'FR' })
+  await call('PATCH', '/settings/language-region', { primary_language: 'en' })
 })
 
 test('TRaSH over the API', async () => {

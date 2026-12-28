@@ -5,30 +5,53 @@ import { Problem } from './api/problem.ts'
 import { apiRoutes, type Guard, handle, type Handler } from './api/router.ts'
 import { createStream, type Stream, type StreamOptions } from './api/stream.ts'
 import { activity, jobList, systemHandlers } from './api/system.ts'
+import { createAccounts } from './auth/accounts.ts'
+import { authHandlers } from './auth/routes.ts'
+import { completeSetup, setupState } from './auth/setup.ts'
 import type { Config } from './config.ts'
 import type { Store } from './db/store.ts'
+import { profileHandlers } from './profiles/api.ts'
+import { profileSections } from './profiles/config.ts'
+import { createProfiles } from './profiles/service.ts'
+import { trashHandlers } from './scoring/api.ts'
+import type { TrashSource } from './scoring/github.ts'
+import { createUpdates } from './scoring/updates.ts'
 import { createHistory, type History, type NewEvent } from './history/history.ts'
+import { withTrigger } from './history/trigger.ts'
 import { createRunner, type Runner } from './jobs/runner.ts'
+import { embeddedKeys, type KeyOverrides, Keys, metadataSettingsKey } from './metadata/keys.ts'
+import { type ConfigFile, createConfigFile } from './settings/config-file.ts'
+import { createDocuments, type Documents } from './settings/documents.ts'
+import { settingsHandlers } from './settings/routes.ts'
+import { settingsSections } from './settings/sections.ts'
 
 export interface AppOptions {
-  config: Pick<Config, 'port' | 'baseUrl'>
+  config: Pick<Config, 'port' | 'baseUrl'> & Partial<Config>
+  /** Where the Config File's secrets are read from. */
+  env?: Record<string, string | undefined>
   store: Store
   version?: string
   commit?: string
-  /** Who may call. Until accounts are ported, nobody can log in: everything but the public routes refuses. */
+  /** Who may call. Default: the accounts. */
   guard?: Guard
   /** The routes of the pieces built on top, built from the core they record to, kick and stream through. */
   handlers?: (core: Core) => Handler[]
   stream?: StreamOptions
+  /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
+  trash?: TrashSource
 }
+
+const unreachable = () => Promise.reject(new Error('no source of TRaSH data is configured'))
+const noTrash: TrashSource = { latest: unreachable, download: unreachable, commits: unreachable }
 
 export interface Core {
   history: History
   jobs: Runner
   stream: Stream
+  documents: Documents
+  configFile: ConfigFile
+  keys: Keys
 }
-
-const nobody: Guard = { authenticate: () => null, accountExists: () => false }
 
 // What a recorded event tells an open tab to refetch.
 function changedBy(event: NewEvent): [Resource, number | null][] {
@@ -44,7 +67,7 @@ function changedBy(event: NewEvent): [Resource, number | null][] {
 }
 
 /** Builds the modules, wires them and serves. Loops run after `jobs.start()`. */
-export function createApp({ config, store, version = 'dev', commit = '', guard = nobody, handlers, stream: streamOptions }: AppOptions) {
+export function createApp({ config, store, version = 'dev', commit = '', env = process.env, guard: givenGuard, handlers, stream: streamOptions, trash = noTrash }: AppOptions) {
   const history = createHistory(store)
   const jobs = createRunner(store)
   const stream = createStream(streamOptions)
@@ -53,7 +76,36 @@ export function createApp({ config, store, version = 'dev', commit = '', guard =
   })
   stream.snapshot('jobs', () => jobList(jobs))
   stream.snapshot('activity', () => activity(jobs))
-  jobs.add({ name: 'prune', run: () => history.prune(), everyMs: 3_600_000, runsEveryMs: 3_600_000 })
+
+  const dataDir = config.dataDir ?? '/data'
+  const documents = createDocuments(store)
+  const accounts = createAccounts({ store, documents, baseUrl: config.baseUrl, apiKey: config.apiKey })
+  const keys = new Keys({
+    overrides: { read: () => documents.get<KeyOverrides>(metadataSettingsKey) ?? {}, write: (value) => documents.put(metadataSettingsKey, value) },
+    env: { tmdb: config.tmdbApiKey, tvdb: config.tvdbApiKey },
+    embedded: embeddedKeys(),
+  })
+
+  const updates = createUpdates({ store, history, source: trash, used: () => profiles.used(), kick: () => jobs.kick('trash') })
+  const profiles = createProfiles({ store, history, snapshot: updates.current })
+
+  const configFile = createConfigFile(config.configFile ?? '')
+  withTrigger({ kind: 'startup', actor: null, via: 'config file' }, () => {
+    configFile.apply(store, [...settingsSections({ accounts, documents, history, dataDir }), ...profileSections(profiles)], env)
+  })
+  // A file that declares everything leaves the wizard nothing to do.
+  if (configFile.path && Object.values(setupState(store, documents).sections).every((state) => state === 'done')) completeSetup(documents)
+
+  jobs.add({
+    name: 'prune',
+    run: () => {
+      history.prune()
+      accounts.pruneSessions()
+    },
+    everyMs: 3_600_000,
+  })
+  jobs.add(updates.loop)
+  jobs.add({ name: 'backup', run: () => store.backupDaily(), everyMs: 3_600_000, runsEveryMs: 24 * 3_600_000 })
 
   const all = [
     ...systemHandlers({ version, commit, baseUrl: config.baseUrl, history, jobs }),
@@ -61,8 +113,13 @@ export function createApp({ config, store, version = 'dev', commit = '', guard =
       noTimeout()
       return stream.response(request)
     }),
-    ...(handlers?.({ history, jobs, stream }) ?? []),
+    ...authHandlers({ store, documents, accounts, configFile }),
+    ...settingsHandlers({ store, documents, history, configFile, keys, dataDir }),
+    ...profileHandlers(profiles, configFile, history),
+    ...trashHandlers(updates),
+    ...(handlers?.({ history, jobs, stream, documents, configFile, keys }) ?? []),
   ]
+  const guard = givenGuard ?? accounts.guard
   const root = `${config.baseUrl}${apiRoot}`
   const spec = openapi(
     all.map((handler) => handler.route),

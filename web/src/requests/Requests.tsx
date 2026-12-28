@@ -1,7 +1,7 @@
 // The Requests screen, behind the Overview's "View all": every Request from outside Kestrel,
 // newest first, filtered by status:, requester: and source: (asked of the server) and free text
 // on the Title and who asked (over the rows loaded). Off the rail; its place is "/requests".
-import { parseQuery } from '@hyprsh/design'
+import { parseQuery } from '../filter/query'
 import { TitleBar } from '../components/TitleBar'
 import { LoadMoreButton } from '../components/LoadMoreButton'
 import { EmptyState } from '../components/EmptyState'
@@ -89,9 +89,7 @@ export function Requests({
   }
   const detail = requestId !== null && <RequestDetail id={requestId} onOpenTitle={onOpenTitle} onClose={onCloseRequest} />
 
-  const filter = (
-    <FilterBar id="requests-filter" label="Filter Requests" placeholder="Filter, e.g. status:open requester:Anna …  /" value={query} onChange={onQuery} qualifiers={qualifiers} menus={false} />
-  )
+  const filter = <FilterBar id="requests-filter" label="Filter Requests" placeholder="Filter, e.g. status:open requester:Anna …  /" value={query} onChange={onQuery} qualifiers={qualifiers} />
   const menu = <FacetFilterButton query={query} onQuery={onQuery} qualifiers={qualifiers} />
   const total = list.data && <span className="label-12 text-gray-900 tabular">{list.data.pages[0].total} in all</span>
   return (

@@ -1,9 +1,8 @@
 # Kestrel server (TypeScript)
 
 The new server, on Bun 1.5. So far it has the database, the HTTP core of the API, the Log, the background loops, the event
-stream, release parsing and scoring (nothing reads a Release yet), Profiles, Version defaults and TRaSH updates. Nothing can
-log in yet, so only `{base}/ping`,
-`{base}/api/v2/system` and `{base}/api/v2/openapi.json` answer; the Go server is still Kestrel.
+stream, accounts, part of the settings, release parsing and scoring, Profiles and TRaSH updates. It does nothing with
+media yet; the Go server is still Kestrel.
 
 ```sh
 bun install
@@ -14,7 +13,9 @@ bun run check      # types, lint, format
 bun run build      # dist/kestrel, one executable
 ```
 
-It reads `KESTREL_PORT`, `KESTREL_BASE_URL` and `KESTREL_CONFIG_DIR`.
+It reads `KESTREL_PORT`, `KESTREL_BASE_URL`, `KESTREL_CONFIG_DIR`, `KESTREL_DATA_DIR` (where the Root folders start
+out), `KESTREL_API_KEY`, `KESTREL_CONFIG_FILE`, `KESTREL_TMDB_API_KEY`, `KESTREL_TVDB_API_KEY` and `UMASK`.
+`kestrel reset-password [--password-stdin]` sets a new admin password while the server runs.
 
 ## API
 
@@ -25,16 +26,29 @@ scripts. To add a route:
 1. Declare it in your area's contract file with `route()` and the schemas in `schema.ts`.
 2. Answer it with `handle()` (`src/api/router.ts`), which types the parameters, query, body and reply from the route.
    Throw a `Problem` to refuse. The third argument names what open tabs refetch afterwards.
-3. Return the handlers from your piece in `src/pieces.ts`, which is given `history`, `jobs` and `stream`.
+3. Return the handlers from your module and add them in `createApp` (`src/app.ts`), which has `history`, `jobs`,
+   `stream`, `documents`, `configFile` and `keys` to give them.
 
 For a reply that is not JSON, give the route a `contentType` and return a `Response`. For a second success status, set
 `status` in the context.
 
 The router asks a `Guard` who is calling, refuses everything but the public routes without a login, and checks `Origin`
-on writes. Until accounts are ported the guard is nobody.
+on writes. The guard is the accounts (`src/auth/accounts.ts`): a session cookie, `X-Api-Key` or a trusted reverse
+proxy's login header.
 
 `history.record()` writes the Log and tells the open streams; a request or a loop's pass supplies the trigger.
 `jobs.add()` registers a loop, `jobs.kick()` wakes it. `stream.snapshot()` adds a live state to `/stream`.
+
+## Settings
+
+Each section is one JSON document in the `settings` table (`src/settings/documents.ts`), read and changed with
+`GET` and `PATCH {base}/api/v2/settings/{section}`. Declare both routes with `section()` in `contract/settings.ts` and
+record what changed with `recordChange()`, which logs the keys and never the values.
+
+To let the Config File declare something, add a `configSection()` to the list `createApp` applies
+(`src/settings/sections.ts` has the first ones). It gets the value already checked against its schema, runs in one
+transaction with every other section, and throws to stop the start. A secret is named as `<field>_env` and read with
+`secretFrom()`. A write to what the file declares is refused with `configFile.refuse()`.
 
 ## Release names and scoring
 
@@ -64,8 +78,22 @@ Matching differs from Go:
 ## Profiles and TRaSH updates
 
 `src/profiles` owns the Profiles, the Version defaults and the Primary Language. A fresh install has the six builtin
-Profiles, with HD as what new Titles get and UHD off. A Profile belongs to HD or UHD; `any` marks an HD one that takes
+Profiles and no Version defaults: setup asks for them. A Profile belongs to HD or UHD; `any` marks an HD one that takes
 SD too.
+
+The Config File declares them as `language_region`, `profiles` and `version_defaults`. `profiles` names every Profile the
+household has, by key, each with `enabled` and `original_language`; one that is not builtin also gives `name`,
+`release_family`, `resolution`, `any` if it takes SD, and `language_rule`. A Profile left out is disabled, and a disabled
+one stops being a Version default. `version_defaults` declares all four: one left out is off.
+
+```yaml
+profiles:
+  hd-primary: { enabled: true, original_language: offer }
+  remux-4k: { enabled: true, original_language: reject, name: 4K Remux, release_family: remux-web, resolution: uhd, language_rule: primary }
+version_defaults:
+  movie: { hd: hd-primary, uhd: remux-4k }
+  series: { hd: hd-primary }
+```
 
 The `trash` loop (`src/scoring/updates.ts`) asks GitHub once a day for TRaSH's newest set, and `POST /trash/update` asks
 now. A set is taken whole or not at all: it is refused if it does not load or if a Profile in use would lose its TRaSH
@@ -75,8 +103,8 @@ profile. The last set is kept in the database, and a restart uses it unless the 
 
 `<config>/kestrel.db`, through `bun:sqlite`. The schema is `src/db/migrations/0001_init.sql`, with its conventions at
 the top; `PRAGMA user_version` counts the migrations run. A database that has data is copied to `backups/` before an
-upgrade. The Go server's database is refused and left alone: an existing install starts fresh and adopts the files on
-disk.
+upgrade, and daily, keeping a week of copies. The Go server's database is refused and left alone: an existing install
+starts fresh and adopts the files on disk.
 
 Against the Go schema: one account and API key table instead of JSON in settings, every instant in Unix milliseconds,
 foreign keys to plugin instances and Profiles, and no Slots. A Title has at most one HD and one UHD Version. Each Profile
@@ -85,9 +113,9 @@ backing TRaSH profiles are worked out from its recipe, not stored.
 
 ## Metadata
 
-`src/metadata/` talks to TMDB and TheTVDB and caches posters. Nothing serves it yet. Whoever wires it up reads
-`KESTREL_TMDB_API_KEY` and `KESTREL_TVDB_API_KEY` in `src/config.ts`, and passes the release build the project's keys
-(`--define KESTREL_EMBEDDED_TMDB_KEY` and `..._TVDB_KEY`, see `keys.ts`).
+`src/metadata/` talks to TMDB and TheTVDB and caches posters. Nothing serves it yet; only its keys can be set
+(`/settings/metadata`). The release build passes the project's keys (`--define KESTREL_EMBEDDED_TMDB_KEY` and
+`..._TVDB_KEY`, see `keys.ts`).
 
 ## Build
 

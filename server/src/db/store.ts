@@ -6,10 +6,13 @@ import { migrations as shipped } from './migrations.ts'
 const dbFile = 'kestrel.db'
 const backupDir = 'backups'
 const keepBackups = 5
+const keepDailyBackups = 7
 
 export interface Store {
   /** The one connection. bun:sqlite is synchronous, so a second one would not run anything in parallel. */
   db: Database
+  /** Copies the database to backups/ if the newest daily copy is a day old, and keeps a week of them. */
+  backupDaily(now?: number): void
   close(): void
 }
 
@@ -42,7 +45,7 @@ export function openStore(dir: string, migrations: readonly string[] = shipped):
     db.close()
     throw error
   }
-  return { db, close: () => db.close() }
+  return { db, backupDaily: (now = Date.now()) => backupDaily(db, dir, now), close: () => db.close() }
 }
 
 function schemaVersion(db: Database): number {
@@ -77,4 +80,28 @@ function backup(db: Database, dir: string, schema: number): void {
     .filter((name) => /^kestrel-\d+-.+\.db$/.test(name))
     .sort((a, b) => time(b).localeCompare(time(a)))
   for (const name of newestFirst.slice(keepBackups)) rmSync(join(backups, name))
+}
+
+// kestrel-daily-<time>.db, kept apart from the copies taken before an upgrade.
+function backupDaily(db: Database, dir: string, now: number): void {
+  const backups = join(dir, backupDir)
+  mkdirSync(backups, { recursive: true })
+  const daily = () =>
+    readdirSync(backups)
+      .filter((name) => /^kestrel-daily-\d+\.db$/.test(name))
+      .sort()
+      .reverse()
+  const takenAt = (name: string) => Number(name.slice('kestrel-daily-'.length, -'.db'.length))
+  const newest = daily()[0]
+  // A little under a day, so the hourly check that lands just before the day is up takes it.
+  if (newest && now - takenAt(newest) < 23 * 3_600_000 + 60_000) return
+  const target = join(backups, `kestrel-daily-${now}.db`)
+  try {
+    db.query('VACUUM INTO ?').run(target)
+  } catch (error) {
+    // What it left behind would count as a copy and put off the next try by a day.
+    rmSync(target, { force: true })
+    throw error
+  }
+  for (const name of daily().slice(keepDailyBackups)) rmSync(join(backups, name))
 }

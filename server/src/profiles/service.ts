@@ -7,6 +7,7 @@ import type { FieldError } from '../api/problem.ts'
 import { conflict, invalidFields, notFound } from '../api/problem.ts'
 import type { Store } from '../db/store.ts'
 import type { History } from '../history/history.ts'
+import { changedKeys, recordChange } from '../settings/changes.ts'
 import type { Kind } from '../release/types.ts'
 import type { UsedProfile } from '../scoring/diff.ts'
 import {
@@ -35,6 +36,14 @@ const FAMILY_NAMES: Record<ReleaseFamily, string> = { 'bluray-web': 'Bluray + WE
 export const familyName = (family: ReleaseFamily) => FAMILY_NAMES[family]
 const MAX_NAME = 40
 const REGION = 'language_region'
+export const DECLARED = 'declared in the Config File'
+const COUNTRIES: Record<PrimaryLanguage, string> = { en: 'US', de: 'DE', fr: 'FR' }
+
+export interface Region {
+  primary_language: PrimaryLanguage
+  /** ISO 3166-1 alpha-2: "released" is read for it. */
+  release_date_country: string
+}
 
 /** What a Profile is made of. */
 export interface Recipe {
@@ -60,6 +69,17 @@ export interface ProfilePatch {
   name?: string
   /** replaces everything set on top of TRaSH */
   overlay?: Overlay
+}
+
+/** One Profile as the Config File declares it. A builtin one keeps its name and recipe; any other gives them. */
+export interface Declared {
+  enabled: boolean
+  original_language: OriginalChoice
+  name?: string
+  release_family?: ReleaseFamily
+  resolution?: Resolution
+  any?: boolean
+  language_rule?: LanguageRule
 }
 
 export type VersionDefaults = Record<Kind, Record<Resolution, string | null>>
@@ -144,7 +164,7 @@ export function recipeName({ releaseFamily, resolution, any, languageRule }: Rec
   return parts.join(' ')
 }
 
-// The Profiles a fresh install has, with HD as what new Titles get and UHD off.
+// The Profiles a fresh install has. What new Titles get is the household's to choose, in setup.
 const BUILTINS: [key: string, name: string, resolution: Resolution, any: boolean, rule: LanguageRule][] = [
   ['hd-primary', 'HD', 'hd', false, 'primary'],
   ['hd-original', 'HD Original', 'hd', false, 'original'],
@@ -169,14 +189,13 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     db.transaction(() => {
       const add = db.query('INSERT INTO profiles (key, name, resolution, position, is_any, language_rule, original_language) VALUES (?, ?, ?, ?, ?, ?, ?)')
       for (const [position, [key, name, resolution, any, rule]] of BUILTINS.entries()) add.run(key, name, resolution, position, any, rule, newOriginalChoice(rule))
-      for (const kind of KINDS) db.query("INSERT INTO version_defaults (kind, resolution, profile_key) VALUES (?, 'hd', 'hd-primary')").run(kind)
     })()
   }
 
-  function primaryLanguage(): PrimaryLanguage {
-    const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(REGION)
-    return row ? ((JSON.parse(row.value) as { primary_language?: PrimaryLanguage }).primary_language ?? 'en') : 'en'
-  }
+  const savedRegion = () => db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(REGION)?.value
+  /** English with the US until saved. */
+  const region = (): Region => ({ primary_language: 'en', release_date_country: 'US', ...(JSON.parse(savedRegion() ?? '{}') as Partial<Region>) })
+  const primaryLanguage = () => region().primary_language
 
   const list = (): Profile[] => db.query<Row, []>('SELECT * FROM profiles ORDER BY position').all().map(fromRow)
 
@@ -269,8 +288,7 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     )
   }
 
-  function insert(p: Omit<Profile, 'key' | 'custom' | 'enabled'>): Profile {
-    const key = `custom-${Buffer.from(crypto.getRandomValues(new Uint8Array(4))).toString('hex')}`
+  function insert(p: Omit<Profile, 'key' | 'custom' | 'enabled'>, key = `custom-${Buffer.from(crypto.getRandomValues(new Uint8Array(4))).toString('hex')}`): Profile {
     db.query(
       `INSERT INTO profiles (key, name, resolution, position, is_any, custom, release_family, language_rule, original_language)
        VALUES (?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM profiles), ?, 1, ?, ?, ?)`,
@@ -309,12 +327,65 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     return p!
   }
 
+  /** Turns off what new Titles would have got from a Profile that is now disabled. */
+  function dropDefaults(key: string): void {
+    const rows = db.query<{ kind: Kind; resolution: Resolution }, [string]>('DELETE FROM version_defaults WHERE profile_key = ? RETURNING kind, resolution').all(key)
+    recordChange(
+      history,
+      rows.map((r) => `version_defaults.${r.kind}.${r.resolution}`),
+      DECLARED,
+    )
+  }
+
+  function declareOne(key: string, d: Declared): void {
+    const fail = (message: string) => new Error(`profiles.${key}: ${message}`)
+    const found = list().find((p) => p.key === key)
+    let next: Profile
+    if (found && !found.custom) {
+      const given = (['name', 'release_family', 'resolution', 'any', 'language_rule'] as const).find((field) => d[field] !== undefined)
+      if (given) throw fail(`${given} cannot be set on a builtin Profile`)
+      next = found
+    } else {
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key)) throw fail('a key is lower-case letters and digits, with single hyphens between')
+      const { name, release_family: releaseFamily, resolution, language_rule: languageRule, any = false } = d
+      if (!name?.trim() || !releaseFamily || !resolution || !languageRule) throw fail('a Profile of your own needs name, release_family, resolution and language_rule')
+      if (any && (resolution !== 'hd' || releaseFamily !== 'bluray-web')) throw fail('any is only Bluray + WEB in HD')
+      if (found && found.resolution !== resolution && (isDefault(key) || db.query('SELECT 1 FROM versions WHERE profile_key = ?').get(key))) {
+        throw fail('its resolution cannot change while it is in use')
+      }
+      checkName(name.trim(), key)
+      next = { ...(found ?? { key, custom: true, enabled: true, originalLanguage: 'reject', overlay: {} }), name: name.trim(), releaseFamily, resolution, any, languageRule }
+    }
+    next = { ...next, enabled: d.enabled, originalLanguage: d.original_language }
+    if (next.languageRule === 'original' && next.originalLanguage !== 'reject') throw fail('an Original-Language Profile has original_language reject')
+    if (next.enabled && !resolve(next)) throw fail(`no TRaSH profile backs it under the Primary Language ${LANGUAGES[primaryLanguage()]}`)
+    if (found && JSON.stringify(found) === JSON.stringify(next)) return
+    if (!found) insert(next, key)
+    else db.query('UPDATE profiles SET resolution = ?, is_any = ?, release_family = ?, language_rule = ? WHERE key = ?').run(next.resolution, next.any, next.releaseFamily, next.languageRule, key)
+    save(next)
+    recordChange(history, [`profiles.${key}`], DECLARED)
+  }
+
   return {
+    /** The Config File's `profiles`: every Profile the household has. One it leaves out is disabled and kept. */
+    declare(declared: Record<string, Declared>): void {
+      for (const [key, d] of Object.entries(declared)) declareOne(key, d)
+      for (const p of list()) {
+        if (!Object.hasOwn(declared, p.key) && p.enabled) {
+          save({ ...p, enabled: false })
+          recordChange(history, [`profiles.${p.key}`], DECLARED)
+        }
+        if (!get(p.key).enabled) dropDefaults(p.key)
+      }
+    },
     list,
     get,
     pick,
     resolve,
     defaults,
+    region,
+    /** Whether the language settings were ever saved: setup asks until they were. */
+    regionSaved: () => savedRegion() !== undefined,
     primaryLanguage,
 
     patch(key: string, patch: ProfilePatch): Profile {
@@ -399,7 +470,7 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
     },
 
     /** A missing kind or resolution stays; null turns that Version off for new Titles. */
-    setDefaults(patch: Partial<Record<Kind, Partial<Record<Resolution, string | null>>>>): VersionDefaults {
+    setDefaults(patch: Partial<Record<Kind, Partial<Record<Resolution, string | null>>>>, reason?: string): VersionDefaults {
       const changes: { kind: Kind; resolution: Resolution; key: string | null }[] = []
       const errors: FieldError[] = []
       const before = defaults()
@@ -426,28 +497,44 @@ export function createProfiles({ store: { db }, history, snapshot }: ProfilesDep
           if (key !== null) db.query('INSERT INTO version_defaults (kind, resolution, profile_key) VALUES (?, ?, ?)').run(kind, resolution, key)
         }
       })()
-      history.record({ kind: 'settings_changed', message: 'Version defaults changed', reason: 'edited by hand', data: { section: 'version-defaults' } })
+      recordChange(
+        history,
+        changes.map((c) => `version_defaults.${c.kind}.${c.resolution}`),
+        reason,
+      )
       return defaults()
     },
 
     /**
-     * Saves the Primary Language. Refused while a Profile that is a default or has a Version would lose its TRaSH
-     * profile for that kind. An unused one that loses every backing profile is disabled.
+     * Saves the language settings. A new Primary Language is refused while a Profile that is a default or has a Version
+     * would lose its TRaSH profile for that kind; an unused one that loses every backing profile is disabled.
      */
-    setPrimaryLanguage(primary: PrimaryLanguage): void {
-      const used = usedKinds()
+    setRegion(patch: Partial<Region>): Region {
+      const before = region()
+      const primary = patch.primary_language ?? before.primary_language
+      const moved = primary !== before.primary_language
+      const country = patch.release_date_country ?? (moved ? COUNTRIES[primary] : before.release_date_country)
+      if (!/^[A-Z]{2}$/.test(country)) throw invalid('release_date_country', 'Use a two-letter uppercase country code such as US, DE or FR')
       const all = list()
-      for (const p of all) {
-        const lost = [...(used.get(p.key) ?? [])].find((kind) => !kindsOf(p, primary).includes(kind))
-        if (lost) throw invalid('primary_language', `${p.name} has no TRaSH profile for ${lost === 'movie' ? 'Movies' : 'Series'} in ${LANGUAGES[primary]}: stop using it first`)
+      if (moved) {
+        const used = usedKinds()
+        for (const p of all) {
+          const lost = [...(used.get(p.key) ?? [])].find((kind) => !kindsOf(p, primary).includes(kind))
+          if (lost) throw invalid('primary_language', `${p.name} has no TRaSH profile for ${lost === 'movie' ? 'Movies' : 'Series'} in ${LANGUAGES[primary]}: stop using it first`)
+        }
       }
+      const next: Region = { primary_language: primary, release_date_country: country }
       db.transaction(() => {
-        for (const p of all) if (p.enabled && !kindsOf(p, primary).length) db.query('UPDATE profiles SET enabled = 0 WHERE key = ?').run(p.key)
-        db.query(
-          `INSERT INTO settings (key, value) VALUES (?1, json_object('primary_language', ?2))
-           ON CONFLICT (key) DO UPDATE SET value = json_set(value, '$.primary_language', ?2)`,
-        ).run(REGION, primary)
+        for (const p of all) if (moved && p.enabled && !kindsOf(p, primary).length) db.query('UPDATE profiles SET enabled = 0 WHERE key = ?').run(p.key)
+        db.query('INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2').run(REGION, JSON.stringify(next))
       })()
+      return next
+    },
+
+    /** The Config File's `language_region`. */
+    declareRegion(declared: Region): void {
+      const before = savedRegion() === undefined ? {} : region()
+      recordChange(history, changedKeys('language_region', before, this.setRegion(declared)), DECLARED)
     },
 
     /** Titles with a Version under each Profile. */

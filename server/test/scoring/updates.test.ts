@@ -41,6 +41,7 @@ class Source implements TrashSource {
 
 function env(options: Partial<UpdatesDeps> = {}) {
   const { store, history, profiles } = setup()
+  asPerson(() => profiles.setDefaults({ movie: { hd: 'hd-primary' } }))
   const source = new Source()
   let time = 10 * day
   let kicks = 0
@@ -56,7 +57,7 @@ function env(options: Partial<UpdatesDeps> = {}) {
   const log = () => history.list().filter((e) => e.kind.startsWith('trash'))
   // Profiles as the server has them: resolved under whatever set is active
   const current = () => createProfiles({ store, history, snapshot: updates.current })
-  const changes = () => history.list().flatMap((e) => (e.kind === 'settings_changed' ? [e.message] : []))
+  const changes = () => history.list().flatMap((e) => (e.kind === 'settings_changed' && e.message.includes('trash') ? [e.message] : []))
   return { changes, source, updates, start, pass, log, outcome: () => outcome, later: (ms: number) => (time += ms), kicks: () => kicks, profiles: current }
 }
 
@@ -158,7 +159,7 @@ test('switching the daily check is logged once', () => {
     e.updates.setAutoUpdate(false)
     e.updates.setAutoUpdate(false)
   })
-  expect(e.changes()).toEqual(['Daily TRaSH check switched off'])
+  expect(e.changes()).toEqual(['Settings changed: trash.auto_update'])
 })
 
 test('"Update from TRaSH" runs whatever the switch says, once, in the name of who asked', async () => {

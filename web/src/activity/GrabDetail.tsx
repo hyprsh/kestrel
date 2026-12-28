@@ -1,6 +1,6 @@
 // A History row opened in place: what happened to the Grab step by step, the files it made, and what can be done next.
 // chrome: domain-visual
-import { termText } from '@hyprsh/design'
+import { termText } from '../filter/query'
 import { Note } from '../components/Note'
 import { StatusDot } from '../components/StatusDot'
 import { useDownloadClient, useGrabSteps, useRemoveFromBlocklist, type GrabEntry, type GrabSteps } from '../api/activity'

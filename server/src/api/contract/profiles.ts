@@ -23,7 +23,7 @@ export const profile = s.object({
   /** Empty when nothing backs it under the Primary Language. SQP and French Remux are Movies only. */
   kinds: s.array(kind),
 })
-export const profileList = s.object({ items: s.array(profile) })
+export const profileList = s.object({ items: s.array(profile), from_config_file: s.boolean() })
 
 const size = s.object({ min: s.nullable(s.int({ min: 0 })), max: s.nullable(s.int({ min: 0 })) })
 const quality = s.object({ name: s.string(), accepted: s.boolean() })
@@ -107,7 +107,7 @@ export const deleteProfile = route({ method: 'DELETE', path: '/profiles/:key', o
 
 const perResolution = s.object({ hd: s.nullable(s.string()), uhd: s.nullable(s.string()) })
 /** The Profile a new Movie or Series gets for its HD and its UHD Version; `null` is off. */
-export const versionDefaults = s.object({ movie: perResolution, series: perResolution })
+export const versionDefaults = s.object({ movie: perResolution, series: perResolution, from_config_file: s.boolean() })
 const perResolutionPatch = s.object({ hd: s.optional(s.nullable(s.string())), uhd: s.optional(s.nullable(s.string())) })
 
 export const getVersionDefaults = route({

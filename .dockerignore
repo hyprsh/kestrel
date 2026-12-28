@@ -8,3 +8,4 @@ web/dist/*
 !web/dist/.keep
 docs
 server
+silo-plugin

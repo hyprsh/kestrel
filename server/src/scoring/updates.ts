@@ -6,6 +6,7 @@ import type { Store } from '../db/store.ts'
 import type { History } from '../history/history.ts'
 import { type Trigger, triggerNow } from '../history/trigger.ts'
 import type { Loop, Pass } from '../jobs/runner.ts'
+import { recordChange } from '../settings/changes.ts'
 import type { Kind } from '../release/types.ts'
 import { diffSnapshots, type TrashDiff, type UsedProfile } from './diff.ts'
 import { compareUrl, type Commit, type Ref, type TrashFiles, type TrashSource } from './github.ts'
@@ -202,7 +203,7 @@ export function createUpdates({ store: { db }, history, source, used, kick, bund
     setAutoUpdate(on: boolean): void {
       if (on === autoUpdate()) return
       write(CONFIG, { ...config(), auto_update: on })
-      history.record({ kind: 'settings_changed', message: `Daily TRaSH check switched ${on ? 'on' : 'off'}`, reason: 'edited by hand', data: { section: 'trash' } })
+      recordChange(history, ['trash.auto_update'])
     },
     /** "Update from TRaSH": returns at once, whatever the daily check's switch says. */
     requestUpdate(): void {

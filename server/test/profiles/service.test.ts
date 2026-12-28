@@ -17,7 +17,7 @@ function refusal(run: () => unknown): { status: number; field?: string; message:
 }
 
 describe('a fresh install', () => {
-  test('has the six builtin Profiles, with HD as what new Titles get and UHD off', () => {
+  test('has the six builtin Profiles, and no Version defaults until setup chooses them', () => {
     const { profiles } = setup()
     expect(profiles.list().map((p) => [p.name, p.resolution, p.any, p.languageRule, p.originalLanguage, p.enabled, p.custom])).toEqual([
       ['HD', 'hd', false, 'primary', 'offer', true, false],
@@ -27,15 +27,15 @@ describe('a fresh install', () => {
       ['4K', 'uhd', false, 'primary', 'offer', true, false],
       ['4K Original', 'uhd', false, 'original', 'reject', true, false],
     ])
-    expect(profiles.defaults()).toEqual({ movie: { hd: 'hd-primary', uhd: null }, series: { hd: 'hd-primary', uhd: null } })
+    expect(profiles.defaults()).toEqual({ movie: { hd: null, uhd: null }, series: { hd: null, uhd: null } })
   })
 
   test('is not seeded again at the next start', () => {
     const { store, history, profiles } = setup()
-    asPerson(() => profiles.setDefaults({ movie: { hd: null } }))
+    asPerson(() => profiles.setDefaults({ movie: { hd: 'any-primary' } }))
     const again = createProfiles({ store, history, snapshot: embeddedSnapshot })
     expect(again.list()).toHaveLength(6)
-    expect(again.defaults().movie.hd).toBeNull()
+    expect(again.defaults().movie.hd).toBe('any-primary')
   })
 })
 
@@ -52,6 +52,7 @@ describe('changing a Profile', () => {
 
   test('a default cannot be disabled or deleted', () => {
     const { profiles } = setup()
+    asPerson(() => profiles.setDefaults({ series: { hd: 'hd-primary' } }))
     expect(refusal(() => profiles.patch('hd-primary', { enabled: false })).status).toBe(409)
     const copy = asPerson(() => profiles.copy('Mine', 'hd-primary'))
     asPerson(() => profiles.setDefaults({ movie: { hd: copy.key } }))
@@ -162,7 +163,7 @@ describe('recipes', () => {
 describe('Version defaults', () => {
   test('take a Profile of their resolution that applies to the kind, or off', () => {
     const { profiles } = setup()
-    expect(asPerson(() => profiles.setDefaults({ movie: { uhd: '4k-primary' }, series: { hd: null } }))).toEqual({
+    expect(asPerson(() => profiles.setDefaults({ movie: { hd: 'hd-primary', uhd: '4k-primary' } }))).toEqual({
       movie: { hd: 'hd-primary', uhd: '4k-primary' },
       series: { hd: null, uhd: null },
     })
@@ -177,10 +178,19 @@ describe('Version defaults', () => {
 })
 
 describe('the Primary Language', () => {
+  test('brings its release-date country, unless one is named', () => {
+    const { profiles } = setup()
+    expect(profiles.region()).toEqual({ primary_language: 'en', release_date_country: 'US' })
+    expect(profiles.setRegion({ primary_language: 'de' }).release_date_country).toBe('DE')
+    expect(profiles.setRegion({ release_date_country: 'AT' }).release_date_country).toBe('AT')
+    expect(profiles.setRegion({ primary_language: 'de' }).release_date_country).toBe('AT')
+    expect(refusal(() => profiles.setRegion({ release_date_country: 'austria' })).field).toBe('release_date_country')
+  })
+
   test('moves every Profile to the TRaSH profiles of that language, keeping what was set', () => {
     const { profiles } = setup()
     asPerson(() => profiles.patch('hd-primary', { overlay: { minScore: 7 } }))
-    asPerson(() => profiles.setPrimaryLanguage('de'))
+    asPerson(() => profiles.setRegion({ primary_language: 'de' }))
     const set = profiles.resolve(profiles.get('hd-primary'))!.sets.series!
     expect([set.backing, set.minScore]).toEqual(['german-hd-bluray-web', 7])
   })
@@ -189,14 +199,14 @@ describe('the Primary Language', () => {
     const { store, profiles } = setup()
     const web = asPerson(() => profiles.add({ releaseFamily: 'web', resolution: 'hd', any: false, languageRule: 'primary' }))
     use(store, web.key, 'series')
-    expect(refusal(() => profiles.setPrimaryLanguage('de')).field).toBe('primary_language')
+    expect(refusal(() => profiles.setRegion({ primary_language: 'de' })).field).toBe('primary_language')
     expect(profiles.primaryLanguage()).toBe('en')
   })
 
   test('disables an unused Profile it leaves without any, which then cannot be enabled', () => {
     const { profiles } = setup()
     const web = asPerson(() => profiles.add({ releaseFamily: 'web', resolution: 'hd', any: false, languageRule: 'primary' }))
-    asPerson(() => profiles.setPrimaryLanguage('de'))
+    asPerson(() => profiles.setRegion({ primary_language: 'de' }))
     expect(profiles.get(web.key).enabled).toBe(false)
     expect(refusal(() => profiles.patch(web.key, { enabled: true })).field).toBe('enabled')
     expect(refusal(() => profiles.copy('Mine', web.key)).field).toBe('copy_from')
