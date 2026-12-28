@@ -1,12 +1,13 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { createRef } from 'react'
-import { CommandMenu } from './CommandMenu'
+import { CommandMenu, CommandMenuInput } from './CommandMenu'
 
 const open = (onClose = mock()) => {
   render(
     <CommandMenu label="Commands" query="" onQueryChange={() => {}} onClose={onClose} inputRef={createRef<HTMLInputElement>()}>
-      rows
+      <CommandMenuInput />
+      <div>rows</div>
     </CommandMenu>,
   )
   return onClose
@@ -45,4 +46,39 @@ describe('CommandMenu on a phone', () => {
   it('leaves a pinch zoom alone', () => {
     expect(showing({ height: 400, offsetTop: 100, scale: 2 })).toEqual(['0px', '0px'])
   })
+
+  it('closes the keyboard on a swipe over the rows, which iOS would otherwise scroll the page behind', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    // iOS has scrolled the page by the keyboard's height, so nothing reads as covered below.
+    viewport.offsetTop = 400
+    open()
+    const field = screen.getByRole('combobox')
+    expect(field).toHaveFocus()
+    // Not prevented while a finger is on the field itself: that moves the caret.
+    expect(fireEvent.touchMove(field)).toBe(true)
+    expect(field).toHaveFocus()
+    expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(false)
+    // Focus stays in the dialog, so a hardware keyboard's Escape still works.
+    expect(screen.getByRole('dialog', { name: 'Commands' })).toHaveFocus()
+  })
+
+  it('leaves a swipe alone while nothing is covered', () => {
+    open()
+    expect(fireEvent.touchMove(screen.getByText('rows'))).toBe(true)
+    expect(screen.getByRole('combobox')).toHaveFocus()
+  })
+})
+
+it('shows Close on a phone on its side, where there is no backdrop to tap', () => {
+  const real = window.matchMedia
+  window.matchMedia = ((q: string) => ({ matches: q === '(height <= 500px)' })) as typeof window.matchMedia
+  render(
+    <CommandMenu label="Commands" query="" onQueryChange={() => {}} onClose={() => {}} inputRef={createRef<HTMLInputElement>()}>
+      <CommandMenuInput hideClose />
+    </CommandMenu>,
+  )
+  window.matchMedia = real
+  expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
 })
