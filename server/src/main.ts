@@ -5,6 +5,10 @@ import { openStore } from './db/store.ts'
 import { github } from './scoring/github.ts'
 import { githubApi } from './updates/releases.ts'
 
+/** Set at build time with `bun build --define`, as the embedded keys are; absent in a build from source. */
+declare const KESTREL_VERSION: string
+declare const KESTREL_COMMIT: string
+
 try {
   const config = loadConfig(process.env)
   process.umask(config.umask)
@@ -14,7 +18,9 @@ try {
     process.exit(0)
   }
   const store = openStore(config.configDir)
-  const app = createApp({ config, store, trash: github(), github: githubApi })
+  const version = typeof KESTREL_VERSION === 'string' ? KESTREL_VERSION : undefined
+  const commit = typeof KESTREL_COMMIT === 'string' ? KESTREL_COMMIT : undefined
+  const app = createApp({ config, store, version, commit, trash: github(), github: githubApi })
   app.jobs.start()
   console.log(`kestrel started on ${app.server.url.href}, config dir ${config.configDir}`)
 
