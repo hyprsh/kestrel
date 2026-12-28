@@ -1,5 +1,5 @@
 // The Health screen: the verdict first, in words, then what runs now, the checks in groups and the background jobs. The
-// side panel's Views jump between the three sections and its footer says the version, the uptime and how fresh the checks are.
+// header's Views jump between the three sections and its status says the version, the uptime and how fresh the checks are.
 import { NavItem } from "../components/NavList";
 import { Note } from "../components/Note";
 import { Clock, HeartPulse, Loader } from "lucide-react";
@@ -176,7 +176,7 @@ function HealthViews({
   );
 }
 
-/** "Kestrel 1.8.2 · up 6 d 4 h · checked 1 min ago", in the panel's footer; nothing until the status is known. */
+/** "Kestrel 1.8.2 · up 6 d 4 h · checked 1 min ago", in the header; nothing until the status is known. */
 function HealthFooter() {
   const status = useStatus();
   const now = useNow();
@@ -235,7 +235,7 @@ export function Health({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div className="flex min-h-0 flex-1 max-sm:flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <SidePanel
         title="Health"
         actions={<HealthMenu />}

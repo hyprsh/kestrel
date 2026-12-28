@@ -41,7 +41,7 @@ export function Cleanup({ titleIds }: { titleIds?: number[] }) {
   const failed = preview.error ?? run.error;
 
   return (
-    <div className="flex min-h-0 flex-1 max-sm:flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <SidePanel
         title="Clean up Unmanaged files"
         chips={
