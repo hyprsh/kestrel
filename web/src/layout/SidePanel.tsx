@@ -119,7 +119,7 @@ export function PanelContent({
   children: ReactNode;
 }) {
   return (
-    <div className="relative min-h-0 min-w-0 flex-1 overflow-auto tab-clear">
+    <div className="relative min-h-0 min-w-0 flex-1 overflow-auto dock-clear">
       <div className={`p-4 sm:px-8 sm:py-6 ${reading ? "max-w-[880px]" : ""}`}>
         {children}
       </div>

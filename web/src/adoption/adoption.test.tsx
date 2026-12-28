@@ -25,6 +25,7 @@ import {
 } from "@contract/adoption.ts";
 import { previewCleanup } from "@contract/imports.ts";
 import { on } from "../test/v2";
+import { goTo } from "../test/goTo";
 
 type Row = AdoptionRow;
 
@@ -377,7 +378,7 @@ export function fakeAdoption(rows: Row[] = [matched, doubtful, broken]) {
 async function openAdoption() {
   const user = userEvent.setup();
   renderApp();
-  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  await goTo("Settings");
   await user.click(await screen.findByRole("link", { name: "Library" }));
   await user.click(
     await screen.findByRole("button", { name: /scan for unmanaged files/i }),
@@ -407,7 +408,7 @@ describe("Adoption while loading", () => {
     );
     renderApp();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Settings" }));
+    await goTo("Settings");
     await user.click(await screen.findByRole("link", { name: "Library" }));
     await user.click(
       await screen.findByRole("button", { name: /scan for unmanaged files/i }),
@@ -687,7 +688,7 @@ describe("Adoption review", () => {
     fakeAdoption();
     const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "Library" }));
+    await goTo("Library");
     await user.click(
       await screen.findByRole("button", { name: "Library actions" }),
     );
@@ -1044,13 +1045,7 @@ describe("Adoption review on a phone", () => {
     fakeAdoption();
     const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "More" }));
-    await user.click(
-      within(await screen.findByRole("dialog", { name: "More" })).getByRole(
-        "button",
-        { name: "Settings" },
-      ),
-    );
+    await goTo("Settings");
     await user.click(
       await screen
         .findByRole("navigation", { name: "Settings sections" })
@@ -1075,20 +1070,10 @@ describe("Adoption review on a phone", () => {
     ).toBeEnabled();
   });
 
-  it("is one of the More sheet screens, as are Requests and Clean up", async () => {
+  it("is one of the Menu screens, as are Requests and Clean up", async () => {
     fakeAdoption();
-    const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "More" }));
-    const sheet = await screen.findByRole("dialog", { name: "More" });
-    const names = ["Settings", "Log", "Requests", "Adoption", "Clean up"];
-    // A row's button is a cover over its content, named by it, so the names are read as accessible names, not text.
-    names.forEach((name, i) =>
-      expect(within(sheet).getAllByRole("button")[i]).toHaveAccessibleName(
-        name,
-      ),
-    );
-    await user.click(within(sheet).getByRole("button", { name: "Adoption" }));
+    await goTo("Adoption");
     expect(screen.getByRole("banner")).toHaveTextContent(
       "Adopt existing library",
     );

@@ -1,4 +1,4 @@
-// The strip of icon-only destinations at the side of the app, from `sm` up. TabBar is its counterpart on a phone. A phone
+// The strip of icon-only destinations at the side of the app, from `sm` up. The Dock is its counterpart on a phone. A phone
 // on its side is wide enough for it, so it keeps clear of the camera cutout.
 import {
   createContext,

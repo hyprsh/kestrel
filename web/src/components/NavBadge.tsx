@@ -1,4 +1,4 @@
-// The dot or count on a rail or tab bar icon.
+// The dot or count on a rail or Dock icon.
 import { cn } from "@/lib/utils";
 
 export function NavBadge({

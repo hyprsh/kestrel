@@ -16,6 +16,7 @@ import {
   listEvents,
 } from "@contract/events.ts";
 import { on } from "../test/v2";
+import { goTo } from "../test/goTo";
 
 const event = (
   id: number,
@@ -60,7 +61,7 @@ async function openLog() {
       }
     />,
   );
-  await user.click(await screen.findByRole("button", { name: "Log" }));
+  await goTo("Log");
   return user;
 }
 
@@ -466,7 +467,7 @@ describe("Log", () => {
       "kind:grab heat",
     );
 
-    await user.click(screen.getByRole("button", { name: "Overview" }));
+    await goTo("Overview");
     expect(location.pathname + location.search).toBe("/");
   });
 
@@ -490,7 +491,6 @@ describe("Log", () => {
   it("opens from a Title page, filtered to that Title", async () => {
     fakeLibrary([row(3, "Paddington", "Paddington")]);
     const sent = events();
-    const user = userEvent.setup();
     render(
       <App
         client={
@@ -498,7 +498,7 @@ describe("Log", () => {
         }
       />,
     );
-    await user.click(await screen.findByRole("button", { name: "Library" }));
+    await goTo("Library");
     const pane = await screen.findByRole("region", { name: /paddington/i });
     await chooseTitleItem(pane, "Show in Log");
 
@@ -784,13 +784,7 @@ describe("Log on a phone", () => {
         }
       />,
     );
-    await user.click(await screen.findByRole("button", { name: "More" }));
-    await user.click(
-      within(await screen.findByRole("dialog", { name: "More" })).getByRole(
-        "button",
-        { name: "Log" },
-      ),
-    );
+    await goTo("Log");
     return user;
   }
 

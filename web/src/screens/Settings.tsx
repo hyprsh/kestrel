@@ -426,7 +426,7 @@ function PhonePage({
       <div id={`settings-${page.id}-bar`} className="contents">
         <TitleBar always back={{ onClick: onBack }} title={page.title} />
       </div>
-      <div className="min-h-0 flex-1 overflow-auto tab-clear p-4">{view}</div>
+      <div className="min-h-0 flex-1 overflow-auto dock-clear p-4">{view}</div>
     </div>
   );
 }
@@ -457,7 +457,7 @@ function PhoneList({
       />
       <nav
         aria-label="Settings sections"
-        className="min-h-0 flex-1 overflow-auto tab-clear"
+        className="min-h-0 flex-1 overflow-auto dock-clear"
       >
         {matches.length === 0 && (
           <p className="text-[13px]/4 px-4 py-3 text-muted-foreground">

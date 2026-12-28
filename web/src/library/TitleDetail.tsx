@@ -43,7 +43,7 @@ export const TitleDetail = forwardRef<
           onEscape();
         }
       }}
-      className="min-w-0 flex-1 overflow-auto tab-clear p-4 outline-none sm:px-8 sm:py-6"
+      className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none sm:px-8 sm:py-6"
     >
       {isError ? (
         <Note variant="error" size="small">
@@ -124,7 +124,7 @@ export function TitlePending() {
   return (
     <section
       aria-busy="true"
-      className="min-w-0 flex-1 overflow-auto tab-clear p-4 sm:px-8 sm:py-6"
+      className="min-w-0 flex-1 overflow-auto dock-clear p-4 sm:px-8 sm:py-6"
     >
       <p role="status" className="sr-only">
         Loading

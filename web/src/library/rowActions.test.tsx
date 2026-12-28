@@ -14,6 +14,7 @@ import {
 } from "../test/library";
 import { cell, episode, fakeSeries } from "../test/series";
 import { server } from "../test/server";
+import { goTo } from "../test/goTo";
 
 // The Title page's Versions are cards (a Series' the column heads of its table) with a main Button and a "<Slot> Actions" menu; the
 // seasons start closed and each row has a season-wide "<Season> Actions" menu.
@@ -30,7 +31,7 @@ const renderApp = () =>
 /** Opens the Title named `name` from the Library: the pane beside the list on a wide screen, a page of its own on a phone. */
 async function openTitle(name: RegExp) {
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+  await goTo("Library");
   if (typeof window.matchMedia === "function")
     await userEvent.click(await screen.findByRole("option", { name }));
   return screen.findByRole("region", { name });
