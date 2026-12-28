@@ -2,9 +2,10 @@ import { Note } from '../components/Note'
 import { Select } from '../components/Select'
 import { useState, type ReactNode } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
-import { useAddVersion, useRemoveTitle } from '../api/versions'
+import { usePutVersion, useRemoveTitle } from '../api/versions'
+import { useVersionDefaults } from '../api/settings'
 import { useReport } from '../toasts'
-import { slotDefault, useSlotNames } from './slots'
+import { profilesFor, resolutionKeys, useSlotNames, type Resolution } from './slots'
 import { ApiError } from '../api/queries'
 import { Button } from '../components/Button'
 import { Checkbox } from '../components/Checkbox'
@@ -55,7 +56,7 @@ export function ProfilePicker({
   onPick: (profile: string) => void
   onCancel: () => void
 }) {
-  const options = profiles.filter((p) => p.enabled) // any Profile can fill any Slot
+  const options = profiles
   const [choice, setChoice] = useState(options.some((p) => p.key === initial) ? initial : (options[0]?.key ?? ''))
   return (
     <Modal
@@ -99,29 +100,24 @@ export function RemoveTitle({ titleId, onCancel }: { titleId: number; onCancel: 
 }
 
 /**
- * Adds a Version for a Slot the Title does not keep: a Slot and a Profile of that Slot, the default Profile of the Title's kind
- * selected. The Title menu's "Add Version…" opens it, only while a Slot is free.
+ * Adds the HD or 4K Version a Title does not keep, with a Profile of that resolution, the Version default of its kind selected.
+ * The Title menu's "Add Version…" opens it, only while one is missing.
  */
 export function AddVersion({ title, profiles, onClose }: { title: TitleDetail; profiles: Profile[]; onClose: () => void }) {
-  const add = useAddVersion(title.id)
-  // A Profile another Version of the Title uses (422 profile_taken) is the Profile field's error.
-  const fieldError = add.error instanceof ApiError ? add.error.fields.find((f) => f.field === 'profile') : undefined
+  const add = usePutVersion(title.id)
+  const { data: defaults } = useVersionDefaults()
+  // A refused Profile is the Profile field's error.
+  const fieldError = add.error instanceof ApiError ? add.error.fields.find((f) => f.field === 'profile_key') : undefined
   const slots = useSlotNames()
-  const free = slots.list.map((r) => r.id).filter((k) => !title.versions.some((v) => v.slot === k))
-  const [slot, setSlot] = useState<string>(free[0])
-  const options = profiles.filter((p) => p.enabled) // any Profile can fill any Slot
-  // The Slot's own default, else the first Profile the Title does not already use (a Title's Versions use different Profiles).
-  const initial = (k: string) => {
-    const want = slotDefault(
-      slots.list.find((r) => r.id === k),
-      title.kind,
-    )
-    return (options.find((p) => p.key === want) ?? options.find((p) => !title.versions.some((v) => v.profile === p.key)) ?? options[0])?.key ?? ''
-  }
-  const [profile, setProfile] = useState(initial(free[0]))
-  const pick = (k: string) => {
+  const free = resolutionKeys.filter((k) => !title.versions[k])
+  const [slot, setSlot] = useState<Resolution>(free[0])
+  const [picked, setPicked] = useState<string | null>(null)
+  const options = profilesFor(profiles, title.kind, slot)
+  // The Version default, else the first Profile that fits.
+  const profile = (options.find((p) => p.key === (picked ?? defaults?.[title.kind][slot])) ?? options[0])?.key ?? ''
+  const pick = (k: Resolution) => {
     setSlot(k)
-    setProfile(initial(k))
+    setPicked(null)
   }
   return (
     <Modal
@@ -134,21 +130,21 @@ export function AddVersion({ title, profiles, onClose }: { title: TitleDetail; p
           <Button variant="secondary" size="small" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" size="small" disabled={add.isPending || !profile} onClick={() => add.mutate({ slot, profile }, { onSuccess: onClose })}>
+          <Button variant="primary" size="small" disabled={add.isPending || !profile} onClick={() => add.mutate({ resolution: slot, profile_key: profile }, { onSuccess: onClose })}>
             Add
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        <Select size="small" aria-label="Slot" value={slot} onChange={(e) => pick(e.target.value)}>
+        <Select size="small" aria-label="Version" value={slot} onChange={(e) => pick(e.target.value as Resolution)}>
           {free.map((k) => (
             <option key={k} value={k}>
               {slots.name(k)}
             </option>
           ))}
         </Select>
-        <Select size="small" aria-label="Profile" value={profile} error={fieldError ? fieldError.message : undefined} onChange={(e) => setProfile(e.target.value)}>
+        <Select size="small" aria-label="Profile" value={profile} error={fieldError ? fieldError.message : undefined} onChange={(e) => setPicked(e.target.value)}>
           {options.map((p) => (
             <option key={p.key} value={p.key}>
               {p.name}

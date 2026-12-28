@@ -127,7 +127,7 @@ something counts as released, what state a Version is in and what a monitoring m
 
 A Series is monitored episode by episode, for HD and UHD alike, and its UHD Version can leave episodes out: it wants an
 episode that is monitored and has `uhd` set. The `uhd` of an episode or a season turns that on and off, and the Series'
-`uhd_new_episodes` is what a new episode takes. Adding a UHD Version turns everything on; Adoption decides from the files; a UHD Grab by hand turns on what it covers.
+`uhd_new_episodes` is what a new episode takes. Adding a UHD Version turns everything on; Adoption decides from the files; a UHD Grab by hand turns on what it covers. Turning episodes on, monitored or in UHD, makes their seasons due a search.
 
 `refresh.ts` is the `refresh` loop: once a day it sweeps the poster cache and refreshes every Title TMDB or TheTVDB
 reports changed, and any not refreshed for 30 days. `POST /titles/{id}/refresh` queues one Title. A frozen Title is

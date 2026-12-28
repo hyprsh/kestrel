@@ -11,7 +11,7 @@ async function openPaddington(f = fakeTmdb()) {
   await userEvent.keyboard('padd')
   await within(menu).findByRole('option', { name: /^Paddington\b(?!.*Returns)/ })
   await userEvent.click(await within(menu).findByRole('option', { name: /^Paddington\b(?!.*Returns)/ }))
-  await within(menu).findByRole('option', { name: /^Standard/ })
+  await within(menu).findByRole('option', { name: /^HD/ })
   return { ...f, menu }
 }
 
@@ -38,8 +38,8 @@ describe('a Title page in the command menu', () => {
     expect(within(menu).getByRole('img', { name: 'Paddington poster' })).toBeInTheDocument()
     expect(await within(menu).findByText('A bear travels to London.')).toBeInTheDocument()
     expect(within(menu).getByText(/Movie · Heyday Films · United Kingdom · 1 h 35 min/)).toBeInTheDocument()
-    expect(sub(option(menu, /^Standard/))).toBe('Profile HD · the default')
-    expect(option(menu, /^Standard/)).toHaveTextContent('On')
+    expect(sub(option(menu, /^HD/))).toBe('Profile HD · the default')
+    expect(option(menu, /^HD/)).toHaveTextContent('On')
     expect(sub(option(menu, /^4K/))).toBe('Not added')
     expect(option(menu, /^4K/)).toHaveTextContent('Off')
     expect(sub(option(menu, /^Root Folder/))).toMatch(/^\//)
@@ -60,10 +60,10 @@ describe('a Title page in the command menu', () => {
 
     const input = await within(menu).findByRole('combobox', { name: 'Filter the choices for Paddington' })
     expect(input).toHaveFocus()
-    await userEvent.keyboard('{Enter}') // the first choice, Standard: its list of Profiles
-    const profile = await within(menu).findByRole('combobox', { name: 'Paddington › Standard' })
+    await userEvent.keyboard('{Enter}') // the first choice, HD: its list of Profiles
+    const profile = await within(menu).findByRole('combobox', { name: 'Paddington › HD' })
     expect(profile).toHaveFocus()
-    expect(within(menu).getByText('Paddington › Standard', { selector: '[role="status"]' })).toBeInTheDocument() // announced
+    expect(within(menu).getByText('Paddington › HD', { selector: '[role="status"]' })).toBeInTheDocument() // announced
 
     await userEvent.keyboard('{Escape}') // back to the page
     expect(await within(menu).findByRole('combobox', { name: 'Filter the choices for Paddington' })).toHaveFocus()
@@ -77,7 +77,7 @@ describe('a Title page in the command menu', () => {
   it('goes back with Backspace in an empty filter', async () => {
     const { menu } = await openPaddington()
     await userEvent.keyboard('{Enter}')
-    await within(menu).findByRole('combobox', { name: 'Paddington › Standard' })
+    await within(menu).findByRole('combobox', { name: 'Paddington › HD' })
     await userEvent.keyboard('{Backspace}')
     expect(await within(menu).findByRole('combobox', { name: 'Filter the choices for Paddington' })).toBeInTheDocument()
   })
@@ -85,20 +85,20 @@ describe('a Title page in the command menu', () => {
   it('filters the choices by what is typed', async () => {
     const { menu } = await openPaddington()
     await userEvent.keyboard('root')
-    expect(within(menu).queryByRole('option', { name: /^Standard/ })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('option', { name: /^HD/ })).not.toBeInTheDocument()
     expect(option(menu, /^Root Folder/)).toBeInTheDocument()
     expect(option(menu, /^Add Movie/)).toBeInTheDocument() // the Add row stays
   })
 
-  it('adds with the Slots preselected, closes the menu and confirms in a Toast that opens the Title', async () => {
+  it('adds with the Versions preselected, closes the menu and confirms in a Toast that opens the Title', async () => {
     const { menu, sent } = await openPaddington()
     await userEvent.click(option(menu, /^Add Movie/))
 
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].body).toEqual({ kind: 'movie', tmdb_id: 116149, versions: [{ slot: 'standard', profile: 'hd-primary' }] })
+    expect(sent[0].body).toEqual({ kind: 'movie', tmdb_id: 116149, versions: { hd: 'hd-primary', uhd: null } })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await findToast(/Added Paddington/)
-    expect(await screen.findByText('Standard')).toBeInTheDocument() // what was added, under it
+    expect(await findToast('HD')).toBeInTheDocument() // what was added, under it
     await userEvent.click(await screen.findByRole('button', { name: 'Open' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument()
     expect(await screen.findByRole('option', { name: /paddington/i, selected: true })).toBeInTheDocument()
@@ -122,44 +122,41 @@ describe('a Title page in the command menu', () => {
     await userEvent.keyboard('{Control>}{Enter}{/Control}')
 
     await waitFor(() => expect(f.sent).toHaveLength(1))
-    expect(f.sent[0].body).toEqual({ kind: 'movie', tmdb_id: 116149, versions: [{ slot: 'standard', profile: 'hd-primary' }] })
+    expect(f.sent[0].body).toEqual({ kind: 'movie', tmdb_id: 116149, versions: { hd: 'hd-primary', uhd: null } })
     expect(await findToast(/Added Paddington/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('changes a Slot in its own list, marks it Changed and sends it', async () => {
+  it('changes a Version in its own list, marks it Changed and sends it', async () => {
     const { menu, sent } = await openPaddington()
     await userEvent.click(option(menu, /^4K/))
-    // Off is the current choice, and a Profile another Slot uses says so.
+    // Off is the current choice, and only 4K Profiles are offered.
     expect(current(option(menu, /^Off/))).toBeInTheDocument()
-    expect(sub(option(menu, 'HD Used by Standard'))).toBe('Used by Standard')
+    expect(within(menu).queryByRole('option', { name: /^Any/ })).not.toBeInTheDocument()
     await userEvent.click(option(menu, /^4K/)) // the Profile named 4K
     // Picking pops back to the page.
     const row = await within(menu).findByRole('option', { name: /^4K\b.*Profile 4K/ })
     expect(row).toHaveTextContent('Changed')
-    expect(sub(option(menu, /^Add Movie/))).toBe('Standard and 4K · HD and 4K · ' + sub(option(menu, /^Root Folder/)))
+    expect(sub(option(menu, /^Add Movie/))).toBe('HD and 4K · HD and 4K · ' + sub(option(menu, /^Root Folder/)))
 
     await userEvent.click(option(menu, /^Add Movie/))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body).toEqual({
       kind: 'movie',
       tmdb_id: 116149,
-      versions: [
-        { slot: 'standard', profile: 'hd-primary' },
-        { slot: '4k', profile: '4k-primary' },
-      ],
+      versions: { hd: 'hd-primary', uhd: '4k-primary' },
     })
   })
 
-  it('switches a Slot off in its list', async () => {
+  it('changes the HD Profile in its list', async () => {
     const { menu, sent } = await openPaddington()
-    await userEvent.click(option(menu, /^Standard/))
+    await userEvent.click(option(menu, /^HD/))
     expect(current(option(menu, /^HD/))).toBeInTheDocument()
     await userEvent.click(option(menu, /^Any$/))
-    expect(await within(menu).findByRole('option', { name: /^Standard.*Profile Any/ })).toHaveTextContent('Changed')
+    expect(await within(menu).findByRole('option', { name: /^HD.*Profile Any/ })).toHaveTextContent('Changed')
     await userEvent.click(option(menu, /^Add Movie/))
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].body).toMatchObject({ versions: [{ slot: 'standard', profile: 'any-primary' }] })
+    expect(sent[0].body).toMatchObject({ versions: { hd: 'any-primary' } })
   })
 
   it('lists the root folders, marks the current one and sends the one picked', async () => {
@@ -171,23 +168,23 @@ describe('a Title page in the command menu', () => {
     expect(await within(menu).findByRole('option', { name: /^Root Folder.*\/data\/more-movies/ })).toHaveTextContent('Changed')
     await userEvent.click(option(menu, /^Add Movie/))
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].body).toEqual({ kind: 'movie', tmdb_id: 116149, versions: [{ slot: 'standard', profile: 'hd-primary' }], root_folder: '/data/more-movies' })
+    expect(sent[0].body).toEqual({ kind: 'movie', tmdb_id: 116149, versions: { hd: 'hd-primary', uhd: null }, root_folder: '/data/more-movies' })
   })
 
-  it('keeps the page open and shows the error when adding fails, the Profile on its Slot', async () => {
+  it('keeps the page open and shows the error when adding fails, the Profile on its Version', async () => {
     const problem = {
       type: 'about:blank',
       title: 'unprocessable',
       status: 422,
       code: 'invalid',
       detail: 'Some choices are invalid',
-      errors: [{ field: 'versions[0].profile', code: 'profile_taken', message: 'HD is used by another Version of this Title' }],
+      errors: [{ field: 'versions.hd', code: 'invalid', message: 'That Profile is disabled' }],
     }
     const { menu, sent } = await openPaddington(fakeTmdb({ create: () => ({ status: 422, body: problem }) }))
     await userEvent.click(option(menu, /^Add Movie/))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(await within(menu).findByText('Some choices are invalid')).toBeInTheDocument()
-    expect(sub(option(menu, /^Standard/))).toBe('HD is used by another Version of this Title')
+    expect(sub(option(menu, /^HD/))).toBe('That Profile is disabled')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
@@ -214,7 +211,7 @@ describe('a Series page', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body).toMatchObject({ kind: 'series', series_monitor: 'future' })
     await findToast(/Added Breaking Bad/)
-    expect(await screen.findByText('Standard · future episodes')).toBeInTheDocument()
+    expect(await screen.findByText('HD · future episodes')).toBeInTheDocument()
   })
 
   it('adds only the first season, and nothing that comes later', async () => {
@@ -223,7 +220,7 @@ describe('a Series page', () => {
     await userEvent.click(option(menu, /^First Season/))
     await userEvent.click(option(menu, /^Add Series/))
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].body).toEqual({ kind: 'series', tmdb_id: 1396, versions: [{ slot: 'standard', profile: 'hd-primary' }], series_monitor: 'none', seasons: [1] })
+    expect(sent[0].body).toEqual({ kind: 'series', tmdb_id: 1396, versions: { hd: 'hd-primary', uhd: null }, series_monitor: 'none', seasons: [1] })
   })
 
   it('adds the latest season that aired, and follows new seasons', async () => {
@@ -274,6 +271,20 @@ describe('a Series page', () => {
     await userEvent.click(option(menu, /^Add Series/)) // adding still works
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body).toMatchObject({ series_monitor: 'all' })
+  })
+})
+
+describe('rows that become choosable while a list is open', () => {
+  it('leave the cursor on its row', async () => {
+    let answer: (v: 'ok') => void = () => {}
+    const { menu, sent } = await openBreakingBad(new Promise((resolve) => (answer = resolve)))
+    await userEvent.click(option(menu, /^Monitor/))
+    await userEvent.keyboard('{ArrowUp}')
+    expect(option(menu, /^None/)).toHaveAttribute('aria-selected', 'true')
+    answer('ok')
+    await waitFor(() => expect(option(menu, /^First Season/)).not.toHaveAttribute('aria-disabled', 'true'))
+    expect(option(menu, /^None/)).toHaveAttribute('aria-selected', 'true')
+    expect(sent).toEqual([])
   })
 })
 

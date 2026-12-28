@@ -158,7 +158,7 @@ function standingDot(st: Standing, entryMonitored: boolean | undefined): { state
 export function entryChips(item: Pick<UpcomingItem, 'kind' | 'title_id' | 'season' | 'episode' | 'slots' | 'monitored'>, queue: readonly QueueItem[], names: SlotNames): ChipData[] {
   return item.slots.map((slot) => {
     const d = standingDot(standing(item, slot, queue), item.monitored)
-    return { key: slot.slot, short: names.several ? names.short(slot.slot) : '', state: d.state, text: d.text, tip: `${names.name(slot.slot)}: ${stateName[d.state]}${d.text ? ` ${d.text}` : ''}` }
+    return { key: slot.slot, short: names.short(slot.slot), state: d.state, text: d.text, tip: `${names.name(slot.slot)}: ${stateName[d.state]}${d.text ? ` ${d.text}` : ''}` }
   })
 }
 
@@ -191,13 +191,13 @@ export const releaseName = { theatrical: 'Cinema release', digital: 'Digital rel
 export function movieWhen(item: UpcomingItem, today: string): string {
   const type = item.release_type
   if (!type) return ''
-  const others = item.dates.filter((d) => d.release_type !== type)
+  const others = item.dates.filter((d) => d.type !== type)
   if (item.date > today) {
-    const before = others.find((d) => d.release_type === 'theatrical') ?? others.find((d) => d.date < item.date)
-    return `Waiting for ${releaseNoun[type]}${before ? ` · ${before.release_type} ${before.date <= today ? 'was' : 'is'} ${monthDay(before.date)}` : ''}`
+    const before = others.find((d) => d.type === 'theatrical') ?? others.find((d) => d.date < item.date)
+    return `Waiting for ${releaseNoun[type]}${before ? ` · ${before.type} ${before.date <= today ? 'was' : 'is'} ${monthDay(before.date)}` : ''}`
   }
   const next = others.find((d) => d.date > today)
-  return `${item.date === today ? 'Today' : `Out ${monthDay(item.date)}`}${next ? ` · ${next.release_type} ${monthDay(next.date)}` : ''}`
+  return `${item.date === today ? 'Today' : `Out ${monthDay(item.date)}`}${next ? ` · ${next.type} ${monthDay(next.date)}` : ''}`
 }
 
 /** A day of the agenda with its entries, or a stretch of days with nothing, said in one line. */

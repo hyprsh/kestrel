@@ -1,15 +1,16 @@
+import { on } from '../test/v2'
+import { getTitle, lookup, lookupTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
-import type { components } from '../api/schema.gen'
+import type { TitleDetail } from '../api/queries'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { detail, fakeLibrary, row, type LookupResult } from '../test/library'
 import { server } from '../test/server'
 import { ratingsText } from './Ratings'
 
-type Rating = components['schemas']['Rating']
+type Rating = TitleDetail['ratings'][number]
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -22,14 +23,14 @@ describe("TMDB's audience rating", () => {
     expect(ratingsText([tmdb(6.9, 31)])).toBe('TMDB 6.9 (31)')
     expect(ratingsText([tmdb(9, 1000)])).toBe('TMDB 9.0 (1k)')
     expect(ratingsText([tmdb(8.9, 2_400_000)])).toBe('TMDB 8.9 (2.4M)')
-    expect(ratingsText([{ source: 'tmdb', value: null, scale: 10, votes: 0, url: null }])).toBe('')
+    expect(ratingsText([{ source: 'tmdb', value: null, scale: 10, votes: 0, url: null } as never])).toBe('')
     expect(ratingsText([])).toBe('')
   })
 
   it("shows on the Title page's metadata line, linking to the Title on TMDB", async () => {
     const heat = row(1, 'Heat', 'Heat')
     fakeLibrary([heat])
-    server.use(http.get('/titles/{id}', ({ response }) => response(200).json(detail(heat, { ratings: [tmdb(8.4, 21345, 'https://www.themoviedb.org/movie/949')] }))))
+    server.use(on(getTitle, ({ response }) => response(200).json(detail(heat, { ratings: [tmdb(8.4, 21345, 'https://www.themoviedb.org/movie/949')] }))))
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const pane = await screen.findByRole('region', { name: 'Heat' })
@@ -56,14 +57,12 @@ describe("TMDB's audience rating", () => {
       network: null,
       origin_country: null,
       seasons: null,
-      runtime: null,
+      runtime_minutes: null,
       ratings,
     })
     server.use(
-      http.get('/lookup', ({ response }) =>
-        response(200).json({ items: [result(116149, 'Paddington', [tmdb(7.3, 4912)]), result(5, 'Paddington Unrated', [])], next_cursor: null, did_you_mean: null }),
-      ),
-      http.get('/lookup/{kind}/{tmdb_id}', ({ response }) =>
+      on(lookup, ({ response }) => response(200).json({ items: [result(116149, 'Paddington', [tmdb(7.3, 4912)]), result(5, 'Paddington Unrated', [])], did_you_mean: null })),
+      on(lookupTitle, ({ response }) =>
         response(200).json({
           kind: 'movie',
           tmdb_id: 116149,
@@ -73,10 +72,10 @@ describe("TMDB's audience rating", () => {
           in_library: null,
           certification: null,
           certification_country: null,
-          slots: [{ slot: 'standard', profile: 'hd-primary', label: 'HD', reason: 'default' }],
+          versions: { hd: 'hd-primary', uhd: null },
           ratings: [tmdb(7.3, 4912)],
           poster: null,
-          runtime: null,
+          runtime_minutes: null,
           genres: [],
         }),
       ),

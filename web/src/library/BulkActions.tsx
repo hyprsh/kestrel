@@ -5,7 +5,8 @@ import { plural } from '../format'
 import { ActionBar } from '../components/ActionBar'
 import { Select } from '../components/Select'
 import { size } from './bits'
-import { slotDefault, useSlotNames } from './slots'
+import { resolutionKeys, useSlotNames, type Resolution } from './slots'
+import { useVersionDefaults } from '../api/settings'
 import { useReport } from '../toasts'
 import { RemoveConfirm } from './ManageVersion'
 import { Button } from '../components/Button'
@@ -25,9 +26,7 @@ function phrase(outcome: TitleBulkOutcome['outcome'], reason: TitleBulkReason | 
     case 'no_version':
       return `${n} ${has(n)} no ${slot} Version`
     case 'slot_taken':
-      return `${n} already ${has(n)} a ${slot} Version`
-    case 'profile_taken':
-      return `${n} already ${has(n)} a Version under that Profile`
+      return `${n} already ${has(n)} ${slot === 'HD' ? 'an' : 'a'} ${slot} Version`
     case 'nothing_wanted':
       return `${n} ${has(n)} nothing Wanted`
     case 'frozen':
@@ -77,7 +76,9 @@ export function BulkActions({
 }) {
   const bulk = useBulkTitles()
   const slots = useSlotNames()
-  const profiles = (useProfiles().data ?? []).filter((p) => p.enabled)
+  // Only the Profiles that fit every ticked Title, Movie or Series.
+  const profiles = (useProfiles().data ?? []).filter((p) => p.enabled && rows.every((r) => p.kinds.includes(r.kind)))
+  const { data: defaults } = useVersionDefaults()
   const report = useReport()
   const [form, setForm] = useState<Form | null>(null)
   const ids = rows.map((r) => r.id)
@@ -156,25 +157,22 @@ export function BulkActions({
           profiles={profiles}
           busy={busy}
           onCancel={close}
-          onApply={(slot, profile) => run('Switch Profile', { action: 'switch_profile', slot, profile, title_ids: ids }, slot)}
+          onApply={(slot, profile) => run('Switch Profile', { action: 'switch_profile', resolution: slot, profile_key: profile, title_ids: ids }, slot)}
         />
       )}
       {form === 'add_version' && (
         <SlotForm
           label="Add Version"
           profiles={profiles}
-          initial={(slot) =>
-            slotDefault(
-              slots.list.find((r) => r.id === slot),
-              onlySeries ? 'series' : 'movie',
-            )
-          }
+          initial={(slot) => defaults?.[onlySeries ? 'series' : 'movie'][slot] ?? undefined}
           busy={busy}
           onCancel={close}
-          onApply={(slot, profile) => run('Add Version', { action: 'add_version', slot, profile, title_ids: ids }, slot)}
+          onApply={(slot, profile) => run('Add Version', { action: 'add_version', resolution: slot, profile_key: profile, title_ids: ids }, slot)}
         />
       )}
-      {form === 'remove_version' && <RemoveVersionForm onCancel={close} onApply={(slot, d) => run('Remove Version', { action: 'remove_version', slot, delete_files: d, title_ids: ids }, slot)} />}
+      {form === 'remove_version' && (
+        <RemoveVersionForm onCancel={close} onApply={(slot, d) => run('Remove Version', { action: 'remove_version', resolution: slot, delete_files: d, title_ids: ids }, slot)} />
+      )}
       {form === 'remove' && (
         <RemoveConfirm what="Titles" onCancel={close} onConfirm={(d) => run('Remove from Library', { action: 'remove', delete_files: d, title_ids: ids })}>
           Remove {plural(rows.length, 'Title')} from the Library, with {size(rows.reduce((n, r) => n + r.size, 0))} of files.
@@ -223,20 +221,18 @@ function MonitorForm({ busy, onApply, onCancel }: { busy: boolean; onApply: (mod
 
 /** The Slot to act on: the first Slot until another is picked. */
 function useSlotChoice() {
-  const slots = useSlotNames()
-  const [picked, setPicked] = useState<string | null>(null)
-  return { slot: picked ?? slots.list[0]?.id ?? '', setSlot: setPicked }
+  const [picked, setPicked] = useState<Resolution | null>(null)
+  return { slot: picked ?? 'hd', setSlot: setPicked }
 }
 
 /** The pick of a Slot; a library with one Slot has none to pick. */
-function SlotSelect({ slot, onChange }: { slot: string; onChange: (slot: string) => void }) {
+function SlotSelect({ slot, onChange }: { slot: Resolution; onChange: (slot: Resolution) => void }) {
   const slots = useSlotNames()
-  if (!slots.several) return null
   return (
-    <Select size="small" label="Slot" value={slot} onChange={(e) => onChange(e.target.value)}>
-      {slots.list.map((r) => (
-        <option key={r.id} value={r.id}>
-          {r.label}
+    <Select size="small" label="Version" value={slot} onChange={(e) => onChange(e.target.value as Resolution)}>
+      {resolutionKeys.map((r) => (
+        <option key={r} value={r}>
+          {slots.name(r)}
         </option>
       ))}
     </Select>
@@ -254,14 +250,14 @@ function SlotForm({
 }: {
   label: string
   profiles: Profile[]
-  initial?: (slot: string) => string | undefined
+  initial?: (slot: Resolution) => string | undefined
   busy: boolean
-  onApply: (slot: string, profile: string) => void
+  onApply: (slot: Resolution, profile: string) => void
   onCancel: () => void
 }) {
   const { slot, setSlot } = useSlotChoice()
   const [picked, setPicked] = useState<Partial<Record<string, string>>>({})
-  const options = profiles // any Profile can fill any Slot
+  const options = profiles.filter((p) => p.resolution === slot)
   const want = picked[slot] ?? initial?.(slot)
   const profile = options.find((p) => p.key === want)?.key ?? options[0]?.key ?? ''
   return (
@@ -278,7 +274,7 @@ function SlotForm({
   )
 }
 
-function RemoveVersionForm({ onApply, onCancel }: { onApply: (slot: string, deleteFiles: boolean) => void; onCancel: () => void }) {
+function RemoveVersionForm({ onApply, onCancel }: { onApply: (slot: Resolution, deleteFiles: boolean) => void; onCancel: () => void }) {
   const { slot, setSlot } = useSlotChoice()
   return (
     <RemoveConfirm what="Version" onCancel={onCancel} onConfirm={(d) => onApply(slot, d)}>

@@ -1,13 +1,14 @@
+import { on } from '../test/v2'
+import { addTitle, lookup, lookupSeriesOverview, lookupTitle } from '@contract/library.ts'
 // What the command menu's tests share: the App, the menu opened, TMDB's lookups and POST /titles served from fixtures.
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { detail, fakeLibrary, row, type LookupResult, type Sent, type Suggestion } from '../test/library'
 import { seriesRow } from '../test/series'
 import { server } from '../test/server'
-import type { components } from '../api/schema.gen'
+import type { Reply } from '@contract/route.ts'
 import { settingsDefaults, settingsHandlers } from '../test/settings'
 
 export const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
@@ -25,12 +26,12 @@ export const result = (id: number, title: string, over: Partial<LookupResult> = 
   network: null,
   origin_country: null,
   seasons: null,
-  runtime: null,
+  runtime_minutes: null,
   ratings: [],
   ...over,
 })
 
-const tmdb = (value: number, votes: number) => ({ source: 'tmdb', value, scale: 10, votes, url: null })
+const tmdb = (value: number, votes: number) => ({ source: 'tmdb' as const, value, scale: 10, votes, url: 'https://www.themoviedb.org/movie/116149' })
 
 const suggestion = (over: Partial<Suggestion> = {}): Suggestion => ({
   kind: 'movie',
@@ -41,10 +42,10 @@ const suggestion = (over: Partial<Suggestion> = {}): Suggestion => ({
   in_library: null,
   certification: '6',
   certification_country: 'DE',
-  slots: [{ slot: 'standard', profile: 'hd-primary', label: 'HD', reason: 'default' }],
+  versions: { hd: 'hd-primary', uhd: null },
   ratings: [],
   poster: 'https://image.tmdb.org/t/p/w185/pad.jpg',
-  runtime: 95,
+  runtime_minutes: 95,
   genres: [],
   ...over,
 })
@@ -53,7 +54,7 @@ const suggestion = (over: Partial<Suggestion> = {}): Suggestion => ({
 const breakingBad = result(1396, 'Breaking Bad', { kind: 'series', tvdb_id: 81189, year: 2008, network: 'AMC', origin_country: 'US', seasons: 5, ratings: [tmdb(8.9, 14523)] })
 
 /** Its overview from TheTVDB: season 2 aired last, season 3 is announced. */
-const breakingBadOverview: components['schemas']['LookupSeries'] = {
+const breakingBadOverview: Reply<typeof lookupSeriesOverview> = {
   status: 'ended',
   network: 'AMC',
   first_aired: '2008-01-20',
@@ -77,30 +78,29 @@ export function fakeTmdb({ overview = Promise.resolve<'ok' | 'down'>('ok'), crea
   const sent: Sent[] = []
   const queries: string[] = []
   server.use(
-    http.get('/lookup', ({ request, response }) => {
+    on(lookup, ({ request, response }) => {
       queries.push(new URL(request.url).searchParams.get('q') ?? '')
       return response(200).json({
         items: [
-          result(116149, 'Paddington', { network: 'Heyday Films', origin_country: 'GB', runtime: 95, ratings: [tmdb(7.3, 4912)] }),
+          result(116149, 'Paddington', { network: 'Heyday Films', origin_country: 'GB', runtime_minutes: 95, ratings: [tmdb(7.3, 4912)] }),
           result(346648, 'Paddington Returns', { in_library: 7 }),
           breakingBad,
         ],
-        next_cursor: null,
         did_you_mean: null,
       })
     }),
-    http.get('/lookup/{kind}/{tmdb_id}', ({ params, response }) =>
+    on(lookupTitle, ({ params, response }) =>
       response(200).json(
-        params.kind === 'series' ? suggestion({ kind: 'series', tmdb_id: 1396, title: 'Breaking Bad', year: 2008, overview: 'A teacher turns to crime.', runtime: 47 }) : suggestion(),
+        params.kind === 'series' ? suggestion({ kind: 'series', tmdb_id: 1396, title: 'Breaking Bad', year: 2008, overview: 'A teacher turns to crime.', runtime_minutes: 47 }) : suggestion(),
       ),
     ),
-    http.get('/lookup/series/{tmdb_id}/overview', async ({ response }) => {
+    on(lookupSeriesOverview, async ({ response }) => {
       if ((await overview) === 'down') {
-        return response(502).json({ type: 'about:blank', title: 'bad gateway', status: 502, detail: 'TheTVDB could not be reached', code: 'upstream_unavailable' })
+        return response('default').json({ type: 'about:blank', title: 'bad gateway', status: 502, detail: 'TheTVDB could not be reached', code: 'upstream_unavailable' }, { status: 502 })
       }
       return response(200).json(breakingBadOverview)
     }),
-    http.post('/titles', async ({ request, response }) => {
+    on(addTitle, async ({ request, response }) => {
       const body = (await request.json()) as { kind: string }
       sent.push({ path: 'titles', body })
       const failed = create?.()

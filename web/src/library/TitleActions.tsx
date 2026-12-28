@@ -14,7 +14,7 @@ import { externalIdItems } from './ExternalIds'
 import { AddVersion, RemoveTitle } from './ManageVersion'
 import { MonitorButton, isMonitored } from './MonitorButton'
 import { MoveTitle } from './MoveTitle'
-import { useSlotNames } from './slots'
+import { useSlotNames, slotVersions, resolutionKeys, type TitleVersion } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
 import { useSearchWanted } from './VersionSearch'
 import { DotsMenu, Menu, MenuDivider, MenuItem, SplitButton } from '../components/Menu'
@@ -47,24 +47,24 @@ export function TitleActions({
   const freeze = useSetFrozen(title.id)
   const frozen = title.metadata_frozen
   const unmonitored = !isMonitored(title)
-  const wanted = title.versions.filter((v) => v.state === 'wanted')
+  const wanted = slotVersions(title).filter((v) => v.state === 'wanted')
   const label = title.kind === 'movie' && wanted.length === 1 ? `Search ${slots.name(wanted[0].slot)}` : 'Search Wanted'
   const why = unmonitored ? NOT_MONITORED_SEARCH : wanted.length === 0 ? 'Nothing in this Title is Wanted' : undefined
-  const manual = (v: TitleDetail['versions'][number]) => onManualSearch({ versionId: v.id, slot: v.slot, profileName: profileName(v.profile) })
+  const manual = (v: TitleVersion) => onManualSearch({ versionId: v.id, slot: v.slot, profileName: profileName(v.profile_key) })
   const searchItems = [
-    ...title.versions.map((v) => ({
-      title: title.versions.length === 1 ? 'Manual Search…' : `Manual Search: ${slots.name(v.slot)}…`,
+    ...slotVersions(title).map((v) => ({
+      title: slotVersions(title).length === 1 ? 'Manual Search…' : `Manual Search: ${slots.name(v.slot)}…`,
       description: 'Pick a Release yourself',
       onSelect: () => manual(v),
     })),
     {
       title: 'Search All Versions',
       description: 'Also look for Upgrades',
-      disabled: unmonitored || title.versions.length === 0,
-      onSelect: () => search.run(title.versions.map((v) => v.id)),
+      disabled: unmonitored || slotVersions(title).length === 0,
+      onSelect: () => search.run(slotVersions(title).map((v) => v.id)),
     },
   ]
-  const free = title.versions.length < slots.list.length
+  const free = slotVersions(title).length < resolutionKeys.length
   const links = externalIdItems(title)
   const size = phone ? 'large' : 'medium'
   return (
@@ -84,7 +84,7 @@ export function TitleActions({
           </SplitButton>
         </div>
         <DotsMenu size="medium" aria-label="Title actions">
-          <MenuItem prefix={<Plus aria-hidden className="size-4" />} disabled={!free} description={free ? undefined : 'Every Slot has a Version'} onSelect={() => setPanel('add')}>
+          <MenuItem prefix={<Plus aria-hidden className="size-4" />} disabled={!free} description={free ? undefined : 'It has HD and 4K'} onSelect={() => setPanel('add')}>
             Add Version…
           </MenuItem>
           <MenuDivider />

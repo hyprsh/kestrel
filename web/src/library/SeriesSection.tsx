@@ -14,7 +14,7 @@ import { grabsByEpisode } from './cellDetail'
 import { SeasonRows } from './SeasonRows'
 import { useNow } from '../time'
 import { VersionTable } from './VersionTable'
-import { cellOf, slotsOf, useSlotNames } from './slots'
+import { cellOf, slotsOf } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
 import { Skeleton } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
@@ -45,8 +45,7 @@ export function SeriesSection({
   profileName: (key: string) => string
   onManualSearch?: (t: ManualSearchTarget) => void
 }) {
-  const slotNames = useSlotNames()
-  const slotList = useMemo(() => slotsOf(title, slotNames), [title, slotNames])
+  const slotList = useMemo(() => slotsOf(title), [title])
   const slots = useMemo(() => slotList.map((s) => s.key), [slotList])
   const { display, ready } = useDisplay()
   const query = useEpisodes(title.id)

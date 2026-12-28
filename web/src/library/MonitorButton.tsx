@@ -7,9 +7,9 @@ import type { ReactNode } from 'react'
 import type { SeriesMonitor, TitleDetail } from '../api/queries'
 import { useEpisodes } from '../api/queries'
 import { plural } from '../format'
-import { useSlotNames } from './slots'
+import { useSlotNames, slotVersions } from './slots'
 import { useTitleDownloads } from './TitleDownloads'
-import { useSetMovieMonitored, useSetSeriesMonitor, useSetSeriesMonitorOptions } from '../api/titleActions'
+import { useSetMovieMonitored, useSetSeriesMonitor, useSetSeriesMonitorOptions, useSetUhdNewEpisodes } from '../api/titleActions'
 import { useReport } from '../toasts'
 import { Button } from '../components/Button'
 import { Toggle } from '../components/Toggle'
@@ -64,8 +64,9 @@ export function MonitorButton({ title, size = 'medium', short = false }: { title
   const movie = useSetMovieMonitored(title.id)
   const series = useSetSeriesMonitor(title.id)
   const options = useSetSeriesMonitorOptions(title.id)
+  const uhdNew = useSetUhdNewEpisodes(title.id)
   const monitored = isMonitored(title)
-  const pending = movie.isPending || series.isPending || options.isPending
+  const pending = movie.isPending || series.isPending || options.isPending || uhdNew.isPending
   const style = monitored ? on : off
   if (title.kind === 'movie') {
     return (
@@ -129,6 +130,19 @@ export function MonitorButton({ title, size = 'medium', short = false }: { title
         >
           Monitor Specials
         </MenuItem>
+        {title.versions.uhd && (
+          <MenuItem
+            role="checkbox"
+            checked={title.uhd_new_episodes === true}
+            className={noCheck}
+            disabled={!monitored}
+            description={monitored ? 'New episodes are fetched in 4K too' : 'Applies when monitored'}
+            suffix={<Toggle size="small" checked={title.uhd_new_episodes === true} disabled={!monitored} aria-hidden tabIndex={-1} onChange={() => undefined} />}
+            onSelect={() => void report(uhdNew.mutateAsync(title.uhd_new_episodes !== true), { failed: 'Could not change monitoring' })}
+          >
+            New Episodes in 4K
+          </MenuItem>
+        )}
       </Menu>
     </Menu.Container>
   )
@@ -142,9 +156,11 @@ export function useMonitoringText(title: TitleDetail): string {
   let text: string
   if (title.kind === 'movie') {
     if (!title.monitored) {
-      const files = title.versions.filter((v) => v.file)
-      const running = title.versions.flatMap((v) => (downloads.slot(v.slot) ? [{ slot: v.slot, pct: downloads.slot(v.slot)?.pct ?? null }] : []))
-      const idle = title.versions.filter((v) => !v.file && !downloads.slot(v.slot)).map((v) => slots.name(v.slot))
+      const files = slotVersions(title).filter((v) => v.file)
+      const running = slotVersions(title).flatMap((v) => (downloads.slot(v.slot) ? [{ slot: v.slot, pct: downloads.slot(v.slot)?.pct ?? null }] : []))
+      const idle = slotVersions(title)
+        .filter((v) => !v.file && !downloads.slot(v.slot))
+        .map((v) => slots.name(v.slot))
       const parts: string[] = []
       if (running.length > 0) {
         const what = running.map((d) => `${slots.name(d.slot)} download${d.pct !== null ? ` (${d.pct}%)` : ''}`).join(' and ')
@@ -156,7 +172,9 @@ export function useMonitoringText(title: TitleDetail): string {
       if (idle.length > 0) parts.push(`Its ${idle.join(' and ')} ${plural(idle.length, 'Version').replace(/^\d+ /, '')} would be Wanted once monitored.`)
       text = parts.join(' ')
     } else {
-      const wanted = title.versions.filter((v) => v.state === 'wanted').map((v) => slots.name(v.slot))
+      const wanted = slotVersions(title)
+        .filter((v) => v.state === 'wanted')
+        .map((v) => slots.name(v.slot))
       text =
         wanted.length > 0
           ? `Kestrel searches the Wanted ${wanted.join(' and ')} ${plural(wanted.length, 'Version').replace(/^\d+ /, '')} and grabs Upgrades until the Cutoff.`

@@ -153,6 +153,19 @@ export function CommandMenu({
     if (!active || !ids.includes(active) || (changed && active !== ids[0])) setActive(ids[0] ?? null)
   })
   useLayoutEffect(() => setActive(options()[0]?.id ?? null), [query])
+  // Rows can arrive or become choosable through a render of the caller's own (a lookup that answers), which does not
+  // render this menu. The cursor stays on its row.
+  useEffect(() => {
+    if (!list) return
+    const observer = new MutationObserver(() => {
+      const ids = options().map((o) => o.id)
+      seen.current = ids.join(' ')
+      setCount(ids.length)
+      setActive((now) => (now && ids.includes(now) ? now : (ids[0] ?? null)))
+    })
+    observer.observe(list, { childList: true, subtree: true, attributeFilter: ['aria-disabled'] })
+    return () => observer.disconnect()
+  }, [list])
   useLayoutEffect(() => {
     if (active) document.getElementById(active)?.scrollIntoView?.({ block: 'nearest' })
   }, [active])

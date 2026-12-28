@@ -3,11 +3,11 @@ import { useMutation } from '@tanstack/react-query'
 import { useReport } from '../toasts'
 import { useSearchNow } from '../api/grabs'
 import type { TitleDetail } from '../api/queries'
-import { useSlotNames, type SlotNames } from './slots'
+import { useSlotNames, type SlotNames, slotVersions } from './slots'
 
 /** How the Toast at the end of a search of one Version names it: the Title and the Slot. */
 const watchOf = (title: TitleDetail, versionId: number, slotNames: SlotNames) => {
-  const slot = title.versions.find((v) => v.id === versionId)?.slot
+  const slot = slotVersions(title).find((v) => v.id === versionId)?.slot
   return { what: slot ? `${title.title} in ${slotNames.name(slot)}` : title.title }
 }
 
@@ -18,7 +18,9 @@ const watchOf = (title: TitleDetail, versionId: number, slotNames: SlotNames) =>
 export function useSearchWanted(title: TitleDetail) {
   const one = useSearchNow()
   const slotNames = useSlotNames()
-  const wanted = title.versions.filter((v) => v.state === 'wanted').map((v) => v.id)
+  const wanted = slotVersions(title)
+    .filter((v) => v.state === 'wanted')
+    .map((v) => v.id)
   const report = useReport()
   const all = useMutation({
     mutationFn: (ids: number[]) => Promise.all(ids.map((versionId) => one.mutateAsync({ versionId, watch: watchOf(title, versionId, slotNames) }))),

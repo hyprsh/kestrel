@@ -6,7 +6,7 @@ type GrabEntry = components['schemas']['GrabEntry']
 type Blocked = components['schemas']['BlocklistEntry']
 type GrabSteps = components['schemas']['GrabSteps']
 
-/** A Grab of the Movie Paddington (Title 5) in Standard that was imported an hour ago. */
+/** A Grab of the Movie Paddington (Title 5) in HD that was imported an hour ago. */
 export const grabEntry = (over: Partial<GrabEntry> = {}): GrabEntry => ({
   grab_id: 21,
   title_id: 5,
@@ -15,7 +15,7 @@ export const grabEntry = (over: Partial<GrabEntry> = {}): GrabEntry => ({
   title: 'Paddington',
   year: 2014,
   kind: 'movie',
-  slot: 'standard',
+  slot: 'hd',
   episodes: [],
   episode_ids: [],
   release_name: 'Paddington.2014.1080p.BluRay.x264-GRP',

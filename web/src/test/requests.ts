@@ -9,7 +9,7 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString
 
 /** A Slot of a Request, still searching for its Version 11. */
 export const requestSlot = (over: Partial<RequestSlot> = {}): RequestSlot => ({
-  slot: 'standard',
+  slot: 'hd',
   profile: 'hd-primary',
   version_id: 11,
   status: 'queued',
@@ -19,7 +19,7 @@ export const requestSlot = (over: Partial<RequestSlot> = {}): RequestSlot => ({
   ...over,
 })
 
-/** Anna's Request via Silo, two hours ago, for the Movie Paddington (Title 5) in Standard. */
+/** Anna's Request via Silo, two hours ago, for the Movie Paddington (Title 5) in HD. */
 export const request = (over: Partial<Request> = {}): Request => ({
   id: 1,
   source: 'silo',

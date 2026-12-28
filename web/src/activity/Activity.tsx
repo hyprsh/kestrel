@@ -14,7 +14,6 @@ import { manualSearchPath, useOpenPlace } from '../place'
 import { usePhone } from '../responsive'
 import { activityQualifiers } from './filter'
 import { usePluginInstances } from '../api/queries'
-import { slotNamesOf, useSlotNames } from '../library/slots'
 import { Pipeline, usePipeline, type PipelineData } from './Pipeline'
 import type { Stage } from './stages'
 import { useSearchAll } from './useSearchAll'
@@ -29,7 +28,7 @@ const views: { key: string; label: string; stages: readonly Stage[]; icon: React
 ]
 
 /** The qualifiers as far as the `stage:` terms go: the Slots do not matter to them. */
-const stageQualifiers = activityQualifiers(slotNamesOf())
+const stageQualifiers = activityQualifiers()
 
 /** The query with its `stage:` terms replaced by the view's. */
 function withStages(query: string, stages: readonly Stage[]): string {
@@ -106,10 +105,9 @@ function footer(total: number, oldest: string | null): string {
 /** `query` is the Grabs filter text, kept by the Shell so it can live in the address bar. */
 export function Activity({ query, onQuery, onOpenTitle }: { query: string; onQuery: (query: string) => void; onOpenTitle: (id: number) => void }) {
   const pipeline = usePipeline(query)
-  const slots = useSlotNames()
   const instances = usePluginInstances().data
   const indexers = useMemo(() => Object.fromEntries((instances ?? []).filter((i) => i.contract === 'indexer.v1').map((i) => [String(i.id), i.name])), [instances])
-  const activityFacets = useMemo(() => activityQualifiers(slots, indexers), [slots, indexers])
+  const activityFacets = useMemo(() => activityQualifiers(indexers), [indexers])
   const phone = usePhone()
   const openPlace = useOpenPlace()
   const panel = {

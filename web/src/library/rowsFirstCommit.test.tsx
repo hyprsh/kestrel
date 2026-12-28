@@ -14,8 +14,7 @@ const row = (id: number): TitleRow =>
     has_poster: false,
     monitored: true,
     size: 0,
-    slot_states: [],
-    slots: {},
+    versions: { hd: null, uhd: null },
     wanted_episodes: { wanted: 0, long_missing: 0, seasons: [] },
   }) as unknown as TitleRow
 

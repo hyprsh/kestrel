@@ -17,7 +17,7 @@ Usenet only for now, with SABnzbd.
 Use these on screen, in the docs and in the code. `docs/guide/concepts.md` explains them.
 
 - **Title**: a **Movie** or a **Series** that Kestrel tracks. Not "item", "media" or "show".
-- **Slot**: a named place in a Title for one copy. **Version**: the copy in it.
+- **Version**: one copy of a Title, **HD** or **4K**. Not "Slot".
 - **Profile**: the quality and language a Version aims for. Say "4K", not "UHD".
 - **Release**: what an indexer offers. A **Grab** hands one to the download client; an **Import** files what came down.
 - **Wanted**: a released Version with no file.

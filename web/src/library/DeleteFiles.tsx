@@ -4,17 +4,17 @@
 // episode that loses its file, those sharing a file with the chosen ones too.
 import { Note } from '../components/Note'
 import { useState } from 'react'
-import type { Episode, EpisodeScope } from '../api/queries'
-import type { components } from '../api/schema.gen'
+import type { Episode, EpisodeScope, TitleDetail } from '../api/queries'
 import { useDeleteFiles, type DeletedFiles } from '../api/versions'
 import { size } from './bits'
 import { useReport, type Report } from '../toasts'
 import { episodeCode, type EpisodeVersion } from './episodes'
 import { Modal, ModalAction, ModalActions, ModalBody, ModalHeader, ModalSubtitle, ModalTitle } from '../components/Modal'
 import { Menu } from '../components/Menu'
+import { cellOf } from './slots'
 
-type FileSummary = components['schemas']['FileSummary']
-type EpisodeFile = components['schemas']['EpisodeFile']
+type FileSummary = NonNullable<NonNullable<TitleDetail['versions']['hd']>['file']>
+type EpisodeFile = NonNullable<NonNullable<Episode['versions']['hd']>['file']>
 const base = (path: string) => path.split(/[\\/]/).pop() ?? path
 const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
 
@@ -133,7 +133,7 @@ export type EpisodeDeletes = {
 const filesOf = (v: EpisodeVersion, eps: Episode[]) => {
   const out = new Map<number, EpisodeFile>()
   for (const e of eps) {
-    const f = e.cells[v.slot]?.file
+    const f = cellOf(e, v.slot)?.file
     if (f) out.set(f.id, f)
   }
   return [...out.values()]

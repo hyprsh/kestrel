@@ -14,14 +14,14 @@ async function openPaddington(client = new QueryClient({ defaultOptions: { queri
   render(<App client={client} />)
   await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
   const pane = await screen.findByRole('region', { name: /paddington/i })
-  const item = await within(pane).findByRole('listitem', { name: 'Standard' })
+  const item = await within(pane).findByRole('listitem', { name: 'HD' })
   return { pane, row: item }
 }
 
 describe("a Title's downloads on its page", () => {
   it("shows a Movie Version's Grab in its card: Release, percent and time left, and not another Title's", async () => {
     fakeQueue([
-      queueItem({ grab_id: 1, title_id: 1, slot: 'standard', release_name: 'Paddington.2014.1080p-GRP' }),
+      queueItem({ grab_id: 1, title_id: 1, slot: 'hd', release_name: 'Paddington.2014.1080p-GRP' }),
       queueItem({ grab_id: 2, title_id: 2, title: 'Heat', release_name: 'Heat.1995.1080p-GRP' }),
     ])
     const { pane, row: hd } = await openPaddington()
@@ -34,14 +34,14 @@ describe("a Title's downloads on its page", () => {
 
   it("shows a Series Slot's downloads on its card, with the episodes, percent and time left", async () => {
     fakeSeries()
-    fakeQueue([queueItem({ grab_id: 1, title_id: 5, slot: '4k', episodes: ['S05E09', 'S05E10'] })])
+    fakeQueue([queueItem({ grab_id: 1, title_id: 5, slot: 'uhd', episodes: ['S05E09', 'S05E10'] })])
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const pane = await screen.findByRole('region', { name: /breaking bad/i })
 
     const uhd = await within(pane).findByRole('listitem', { name: '4K' })
     expect(await within(uhd).findByText(/^Downloading S05E09–E10 · 75%/)).toHaveTextContent('2 min left')
-    expect(within(pane).getByRole('listitem', { name: 'Standard' })).not.toHaveTextContent('Downloading')
+    expect(within(pane).getByRole('listitem', { name: 'HD' })).not.toHaveTextContent('Downloading')
   })
 
   it('has no download state when nothing of this Title is downloading', async () => {
@@ -57,7 +57,7 @@ describe("a Title's downloads on its page", () => {
     const { pane, row: hd } = await openPaddington()
     await within(hd).findByText(/Downloading/)
 
-    await openVersionMenu(pane, 'Standard')
+    await openVersionMenu(pane, 'HD')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Cancel Download' }))
 
     expect(state.cancels).toEqual([{ id: '7', body: { blocklist: false } }])
@@ -77,7 +77,7 @@ describe("a Title's downloads on its page", () => {
     const { pane, row: hd } = await openPaddington()
     await within(hd).findByText(/Downloading/)
 
-    await openVersionMenu(pane, 'Standard')
+    await openVersionMenu(pane, 'HD')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Cancel and Blocklist' }))
 
     expect(state.cancels).toEqual([{ id: '7', body: { blocklist: true } }])

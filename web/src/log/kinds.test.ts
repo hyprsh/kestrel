@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'bun:test'
-import { slotNamesOf } from '../library/slots'
 import { kindLabels, logQualifiers } from './filter'
 import { kindNames } from './sentence'
 
@@ -24,7 +23,7 @@ describe('the kinds the Log records', () => {
   })
 
   it('offers the same kinds to the menu and to kind: completion', () => {
-    const kind = logQualifiers(kindLabels, [], slotNamesOf()).find((f) => f.name === 'kind')
+    const kind = logQualifiers(kindLabels, []).find((f) => f.name === 'kind')
     expect(Object.keys(kindLabels).every((k) => kind?.values?.includes(k))).toBe(true)
   })
 })

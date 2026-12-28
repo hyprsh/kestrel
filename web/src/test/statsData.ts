@@ -59,8 +59,8 @@ export function stats(over: Partial<Stats> = {}): Stats {
       speed_per_day: speedDays([18, 12, 25, 31, 24]),
     },
     quality: [
-      { slot: 'standard', files: 100, remux_bluray: 22, web_dl: 64, webrip_or_lower: 14 },
-      { slot: '4k', files: 60, remux_bluray: 10, web_dl: 48, webrip_or_lower: 2 },
+      { slot: 'hd', files: 100, remux_bluray: 22, web_dl: 64, webrip_or_lower: 14 },
+      { slot: 'uhd', files: 60, remux_bluray: 10, web_dl: 48, webrip_or_lower: 2 },
     ],
     below_cutoff: 12,
     release_groups: [

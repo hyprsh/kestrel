@@ -1,10 +1,11 @@
-// Manage Versions: POST /titles/{id}/versions, PATCH and DELETE /versions/{id}, DELETE /titles/{id}.
+// Manage Versions: PUT and DELETE /titles/{id}/versions/{resolution}, DELETE /titles/{id}.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { putVersion, removeTitle, removeVersion } from '@contract/library.ts'
 import { api } from './client'
 import { failure, type EpisodeScope } from './queries'
+import type { Resolution } from '../library/slots'
+import { call } from './v2'
 import type { components } from './schema.gen'
-
-export type VersionRef = components['schemas']['VersionRef']
 
 function useChanged<T, V>(fn: (v: V) => Promise<T>) {
   const qc = useQueryClient()
@@ -14,33 +15,20 @@ function useChanged<T, V>(fn: (v: V) => Promise<T>) {
   })
 }
 
-export function useAddVersion(titleId: number) {
-  return useChanged(async (body: VersionRef) => {
-    const { data, error, response } = await api.POST('/titles/{id}/versions', { params: { path: { id: titleId } }, body })
-    if (!data) throw failure(error, response)
-    return data
-  })
+/** Adds the HD or 4K Version of a Title, or switches its Profile. */
+export function usePutVersion(titleId: number) {
+  return useChanged((v: { resolution: Resolution; profile_key: string }) => call(putVersion, { params: { id: titleId, resolution: v.resolution }, body: { profile_key: v.profile_key } }))
 }
 
-export function useSwitchProfile(versionId: number) {
-  return useChanged(async (profile: string) => {
-    const { data, error, response } = await api.PATCH('/versions/{id}', { params: { path: { id: versionId } }, body: { profile } })
-    if (!data) throw failure(error, response)
-    return data
-  })
-}
-
-export function useRemoveVersion(versionId: number) {
+export function useRemoveVersion(titleId: number, resolution: Resolution) {
   return useChanged(async (deleteFiles: boolean) => {
-    const { error, response } = await api.DELETE('/versions/{id}', { params: { path: { id: versionId }, query: { delete_files: deleteFiles } } })
-    if (!response.ok) throw failure(error, response)
+    await call(removeVersion, { params: { id: titleId, resolution }, query: { delete_files: deleteFiles } })
   })
 }
 
 export function useRemoveTitle(titleId: number) {
   return useChanged(async (deleteFiles: boolean) => {
-    const { error, response } = await api.DELETE('/titles/{id}', { params: { path: { id: titleId }, query: { delete_files: deleteFiles } } })
-    if (!response.ok) throw failure(error, response)
+    await call(removeTitle, { params: { id: titleId }, query: { delete_files: deleteFiles } })
   })
 }
 

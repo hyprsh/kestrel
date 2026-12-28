@@ -1,10 +1,11 @@
+import { on } from '../test/v2'
+import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay } from 'msw'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { server } from '../test/server'
 
@@ -14,7 +15,7 @@ describe('the Title page', () => {
   it('announces loading once while the Title loads, outside the placeholders', async () => {
     fakeLibrary([row(1, 'Paddington', 'Paddington')])
     server.use(
-      http.get('/titles/{id}', async () => {
+      on(getTitle, async () => {
         await delay('infinite')
         return undefined as never
       }),
@@ -40,6 +41,6 @@ describe('the Title page', () => {
       within(versions)
         .getAllByRole('listitem')
         .map((li) => li.getAttribute('aria-label')),
-    ).toEqual(['Standard'])
+    ).toEqual(['HD'])
   })
 })

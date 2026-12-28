@@ -262,6 +262,24 @@ describe('Series', () => {
     expect(due()).toEqual({ n: 3 })
   })
 
+  test('turning an episode or a season on, in any Version or in 4K, makes its season due a search', async () => {
+    const { call, store } = await start()
+    const { id } = (await call('POST', '/titles', { kind: 'series', tmdb_id: breakingBad, versions: { hd: 'hd-primary', uhd: '4k-primary' } })).body
+    const path = `/titles/${id}`
+    const due = () => store.db.query('SELECT DISTINCT season FROM search_state WHERE next_missing_at > 1 ORDER BY season').all()
+    const [, first] = (await call('GET', `${path}/episodes`)).body.items
+    await call('PATCH', `${path}/seasons/1`, { uhd: false })
+    store.db.run('UPDATE search_state SET next_missing_at = 1')
+
+    await call('POST', `${path}/episodes/monitor`, { episode_ids: [first.id], uhd: false })
+    await call('PATCH', `${path}/seasons/2`, { monitored: false })
+    expect(due()).toEqual([])
+    await call('POST', `${path}/episodes/monitor`, { episode_ids: [first.id], uhd: true })
+    expect(due()).toEqual([{ season: 1 }])
+    await call('PATCH', `${path}/seasons/2`, { monitored: true })
+    expect(due()).toEqual([{ season: 1 }, { season: 2 }])
+  })
+
   test('a Movie has no episodes, and both have a poster', async () => {
     const { call, app } = await start()
     const { id } = (await call('POST', '/titles', { kind: 'movie', tmdb_id: paddington })).body

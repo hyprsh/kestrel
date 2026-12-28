@@ -67,16 +67,16 @@ function SlotPill({ chip, tabIndex }: { chip: ChipData; tabIndex?: number }) {
 /** "+N": a button whose popover lists the folded Slots, a line each (dot, name, Profile, count or state). */
 function More({ rest }: { rest: ChipData[] }) {
   const trigger = (
-    <Pill size="sm" onClick={() => {}} title={rest.map((c) => c.tip).join('\n')} aria-label={`${rest.length} more Slots`} data-more="" className="shrink-0 whitespace-nowrap">
+    <Pill size="sm" onClick={() => {}} title={rest.map((c) => c.tip).join('\n')} aria-label={`${rest.length} more Versions`} data-more="" className="shrink-0 whitespace-nowrap">
       +{rest.length}
     </Pill>
   )
   return (
     // Not the row's: a click here opens the list, not the Title.
     <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key !== 'Escape' && e.key !== 'Tab' && e.stopPropagation()} className="inline-flex">
-      <Popover trigger={trigger} label={`${rest.length} more Slots`} position="bottom-end" width={280}>
+      <Popover trigger={trigger} label={`${rest.length} more Versions`} position="bottom-end" width={280}>
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold text-muted-foreground">{rest.length === 1 ? '1 more Slot' : `${rest.length} more Slots`}</p>
+          <p className="text-xs font-semibold text-muted-foreground">{rest.length === 1 ? '1 more Version' : `${rest.length} more Versions`}</p>
           {rest.map((c) => {
             const row = (
               <>
@@ -144,5 +144,5 @@ export function SlotTag({ slot, state, text, tip }: { slot: string; state: strin
   const dot = dotState(state)
   const names = useSlotNames()
   const name = names.name(slot)
-  return <SlotPill chip={{ key: slot, short: names.several ? names.short(slot) : '', state: dot, text, tip: tip ?? `${name}: ${dot ? stateName[dot] : 'no Version'}${text ? ` ${text}` : ''}` }} />
+  return <SlotPill chip={{ key: slot, short: names.short(slot), state: dot, text, tip: tip ?? `${name}: ${dot ? stateName[dot] : 'no Version'}${text ? ` ${text}` : ''}` }} />
 }

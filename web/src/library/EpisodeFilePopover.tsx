@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
-import type { components } from '../api/schema.gen'
+import type { Episode } from '../api/queries'
 import { StatusDot } from '../components/StatusDot'
 import { cx } from '../ui'
 import { dotOf, size, type Dot } from './bits'
@@ -10,9 +10,8 @@ import { lastSearchLine } from './WantedLine'
 import { Button } from '../components/Button'
 import { Popover } from '../components/Popover'
 
-type EpisodeCell = components['schemas']['EpisodeCell']
-type EpisodeFile = components['schemas']['EpisodeFile']
-type CustomFormat = components['schemas']['CustomFormatMatch']
+type EpisodeCell = NonNullable<Episode['versions']['hd']>
+type EpisodeFile = NonNullable<EpisodeCell['file']>
 
 /** What the popover knows of a file; the fields an Episode's file and a Movie's FileSummary share. */
 type FileFacts = MediaFacts & {
@@ -22,7 +21,7 @@ type FileFacts = MediaFacts & {
   imported_at?: string
   release_group?: string | null
   score?: number | null
-  custom_formats?: CustomFormat[]
+  custom_formats?: { name: string; score: number }[]
 }
 
 /** "Oct 20" for a date this year, "Oct 20, 2024" for another; "" for an unreadable one. */
@@ -127,7 +126,11 @@ export function FileDetailsPopover({
             <p className="text-sm font-medium">{heading}</p>
           </div>
           {releaseName && <p className="font-mono text-xs break-all text-muted-foreground">{releaseName}</p>}
-          <ReleaseFacts layout="narrow" facts={{ ...file, size: size(file.size), group: file.release_group, formats: file.custom_formats }} extra={extra} />
+          <ReleaseFacts
+            layout="narrow"
+            facts={{ ...file, size: size(file.size), group: file.release_group, formats: file.custom_formats?.map((f) => ({ name: f.name, points: f.score })) }}
+            extra={extra}
+          />
           {note && <p className="text-xs text-muted-foreground">{note}</p>}
           <EndOfPath path={file.path} />
           <div className="flex gap-2">

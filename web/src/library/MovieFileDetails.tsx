@@ -1,11 +1,11 @@
-import type { TitleDetail } from '../api/queries'
 import { size } from './bits'
 import { importedOn, EndOfPath } from './EpisodeFilePopover'
 import { ReleaseFacts, type Row } from './ReleaseFacts'
 import { Button } from '../components/Button'
 import { Modal } from '../components/Modal'
+import { type TitleVersion } from './slots'
 
-type File = NonNullable<TitleDetail['versions'][number]['file']>
+type File = NonNullable<TitleVersion['file']>
 
 /** A Movie Version's File Details…: what is known of the file it holds (Quality, Video, Audio, Score and its Custom Formats, Size, Imported, Path). */
 export function MovieFileDetails({ name, file: f, onClose }: { name: string; file: File; onClose: () => void }) {
@@ -26,7 +26,7 @@ export function MovieFileDetails({ name, file: f, onClose }: { name: string; fil
       }
     >
       <div className="flex flex-col gap-3">
-        <ReleaseFacts facts={{ ...f, size: size(f.size), group: f.release_group, formats: f.custom_formats }} extra={extra} />
+        <ReleaseFacts facts={{ ...f, size: size(f.size), group: f.release_group, formats: f.custom_formats.map((c) => ({ name: c.name, points: c.score })) }} extra={extra} />
         {f.misfit && <span className="text-xs text-destructive">No longer fits this Profile</span>}
       </div>
     </Modal>

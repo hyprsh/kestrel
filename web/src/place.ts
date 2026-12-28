@@ -31,7 +31,7 @@ export function manualSearchPath(at: ManualSearchAt): string {
 /**
  * The path of a screen with its filter text, and a section of it such as an open Title's id on a phone. A Series'
  * season tab and found episode follow as `season` and `episode` ("/library?season=2&episode=5"), and the Slot a Title page opens at as
- * `slot` ("/library/12?slot=4k" on a phone).
+ * `slot` ("/library/12?slot=uhd" on a phone).
  */
 export function placePath(screen: string, q = '', section = '', at?: EpisodeAt, search?: ManualSearchAt | null): string {
   if (search) return manualSearchPath(search)

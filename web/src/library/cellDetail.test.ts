@@ -38,24 +38,24 @@ describe('cellText', () => {
 
 describe('grabsByEpisode', () => {
   it('finds the Grab of an episode by Slot and code, of the one Title only', () => {
-    const grab = queueItem({ title_id: 7, slot: 'standard', episodes: ['S05E05', 'S05E06'] })
-    const grabs = grabsByEpisode([grab, queueItem({ title_id: 8, slot: 'standard', episodes: ['S05E05'], grab_id: 2 })], 7)
-    expect(grabOf(grabs, 'standard', ep())).toBe(grab)
-    expect(grabOf(grabs, '4k', ep())).toBeUndefined()
+    const grab = queueItem({ title_id: 7, slot: 'hd', episodes: ['S05E05', 'S05E06'] })
+    const grabs = grabsByEpisode([grab, queueItem({ title_id: 8, slot: 'hd', episodes: ['S05E05'], grab_id: 2 })], 7)
+    expect(grabOf(grabs, 'hd', ep())).toBe(grab)
+    expect(grabOf(grabs, 'uhd', ep())).toBeUndefined()
   })
 
   it('spells out the run of a season pack, so each covered cell gets the Grab’s percentage and time left', () => {
-    const grab = queueItem({ title_id: 7, slot: 'standard', episodes: ['S05E01-E16'], bytes_total: 100, bytes_left: 60, eta: 780 })
+    const grab = queueItem({ title_id: 7, slot: 'hd', episodes: ['S05E01-E16'], bytes_total: 100, bytes_left: 60, eta: 780 })
     const grabs = grabsByEpisode([grab], 7)
-    expect(grabOf(grabs, 'standard', ep())).toBe(grab)
-    expect(grabOf(grabs, 'standard', ep({ number: 16 }))).toBe(grab)
-    expect(grabOf(grabs, 'standard', ep({ number: 17 }))).toBeUndefined()
-    expect(text(cell('downloading'), ep(), grabOf(grabs, 'standard', ep()))).toBe('40% · 13 min')
+    expect(grabOf(grabs, 'hd', ep())).toBe(grab)
+    expect(grabOf(grabs, 'hd', ep({ number: 16 }))).toBe(grab)
+    expect(grabOf(grabs, 'hd', ep({ number: 17 }))).toBeUndefined()
+    expect(text(cell('downloading'), ep(), grabOf(grabs, 'hd', ep()))).toBe('40% · 13 min')
   })
 
   it('still reads single episodes by their code', () => {
-    const grab = queueItem({ title_id: 7, slot: 'standard', episodes: ['S05E05'], bytes_total: 100, bytes_left: 60, eta: 780 })
-    expect(text(cell('downloading'), ep(), grabOf(grabsByEpisode([grab], 7), 'standard', ep()))).toBe('40% · 13 min')
+    const grab = queueItem({ title_id: 7, slot: 'hd', episodes: ['S05E05'], bytes_total: 100, bytes_left: 60, eta: 780 })
+    expect(text(cell('downloading'), ep(), grabOf(grabsByEpisode([grab], 7), 'hd', ep()))).toBe('40% · 13 min')
   })
 })
 

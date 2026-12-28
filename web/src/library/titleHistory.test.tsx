@@ -69,7 +69,7 @@ describe("a Title's History", () => {
       http.get('/events', ({ response }) =>
         response(200).json({
           items: [
-            { ...event(3, 'search', 'Searched in Standard: nothing to grab', 5), trigger: { kind: 'sweep', actor: null, via: null }, reason: 'due: 3 days after it became Wanted' },
+            { ...event(3, 'search', 'Searched in HD: nothing to grab', 5), trigger: { kind: 'sweep', actor: null, via: null }, reason: 'due: 3 days after it became Wanted' },
             { ...event(2, 'monitoring', 'Monitoring turned off', 60), trigger: { kind: 'person', actor: 'Navi', via: 'updateTitle' }, reason: 'chosen by hand: monitoring was changed' },
             event(1, 'request', 'Ellie asked for Paddington', 600),
           ],
@@ -89,7 +89,7 @@ describe("a Title's History", () => {
   it('is left out while the Title has no events', async () => {
     const pane = await openPaddington()
 
-    await within(pane).findByRole('listitem', { name: 'Standard' })
+    await within(pane).findByRole('listitem', { name: 'HD' })
     expect(within(pane).queryByRole('region', { name: 'History' })).not.toBeInTheDocument()
   })
 })

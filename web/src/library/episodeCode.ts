@@ -48,5 +48,5 @@ export function findEpisodes(episodes: Episode[], text: string): Episode[] {
   const ref = parseCode(q)
   if (ref) return episodes.filter((e) => e.season === ref.season && (ref.episode === null || e.number === ref.episode))
   const needle = fold(q)
-  return episodes.filter((e) => [e.primary_name, e.original_name, e.name, episodeCode(e)].some((n) => n && fold(n).includes(needle)))
+  return episodes.filter((e) => [e.primary_name, e.name, episodeCode(e)].some((n) => n && fold(n).includes(needle)))
 }

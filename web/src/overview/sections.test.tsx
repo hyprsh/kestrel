@@ -1,9 +1,11 @@
+import { on } from '../test/v2'
+import { listUpcoming } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
+import type { Reply } from '@contract/route.ts'
 import { dayString } from '../api/upcoming'
 import { http } from '../test/handlers'
 import { fakeQueue, queueItem } from '../test/queue'
@@ -11,7 +13,7 @@ import { server } from '../test/server'
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
-type Upcoming = components['schemas']['UpcomingItem']
+type Upcoming = Reply<typeof listUpcoming>['items'][number]
 
 const upcoming = (n: number): Upcoming[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -20,16 +22,18 @@ const upcoming = (n: number): Upcoming[] =>
     title_id: 20 + i,
     title: `Movie ${i + 1}`,
     year: 2026,
-    release_type: 'digital',
-    season: null,
-    episode: null,
-    episode_name: null,
-    searchable_from: null,
+    has_poster: false,
+    network: null,
+    overview: '',
+    monitored: true,
     released: true,
+    versions: { hd: null, uhd: null },
+    release: { type: 'digital', searchable_from: null, searchable: true, dates: [] },
+    episode: null,
   }))
 
 function fakeUpcoming(items: Upcoming[]) {
-  server.use(http.get('/upcoming', ({ response }) => response(200).json({ from: dayString(), to: dayString(30), items })))
+  server.use(on(listUpcoming, ({ response }) => response(200).json({ from: dayString(), to: dayString(30), items, undated: [] })))
 }
 
 const downloads = (n: number) => Array.from({ length: n }, (_, i) => queueItem({ grab_id: i + 1, release_name: `Grab.${i + 1}-GRP` }))

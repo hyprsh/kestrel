@@ -13,7 +13,7 @@ export function EpisodeName({ episode }: { episode: Episode }) {
         TBA
       </span>
     )
-  const original = episode.original_name || episode.name
+  const original = episode.name
   return (
     <span className="flex min-w-0 flex-col">
       <span className="truncate">{primary}</span>

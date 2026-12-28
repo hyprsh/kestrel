@@ -16,7 +16,6 @@ import { useKey, useListNav } from '../keys'
 import { SkeletonRows } from '../loading'
 import { useNow } from '../time'
 import { activityFilter, activityQualifiers } from './filter'
-import { useSlotNames } from '../library/slots'
 import { byDay, DayHeader, HistoryHead, HistoryRow, type Ended } from './History'
 import { ActiveRow, SearchPassRow, StalledRow } from './InProgress'
 import { entriesOf, stages, type Entry, type Stage } from './stages'
@@ -29,7 +28,7 @@ function historyFilter(q: ReturnType<typeof parseQuery>): GrabsFilter {
   return {
     q: q.text,
     kind: valuesOf(q, 'kind'),
-    slot: valuesOf(q, 'slot'),
+    slot: valuesOf(q, 'resolution'),
     // A value that is not an id matches no Grab.
     grab: grabs && grabs.map((g) => (/^\d+$/.test(g) ? Number(g) : 0)),
     day: valuesOf(q, 'day'),
@@ -47,8 +46,7 @@ export function usePipeline(query: string) {
   const titles = useTitles().data
   const search = useSearchStatus().data
 
-  const slots = useSlotNames()
-  const parsed = useMemo(() => parseQuery(query, activityQualifiers(slots)), [query, slots])
+  const parsed = useMemo(() => parseQuery(query, activityQualifiers()), [query])
   const filter = useMemo(() => activityFilter(parsed), [parsed])
   const history = useMemo(() => historyFilter(parsed), [parsed])
   const chosen = filter.stages ?? stages

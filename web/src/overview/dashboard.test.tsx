@@ -323,9 +323,9 @@ describe('Library quality, Storage, release groups and Requests', () => {
     renderOverview()
 
     const card = await screen.findByRole('region', { name: 'Library quality' })
-    expect(card).toHaveTextContent('Standard')
+    expect(card).toHaveTextContent('HD')
     expect(card).toHaveTextContent('100 files')
-    expect(within(card).getByRole('group', { name: 'Standard: 22% Remux or BluRay, 64% WEB-DL, 14% WEBRip or lower' })).toBeInTheDocument()
+    expect(within(card).getByRole('group', { name: 'HD: 22% Remux or BluRay, 64% WEB-DL, 14% WEBRip or lower' })).toBeInTheDocument()
     expect(within(card).getByRole('group', { name: '4K: 17% Remux or BluRay, 80% WEB-DL, 3% WEBRip or lower' })).toBeInTheDocument()
     expect(card).toHaveTextContent('Remux / BluRayWEB-DLWEBRip / lower')
     expect(card).toHaveTextContent("12 files below their Profile's cutoff: Upgrades wanted.")

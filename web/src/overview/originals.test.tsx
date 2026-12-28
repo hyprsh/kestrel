@@ -1,3 +1,6 @@
+import { on } from '../test/v2'
+import { acceptOffer, dismissOffer, listOffers } from '@contract/acquire.ts'
+import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -5,7 +8,7 @@ import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
 import type { components } from '../api/schema.gen'
 import { http } from '../test/handlers'
-import { detail, fakeLibrary, row } from '../test/library'
+import { detail, fakeLibrary, row, version } from '../test/library'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
 
@@ -18,7 +21,7 @@ const movieOffer: OriginalOffer = {
   title_id: 1,
   title: 'Paddington',
   version_id: 11,
-  slot: 'standard',
+  slot: 'hd',
   profile: 'hd-primary',
   release: 'Paddington.2014.1080p.BluRay.x264-GRP',
   score: 50,
@@ -46,12 +49,12 @@ function fakeOffers(items: OriginalOffer[]) {
   const originals: Attention['originals'] = { count: items.length, items }
   server.use(
     http.get('/attention', ({ response }) => response(200).json({ count: 0, severity: null, rows: [], long_missing: { count: 0, items: [] }, originals })),
-    http.post('/versions/{id}/original-offer/accept', ({ params, response }) => {
-      sent.push(`accept ${params.id}`)
-      return response(201).json({ grabs: [], failed: 0 })
+    on(acceptOffer, ({ params, response }) => {
+      sent.push(`accept ${params.id}/${params.resolution}`)
+      return response(200).json({ grab_ids: [], failed: 0 })
     }),
-    http.post('/versions/{id}/original-offer/dismiss', ({ params, response }) => {
-      sent.push(`dismiss ${params.id}`)
+    on(dismissOffer, ({ params, response }) => {
+      sent.push(`dismiss ${params.id}/${params.resolution}`)
       return response(204).empty()
     }),
   )
@@ -60,17 +63,17 @@ function fakeOffers(items: OriginalOffer[]) {
 
 describe('the Originals available group in Needs attention', () => {
   it("names the Version's Profile by its name, not its key", async () => {
-    fakeOffers([movieOffer])
+    fakeOffers([{ ...movieOffer, profile: 'any-primary' }])
     renderApp()
 
     const section = await screen.findByRole('region', { name: /needs attention/i })
     await userEvent.click(await within(section).findByRole('button', { name: 'Originals available · 1' }))
-    expect(await within(section).findByText(/Standard · HD$/)).toBeInTheDocument()
-    expect(within(section).queryByText(/hd-primary/)).not.toBeInTheDocument()
+    expect(await within(section).findByText(/HD · Any$/)).toBeInTheDocument()
+    expect(within(section).queryByText(/any-primary/)).not.toBeInTheDocument()
   })
 
   it('leaves the Profile out of a row when its name is the Slot label', async () => {
-    fakeOffers([{ ...movieOffer, slot: '4k', profile: '4k-primary' }])
+    fakeOffers([{ ...movieOffer, slot: 'uhd', profile: '4k-primary' }])
     renderApp()
 
     const section = await screen.findByRole('region', { name: /needs attention/i })
@@ -90,16 +93,16 @@ describe('the Originals available group in Needs attention', () => {
 
     await userEvent.click(within(section).getByRole('button', { name: 'Originals available · 2' }))
     const items = within(section).getAllByRole('listitem').slice(1) // after the group's own row
-    expect(items[0]).toHaveTextContent('Paddington · Standard · HD')
+    expect(items[0]).toHaveTextContent('Paddington · HD')
     expect(items[0]).toHaveTextContent('Paddington.2014.1080p.BluRay.x264-GRP · Score 50')
-    expect(items[1]).toHaveTextContent('Night Show · Standard')
+    expect(items[1]).toHaveTextContent('Night Show · HD')
     expect(items[1]).toHaveTextContent('S01 pack, S02E01')
 
     await userEvent.click(within(items[0]).getByRole('button', { name: 'Accept' }))
-    await waitFor(() => expect(sent).toEqual(['accept 11']))
+    await waitFor(() => expect(sent).toEqual(['accept 1/hd']))
     expect(await findToast('Accepted the original for Paddington')).toBeInTheDocument()
     await userEvent.click(within(items[1]).getByRole('button', { name: 'Dismiss' }))
-    await waitFor(() => expect(sent).toEqual(['accept 11', 'dismiss 21']))
+    await waitFor(() => expect(sent).toEqual(['accept 1/hd', 'dismiss 2/hd']))
     expect(await findToast('Dismissed the original for Night Show')).toBeInTheDocument()
 
     await userEvent.click(within(section).getByRole('button', { name: 'Originals available · 2' }))
@@ -110,7 +113,7 @@ describe('the Originals available group in Needs attention', () => {
     fakeOffers([movieOffer])
     const refuse = ({ response }: { response: (s: 'default') => { json: (b: unknown, o: { status: number }) => unknown } }) =>
       response('default').json({ type: 'about:blank', title: 'x', status: 500, code: 'internal', detail: 'indexer offline' }, { status: 500 })
-    server.use(http.post('/versions/{id}/original-offer/accept', refuse as never), http.post('/versions/{id}/original-offer/dismiss', refuse as never))
+    server.use(on(acceptOffer, refuse as never), on(dismissOffer, refuse as never))
     renderApp()
 
     const section = await screen.findByRole('region', { name: /needs attention/i })
@@ -170,21 +173,28 @@ describe('the Original Offer indicator on the Title page', () => {
   async function openWith(offer: OriginalOffer | null) {
     const r = row(1, 'Paddington', 'Paddington')
     fakeLibrary([r])
+    const offers = offer
+      ? [
+          {
+            title_id: 1,
+            title: 'Paddington',
+            version_id: 11,
+            resolution: 'hd' as const,
+            profile_key: 'hd-primary',
+            dismissed: offer.dismissed,
+            found_at: offer.found_at,
+            releases: offer.releases.map(({ episodes: _, ...x }) => ({ ...x, episodes: [] })),
+          },
+        ]
+      : []
     server.use(
-      http.get('/titles/{id}', ({ response }) =>
-        response(200).json(
-          detail(r, {
-            versions: [
-              { id: 11, slot: 'standard', profile: 'hd-primary', state: 'wanted', long_missing: false, wanted_since: r.wanted_since, file: null, added_at: r.added_at, original_offer: offer },
-            ],
-          }),
-        ),
-      ),
+      on(getTitle, ({ response }) => response(200).json(detail(r, { versions: { hd: version(11, 'hd-primary', 'wanted'), uhd: null } }))),
+      on(listOffers, ({ response }) => response(200).json({ items: offers })),
     )
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     const pane = await screen.findByRole('region', { name: /paddington/i })
-    await within(pane).findByRole('listitem', { name: 'Standard' })
+    await within(pane).findByRole('listitem', { name: 'HD' })
     return pane
   }
   const openOffer = async (pane: HTMLElement) => {
@@ -195,7 +205,7 @@ describe('the Original Offer indicator on the Title page', () => {
   it('says an original is available on the Version', async () => {
     const pane = await openWith(movieOffer)
     const offer = await openOffer(pane)
-    expect(offer.getByText('A Standard release in the original language only is available · Score 50')).toBeInTheDocument()
+    expect(offer.getByText('An HD release in the original language only is available · Score 50')).toBeInTheDocument()
     expect(offer.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(offer.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
   })
@@ -203,7 +213,7 @@ describe('the Original Offer indicator on the Title page', () => {
   it('says when the offer was dismissed', async () => {
     const pane = await openWith({ ...movieOffer, dismissed: true })
     const offer = await openOffer(pane)
-    expect(offer.getByText('A Standard release in the original language only is available · Score 50 · Dismissed')).toBeInTheDocument()
+    expect(offer.getByText('An HD release in the original language only is available · Score 50 · Dismissed')).toBeInTheDocument()
     expect(offer.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
   })
 

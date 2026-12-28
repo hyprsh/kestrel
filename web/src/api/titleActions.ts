@@ -1,18 +1,18 @@
 // One Title's actions: POST /titles/{id}/refresh, and every PATCH /titles/{id}
 // (monitoring, frozen metadata, the Root folder).
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
-import { failure, type SeriesMonitor } from './queries'
-import type { components } from './schema.gen'
+import { patchTitle, refreshTitle } from '@contract/library.ts'
+import type { Body } from '@contract/route.ts'
+import type { SeriesMonitor } from './queries'
+import { call } from './v2'
 
-type TitlePatch = components['schemas']['TitlePatch']
+type TitlePatch = Body<typeof patchTitle>
 
 /** Starts a metadata refresh; the Title changes when it is done, which the live stream reports. */
 export function useRefreshTitle(titleId: number) {
   return useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.POST('/titles/{id}/refresh', { params: { path: { id: titleId } } })
-      if (!response.ok) throw failure(error, response)
+      await call(refreshTitle, { params: { id: titleId } })
     },
   })
 }
@@ -21,11 +21,7 @@ export function useRefreshTitle(titleId: number) {
 function usePatchTitle<V>(titleId: number, patch: (v: V) => TitlePatch) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: V) => {
-      const { data, error, response } = await api.PATCH('/titles/{id}', { params: { path: { id: titleId } }, body: patch(v) })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: (v: V) => call(patchTitle, { params: { id: titleId }, body: patch(v) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['titles'] }),
   })
 }
@@ -44,3 +40,6 @@ export const useSetFrozen = (titleId: number) => usePatchTitle(titleId, (frozen:
 
 /** Moves a Title to another of its kind's Root folders. */
 export const useMoveTitle = (titleId: number) => usePatchTitle(titleId, (rootFolder: string) => ({ root_folder: rootFolder }))
+
+/** Whether a new episode of a Series is wanted in 4K too. */
+export const useSetUhdNewEpisodes = (titleId: number) => usePatchTitle(titleId, (uhd: boolean) => ({ uhd_new_episodes: uhd }))

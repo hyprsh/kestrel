@@ -18,10 +18,9 @@ import {
   type pluginOption,
 } from '@contract/plugins.ts'
 import { reverseProxy } from '@contract/settings.ts'
+import { addTitle, getTitle, listEpisodes, listTitles, lookup, lookupSeriesOverview, lookupTitle, monitorEpisodes, patchSeason } from '@contract/library.ts'
 import { getSystem } from '@contract/system.ts'
-import { api } from './client'
 import { ApiError, failure } from './errors'
-import type { components } from './schema.gen'
 import { call } from './v2'
 
 type Me = Infer<typeof me>
@@ -242,32 +241,24 @@ export function useDeleteProfile() {
 
 // ---- Library: lookup and Titles ----
 
-export type TitleRow = components['schemas']['TitleRow']
-export type TitleDetail = components['schemas']['TitleDetail']
-export type LookupResult = components['schemas']['LookupResult']
-export type LookupDetail = components['schemas']['LookupDetail']
-export type TitleCreate = components['schemas']['TitleCreate']
+export type TitleRow = Reply<typeof listTitles>['items'][number]
+export type TitleDetail = Reply<typeof getTitle>
+export type LookupResult = Reply<typeof lookup>['items'][number]
+export type LookupDetail = Reply<typeof lookupTitle>
+export type TitleCreate = Body<typeof addTitle>
 
 /** The whole Library as compact rows; the SPA filters it locally. */
 export function useTitles() {
   return useQuery({
     queryKey: ['titles'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/titles', { params: { query: { limit: 10000 } } })
-      if (!data) throw failure(error, response)
-      return data.items
-    },
+    queryFn: async () => (await call(listTitles, { query: { limit: 10000 } })).items,
   })
 }
 
 /** The query of one Title's detail, for `useTitle` and for code that reads several Titles at once (`useQueries`). */
 export const titleQuery = (id: number) => ({
   queryKey: ['titles', id] as const,
-  queryFn: async () => {
-    const { data, error, response } = await api.GET('/titles/{id}', { params: { path: { id } } })
-    if (!data) throw failure(error, response)
-    return data
-  },
+  queryFn: () => call(getTitle, { params: { id } }),
 })
 
 export function useTitle(id: number | null) {
@@ -280,23 +271,15 @@ export function useLookup(q: string) {
     queryKey: ['lookup', q],
     enabled: q.trim().length > 0,
     retry: false,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/lookup', { params: { query: { q } } })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    queryFn: () => call(lookup, { query: { q } }),
   })
 }
 
-/** A search result with the Slots and Profiles its Title page preselects. */
+/** A search result with the Profiles its Title page preselects. */
 export const lookupDetailQuery = (kind: LookupResult['kind'], tmdbId: number) => ({
   queryKey: ['lookup', kind, tmdbId] as const,
   retry: false,
-  queryFn: async () => {
-    const { data, error, response } = await api.GET('/lookup/{kind}/{tmdb_id}', { params: { path: { kind, tmdb_id: tmdbId } } })
-    if (!data) throw failure(error, response)
-    return data
-  },
+  queryFn: () => call(lookupTitle, { params: { kind, tmdb_id: tmdbId } }),
 })
 
 export function useLookupDetail(kind: LookupResult['kind'], tmdbId: number) {
@@ -313,11 +296,12 @@ export function useSeriesOverview(tmdbId: number, enabled: boolean) {
     retry: false,
     enabled,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/lookup/series/{tmdb_id}/overview', { params: { path: { tmdb_id: tmdbId } } })
-      if (data) return data
-      const err = failure(error, response)
-      if (err.code === 'not_on_tvdb') return null
-      throw err
+      try {
+        return await call(lookupSeriesOverview, { params: { tmdb_id: tmdbId } })
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'not_on_tvdb') return null
+        throw error
+      }
     },
   })
 }
@@ -325,19 +309,15 @@ export function useSeriesOverview(tmdbId: number, enabled: boolean) {
 export function useCreateTitle() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (body: TitleCreate) => {
-      const { data, error, response } = await api.POST('/titles', { body })
-      if (!data) throw failure(error, response)
-      return data
-    },
+    mutationFn: (body: TitleCreate) => call(addTitle, { body }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['titles'] }), qc.invalidateQueries({ queryKey: ['lookup'] })]),
   })
 }
 
 // ---- Library: Series monitoring and the episode heat map ----
 
-export type Episode = components['schemas']['Episode']
-export type SeriesMonitor = components['schemas']['SeriesMonitor']
+export type Episode = Reply<typeof listEpisodes>['items'][number]
+export type SeriesMonitor = NonNullable<TitleDetail['series_monitor']>
 /**
  * Narrows work on a Series Version (Search now, Manual search, deleting files)
  * to a season and, within it, episodes; none is the whole Series.
@@ -347,11 +327,7 @@ export type EpisodeScope = { season?: number; episode_ids?: number[] }
 /** A Series' episodes with one cell per Version. */
 export const episodesQuery = (titleId: number) => ({
   queryKey: ['titles', titleId, 'episodes'] as const,
-  queryFn: async () => {
-    const { data, error, response } = await api.GET('/titles/{id}/episodes', { params: { path: { id: titleId } } })
-    if (!data) throw failure(error, response)
-    return data.items
-  },
+  queryFn: async () => (await call(listEpisodes, { params: { id: titleId } })).items,
 })
 
 export function useEpisodes(titleId: number, enabled = true) {
@@ -359,24 +335,23 @@ export function useEpisodes(titleId: number, enabled = true) {
 }
 
 /** Runs a monitoring change on a Title, then reloads it, a Series' episodes and the list. */
-function useMonitorMutation<V>(run: (v: V) => Promise<{ error?: unknown; response: Response }>) {
+function useMonitorMutation<V>(run: (v: V) => Promise<unknown>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (v: V) => {
-      const { error, response } = await run(v)
-      if (!response.ok) throw failure(error, response)
+      await run(v)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['titles'] }),
   })
 }
 
-export const usePatchSeason = (titleId: number) =>
-  useMonitorMutation(({ season, monitored }: { season: number; monitored: boolean }) => api.PATCH('/titles/{id}/seasons/{season}', { params: { path: { id: titleId, season } }, body: { monitored } }))
+/** What to set of a season or of episodes: monitoring, the 4K Version wanting them, or both. */
+export type MonitorChange = { monitored?: boolean; uhd?: boolean }
+
+export const usePatchSeason = (titleId: number) => useMonitorMutation(({ season, ...body }: MonitorChange & { season: number }) => call(patchSeason, { params: { id: titleId, season }, body }))
 
 export const useMonitorEpisodes = (titleId: number) =>
-  useMonitorMutation(({ ids, monitored }: { ids: number[]; monitored: boolean }) =>
-    api.POST('/titles/{id}/episodes/monitor', { params: { path: { id: titleId } }, body: { episode_ids: ids, monitored } }),
-  )
+  useMonitorMutation(({ ids, ...change }: MonitorChange & { ids: number[] }) => call(monitorEpisodes, { params: { id: titleId }, body: { episode_ids: ids, ...change } }))
 
 // ---- setup progress ----
 

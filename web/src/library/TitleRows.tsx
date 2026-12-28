@@ -11,7 +11,6 @@ import { TitlePoster } from '../poster'
 import type { Selection } from '../selection'
 import { KindIcon, size } from './bits'
 import { FitLine } from './FitLine'
-import { useSlotNames } from './slots'
 import { isMonitoredRow, stateLine, toneText } from './rowState'
 import { rowChips } from './rowChips'
 import { SlotPills } from './SlotPills'
@@ -96,7 +95,6 @@ export function TitleRows({
   /** Last in the scroller, so a sticky ActionBar for the ticked Titles rests at its foot. */
   foot?: ReactNode
 }) {
-  const slots = useSlotNames()
   // Where the Titles start in the scroller: below the Episode results (the `lead` rows) the filter finds.
   const [topOffset, setTopOffset] = useState(0)
   const { virtualizer, items, total } = useWindowedRows(rows.length, listRef, index, phone, topOffset)
@@ -143,12 +141,12 @@ export function TitleRows({
           const monitored = isMonitoredRow(r)
           const chips = (
             <SlotPills
-              chips={rowChips(r, g, { single, profileName, slots, now, onOpen: onOpenSlot && ((slot) => onOpenSlot(r, slot)) })}
+              chips={rowChips(r, g, { single, profileName, now, onOpen: onOpenSlot && ((slot) => onOpenSlot(r, slot)) })}
               max={phone ? 3 : 4}
               wrap
               align="start"
               tabIndex={-1}
-              label={`${r.title} Slots`}
+              label={`${r.title} Versions`}
             />
           )
           // Unmonitored rows dim their chips with the poster.

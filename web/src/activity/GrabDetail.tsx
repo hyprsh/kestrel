@@ -71,7 +71,7 @@ function importedText(s: GrabSteps): string {
 
 /** The "Now" note of a failed Grab: whether its Release is blocklisted, whether it is still Wanted, and when the next pass runs. */
 function nowNote(g: GrabEntry, s: GrabSteps, nextPassAt: string | null, now: number, slots: SlotNames): string {
-  const slot = g.slot && slots.several ? slots.name(g.slot) : null
+  const slot = g.slot ? slots.name(g.slot) : null
   const what = g.episodes.length > 0 ? g.episodes.join(', ') : g.title || 'The Title'
   const parts = [s.blocklist_id !== null ? `The release is blocklisted${slot ? ` for the ${slot} Version` : ''}.` : 'The release is not blocklisted.']
   if (!s.still_wanted) parts.push(`${what} is no longer Wanted.`)

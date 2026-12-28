@@ -1,3 +1,5 @@
+import { on } from '../test/v2'
+import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -19,7 +21,7 @@ async function openSeries() {
   return { state, view }
 }
 
-const filled = { standard: cell('filled', 100), '4k': cell('filled', 100) }
+const filled = { hd: cell('filled', 100), uhd: cell('filled', 100) }
 /** The episode table of the open season, looked up afresh: the accordion draws a season's table when it opens. */
 const episodeGrid = () => screen.getByRole('rowgroup', { name: /episodes$/ })
 const params = () => new URLSearchParams(location.search)
@@ -32,9 +34,9 @@ describe('the Seasons at a glance on the Title page', () => {
     const state = fakeSeries()
     state.get().episodes = [
       episode(1, 0, 1, 'Special'),
-      episode(2, 1, 1, 'Pilot', { cells: filled }),
-      episode(3, 1, 2, 'Cat', { cells: filled }),
-      episode(4, 2, 1, 'Seven Thirty-Seven', { cells: { standard: cell('filled', 100), '4k': cell('wanted') } }),
+      episode(2, 1, 1, 'Pilot', { versions: filled }),
+      episode(3, 1, 2, 'Cat', { versions: filled }),
+      episode(4, 2, 1, 'Seven Thirty-Seven', { versions: { hd: cell('filled', 100), uhd: cell('wanted') } }),
       episode(5, 2, 2, 'Grilled'),
     ]
     renderApp()
@@ -46,7 +48,7 @@ describe('the Seasons at a glance on the Title page', () => {
       within(region)
         .getAllByRole('button', { name: /^(Season \d+|Specials):/ })
         .map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Specials: Not monitored', 'Season 1: Complete, Standard 2 of 2; 4K 2 of 2', 'Season 2: 2 Wanted, Standard 1 of 2, 1 Wanted; 4K 0 of 2, 2 Wanted · Finished'])
+    ).toEqual(['Specials: Not monitored', 'Season 1: Complete, HD 2 of 2; 4K 2 of 2', 'Season 2: 2 Wanted, HD 1 of 2, 1 Wanted; 4K 0 of 2, 2 Wanted · Finished'])
     // The first season with something Wanted is open; the others are closed.
     expect(
       within(region)
@@ -54,11 +56,11 @@ describe('the Seasons at a glance on the Title page', () => {
         .map((b) => b.getAttribute('aria-label')),
     ).toEqual([expect.stringMatching(/^Season 2:/)])
     // One cell per Version: a quiet check when it has the whole season, else what it still needs, as a button.
-    expect(within(region).getByRole('button', { name: 'Season 1, Standard: 2 of 2' })).toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Season 1, HD: 2 of 2' })).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: 'Season 1, 4K: 2 of 2' })).toBeInTheDocument()
-    expect(within(region).getByRole('button', { name: 'Season 2, Standard: 1 Wanted' })).toHaveTextContent('1')
+    expect(within(region).getByRole('button', { name: 'Season 2, HD: 1 Wanted' })).toHaveTextContent('1')
     expect(within(region).getByRole('button', { name: 'Season 2, 4K: 2 Wanted' })).toHaveTextContent('2')
-    expect(within(region).getByRole('button', { name: 'Specials, Standard: Not monitored' })).toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Specials, HD: Not monitored' })).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: /^Specials:/ })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('rowgroup', { name: 'Season 2 episodes' })).toBeInTheDocument()
     expect(within(episodeGrid()).getByRole('checkbox', { name: 'Select Season 2 episode 1' })).toBeInTheDocument()
@@ -99,7 +101,7 @@ describe('the Seasons at a glance on the Title page', () => {
 
   it('opens several seasons at once, and keeps them in the address', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(1, 1, 1, 'Pilot', { cells: filled }), episode(2, 2, 1, 'Next', { cells: filled }), episode(3, 3, 1, 'Later', { cells: filled })]
+    state.get().episodes = [episode(1, 1, 1, 'Pilot', { versions: filled }), episode(2, 2, 1, 'Next', { versions: filled }), episode(3, 3, 1, 'Later', { versions: filled })]
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     await screen.findAllByRole('button', { name: /^(Season \d+|Specials):/ })
@@ -119,10 +121,10 @@ describe('the Seasons at a glance on the Title page', () => {
   })
 
   describe('the seasons it opens by itself (seasons_open: latest_and_wanted)', () => {
-    const wantedCells = { standard: cell('wanted'), '4k': cell('wanted') }
+    const wantedCells = { hd: cell('wanted'), uhd: cell('wanted') }
     async function openedSeasons(wantedIn: number | null) {
       const state = fakeSeries()
-      state.get().episodes = [1, 2, 3, 4, 5].map((n) => episode(n, n, 1, `Episode ${n}`, { cells: n === wantedIn ? wantedCells : filled }))
+      state.get().episodes = [1, 2, 3, 4, 5].map((n) => episode(n, n, 1, `Episode ${n}`, { versions: n === wantedIn ? wantedCells : filled }))
       renderApp()
       await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
       await screen.findAllByRole('button', { name: /^Season \d+:/ })
@@ -144,7 +146,7 @@ describe('the Seasons at a glance on the Title page', () => {
 
   it('reads the open seasons from the address, and the old ?season= too', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(1, 1, 1, 'Pilot', { cells: filled }), episode(2, 2, 1, 'Next', { cells: filled }), episode(3, 3, 1, 'Later', { cells: filled })]
+    state.get().episodes = [episode(1, 1, 1, 'Pilot', { versions: filled }), episode(2, 2, 1, 'Next', { versions: filled }), episode(3, 3, 1, 'Later', { versions: filled })]
     history.replaceState(null, '', '/library?open=2,3')
     const view = renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
@@ -164,9 +166,7 @@ describe('the Seasons at a glance on the Title page', () => {
     const series = seriesRow(5, 'Breaking Bad')
     const movie = row(7, 'Heat', 'Heat')
     state.lib.rows = [series, movie]
-    server.use(
-      http.get('/titles/{id}', ({ params, response }) => response(200).json(Number(params.id) === 7 ? detail(movie) : detail(series, { kind: 'series', tvdb_id: 81189, series_monitor: 'all' }))),
-    )
+    server.use(on(getTitle, ({ params, response }) => response(200).json(Number(params.id) === 7 ? detail(movie) : detail(series, { kind: 'series', tvdb_id: 81189, series_monitor: 'all' }))))
     history.replaceState(null, '', '/library?season=0')
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
@@ -187,19 +187,19 @@ describe('the Seasons at a glance on the Title page', () => {
   })
 
   describe('the filter above the Seasons', () => {
-    const wanted = { standard: cell('wanted'), '4k': cell('wanted') }
-    const downloading = { standard: cell('downloading'), '4k': cell('wanted') }
-    const unaired = { standard: cell('unreleased'), '4k': cell('unreleased') }
+    const wanted = { hd: cell('wanted'), uhd: cell('wanted') }
+    const downloading = { hd: cell('downloading'), uhd: cell('wanted') }
+    const unaired = { hd: cell('unreleased'), uhd: cell('unreleased') }
     /** S1: filled, wanted (2 episodes); S2: filled only; S3: downloading, not aired. Specials: unmonitored. */
     async function openFiltered(address = '/') {
       const state = fakeSeries(false)
       state.get().episodes = [
         episode(1, 0, 1, 'Special'),
-        episode(2, 1, 1, 'Pilot', { cells: filled }),
-        episode(3, 1, 2, 'Cat', { cells: wanted }),
-        episode(4, 2, 1, 'Seven', { cells: filled }),
-        episode(5, 3, 1, 'Grey Matter', { cells: downloading }),
-        episode(6, 3, 2, 'Crazy Handful', { air_date: '2026-11-16', cells: unaired }),
+        episode(2, 1, 1, 'Pilot', { versions: filled }),
+        episode(3, 1, 2, 'Cat', { versions: wanted }),
+        episode(4, 2, 1, 'Seven', { versions: filled }),
+        episode(5, 3, 1, 'Grey Matter', { versions: downloading }),
+        episode(6, 3, 2, 'Crazy Handful', { air_date: '2026-11-16', versions: unaired }),
       ]
       history.replaceState(null, '', address)
       const view = renderApp()
@@ -244,7 +244,7 @@ describe('the Seasons at a glance on the Title page', () => {
       expect(listed()).toEqual(['Season 1', 'Season 3'])
       expect(ticks(1)).toEqual(['Select Season 1 episode 2'])
       // The row keeps counting the whole season.
-      expect(screen.getByRole('button', { name: /^Season 1:/ }).getAttribute('aria-label')).toMatch(/Standard 1 of 2, 1 Wanted/)
+      expect(screen.getByRole('button', { name: /^Season 1:/ }).getAttribute('aria-label')).toMatch(/HD 1 of 2, 1 Wanted/)
     })
 
     it('Downloading lists the seasons with a download and Not aired those with an episode not out', async () => {
@@ -263,7 +263,7 @@ describe('the Seasons at a glance on the Title page', () => {
 
     it('says so under the filter when nothing matches', async () => {
       const state = fakeSeries(false)
-      state.get().episodes = [episode(2, 1, 1, 'Pilot', { cells: filled })]
+      state.get().episodes = [episode(2, 1, 1, 'Pilot', { versions: filled })]
       renderApp()
       await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
       await screen.findAllByRole('button', { name: /^(Season \d+|Specials):/ })
@@ -293,12 +293,12 @@ describe('the Seasons at a glance on the Title page', () => {
 
   it('folds the episodes not aired yet into one row that expands, and shows them under Not aired', async () => {
     const state = fakeSeries()
-    const unaired = { standard: cell('unreleased'), '4k': cell('unreleased') }
+    const unaired = { hd: cell('unreleased'), uhd: cell('unreleased') }
     state.get().episodes = [
-      episode(2, 1, 1, 'Pilot', { cells: filled }),
-      episode(3, 1, 2, 'Cat', { air_date: '2026-11-02', cells: unaired }),
-      episode(4, 1, 3, 'Grey Matter', { air_date: '2026-11-09', cells: unaired }),
-      episode(5, 1, 4, 'Crazy Handful', { air_date: '2026-11-16', cells: unaired }),
+      episode(2, 1, 1, 'Pilot', { versions: filled }),
+      episode(3, 1, 2, 'Cat', { air_date: '2026-11-02', versions: unaired }),
+      episode(4, 1, 3, 'Grey Matter', { air_date: '2026-11-09', versions: unaired }),
+      episode(5, 1, 4, 'Crazy Handful', { air_date: '2026-11-16', versions: unaired }),
     ]
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
@@ -325,11 +325,11 @@ describe('the Seasons at a glance on the Title page', () => {
 
   it('opens the folded row of an episode the address names', async () => {
     const state = fakeSeries()
-    const unaired = { standard: cell('unreleased'), '4k': cell('unreleased') }
+    const unaired = { hd: cell('unreleased'), uhd: cell('unreleased') }
     state.get().episodes = [
-      episode(2, 1, 1, 'Pilot', { cells: filled }),
-      episode(3, 1, 2, 'Cat', { air_date: '2026-11-02', cells: unaired }),
-      episode(4, 1, 3, 'Grey Matter', { air_date: '2026-11-09', cells: unaired }),
+      episode(2, 1, 1, 'Pilot', { versions: filled }),
+      episode(3, 1, 2, 'Cat', { air_date: '2026-11-02', versions: unaired }),
+      episode(4, 1, 3, 'Grey Matter', { air_date: '2026-11-09', versions: unaired }),
     ]
     history.replaceState(null, '', '/library?season=1&episode=3')
     renderApp()
@@ -359,11 +359,12 @@ describe('the Seasons at a glance on the Title page', () => {
     const menu = screen.getByRole('menu', { name: 'Season 1 Actions' })
     const items = [
       'Search All Wanted in Season 1',
-      'Manual Search (Standard)…',
+      'Manual Search (HD)…',
       'Manual Search (4K)…',
       'Select All Episodes',
       'Stop Monitoring Season 1',
-      'Delete Standard Season’s Files…',
+      'Stop Getting Season 1 in 4K',
+      'Delete HD Season’s Files…',
       'Delete 4K Season’s Files…',
     ]
     expect(
@@ -376,7 +377,7 @@ describe('the Seasons at a glance on the Title page', () => {
 
   it('disables Search All Wanted when nothing in the season is Wanted, and monitors a closed season from its menu without opening it', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(1, 1, 1, 'Pilot', { cells: filled }), episode(2, 2, 1, 'Next', { cells: { standard: cell('wanted'), '4k': cell('wanted') } })]
+    state.get().episodes = [episode(1, 1, 1, 'Pilot', { versions: filled }), episode(2, 2, 1, 'Next', { versions: { hd: cell('wanted'), uhd: cell('wanted') } })]
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     await screen.findAllByRole('rowgroup', { name: /episodes$/ })
@@ -397,9 +398,9 @@ describe('the Seasons at a glance on the Title page', () => {
   it('searches only one Version from the menu of its season cell, and filters to what is Wanted', async () => {
     const state = fakeSeries()
     state.get().episodes = [
-      episode(2, 1, 1, 'Pilot', { cells: filled }),
-      episode(3, 1, 2, 'Cat', { cells: { standard: cell('wanted'), '4k': cell('wanted') } }),
-      episode(4, 1, 3, 'Bag', { cells: { standard: cell('filled', 100), '4k': cell('wanted') } }),
+      episode(2, 1, 1, 'Pilot', { versions: filled }),
+      episode(3, 1, 2, 'Cat', { versions: { hd: cell('wanted'), uhd: cell('wanted') } }),
+      episode(4, 1, 3, 'Bag', { versions: { hd: cell('filled', 100), uhd: cell('wanted') } }),
     ]
     const searched: { version: number; body: unknown }[] = []
     server.use(
@@ -423,7 +424,7 @@ describe('the Seasons at a glance on the Title page', () => {
     ).toEqual([expect.stringContaining('Search Season 1 for 4K'), expect.stringContaining('Manual Search Season 1 (4K)…'), expect.stringContaining('Show the 2 Wanted Episodes')])
     await userEvent.click(within(menu).getByRole('menuitem', { name: /^Search Season 1 for 4K/ }))
     await waitFor(() => expect(searched).toHaveLength(1))
-    expect(searched[0].version).toBe(52) // 4K only: Standard's cell is a check
+    expect(searched[0].version).toBe(52) // 4K only: HD's cell is a check
     expect(searched[0].body).toEqual({ season: 1 })
 
     await userEvent.click(within(region).getByRole('button', { name: 'Season 1, 4K: 2 Wanted' }))
@@ -453,32 +454,32 @@ describe('the Seasons at a glance on the Title page', () => {
 
   it('lays a season out on one row: its name with the episode count and first year, then a cell per Version', async () => {
     const state = fakeSeries()
-    state.get().episodes = [episode(1, 1, 1, 'Pilot', { air_date: '2024-03-01', cells: filled }), episode(2, 1, 2, 'Cat', { air_date: '2025-01-05', cells: filled })]
+    state.get().episodes = [episode(1, 1, 1, 'Pilot', { air_date: '2024-03-01', versions: filled }), episode(2, 1, 2, 'Cat', { air_date: '2025-01-05', versions: filled })]
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     await screen.findAllByRole('rowgroup', { name: /episodes$/ })
     const row = screen.getByRole('button', { name: /^Season 1:/ }).closest('[role=row]') as HTMLElement
     expect(within(row).getByText('2 episodes \u00b7 2024\u20132025')).toBeInTheDocument()
-    expect(within(row).getByRole('button', { name: 'Season 1, Standard: 2 of 2' })).toBeInTheDocument() // a quiet check, no "Complete" text
+    expect(within(row).getByRole('button', { name: 'Season 1, HD: 2 of 2' })).toBeInTheDocument() // a quiet check, no "Complete" text
     expect(within(row).getByRole('button', { name: 'Season 1, 4K: 2 of 2' })).toBeInTheDocument()
     expect(within(row).queryByText('Complete')).not.toBeInTheDocument()
   })
 
   it('says each Version’s state of a season in its own cell, a Wanted count over a downloading one, a ring for a season not out yet', async () => {
     const state = fakeSeries()
-    const none = { standard: cell('unreleased'), '4k': cell('unreleased') }
+    const none = { hd: cell('unreleased'), uhd: cell('unreleased') }
     state.get().episodes = [
-      episode(1, 1, 1, 'Both', { cells: filled }),
-      episode(2, 1, 2, 'Some', { cells: { standard: cell('filled', 100), '4k': cell('wanted') } }),
-      episode(3, 1, 3, 'All wanted', { cells: { standard: cell('wanted'), '4k': cell('wanted') } }),
-      episode(4, 1, 4, 'Moving', { cells: { standard: cell('wanted'), '4k': cell('downloading') } }),
-      episode(5, 2, 1, 'Later', { air_date: '2999-01-01', cells: none }),
+      episode(1, 1, 1, 'Both', { versions: filled }),
+      episode(2, 1, 2, 'Some', { versions: { hd: cell('filled', 100), uhd: cell('wanted') } }),
+      episode(3, 1, 3, 'All wanted', { versions: { hd: cell('wanted'), uhd: cell('wanted') } }),
+      episode(4, 1, 4, 'Moving', { versions: { hd: cell('wanted'), uhd: cell('downloading') } }),
+      episode(5, 2, 1, 'Later', { air_date: '2999-01-01', versions: none }),
     ]
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
     await screen.findAllByRole('rowgroup', { name: /episodes$/ })
     const row = screen.getByRole('button', { name: /^Season 1:/ }).closest('[role=row]') as HTMLElement
-    expect(within(row).getByRole('button', { name: 'Season 1, Standard: 2 Wanted' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Season 1, HD: 2 Wanted' })).toBeInTheDocument()
     expect(within(row).getByRole('button', { name: 'Season 1, 4K: 2 Wanted' })).toBeInTheDocument() // Wanted shows over the one downloading
     expect(
       within(row)
@@ -486,18 +487,18 @@ describe('the Seasons at a glance on the Title page', () => {
         .getAttribute('aria-label'),
     ).toMatch(/2 Wanted · 1 downloading/)
     const later = screen.getByRole('button', { name: /^Season 2:/ }).closest('[role=row]') as HTMLElement
-    expect(within(later).getByRole('button', { name: 'Season 2, Standard: Not out yet' })).toBeInTheDocument()
+    expect(within(later).getByRole('button', { name: 'Season 2, HD: Not out yet' })).toBeInTheDocument()
   })
 
   it('counts a Long Missing episode once, in the season’s name', async () => {
     const state = fakeSeries()
     const long = { ...cell('wanted'), long_missing: true }
     state.get().episodes = [
-      episode(1, 1, 1, 'Both', { cells: filled }),
-      episode(2, 1, 2, 'Wanted', { cells: { standard: cell('wanted'), '4k': cell('wanted') } }),
-      episode(3, 1, 3, 'Long', { cells: { standard: long, '4k': long } }),
-      episode(4, 1, 4, 'Long in one', { cells: { standard: cell('filled', 100), '4k': long } }),
-      episode(5, 1, 5, 'Off', { monitored: false, cells: { standard: cell('unmonitored'), '4k': cell('unmonitored') } }),
+      episode(1, 1, 1, 'Both', { versions: filled }),
+      episode(2, 1, 2, 'Wanted', { versions: { hd: cell('wanted'), uhd: cell('wanted') } }),
+      episode(3, 1, 3, 'Long', { versions: { hd: long, uhd: long } }),
+      episode(4, 1, 4, 'Long in one', { versions: { hd: cell('filled', 100), uhd: long } }),
+      episode(5, 1, 5, 'Off', { monitored: false, versions: { hd: cell('unmonitored'), uhd: cell('unmonitored') } }),
     ]
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
@@ -511,13 +512,13 @@ describe('the Seasons at a glance on the Title page', () => {
 describe('what a season says when some of its episodes are not monitored', () => {
   it('says how many are not monitored instead of Complete, and Not monitored when none is monitored', async () => {
     const state = fakeSeries()
-    const off = { standard: cell('unmonitored'), '4k': cell('unmonitored') }
+    const off = { hd: cell('unmonitored'), uhd: cell('unmonitored') }
     state.get().episodes = [
-      episode(1, 0, 1, 'S1', { monitored: true, cells: filled }),
-      ...[2, 3, 4, 5, 6].map((n) => episode(n, 0, n, `S${n}`, { monitored: false, cells: off })),
-      episode(10, 1, 1, 'Pilot', { cells: filled }),
-      episode(11, 1, 2, 'Two', { cells: filled }),
-      episode(20, 2, 1, 'Off A', { monitored: false, cells: off }),
+      episode(1, 0, 1, 'S1', { monitored: true, versions: filled }),
+      ...[2, 3, 4, 5, 6].map((n) => episode(n, 0, n, `S${n}`, { monitored: false, versions: off })),
+      episode(10, 1, 1, 'Pilot', { versions: filled }),
+      episode(11, 1, 2, 'Two', { versions: filled }),
+      episode(20, 2, 1, 'Off A', { monitored: false, versions: off }),
     ]
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))

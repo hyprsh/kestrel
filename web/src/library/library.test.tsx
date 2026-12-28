@@ -1,10 +1,12 @@
+import { on } from '../test/v2'
+import { getTitle, listTitles } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
 import { http } from '../test/handlers'
-import { detail, fakeLibrary, row } from '../test/library'
+import { detail, fakeLibrary, row, movieFile } from '../test/library'
 import { fakeRequests, request } from '../test/requests'
 import { server } from '../test/server'
 
@@ -13,8 +15,8 @@ const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { 
 const rows = () => [
   row(1, 'Paddington', 'Ein Bär namens Paddington', {
     slots: {
-      standard: { version_id: 11, profile: 'any-primary', state: 'wanted', long_missing: false },
-      '4k': { version_id: 12, profile: '4k-primary', state: 'filled', long_missing: false },
+      hd: { version_id: 11, profile: 'any-primary', state: 'wanted', long_missing: false },
+      uhd: { version_id: 12, profile: '4k-primary', state: 'filled', long_missing: false },
     },
   }),
   row(2, 'Heat', 'Heat', { year: 1995 }),
@@ -43,7 +45,7 @@ describe('the Library list', () => {
         size: 8 * 1024 ** 3,
         wanted_since: null,
         added_at: '2025-01-01T00:00:00Z',
-        slots: { standard: { version_id: 41, profile: 'hd-primary', state: 'filled', long_missing: false }, '4k': null },
+        slots: { hd: { version_id: 41, profile: 'hd-primary', state: 'filled', long_missing: false }, uhd: null },
       }),
     ])
     const list = await openLibrary()
@@ -51,9 +53,9 @@ describe('the Library list', () => {
     const first = await within(list).findByRole('option', { name: /paddington/i })
     expect(first).toHaveTextContent('Paddington2014')
     // One Version of two is Wanted: the line names its Slot, and says Kestrel has not looked yet.
-    expect(first.querySelector('[data-state-line]')).toHaveTextContent(/^Standard Wanted for .* · not searched yet$/)
+    expect(first.querySelector('[data-state-line]')).toHaveTextContent(/^HD Wanted for .* · not searched yet$/)
     // A chip per Slot, in Slot order, each named for its Slot and state.
-    const std = within(first).getByRole('button', { name: 'Standard: Wanted' })
+    const std = within(first).getByRole('button', { name: 'HD: Wanted' })
     const fourK = within(first).getByRole('button', { name: '4K: Have' })
     expect(std).toHaveAttribute('data-state', 'wanted')
     expect(fourK).toHaveAttribute('data-state', 'filled')
@@ -213,13 +215,13 @@ describe('the Library filter', () => {
     const user = userEvent.setup()
 
     await user.keyboard('/')
-    await user.keyboard('slot:')
+    await user.keyboard('resolution:')
     const suggestions = await screen.findByRole('listbox', { name: 'Suggestions' })
     await user.keyboard('{ArrowDown}')
-    expect(within(suggestions).getByRole('option', { selected: true })).toHaveTextContent('4k')
+    expect(within(suggestions).getByRole('option', { selected: true })).toHaveTextContent('uhd')
     expect(within(list).getByRole('option', { selected: true })).toHaveTextContent('Paddington') // the list stays put
     await user.keyboard('{Enter}')
-    expect(filter()).toHaveValue('slot:4k')
+    expect(filter()).toHaveValue('resolution:uhd')
     expect(filter()).toHaveFocus()
 
     await user.keyboard(' ')
@@ -233,7 +235,7 @@ describe('the Library filter', () => {
     await openLibrary()
     await userEvent.click(screen.getByRole('button', { name: 'Query Help' }))
     const help = screen.getByRole('dialog', { name: 'Query Help' })
-    for (const q of ['kind:', 'is:', 'slot:', 'profile:', 'sort:']) expect(within(help).getByText(q)).toBeInTheDocument()
+    for (const q of ['kind:', 'is:', 'resolution:', 'profile:', 'sort:']) expect(within(help).getByText(q)).toBeInTheDocument()
   })
 
   it('keeps the filter in the address bar', async () => {
@@ -249,11 +251,11 @@ describe('the Library filter', () => {
 
   it('opens a bookmarked, filtered Library', async () => {
     fakeLibrary(rows())
-    history.replaceState(null, '', '/library?q=slot%3A4k')
+    history.replaceState(null, '', '/library?q=resolution%3Auhd')
     renderApp()
 
     const list = await screen.findByRole('listbox', { name: /library/i })
-    expect(await screen.findByRole('combobox', { name: 'Filter the Library' })).toHaveValue('slot:4k')
+    expect(await screen.findByRole('combobox', { name: 'Filter the Library' })).toHaveValue('resolution:uhd')
     await within(list).findAllByRole('option')
     expect(shown(list)).toEqual([expect.stringContaining('Paddington')])
   })
@@ -267,7 +269,7 @@ describe('the Library detail pane', () => {
 
     expect(await within(pane).findByRole('heading', { name: 'Paddington' })).toBeInTheDocument()
     expect(pane).toHaveTextContent('Ein Bär namens Paddington')
-    const hd = within(pane).getByRole('listitem', { name: 'Standard' })
+    const hd = within(pane).getByRole('listitem', { name: 'HD' })
     const uhd = within(pane).getByRole('listitem', { name: '4K' })
     expect(await within(hd).findByText('Any')).toBeInTheDocument() // the Profile's name arrives with GET /profiles
     expect(hd).toHaveTextContent('Wanted')
@@ -285,7 +287,7 @@ describe('the Library detail pane', () => {
 
   it('says who requested the Title and from where', async () => {
     fakeLibrary(rows())
-    server.use(http.get('/titles/{id}', ({ response }) => response(200).json(detail(rows()[0], { requests: [{ id: 5, source: 'silo', requester_name: 'Anna', created_at: '2026-10-01T10:00:00Z' }] }))))
+    server.use(on(getTitle, ({ response }) => response(200).json(detail(rows()[0], { requests: [{ id: 5, source: 'silo', requester_name: 'Anna', created_at: '2026-10-01T10:00:00Z' }] }))))
     await openLibrary()
     const pane = await screen.findByRole('region', { name: /paddington/i })
     const chip = await within(pane).findByRole('link', { name: /^Request: Requested by Anna via Silo on Oct 1, 2026/ })
@@ -298,7 +300,7 @@ describe('the Library detail pane', () => {
     const items = [request({ id: 5, title: 'Paddington' }), request({ id: 6, title: 'Paddington 2' })]
     fakeRequests(items)
     server.use(
-      http.get('/titles/{id}', ({ response }) => response(200).json(detail(rows()[0], { requests: [{ id: 5, source: 'silo', requester_name: 'Anna', created_at: '2026-10-01T10:00:00Z' }] }))),
+      on(getTitle, ({ response }) => response(200).json(detail(rows()[0], { requests: [{ id: 5, source: 'silo', requester_name: 'Anna', created_at: '2026-10-01T10:00:00Z' }] }))),
       http.get('/requests/{id}', ({ params, response }) => response(200).json(items.find((x) => x.id === Number(params.id))!)),
     )
     await openLibrary()
@@ -313,7 +315,7 @@ describe('the Library detail pane', () => {
 
   it('shows the poster when the Title has one', async () => {
     fakeLibrary(rows())
-    server.use(http.get('/titles/{id}', ({ response }) => response(200).json(detail(rows()[0], { has_poster: true }))))
+    server.use(on(getTitle, ({ response }) => response(200).json(detail(rows()[0], { has_poster: true }))))
     await openLibrary()
     const pane = await screen.findByRole('region', { name: /paddington/i })
     expect(await within(pane).findByRole('img', { name: /poster/i })).toHaveAttribute('src', expect.stringContaining('/titles/1/poster'))
@@ -322,25 +324,25 @@ describe('the Library detail pane', () => {
   it("shows a Version's file with its quality, probed languages and Score", async () => {
     fakeLibrary(rows())
     const d = detail(rows()[0])
-    const hd = d.versions.find((v) => v.slot === 'standard')!
+    const hd = d.versions.hd!
     hd.state = 'filled'
-    hd.file = {
+    hd.file = movieFile({
       path: '/data/media/movies/P/P.mkv',
-      size: 8 << 30,
+      size: 8 * 1024 ** 3,
       release_name: 'Paddington.2014.1080p.BluRay.x264-GRP',
       score: 1750,
       quality: 'Bluray-1080p',
       languages: ['English', 'German'],
       imported_at: '2026-10-17T12:00:00Z',
-    }
-    server.use(http.get('/titles/{id}', ({ response }) => response(200).json(d)))
+    })
+    server.use(on(getTitle, ({ response }) => response(200).json(d)))
     await openLibrary()
     const pane = await screen.findByRole('region', { name: /paddington/i })
     // The open row says what the file is, not the release it was grabbed as.
-    const hdRow = await within(pane).findByRole('listitem', { name: 'Standard' })
-    await userEvent.click(within(hdRow).getByRole('button', { name: 'Standard Actions' }))
+    const hdRow = await within(pane).findByRole('listitem', { name: 'HD' })
+    await userEvent.click(within(hdRow).getByRole('button', { name: 'HD Actions' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'File Details…' }))
-    const details = within(await screen.findByRole('dialog', { name: 'Standard File Details' }))
+    const details = within(await screen.findByRole('dialog', { name: 'HD File Details' }))
     expect((await details.findByText('Quality')).nextElementSibling).toHaveTextContent('BluRay 1080p')
     expect(details.getByText('Audio').nextElementSibling).toHaveTextContent('English, German')
     expect(details.getByText('Score').nextElementSibling).toHaveTextContent('1,750')
@@ -350,24 +352,17 @@ describe('the Library detail pane', () => {
   it("shows the Movie's file path in File Details", async () => {
     fakeLibrary(rows())
     const d = detail(rows()[0])
-    const hd = d.versions.find((v) => v.slot === 'standard')!
+    const hd = d.versions.hd!
     hd.state = 'filled'
-    hd.file = {
-      path: '/data/media/movies/P/P.mkv',
-      size: 8 * 1024 ** 3,
-      release_name: 'Paddington.2014.1080p.BluRay.x264-GRP',
-      score: null,
-      quality: 'Bluray-1080p',
-      imported_at: '2026-10-17T12:00:00Z',
-    }
-    server.use(http.get('/titles/{id}', ({ response }) => response(200).json(d)))
+    hd.file = movieFile({ path: '/data/media/movies/P/P.mkv', size: 8 * 1024 ** 3, score: null })
+    server.use(on(getTitle, ({ response }) => response(200).json(d)))
     await openLibrary()
     const pane = await screen.findByRole('region', { name: /paddington/i })
 
-    const row = await within(pane).findByRole('listitem', { name: 'Standard' })
-    await userEvent.click(within(row).getByRole('button', { name: 'Standard Actions' }))
+    const row = await within(pane).findByRole('listitem', { name: 'HD' })
+    await userEvent.click(within(row).getByRole('button', { name: 'HD Actions' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'File Details…' }))
-    const details = within(await screen.findByRole('dialog', { name: 'Standard File Details' }))
+    const details = within(await screen.findByRole('dialog', { name: 'HD File Details' }))
     expect((await details.findByText('Path')).nextElementSibling).toHaveTextContent('/data/media/movies/P/P.mkv')
     expect(details.queryByRole('button', { name: 'Upgrade Search' })).not.toBeInTheDocument()
   })
@@ -386,7 +381,7 @@ describe('the Library list posters', () => {
   })
 
   it('reserves a poster box in each loading row', async () => {
-    server.use(http.get('/titles', () => new Promise(() => {})))
+    server.use(on(listTitles, () => new Promise(() => {})))
     renderApp()
     await userEvent.click(await screen.findByRole('button', { name: 'Library' }))
 

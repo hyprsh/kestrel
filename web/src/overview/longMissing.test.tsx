@@ -28,14 +28,14 @@ function fakeLongMissing(rows: Attention['rows'] = []) {
   const long_missing: Attention['long_missing'] = {
     count: 7,
     items: [
-      { title_id: 3, title: 'Ancient Film', version_id: 31, slot: 'standard', profile: 'hd-primary', wanted_since: '2026-01-01T00:00:00Z', last_failure: 'download_failed' },
-      { title_id: 4, title: 'Older Film', version_id: 41, slot: 'standard', profile: 'hd-primary', wanted_since: '2025-12-01T00:00:00Z', last_failure: null },
+      { title_id: 3, title: 'Ancient Film', version_id: 31, slot: 'hd', profile: 'hd-primary', wanted_since: '2026-01-01T00:00:00Z', last_failure: 'download_failed' },
+      { title_id: 4, title: 'Older Film', version_id: 41, slot: 'hd', profile: 'hd-primary', wanted_since: '2025-12-01T00:00:00Z', last_failure: null },
     ],
   }
   fakeLibrary([
-    row(3, 'Ancient Film', 'Ancient Film', { slots: { standard: { version_id: 31, profile: 'hd-primary', state: 'wanted', long_missing: true }, '4k': null } }),
-    row(4, 'Older Film', 'Older Film', { slots: { standard: { version_id: 41, profile: 'hd-primary', state: 'wanted', long_missing: true }, '4k': null } }),
-    row(5, 'Recent Film', 'Recent Film', { slots: { standard: { version_id: 51, profile: 'hd-primary', state: 'wanted', long_missing: false }, '4k': null } }),
+    row(3, 'Ancient Film', 'Ancient Film', { slots: { hd: { version_id: 31, profile: 'hd-primary', state: 'wanted', long_missing: true }, uhd: null } }),
+    row(4, 'Older Film', 'Older Film', { slots: { hd: { version_id: 41, profile: 'hd-primary', state: 'wanted', long_missing: true }, uhd: null } }),
+    row(5, 'Recent Film', 'Recent Film', { slots: { hd: { version_id: 51, profile: 'hd-primary', state: 'wanted', long_missing: false }, uhd: null } }),
   ])
   server.use(http.get('/attention', ({ response }) => response(200).json({ count: rows.length, severity: rows.length ? 'warning' : null, rows, long_missing, originals: { count: 0, items: [] } })))
 }

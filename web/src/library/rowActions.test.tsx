@@ -1,10 +1,11 @@
+import { on } from '../test/v2'
+import { getTitle } from '@contract/library.ts'
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { http } from '../test/handlers'
-import { detail, fakeLibrary, row } from '../test/library'
+import { mapVersions, detail, fakeLibrary, row, movieFile } from '../test/library'
 import { cell, episode, fakeSeries } from '../test/series'
 import { server } from '../test/server'
 
@@ -25,23 +26,23 @@ const names = (menu: HTMLElement) =>
   within(menu)
     .getAllByRole('menuitem')
     .map((i) => i.textContent)
-const file = {
-  path: '/data/media/movies/Paddington (2014)/Paddington (2014) - [Standard][WEBDL-1080p].mkv',
-  size: 1.6 * 1024 ** 3,
+const file = movieFile({
+  path: '/data/media/movies/Paddington (2014)/Paddington (2014) - [HD][WEBDL-1080p].mkv',
+  size: Math.round(1.6 * 1024 ** 3),
   release_name: 'Paddington.2014.1080p.WEB-DL',
   score: 100,
   quality: 'WEBDL-1080p',
   video_codec: 'H.264',
   languages: ['English'],
   imported_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
-}
+})
 
 /** A Series with a season of two Wanted episodes and a second one that is complete, so a row has something to search or nothing. */
 function series() {
   const state = fakeSeries(false)
   state.get().episodes = [
-    episode(2, 1, 1, 'Pilot', { cells: { standard: cell('filled', 100), '4k': cell('filled', 100) } }),
-    episode(3, 2, 1, 'Seven Thirty-Seven', { cells: { standard: cell('wanted'), '4k': cell('filled', 100) } }),
+    episode(2, 1, 1, 'Pilot', { versions: { hd: cell('filled', 100), uhd: cell('filled', 100) } }),
+    episode(3, 2, 1, 'Seven Thirty-Seven', { versions: { hd: cell('wanted'), uhd: cell('filled', 100) } }),
   ]
   return state
 }
@@ -72,9 +73,9 @@ function suite() {
 
   it('rings the Movie Version card the link names with ?slot=', async () => {
     fakeLibrary([row(1, 'Paddington', 'Paddington')])
-    history.replaceState(null, '', '/library?slot=standard')
+    history.replaceState(null, '', '/library?slot=hd')
     const pane = await openTitle(/paddington/i)
-    expect(await within(pane).findByRole('listitem', { name: 'Standard' })).toHaveAttribute('data-current')
+    expect(await within(pane).findByRole('listitem', { name: 'HD' })).toHaveAttribute('data-current')
   })
 
   it('puts a Season’s menu on its row, season-wide: Search All Wanted, Select All, Monitor and the files', async () => {
@@ -86,8 +87,8 @@ function suite() {
 
     await userEvent.click(within(two).getByRole('button', { name: 'Season 2 Actions' }))
     const menu = screen.getByRole('menu', { name: 'Season 2 Actions' })
-    expect(names(menu).slice(0, 5)).toEqual(['Search All Wanted in Season 2', 'Manual Search (Standard)…', 'Manual Search (4K)…', 'Select All Episodes', 'Stop Monitoring Season 2'])
-    expect(within(menu).getByRole('menuitem', { name: /^Delete Standard Season/ })).toBeInTheDocument()
+    expect(names(menu).slice(0, 5)).toEqual(['Search All Wanted in Season 2', 'Manual Search (HD)…', 'Manual Search (4K)…', 'Select All Episodes', 'Stop Monitoring Season 2'])
+    expect(within(menu).getByRole('menuitem', { name: /^Delete HD Season/ })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
 
     await userEvent.click(within(seasonRow(table, 1)).getByRole('button', { name: 'Season 1 Actions' }))
@@ -110,27 +111,27 @@ function suite() {
     series()
     const pane = await openTitle(/breaking bad/i)
     await within(pane).findByRole('table', { name: 'Seasons' })
-    const std = seriesCard(pane, 'Standard')
+    const std = seriesCard(pane, 'HD')
 
     expect(within(std).getByRole('button', { name: 'Search Now' })).toBeEnabled() // a Wanted episode
-    await userEvent.click(within(std).getByRole('button', { name: 'Standard Actions' }))
-    expect(names(screen.getByRole('menu', { name: 'Standard Actions' }))).toEqual(['Manual Search…', 'Switch Profile…HD', 'Show in Log', 'Remove Version…'])
+    await userEvent.click(within(std).getByRole('button', { name: 'HD Actions' }))
+    expect(names(screen.getByRole('menu', { name: 'HD Actions' }))).toEqual(['Manual Search…', 'Switch Profile…HD', 'Show in Log', 'Remove Version…'])
   })
 
   it('puts a Movie Version’s main action and menu on its card, a Filled one searching for an Upgrade', async () => {
     fakeLibrary([row(1, 'Paddington', 'Paddington')])
     server.use(
-      http.get('/titles/{id}', ({ response }) => {
+      on(getTitle, ({ response }) => {
         const d = detail(row(1, 'Paddington', 'Paddington'))
-        return response(200).json({ ...d, versions: d.versions.map((v) => ({ ...v, state: 'filled', file })) })
+        return response(200).json({ ...d, versions: mapVersions(d.versions, (v) => ({ ...v, state: 'filled', file })) })
       }),
     )
     const pane = await openTitle(/paddington/i)
-    const std = await within(pane).findByRole('listitem', { name: 'Standard' })
+    const std = await within(pane).findByRole('listitem', { name: 'HD' })
 
     expect(within(std).getByRole('button', { name: 'Search for Upgrade' })).toBeEnabled()
-    await userEvent.click(within(std).getByRole('button', { name: 'Standard Actions' }))
-    expect(names(screen.getByRole('menu', { name: 'Standard Actions' }))).toEqual(['Manual Search…', 'File Details…', 'Switch Profile…HD', 'Show in Log', 'Delete Files…', 'Remove Version…'])
+    await userEvent.click(within(std).getByRole('button', { name: 'HD Actions' }))
+    expect(names(screen.getByRole('menu', { name: 'HD Actions' }))).toEqual(['Manual Search…', 'File Details…', 'Switch Profile…HD', 'Show in Log', 'Delete Files…', 'Remove Version…'])
   })
 }
 

@@ -51,7 +51,7 @@ describe('the Search button on the Title page', () => {
     const sent = recordSearches()
     const pane = await openPane(/paddington/i)
 
-    await userEvent.click(within(pane).getByRole('button', { name: 'Search Standard' }))
+    await userEvent.click(within(pane).getByRole('button', { name: 'Search HD' }))
 
     await waitFor(() => expect(sent).toEqual([{ path: 'search', version: 11, body: null }]))
     expect(await findToast('Search started for Paddington')).toBeInTheDocument()
@@ -65,14 +65,14 @@ describe('the Search button on the Title page', () => {
     const pane = await openPane(/paddington/i)
     const finished = { search_id: 'search-1', version_id: 11, title_id: 1, title: 'Paddington', upgrade: false, grabbed: [] }
 
-    await userEvent.click(within(pane).getByRole('button', { name: 'Search Standard' }))
+    await userEvent.click(within(pane).getByRole('button', { name: 'Search HD' }))
     await findToast('Search started for Paddington')
     act(() => publishSearchFinished({ ...finished, outcome: 'none' }))
-    expect(await findToast('No Release found to grab for Paddington in Standard')).toBeInTheDocument()
+    expect(await findToast('No Release found to grab for Paddington in HD')).toBeInTheDocument()
 
-    await userEvent.click(within(pane).getByRole('button', { name: 'Search Standard' }))
+    await userEvent.click(within(pane).getByRole('button', { name: 'Search HD' }))
     act(() => publishSearchFinished({ ...finished, outcome: 'grabbed', grabbed: ['Paddington.2014.1080p.WEB-DL-GRP'] }))
-    expect(await findToast('Grabbed Paddington.2014.1080p.WEB-DL-GRP for Paddington in Standard')).toBeInTheDocument()
+    expect(await findToast('Grabbed Paddington.2014.1080p.WEB-DL-GRP for Paddington in HD')).toBeInTheDocument()
   })
 
   it('searches a Version from its own row and its menu', async () => {
@@ -84,12 +84,12 @@ describe('the Search button on the Title page', () => {
     const versions = within(await within(pane).findByRole('region', { name: 'Versions' }))
     await userEvent.click(await versions.findByRole('button', { name: 'Search Now' }))
     await waitFor(() => expect(sent).toEqual([{ path: 'search', version: 11, body: null }]))
-    const menu = await openVersionMenu(pane, 'Standard')
+    const menu = await openVersionMenu(pane, 'HD')
     expect(within(menu).queryByRole('menuitem', { name: 'Search Now' })).not.toBeInTheDocument()
   })
 
   it('cannot search a Title that wants nothing, but still offers a manual search', async () => {
-    fakeLibrary([row(1, 'Paddington', 'Paddington', { slots: { standard: { version_id: 11, profile: 'hd-primary', state: 'filled', long_missing: false }, '4k': null } })])
+    fakeLibrary([row(1, 'Paddington', 'Paddington', { slots: { hd: { version_id: 11, profile: 'hd-primary', state: 'filled', long_missing: false }, uhd: null } })])
     recordSearches()
     const pane = await openPane(/paddington/i)
 
@@ -102,7 +102,7 @@ describe('the Search button on the Title page', () => {
     recordSearches({ gone: true })
     const pane = await openPane(/paddington/i)
 
-    await userEvent.click(within(pane).getByRole('button', { name: 'Search Standard' }))
+    await userEvent.click(within(pane).getByRole('button', { name: 'Search HD' }))
 
     expect(await findToast('Could not search Paddington: no such Version')).toBeInTheDocument()
   })
@@ -131,7 +131,7 @@ describe('the Search button on the Title page', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent),
-    ).toEqual(['Manual Search: Standard…Pick a Release yourself', 'Manual Search: 4K…Pick a Release yourself', 'Search All VersionsAlso look for Upgrades'])
+    ).toEqual(['Manual Search: HD…Pick a Release yourself', 'Manual Search: 4K…Pick a Release yourself', 'Search All VersionsAlso look for Upgrades'])
     await userEvent.click(within(menu).getByRole('menuitem', { name: /Manual Search: 4K/ }))
     await screen.findByRole('region', { name: 'Manual search' })
     await waitFor(() => expect(sent).toContainEqual({ path: 'releases', version: 52, body: null }))

@@ -13,7 +13,7 @@ export const queueItem = (over: Partial<QueueItem> = {}): QueueItem => ({
   title: 'Paddington',
   year: 2014,
   kind: 'movie',
-  slot: 'standard',
+  slot: 'hd',
   episodes: [],
   episode_ids: [],
   release_name: 'Paddington.2014.1080p.BluRay.x264-GRP',

@@ -1,12 +1,12 @@
 // The Originals available group of Needs attention: one row per Version whose Profile offers a
 // Release with the Title's Original Language only, with Accept and Dismiss and a link to the Title.
 import { Link } from '../components/Link'
-import { offerUnits, useAcceptOffer, useDismissOffer, type OriginalOffer, type OriginalsAvailable } from '../api/offers'
+import { offerUnits, useAcceptOffer, useDismissOffer, type OriginalsAvailable } from '../api/offers'
 import { NowLine, NowRow } from '../layout/NowCard'
 import { TitlePoster } from '../poster'
 import { useReport } from '../toasts'
 import { profileName, slotProfile, useProfileNames } from '../library/slotProfile'
-import { useSlotNames } from '../library/slots'
+import { useSlotNames, type Resolution } from '../library/slots'
 import { Button } from '../components/Button'
 
 /** One row per Version whose Profile offers the Original Language, in the card's list under the group's line. */
@@ -22,7 +22,7 @@ export function Offers({ group, onOpenTitle }: { group: OriginalsAvailable; onOp
   )
 }
 
-function Offer({ offer: o, slotProfile, onOpenTitle }: { offer: OriginalOffer; slotProfile: string; onOpenTitle: (id: number) => void }) {
+function Offer({ offer: o, slotProfile, onOpenTitle }: { offer: OriginalsAvailable['items'][number]; slotProfile: string; onOpenTitle: (id: number) => void }) {
   const accept = useAcceptOffer()
   const dismiss = useDismissOffer()
   const report = useReport()
@@ -37,7 +37,12 @@ function Offer({ offer: o, slotProfile, onOpenTitle }: { offer: OriginalOffer; s
             variant="tertiary"
             size="small"
             disabled={busy}
-            onClick={() => void report(accept.mutateAsync(o.version_id), { done: `Accepted the original for ${o.title}`, failed: `Could not accept the original for ${o.title}` })}
+            onClick={() =>
+              void report(accept.mutateAsync({ titleId: o.title_id, resolution: o.slot as Resolution }), {
+                done: `Accepted the original for ${o.title}`,
+                failed: `Could not accept the original for ${o.title}`,
+              })
+            }
           >
             Accept
           </Button>
@@ -45,7 +50,12 @@ function Offer({ offer: o, slotProfile, onOpenTitle }: { offer: OriginalOffer; s
             variant="tertiary"
             size="small"
             disabled={busy}
-            onClick={() => void report(dismiss.mutateAsync(o.version_id), { done: `Dismissed the original for ${o.title}`, failed: `Could not dismiss the original for ${o.title}` })}
+            onClick={() =>
+              void report(dismiss.mutateAsync({ titleId: o.title_id, resolution: o.slot as Resolution }), {
+                done: `Dismissed the original for ${o.title}`,
+                failed: `Could not dismiss the original for ${o.title}`,
+              })
+            }
           >
             Dismiss
           </Button>

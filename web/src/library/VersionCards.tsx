@@ -1,24 +1,25 @@
 // chrome: domain-visual
-// A Series' Version cards, above the season table (VersionTable.tsx). A card says the Slot with its Profile, one line of state
-// ("Downloading S05E09–E10 · 40% · 13 min left", "6 Wanted · next search in 1 d"), a bar of the Version's episodes with their count,
+// A Series' Version cards, above the season table (VersionTable.tsx). A card says the Version with its Profile, one line of state
+// ("Downloading S05E09–E10 · 40% · 13 min left", "6 Wanted"), a bar of the Version's episodes with their count,
 // and its actions (VersionActions.tsx). An Original Offer is a tag, and so are the Version's open Reports.
 import { Pill } from '../components/Pill'
 import { Flag, Languages } from 'lucide-react'
 import { plural } from '../format'
 import { usePhone } from '../responsive'
-import { span, until } from '../time'
+import { span } from '../time'
 import { barColor, StateBar } from './StateBar'
 import { codeRuns, expandCodes } from './cellDetail'
 import { episodeCode, seasonName } from './episodes'
 import { OriginalOfferNote } from './OriginalOfferNote'
+import { useTitleOffers } from '../api/offers'
 import { useSlotNames } from './slots'
 import type { SlotDownloads } from './TitleDownloads'
 import { VersionActions, type Version, type VersionProps } from './VersionActions'
 import { lastSearchText } from './WantedLine'
 import { Popover } from '../components/Popover'
 
-/** A Series Version's episodes in words: what it is downloading, or "6 Wanted · next search in 1 d". Empty for a Version that has everything. */
-function seriesState(v: Version, dl: SlotDownloads | null, now: number): { text: string; tone: string } {
+/** A Series Version's episodes in words: what it is downloading, or "6 Wanted". Empty for a Version that has everything. */
+function seriesState(v: Version, dl: SlotDownloads | null): { text: string; tone: string } {
   const c = v.coverage
   if (dl) {
     const eps = dl.items.flatMap((i) => expandCodes(i.episodes))
@@ -29,8 +30,7 @@ function seriesState(v: Version, dl: SlotDownloads | null, now: number): { text:
   const parts = [
     c.wanted > 0 ? `${c.wanted} Wanted` : null,
     c.long_missing > 0 ? `${c.long_missing} Long Missing` : null,
-    c.wanted > 0 && v.next_search_at ? `next search ${until(v.next_search_at, now)}` : null,
-    c.unmonitored > 0 ? `${c.unmonitored} not monitored` : null,
+    c.unmonitored > 0 ? `${c.unmonitored} ${v.slot === 'uhd' ? 'not wanted in 4K' : 'not monitored'}` : null,
   ].filter(Boolean)
   return { text: parts.join(' · '), tone: c.long_missing > 0 ? 'text-destructive' : c.wanted > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground' }
 }
@@ -71,8 +71,10 @@ function said(name: string, v: Version, state: string): string {
 }
 
 /** The tag of an Original Offer on its Version's card: it opens the offer with Accept and Dismiss. */
-export function OriginalOfferTag({ version: v }: { version: Version }) {
-  if (!v.original_offer) return null
+export function OriginalOfferTag({ titleId, version: v }: { titleId: number; version: Version }) {
+  const offer = useTitleOffers(titleId).data?.find((o) => o.resolution === v.slot)
+  const slots = useSlotNames()
+  if (!offer) return null
   return (
     <Popover
       trigger={
@@ -80,11 +82,11 @@ export function OriginalOfferTag({ version: v }: { version: Version }) {
           Original Offer
         </Pill>
       }
-      label={`${v.slot} Original Offer`}
+      label={`${slots.name(v.slot)} Original Offer`}
       position="bottom-start"
       width={380}
     >
-      <OriginalOfferNote offer={v.original_offer} />
+      <OriginalOfferNote offer={offer} />
     </Popover>
   )
 }
@@ -137,7 +139,7 @@ export function VersionCard({ version: v, downloads, now, marked, ...rest }: Ver
   const slots = useSlotNames()
   const phone = usePhone()
   const name = slots.name(v.slot)
-  const line = seriesState(v, downloads, now)
+  const line = seriesState(v, downloads)
   const count = coverageCount(v)
   const why = downloads ? null : lastSearchText(v, now)
   return (
@@ -151,8 +153,8 @@ export function VersionCard({ version: v, downloads, now, marked, ...rest }: Ver
       <span className="flex min-w-0 items-baseline gap-1.5">
         {phone && <span className="font-mono text-xs w-9 shrink-0 text-muted-foreground">{slots.short(v.slot)}</span>}
         <span className="text-sm font-semibold truncate">{name}</span>
-        <span className="text-xs min-w-0 flex-1 truncate text-muted-foreground">{rest.profileName(v.profile)}</span>
-        <OriginalOfferTag version={v} />
+        <span className="text-xs min-w-0 flex-1 truncate text-muted-foreground">{rest.profileName(v.profile_key)}</span>
+        <OriginalOfferTag titleId={rest.title.id} version={v} />
         <ReportTag version={v} />
       </span>
       {(line.text || why) && (

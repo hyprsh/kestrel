@@ -128,7 +128,7 @@ describe('the Search job row on Health', () => {
       total: 12,
       started_at: new Date(Date.now() - 4 * 60_000).toISOString(),
       releases_seen: 418,
-      current: { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'Standard', season: 5, episodes: [], releases_seen: 12 },
+      current: { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'HD', season: 5, episodes: [], releases_seen: 12 },
     })
     const r = await row()
 

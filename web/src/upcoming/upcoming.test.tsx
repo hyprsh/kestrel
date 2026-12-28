@@ -3,18 +3,20 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { App } from '../App'
-import { dayString, type UpcomingItem } from '../api/upcoming'
-import type { components } from '../api/schema.gen'
+import { listRecentlyAdded, listUpcoming } from '@contract/library.ts'
+import type { Reply } from '@contract/route.ts'
+import { dayString, type UndatedItem, type UpcomingItem, type UpcomingSlot as Slot } from '../api/upcoming'
 import { http } from '../test/handlers'
 import { fakeLibrary, row } from '../test/library'
 import { fakeQueue, queueItem } from '../test/queue'
 import { serveDisplay } from '../test/serveDisplay'
 import { server } from '../test/server'
 import { findToast } from '../test/toasts'
+import { on } from '../test/v2'
 
-type Recent = components['schemas']['RecentItem']
-type Undated = components['schemas']['UndatedItem']
-type Slot = components['schemas']['UpcomingSlot']
+type Recent = Reply<typeof listRecentlyAdded>['items'][number]
+type Raw = Reply<typeof listUpcoming>['items'][number]
+type RawUndated = Reply<typeof listUpcoming>['undated'][number]
 
 // Thursday 22 October 2026, local noon. Only Date is faked, so timers and the Query client run as usual.
 const NOW = new Date(2026, 9, 22, 12, 0, 0)
@@ -30,7 +32,7 @@ const day = (n: number) => dayString(n)
 const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString()
 
 const slot = (state: Slot['state'], over: Partial<Slot> = {}): Slot => ({
-  slot: 'standard',
+  slot: 'hd',
   version_id: 11,
   state,
   wanted_since: state === 'wanted' ? ago(2) : null,
@@ -95,7 +97,7 @@ const recent = (over: Partial<Recent> = {}): Recent => ({
   year: 2014,
   kind: 'movie',
   has_poster: false,
-  slot: 'standard',
+  resolution: 'hd',
   release_name: 'Paddington.2014.1080p.BluRay.x264-GRP',
   score: 120,
   score_delta: null,
@@ -105,18 +107,39 @@ const recent = (over: Partial<Recent> = {}): Recent => ({
   ...over,
 })
 
-function fakeAgenda(items: UpcomingItem[], undated: Undated[] = [], imports: Recent[] = []) {
+const versionStates = { imported: 'filled', wanted: 'wanted', not_out: 'unreleased', left_out: 'unmonitored' } as const
+
+/** The entry's Versions as the server sends them. */
+const rawVersions = (slots: Slot[]): Raw['versions'] => {
+  const of = (key: Slot['slot']) => {
+    const v = slots.find((x) => x.slot === key)
+    return v ? { id: v.version_id, state: versionStates[v.state as keyof typeof versionStates], long_missing: v.long_missing, wanted_since: v.wanted_since, quality: v.quality } : null
+  }
+  return { hd: of('hd'), uhd: of('uhd') }
+}
+
+/** The server's shape of a fixture entry, which the tests write flat, as the screen reads it. */
+const raw = ({ slots, release_type, searchable_from, searchable, dates, season, episode, episode_id, episode_name, air_at, markers, ...i }: UpcomingItem): Raw => ({
+  ...i,
+  versions: rawVersions(slots),
+  release: release_type ? { type: release_type, searchable_from, searchable, dates } : null,
+  episode: i.kind === 'series' ? { id: episode_id ?? 0, season: season ?? 0, number: episode ?? 0, name: episode_name ?? '', air_at, markers } : null,
+})
+
+const rawUndated = ({ slots, ...u }: UndatedItem): RawUndated => ({ ...u, versions: rawVersions(slots) })
+
+function fakeAgenda(items: UpcomingItem[], undated: UndatedItem[] = [], imports: Recent[] = []) {
   const asked: string[] = []
   fakeLibrary([row(1, 'Paddington', 'Paddington'), row(2, 'Bridge Show', 'Bridge Show', { kind: 'series' })])
   server.use(
-    http.get('/upcoming', ({ request, response }) => {
+    on(listUpcoming, ({ request, response }) => {
       const q = new URL(request.url).searchParams
       asked.push(`${q.get('from')}..${q.get('to')}`)
       const from = q.get('from') ?? ''
       const to = q.get('to') ?? ''
-      return response(200).json({ from, to, items: items.filter((i) => i.date >= from && i.date <= to), undated })
+      return response(200).json({ from, to, items: items.filter((i) => i.date >= from && i.date <= to).map(raw), undated: undated.map(rawUndated) })
     }),
-    http.get('/recent', ({ response }) => response(200).json({ items: imports, total: imports.length })),
+    on(listRecentlyAdded, ({ response }) => response(200).json({ items: imports, total: imports.length })),
   )
   return asked
 }
@@ -181,7 +204,7 @@ async function filterItem(name: string) {
 
 describe('Upcoming timeline', () => {
   it('shows the first hundred Titles with no date and the rest on request', async () => {
-    const many: Undated[] = Array.from({ length: 250 }, (_, k) => ({
+    const many: UndatedItem[] = Array.from({ length: 250 }, (_, k) => ({
       kind: 'movie',
       title_id: 1000 + k,
       title: `Mystery ${k}`,
@@ -278,23 +301,31 @@ describe('Upcoming: where each entry stands', () => {
       episode({ date: day(1), title_id: 7, title: 'Off', monitored: false, season: 0, episode: 1, episode_name: 'Special' }),
       movie({ date: day(-3), title_id: 8, title: 'Fetching', slots: [slot('wanted')] }),
     ])
-    fakeQueue([queueItem({ title_id: 8, slot: 'standard', bytes_total: 8000, bytes_left: 2000 })])
+    fakeQueue([queueItem({ title_id: 8, slot: 'hd', bytes_total: 8000, bytes_left: 2000 })])
     await openUpcoming()
     const chip = (row: HTMLElement, name: string | RegExp) => within(row).getByRole('img', { name })
-    expect(chip(rowOf('Soon'), 'Standard: Not out yet')).toHaveAttribute('data-state', 'unreleased')
-    expect(chip(rowOf('Waiting'), 'Standard: Wanted')).toHaveAttribute('data-state', 'wanted')
+    expect(chip(rowOf('Soon'), 'HD: Not out yet')).toHaveAttribute('data-state', 'unreleased')
+    expect(chip(rowOf('Waiting'), 'HD: Wanted')).toHaveAttribute('data-state', 'wanted')
     const done = rowOf('Done')
-    expect(chip(done, 'Standard: Have')).toHaveAttribute('data-state', 'filled')
+    expect(chip(done, 'HD: Have')).toHaveAttribute('data-state', 'filled')
     expect(done).toHaveAttribute('data-imported')
-    expect(chip(rowOf('Off'), 'Standard: Not monitored')).toHaveAttribute('data-state', 'unmonitored')
-    expect(await within(rowOf('Fetching')).findByRole('img', { name: 'Standard: Downloading 75%' })).toHaveAttribute('data-state', 'downloading')
+    expect(chip(rowOf('Off'), 'HD: Not monitored')).toHaveAttribute('data-state', 'unmonitored')
+    expect(await within(rowOf('Fetching')).findByRole('img', { name: 'HD: Downloading 75%' })).toHaveAttribute('data-state', 'downloading')
+  })
+
+  it('leaves the 4K Version out of an episode that is not wanted in 4K', async () => {
+    fakeAgenda([episode({ date: day(-1), title: 'Half', slots: [slot('imported'), slot('left_out' as Slot['state'], { slot: 'uhd', version_id: 12 })] })])
+    await openUpcoming()
+    const r = rowOf('Half')
+    expect(r).toHaveAttribute('data-imported')
+    expect(within(r).queryByRole('img', { name: /^4K/ })).not.toBeInTheDocument()
   })
 
   it('shows a chip per Slot of a Title with two, each in its own state', async () => {
-    fakeAgenda([movie({ date: day(-1), slots: [slot('wanted'), slot('imported', { slot: '4k', version_id: 12, quality: 'Bluray-2160p' })] })])
+    fakeAgenda([movie({ date: day(-1), slots: [slot('wanted'), slot('imported', { slot: 'uhd', version_id: 12, quality: 'Bluray-2160p' })] })])
     await openUpcoming()
     const r = rowOf('Paddington')
-    expect(within(r).getByRole('img', { name: 'Standard: Wanted' })).toHaveAttribute('data-state', 'wanted')
+    expect(within(r).getByRole('img', { name: 'HD: Wanted' })).toHaveAttribute('data-state', 'wanted')
     expect(within(r).getByRole('img', { name: '4K: Have' })).toHaveAttribute('data-state', 'filled')
     // The chips sit above the row's click overlay, so their tooltips reach the pointer.
     expect(within(r).getByRole('img', { name: '4K: Have' }).closest('.relative')).not.toBeNull()
@@ -307,8 +338,8 @@ describe('Upcoming: where each entry stands', () => {
     ])
     fakeQueue([queueItem({ title_id: 2, kind: 'series', episodes: ['S02E05'] })])
     await openUpcoming()
-    expect(await within(rowOf(/Four/)).findByRole('img', { name: 'Standard: Wanted' })).toBeInTheDocument()
-    expect(within(rowOf(/Five/)).getByRole('img', { name: /Standard: Downloading/ })).toBeInTheDocument()
+    expect(await within(rowOf(/Four/)).findByRole('img', { name: 'HD: Wanted' })).toBeInTheDocument()
+    expect(within(rowOf(/Five/)).getByRole('img', { name: /HD: Downloading/ })).toBeInTheDocument()
   })
 
   it('offers Search Now on a Wanted entry, narrowed to its episode', async () => {
@@ -341,7 +372,7 @@ describe('Upcoming: where each entry stands', () => {
 
 describe('Upcoming: search', () => {
   it('has one Search Now for a Title with both Slots Wanted, searching each Version', async () => {
-    fakeAgenda([movie({ date: day(-1), slots: [slot('wanted'), slot('wanted', { slot: '4k', version_id: 12 })] })])
+    fakeAgenda([movie({ date: day(-1), slots: [slot('wanted'), slot('wanted', { slot: 'uhd', version_id: 12 })] })])
     const searched: string[] = []
     server.use(http.post('/versions/{id}/search', ({ params, response }) => (searched.push(String(params.id)), response(202).json({ search_id: 'search-1' }))))
     await openUpcoming()
@@ -408,9 +439,9 @@ describe('Upcoming: context and grouping', () => {
         searchable: true,
         searchable_from: day(3),
         dates: [
-          { release_type: 'theatrical', date: '2026-10-11' },
-          { release_type: 'digital', date: day(3) },
-          { release_type: 'physical', date: day(51) },
+          { type: 'theatrical', date: '2026-10-11' },
+          { type: 'digital', date: day(3) },
+          { type: 'physical', date: day(51) },
         ],
       }),
       movie({
@@ -419,8 +450,8 @@ describe('Upcoming: context and grouping', () => {
         title: 'Out Today',
         slots: [slot('imported')],
         dates: [
-          { release_type: 'digital', date: day(0) },
-          { release_type: 'physical', date: '2026-12-01' },
+          { type: 'digital', date: day(0) },
+          { type: 'physical', date: '2026-12-01' },
         ],
       }),
     ])
@@ -503,7 +534,7 @@ describe('Upcoming: filters', () => {
     await type('-is:imported')
     expect(within(timeline()).queryByText('Filled Movie')).not.toBeInTheDocument()
     expect(within(timeline()).getByText('A Movie')).toBeInTheDocument()
-    await type('slot:4k')
+    await type('resolution:uhd')
     expect(await screen.findByText('Nothing matches the filter.')).toBeInTheDocument()
   })
 
@@ -605,7 +636,7 @@ describe('Upcoming: the side panel', () => {
     fakeAgenda([movie()])
     const asked: (string | null)[] = []
     server.use(
-      http.get('/upcoming', ({ request, response }) => {
+      on(listUpcoming, ({ request, response }) => {
         const q = new URL(request.url).searchParams
         asked.push(q.get('unmonitored'))
         return response(200).json({ from: q.get('from') ?? '', to: q.get('to') ?? '', items: [], undated: [] })
@@ -1067,7 +1098,7 @@ describe('Upcoming: on a phone', () => {
     await openUpcoming()
     const list = screen.getByRole('list', { name: 'Thu, Oct 22' })
     const row = within(list).getByText('Tonight').closest('li')!
-    expect(within(row).getByRole('img', { name: 'Standard: Wanted' })).toBeInTheDocument()
+    expect(within(row).getByRole('img', { name: 'HD: Wanted' })).toBeInTheDocument()
     expect(within(row).getByText('20:00')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Week' })).not.toBeInTheDocument() // the strip stands in for the week header
   })
@@ -1078,7 +1109,7 @@ describe('Overview: Coming this week and Recently added', () => {
     const asked = fakeAgenda(
       [episode({ slots: [slot('wanted', { version_id: 21 })] })],
       [],
-      [recent({ is_upgrade: true }), recent({ title_id: 2, title: 'Bridge Show', kind: 'series', slot: '4k', files: 8, score: null })],
+      [recent({ is_upgrade: true }), recent({ title_id: 2, title: 'Bridge Show', kind: 'series', resolution: 'uhd', files: 8, score: null })],
     )
     renderApp()
 

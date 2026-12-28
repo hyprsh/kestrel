@@ -1,11 +1,11 @@
 // What a Wanted Version or episode says of its last search, short: "23 releases, all German only" (foundText) and "Last searched 2 h ago ·
 // 14 releases · none fit the Profile" (lastSearchLine). The facts are the Version's `last_search`.
-import type { components } from '../api/schema.gen'
+import type { TitleDetail } from '../api/queries'
 import { plural } from '../format'
 import { ago } from '../time'
 
-type LastSearch = components['schemas']['LastSearch']
-type RejectionCount = components['schemas']['RejectionCount']
+type LastSearch = NonNullable<NonNullable<TitleDetail['versions']['hd']>['last_search']>
+type RejectionCount = LastSearch['reasons'][number]
 
 const codeWords: Record<string, string> = {
   below_min_score: 'below the cutoff',
@@ -14,7 +14,7 @@ const codeWords: Record<string, string> = {
   language: 'in the wrong language',
   original_language_unknown: 'with an unknown original language',
   blocklisted: 'blocklisted',
-  other_slot: 'for another Slot',
+  other_resolution: 'for the other Version',
   episode_not_listed: 'naming an unlisted episode',
   season_not_listed: 'naming an unlisted season',
   original_only: 'in the original language only',

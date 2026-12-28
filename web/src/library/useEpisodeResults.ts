@@ -4,7 +4,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { episodesQuery, titleQuery, useProfiles, type Episode, type TitleRow } from '../api/queries'
-import { useSlotNames } from './slots'
+import { useSlotNames, slotVersions } from './slots'
 import { versionsOf } from './EpisodeActions'
 import { splitCode } from './episodeCode'
 import type { EpisodeVersion } from './episodes'
@@ -44,7 +44,7 @@ export function useEpisodeResults(rows: readonly TitleRow[], text: string, enabl
       const detail = titles[i].data
       const all = episodes[i].data
       if (!detail || !all) return
-      const versions = versionsOf(detail, slotNames.order(detail.versions.map((v) => v.slot)), profiles, slotNames)
+      const versions = versionsOf(detail, slotNames.order(slotVersions(detail).map((v) => v.slot)), profiles, slotNames)
       const inSeason = all.filter((e) => e.season === ref.season).sort((a, b) => a.number - b.number)
       const episode = ref.episode === null ? undefined : inSeason.find((e) => e.number === ref.episode)
       if (episode) forEpisodes.push({ key: `episode-${episode.id}`, kind: 'episode', title, season: ref.season, episode, episodes: [episode], versions })

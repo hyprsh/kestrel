@@ -2,7 +2,7 @@
 import { useSetMovieMonitored } from '../api/titleActions'
 import { placePath, useOpenPlace } from '../place'
 import { ago, span, useNow } from '../time'
-import { useEpisodes, type TitleDetail, type TitleRow } from '../api/queries'
+import { useEpisodes, type TitleDetail } from '../api/queries'
 import { plural } from '../format'
 import { episodeCode, seasonStanding } from './episodes'
 import { dotOf } from './bits'
@@ -12,7 +12,7 @@ import { SlotPopover, type SlotAction } from './SlotPopover'
 import type { ManualSearchTarget } from './TitleDetail'
 import { useSearchWanted } from './VersionSearch'
 import { foundText } from './WantedLine'
-import { slotsOf, useSlotNames } from './slots'
+import { slotsOf, slotVersions } from './slots'
 import { MonitoringChip, RequestChips, SentenceChip } from './KestrelChips'
 import { downloadsOf, useTitleDownloads } from './TitleDownloads'
 import { Badge } from '../components/Badge'
@@ -29,22 +29,12 @@ const today = (now: number) => {
 }
 
 /** A Series' "Wanted" in amber, "downloading" in blue and the next episode to air in gray; a Movie's a chip per Slot (STD, "4K 40%", "DE Wanted") and its release ("Released: …", or the next one). */
-export function TitleBadges({
-  title,
-  row,
-  profileName,
-  onManualSearch,
-}: {
-  title: TitleDetail
-  row?: TitleRow
-  profileName: (key: string) => string
-  onManualSearch: (t: ManualSearchTarget) => void
-}) {
+export function TitleBadges({ title, profileName, onManualSearch }: { title: TitleDetail; profileName: (key: string) => string; onManualSearch: (t: ManualSearchTarget) => void }) {
   // One wrapping row: the Slot chips (or a Series' counts), the release, then monitoring and the Cutoff and the Requests.
   return (
     <div className="flex flex-wrap items-center gap-2">
       {title.kind === 'series' ? <SeriesBadges title={title} /> : <MovieBadges title={title} profileName={profileName} onManualSearch={onManualSearch} />}
-      <MonitoringChip title={title} row={row} />
+      <MonitoringChip title={title} />
       <RequestChips title={title} />
     </div>
   )
@@ -76,7 +66,7 @@ function SeriesBadges({ title }: { title: TitleDetail }) {
   const now = useNow()
   const standing = seasonStanding(
     episodes,
-    title.versions.map((v) => v.slot),
+    slotVersions(title).map((v) => v.slot),
   )
   const pct = downloadsOf(downloads.all).pct
   const next = episodes
@@ -95,7 +85,6 @@ const releaseName = { premiere: 'premiere', theatrical_limited: 'limited release
 
 function MovieBadges({ title, profileName, onManualSearch }: { title: TitleDetail; profileName: (key: string) => string; onManualSearch: (t: ManualSearchTarget) => void }) {
   const downloads = useTitleDownloads(title.id)
-  const slotNames = useSlotNames()
   const now = useNow()
   const search = useSearchWanted(title)
   const setMonitored = useSetMovieMonitored(title.id)
@@ -109,8 +98,8 @@ function MovieBadges({ title, profileName, onManualSearch }: { title: TitleDetai
       ? { text: `Released ${dayName(out.day, now)}`, sentence: `The ${releaseName[out.type]} was on ${dayName(out.day, now)}.` }
       : null
   // One chip per Slot, from the Title's Versions: its short label, a state dot and the state in a word or a percent.
-  const chips: ChipData[] = slotsOf(title, slotNames).map((s) => {
-    const v = title.versions.find((x) => x.slot === s.key)
+  const chips: ChipData[] = slotsOf(title).map((s) => {
+    const v = slotVersions(title).find((x) => x.slot === s.key)
     const grab = downloads.slot(s.key)
     const state = grab ? 'downloading' : (v?.state ?? null)
     const since = v?.wanted_since ? Math.floor((now - new Date(v.wanted_since).getTime()) / 86_400_000) : 0
@@ -121,10 +110,10 @@ function MovieBadges({ title, profileName, onManualSearch }: { title: TitleDetai
         : state === 'wanted'
           ? `${s.name}: Wanted${since >= 1 ? ` ${plural(since, 'day')}` : ''}`
           : `${s.name}: ${stateWord[state ?? ''] ?? state ?? 'no Version'}`
-    const short = slotNames.several ? s.short : ''
+    const short = s.short
     if (!v) return { key: s.key, short, state, text, tip }
     const label = `${s.name} Version`
-    const manual = () => onManualSearch({ versionId: v.id, slot: v.slot, profileName: profileName(v.profile) })
+    const manual = () => onManualSearch({ versionId: v.id, slot: v.slot, profileName: profileName(v.profile_key) })
     const actions: SlotAction[] = []
     const lines: string[] = []
     let words = stateWord[state ?? ''] ?? state ?? ''
@@ -161,7 +150,7 @@ function MovieBadges({ title, profileName, onManualSearch }: { title: TitleDetai
   })
   return (
     <>
-      <SlotPills chips={chips} max={chips.length} label="Slots" align="start" wrap />
+      <SlotPills chips={chips} max={chips.length} label="Versions" align="start" wrap />
       {date && <SentenceChip name="Release" text={date.text} sentence={date.sentence} />}
     </>
   )

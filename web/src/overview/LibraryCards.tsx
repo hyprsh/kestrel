@@ -31,7 +31,7 @@ export function QualityCard({ stats }: { stats: Stats }) {
             return (
               <div key={q.slot} className="flex flex-col gap-1.5">
                 <div className="text-[13px]/4 flex justify-between">
-                  <Drill to={placePath('library', `slot:${q.slot}`)} label={`Open ${label} in the Library`} className="font-medium">
+                  <Drill to={placePath('library', `resolution:${q.slot}`)} label={`Open ${label} in the Library`} className="font-medium">
                     {label}
                   </Drill>
                   <span className="text-muted-foreground tabular-nums">{plural(q.files, 'file')}</span>

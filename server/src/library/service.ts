@@ -759,12 +759,18 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
 
   const changed = ({ monitored, uhd }: EpisodeChange) => [...(monitored === undefined ? [] : [onOff(monitored)]), ...(uhd === undefined ? [] : [`${uhd ? 'wanted' : 'left out'} in 4K`])].join(', ')
 
+  /** Turning episodes on, in any Version or in UHD, makes their seasons due a search. */
+  function searchTurnedOn(titleId: number, seasons: number[], { monitored, uhd }: EpisodeChange): void {
+    if (monitored || uhd) for (const v of all<{ id: number }>('SELECT id FROM versions WHERE title_id = ?', titleId)) requestSeasonSearch(v.id, seasons)
+  }
+
   function monitorSeason(id: number, season: number, change: EpisodeChange): void {
     const t = series(id)
     if (!one('SELECT 1 FROM seasons WHERE title_id = ? AND number = ?', id, season)) throw notFound('no such season')
     db.transaction(() => {
       setEpisodes('title_id = ? AND season = ?', [id, season], change)
       if (change.monitored !== undefined) run('UPDATE seasons SET monitored = ? WHERE title_id = ? AND number = ?', change.monitored ? 1 : 0, id, season)
+      searchTurnedOn(id, [season], change)
     })()
     recordMonitoring(id, 'season', `${label('series', t.title)} season ${season} ${changed(change)}`, { season, ...change })
   }
@@ -772,11 +778,12 @@ export function createLibrary({ store: { db }, history, profiles, switched, form
   /** An id that is not one of the Series' episodes changes nothing. */
   function monitorEpisodes(id: number, episodeIds: number[], change: EpisodeChange): void {
     const t = series(id)
-    const own = new Set(episodesOf(id).map((e) => e.id))
+    const own = new Map(episodesOf(id).map((e) => [e.id, e.season]))
     if (!episodeIds.every((e) => own.has(e))) throw notFound('no such episode')
     db.transaction(() => {
       for (const episode of episodeIds) setEpisodes('id = ?', [episode], change)
       refreshSeasons(id)
+      searchTurnedOn(id, [...new Set(episodeIds.map((e) => own.get(e)!))], change)
     })()
     recordMonitoring(id, 'episodes', `${label('series', t.title)}: ${plural(episodeIds.length, 'episode')} ${changed(change)}`, { episode_ids: episodeIds, ...change })
   }

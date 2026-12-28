@@ -16,8 +16,8 @@ import { gridOf } from './tableGrid'
 import { Badge } from '../components/Badge'
 
 /** A Version's row of a season in words, for the row's name: "Standard 8 of 10, 2 downloading, 6 not aired". */
-function say(t: SlotTally, name: string): string {
-  if (t.counted === 0 && t.filled === 0) return `${name} ${tallyCount(t)}`
+function say(t: SlotTally, name: string, leftOut: boolean): string {
+  if (t.counted === 0 && t.filled === 0) return `${name} ${leftOut ? 'not wanted' : tallyCount(t)}`
   const parts = [`${name} ${t.filled} of ${t.counted}`]
   if (t.wanted > 0) parts.push(`${t.wanted} Wanted`)
   if (t.downloading > 0) parts.push(`${t.downloading} downloading`)
@@ -102,10 +102,12 @@ export function SeasonRows({
         const monitored = eps.some((e) => e.monitored)
         const states = eps.map((e) => (e.monitored ? combinedState(e, keys) : 'unmonitored'))
         const tallies = slots.map((s) => slotTally(eps, s.key))
+        // Monitored, with every episode left out of 4K.
+        const leftOut = slots.map((s) => s.key === 'uhd' && monitored && eps.every((e) => !e.uhd))
         const isOpen = open.has(n)
         const air = n > 0 ? seasonAir(eps, now, n === latest) : null
         const meta = [eps.length > 0 ? plural(eps.length, 'episode') : null, years(eps, now)].filter(Boolean).join(' · ')
-        const label = `${name}: ${standing(states, monitored)}${monitored ? `, ${tallies.map((t, i) => say(t, slots[i].name)).join('; ')}` : ''}`
+        const label = `${name}: ${standing(states, monitored)}${monitored ? `, ${tallies.map((t, i) => say(t, slots[i].name, leftOut[i])).join('; ')}` : ''}`
         return (
           <div key={n} role="presentation" data-monitored={monitored ? 'on' : 'off'} data-season={n} data-open={isOpen ? '' : undefined} className="border-t border-border">
             {/* A click anywhere in the row opens or closes the season, except on its buttons and in the menus they open (portals, outside the row). */}
@@ -142,7 +144,7 @@ export function SeasonRows({
               </span>
               {slots.map((s, i) => {
                 const v = actions.versions.find((x) => x.slot === s.key)
-                const view = seasonCellView(tallies[i], monitored)
+                const view = seasonCellView(tallies[i], monitored, leftOut[i])
                 const cellItems = v ? items.season(v, n, eps, tallies[i], monitored, onShowWanted) : []
                 const cellLabel = `${name}, ${s.name}: ${view.say}`
                 return (

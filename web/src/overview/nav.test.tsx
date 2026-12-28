@@ -1,9 +1,11 @@
+import { on } from '../test/v2'
+import { listRecentlyAdded, listTitles, listUpcoming } from '@contract/library.ts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'bun:test'
 import { App } from '../App'
-import type { components } from '../api/schema.gen'
+import type { Reply } from '@contract/route.ts'
 import { dayString } from '../api/upcoming'
 import { http } from '../test/handlers'
 import { row as titleRow } from '../test/library'
@@ -13,7 +15,7 @@ import { queueItem } from '../test/queue'
 import { server } from '../test/server'
 import { RecentlyAdded } from './ComingRecent'
 
-type Recent = components['schemas']['RecentItem']
+type Recent = Reply<typeof listRecentlyAdded>['items'][number]
 
 const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
 
@@ -23,7 +25,7 @@ const recent = (over: Partial<Recent>): Recent => ({
   year: 2014,
   kind: 'movie',
   has_poster: false,
-  slot: 'standard',
+  resolution: 'hd',
   release_name: 'Paddington.2014.1080p.BluRay-GRP',
   score: 250,
   score_delta: null,
@@ -34,12 +36,12 @@ const recent = (over: Partial<Recent>): Recent => ({
 })
 
 describe('Overview rows', () => {
-  it('shows the Slot and age of a recent Import in its row', () => {
+  it('shows the Version and age of a recent Import in its row', () => {
     // The list alone, from a filled cache: nothing to wait for, so no boot of the whole App
     // to race on a loaded machine.
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     client.setQueryData(['titles', 'recent'], {
-      items: [recent({ is_upgrade: true, score_delta: 150 }), recent({ title_id: 8, title: 'Arrival', slot: '4k' })],
+      items: [recent({ is_upgrade: true, score_delta: 150 }), recent({ title_id: 8, title: 'Arrival', resolution: 'uhd' })],
       total: 2,
     })
     render(
@@ -87,7 +89,7 @@ describe('Overview rows', () => {
               title: 'Heat',
               year: 1995,
               kind: 'movie',
-              slot: 'standard',
+              slot: 'hd',
               episodes: [],
               release_name: 'Heat.1995-GRP',
               indexer: 'NZBgeek',
@@ -107,8 +109,8 @@ describe('Overview rows', () => {
           ],
         }),
       ),
-      http.get('/titles', ({ response }) => response(200).json({ items: [titleRow(4, 'Alien', 'Alien')], next_cursor: null })),
-      http.get('/upcoming', ({ response }) =>
+      on(listTitles, ({ response }) => response(200).json({ items: [titleRow(4, 'Alien', 'Alien')], next_cursor: null })),
+      on(listUpcoming, ({ response }) =>
         response(200).json({
           from: dayString(),
           to: dayString(6),
@@ -119,17 +121,20 @@ describe('Overview rows', () => {
               title_id: 9,
               title: 'Dune',
               year: 2021,
-              release_type: 'digital',
-              season: null,
-              episode: null,
-              episode_name: null,
-              searchable_from: null,
+              has_poster: false,
+              network: null,
+              overview: '',
+              monitored: true,
               released: true,
+              versions: { hd: null, uhd: null },
+              release: { type: 'digital', searchable_from: null, searchable: true, dates: [] },
+              episode: null,
             },
           ],
+          undated: [],
         }),
       ),
-      http.get('/recent', ({ response }) => response(200).json({ items: [recent({})], total: 1 })),
+      on(listRecentlyAdded, ({ response }) => response(200).json({ items: [recent({})], total: 1 })),
     )
     fakeRequests([request({ title: 'Severance', title_id: 3 })])
     renderApp()
@@ -163,18 +168,18 @@ describe('Overview rows', () => {
           rows: [],
           long_missing: {
             count: 1,
-            items: [{ title_id: 3, title: 'Ancient Film', version_id: 31, slot: 'standard', profile: 'hd-primary', wanted_since: '2026-01-01T00:00:00Z', last_failure: null }],
+            items: [{ title_id: 3, title: 'Ancient Film', version_id: 31, slot: 'hd', profile: 'hd-primary', wanted_since: '2026-01-01T00:00:00Z', last_failure: null }],
           },
           originals: { count: 0, items: [] },
         }),
       ),
-      http.get('/titles', ({ response }) =>
+      on(listTitles, ({ response }) =>
         response(200).json({
-          items: [titleRow(3, 'Ancient Film', 'Ancient Film', { slots: { standard: { version_id: 31, profile: 'hd-primary', state: 'wanted', long_missing: true }, '4k': null } })],
+          items: [titleRow(3, 'Ancient Film', 'Ancient Film', { slots: { hd: { version_id: 31, profile: 'hd-primary', state: 'wanted', long_missing: true }, uhd: null } })],
           next_cursor: null,
         }),
       ),
-      http.get('/recent', ({ response }) => response(200).json({ items: [recent({})], total: 1 })),
+      on(listRecentlyAdded, ({ response }) => response(200).json({ items: [recent({})], total: 1 })),
     )
     renderApp()
     await screen.findByText('Paddington')
@@ -201,7 +206,7 @@ describe('Overview rows', () => {
             total: 4,
             releases_seen: 30,
             grabbed: 2,
-            current: { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'Standard', season: 5, episodes: [], releases_seen: 12 },
+            current: { title_id: 7, title: 'Breaking Bad', has_poster: false, slot: 'HD', season: 5, episodes: [], releases_seen: 12 },
           }),
           next_pass_at: null,
           last_pass: null,
@@ -210,13 +215,13 @@ describe('Overview rows', () => {
         }),
       ),
       http.get('/queue', ({ response }) => response(200).json({ items: [queueItem({ title: 'Heat' })] })),
-      http.get('/titles', ({ response }) => response(200).json({ items: [titleRow(4, 'Alien', 'Alien')], next_cursor: null })),
-      http.get('/recent', ({ response }) => response(200).json({ items: [recent({})], total: 1 })),
+      on(listTitles, ({ response }) => response(200).json({ items: [titleRow(4, 'Alien', 'Alien')], next_cursor: null })),
+      on(listRecentlyAdded, ({ response }) => response(200).json({ items: [recent({})], total: 1 })),
     )
     renderApp()
     const row = (await screen.findByText('Searching Wanted')).closest<HTMLElement>('[data-nav]')!
 
-    expect(row).toHaveTextContent('Searching Wanted · Breaking Bad S05 · Standard')
+    expect(row).toHaveTextContent('Searching Wanted · Breaking Bad S05 · HD')
     expect(row).toHaveTextContent('1 of 4 · 30 checked')
     expect(within(row).getByRole('progressbar', { name: 'Search progress' })).toBeInTheDocument()
     expect(screen.queryByText('Nothing downloading')).not.toBeInTheDocument()

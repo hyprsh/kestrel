@@ -6,8 +6,8 @@ const done = (over: Partial<SearchFinished>): SearchFinished => ({ search_id: 'a
 
 describe('what a finished search says', () => {
   it('says No better Release found for an Upgrade, and that nothing was found to grab otherwise', () => {
-    expect(searchResultText(done({ upgrade: true }), 'Dune in Standard')).toBe('No better Release found for Dune in Standard')
-    expect(searchResultText(done({}), 'Dune in Standard')).toBe('No Release found to grab for Dune in Standard')
+    expect(searchResultText(done({ upgrade: true }), 'Dune in HD')).toBe('No better Release found for Dune in HD')
+    expect(searchResultText(done({}), 'Dune in HD')).toBe('No Release found to grab for Dune in HD')
   })
 
   it('names one Release grabbed, and lists several', () => {

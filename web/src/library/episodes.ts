@@ -42,8 +42,15 @@ export type EpisodeVersion = { id: number; slot: string; /** The Slot's label. *
 /** How a season stands, for its tab and summary line. An episode counts once: filled when every Slot has its file, else downloading or Wanted when a Slot is. */
 export type SeasonStanding = { total: number; filled: number; downloading: number; wanted: number }
 
+/** An episode's states, without the Versions it is left out of (4K) while another still wants it. */
+function liveStates(e: Episode, slots: readonly string[]) {
+  const states = slots.map((s) => cellOf(e, s)?.state)
+  const live = states.filter((s) => s !== undefined && s !== 'unmonitored')
+  return live.length ? live : states.filter((s) => s !== undefined)
+}
+
 export function seasonStanding(episodes: Episode[], slots: readonly string[]): SeasonStanding {
-  const states = (e: Episode) => slots.map((s) => cellOf(e, s)?.state)
+  const states = (e: Episode) => liveStates(e, slots)
   return {
     total: episodes.length,
     filled: episodes.filter((e) => states(e).length > 0 && states(e).every((s) => s === 'filled')).length,
@@ -121,6 +128,6 @@ export function matchesFilter(e: Episode, slots: readonly string[], filter: Epis
 
 /** An episode that is not out in any Slot yet: the table folds these into one row. */
 export const isUnaired = (e: Episode, slots: readonly string[]) => {
-  const states = statesOf(e, slots).filter((s) => s !== undefined)
+  const states = liveStates(e, slots)
   return states.length > 0 && states.every((s) => s === 'unreleased')
 }

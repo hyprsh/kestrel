@@ -58,7 +58,7 @@ describe('the figures and cards that open the data behind them', () => {
     fakeStats()
     renderOverview(open)
 
-    expect(await opens(await screen.findByRole('region', { name: 'Library quality' }), 'Open 4K in the Library', open)).toBe('library?slot:4k')
+    expect(await opens(await screen.findByRole('region', { name: 'Library quality' }), 'Open 4K in the Library', open)).toBe('library?resolution:uhd')
   })
 
   it('opens Requests from the Requests figures and each requester', async () => {

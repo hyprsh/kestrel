@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
 import { plural } from '../format'
 import { usePhone } from '../responsive'
-import { span, until, useNow } from '../time'
+import { span, useNow } from '../time'
 import { dotState, stateName, type SlotDotState } from '../ui/slotState'
 import { size } from './bits'
 import { baseName } from './cellDetail'
@@ -16,7 +16,7 @@ import { DeleteFile } from './DeleteFiles'
 import { audioFormat, qualityLine, qualityName } from './media'
 import { AddVersion } from './ManageVersion'
 import { MovieFileDetails } from './MovieFileDetails'
-import { slotsOf, useSlotNames } from './slots'
+import { resolutionKeys, useSlotNames, slotVersions } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
 import { useTitleDownloads, type SlotDownloads } from './TitleDownloads'
 import { OriginalOfferTag, ReportTag } from './VersionCards'
@@ -38,7 +38,7 @@ function stateLine(v: Version, dl: SlotDownloads | null, now: number): { text: s
   if (state === 'wanted' || state === 'long_missing') {
     const d = days(v.wanted_since, now)
     const what = state === 'long_missing' ? 'Long Missing' : 'Wanted'
-    const text = `${what}${d >= 1 ? ` ${plural(d, 'day')}` : ''}${v.next_search_at ? ` · next search ${until(v.next_search_at, now)}` : ''}`
+    const text = `${what}${d >= 1 ? ` ${plural(d, 'day')}` : ''}`
     return { text, tone: state === 'long_missing' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400', state }
   }
   const text = state ? stateName[state] : 'No Version'
@@ -58,15 +58,14 @@ export function MovieSection({
 }) {
   const downloads = useTitleDownloads(title.id)
   const now = useNow()
-  const slots = useSlotNames()
-  const versions = slotsOf(title, slots).flatMap((s) => title.versions.filter((v) => v.slot === s.key))
+  const versions = slotVersions(title)
   const at = useEpisodeView(title.id).slot
   const cards = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (at) cards.current?.querySelector(`#version-${CSS.escape(at)}`)?.scrollIntoView?.({ block: 'nearest' })
   }, [at, title.id])
   const [adding, setAdding] = useState(false)
-  const free = title.versions.length < slots.list.length // a Slot is left without a Version
+  const free = slotVersions(title).length < resolutionKeys.length // a Slot is left without a Version
   if (versions.length === 0) return null
   return (
     <section aria-label="Versions" className="mt-6 flex flex-col gap-3">
@@ -130,8 +129,8 @@ function VersionCard({
     >
       <span className="flex items-baseline gap-2">
         <span className="text-base font-semibold tracking-tight">{name}</span>
-        <span className="text-[13px]/4 min-w-0 flex-1 truncate text-muted-foreground">{profileName(v.profile)}</span>
-        <OriginalOfferTag version={v} />
+        <span className="text-[13px]/4 min-w-0 flex-1 truncate text-muted-foreground">{profileName(v.profile_key)}</span>
+        <OriginalOfferTag titleId={title.id} version={v} />
         <ReportTag version={v} />
         {phone && <span className="text-[13px]/4 text-muted-foreground tabular-nums">{sizeText}</span>}
       </span>

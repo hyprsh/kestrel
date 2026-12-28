@@ -1,11 +1,11 @@
-// The Library's qualifiers (kind:, is:, slot:, profile:, sort:) and what a parsed filter keeps
+// The Library's qualifiers (kind:, is:, resolution:, profile:, sort:) and what a parsed filter keeps
 // of GET /titles. The grammar is filter/query.ts's (parseQuery); all of it runs in the SPA. The state
 // tabs above the list are `is:` written for you: a tab sets the one `is:` term, All takes it out.
 import type { TitleRow } from '../api/queries'
 import { foldText, matchFolded, type FoldedText } from '../fuzzy'
 import { parseQuery, withoutTerm, withValue, type Query, type Term } from '../filter/query'
-import { kindQualifier, slotQualifier, type Facet } from '../filter/qualifiers'
-import { slotNamesOf, type SlotNames } from './slots'
+import { kindQualifier, resolutionQualifier, type Facet } from '../filter/qualifiers'
+import { slotVersions } from './slots'
 import { shownState } from '../ui/slotState'
 import { parseCode, splitCode } from './episodeCode'
 
@@ -53,7 +53,7 @@ const sortLabel = (s: Sort) => sortKeys[s.key][s.dir]
 const sortOfQuery = (q: Query): Sort => sortOf(q.terms.find((t) => t.name === 'sort')?.values[0])
 
 /** The Library's qualifiers, given the Profiles to offer. `is:` has no menu: the state tabs set it. */
-export function libraryQualifiers(profiles: readonly ProfileChoice[], slots: SlotNames = slotNamesOf()): Facet[] {
+export function libraryQualifiers(profiles: readonly ProfileChoice[]): Facet[] {
   return [
     { ...kindQualifier(true), label: 'Kind', options: { movie: { label: 'Movies' }, series: { label: 'Series' } } },
     {
@@ -70,7 +70,7 @@ export function libraryQualifiers(profiles: readonly ProfileChoice[], slots: Slo
         long_missing: { label: 'Long Missing', description: 'Wanted for more than 90 days' },
       },
     },
-    slotQualifier(slots, { label: 'Slot', help: 'Titles with a Version in that Slot', excludable: true }),
+    resolutionQualifier({ label: 'Version', help: 'Titles with an HD or a 4K Version', excludable: true }),
     {
       name: 'profile',
       label: 'Profile',
@@ -130,7 +130,7 @@ function has(r: TitleRow, name: string, v: string, profiles: readonly Profile[],
     case 'is': {
       if (v === 'downloading' && grabbing.has(r.id)) return true
       if (v === 'unmonitored') return !r.monitored // the Title's flag, whatever its files say
-      const slots = r.slot_states
+      const slots = slotVersions(r)
       if (v === 'long_missing') {
         for (let i = 0; i < slots.length; i++) if (slots[i].long_missing) return true
         return false
@@ -139,14 +139,13 @@ function has(r: TitleRow, name: string, v: string, profiles: readonly Profile[],
       for (let i = 0; i < slots.length; i++) if (shownState(slots[i].state, r.monitored) === want) return true
       return false
     }
-    case 'slot':
-      for (let i = 0; i < r.slot_states.length; i++) if (r.slot_states[i].slot === v) return true
-      return false
+    case 'resolution':
+      return (v === 'hd' || v === 'uhd') && r.versions[v] !== null
     case 'profile': {
       const lower = v.toLowerCase()
-      const slots = r.slot_states
+      const slots = slotVersions(r)
       for (let i = 0; i < slots.length; i++) {
-        const key = slots[i].profile
+        const key = slots[i].profile_key
         if (key.toLowerCase() === lower) return true
         for (let j = 0; j < profiles.length; j++) if (profiles[j].key === key && profiles[j].name.toLowerCase() === lower) return true
       }
@@ -259,7 +258,7 @@ export function tabCounts(rows: readonly TitleRow[], q: Query, profiles: readonl
     let hasLM = false
     let hasD = grabbing.has(r.id)
     let hasNOY = false
-    const slots = r.slot_states
+    const slots = slotVersions(r)
     for (let j = 0; j < slots.length; j++) {
       const s = slots[j]
       if (s.long_missing) hasLM = true

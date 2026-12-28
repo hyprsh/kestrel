@@ -6,10 +6,10 @@ import { filterLibrary, libraryQualifiers, stateTabs, tabCounts, tabOf, withTab 
 const v = (profile: string, state: 'wanted' | 'filled' | 'downloading' | 'unmonitored' | 'unreleased', long_missing = false) => ({ version_id: 1, profile, state, long_missing })
 
 const library = [
-  row(1, 'Paddington', 'Ein Bär namens Paddington', { slots: { standard: v('hd-primary', 'filled'), '4k': v('4k-primary', 'wanted') } }),
-  row(2, 'Heat', 'Heat', { slots: { standard: v('hd-primary', 'wanted', true), '4k': null } }),
-  row(3, 'Zodiac', 'Zodiac', { slots: { standard: null, '4k': v('4k-primary', 'downloading') } }),
-  row(4, 'Breaking Bad', 'Breaking Bad', { kind: 'series', slots: { standard: v('any-original', 'unreleased'), '4k': null } }),
+  row(1, 'Paddington', 'Ein Bär namens Paddington', { slots: { hd: v('hd-primary', 'filled'), uhd: v('4k-primary', 'wanted') } }),
+  row(2, 'Heat', 'Heat', { slots: { hd: v('hd-primary', 'wanted', true), uhd: null } }),
+  row(3, 'Zodiac', 'Zodiac', { slots: { hd: null, uhd: v('4k-primary', 'downloading') } }),
+  row(4, 'Breaking Bad', 'Breaking Bad', { kind: 'series', slots: { hd: v('any-original', 'unreleased'), uhd: null } }),
 ]
 
 const profiles = [
@@ -38,14 +38,14 @@ describe('the Library filter', () => {
   })
 
   it('keeps Titles with a Version in a Slot', () => {
-    expect(kept('slot:4k')).toEqual(['Paddington', 'Zodiac'])
-    expect(kept('-slot:4k')).toEqual(['Heat', 'Breaking Bad'])
-    expect(kept('slot:standard,4k kind:movie')).toEqual(['Paddington', 'Heat', 'Zodiac'])
+    expect(kept('resolution:uhd')).toEqual(['Paddington', 'Zodiac'])
+    expect(kept('-resolution:uhd')).toEqual(['Heat', 'Breaking Bad'])
+    expect(kept('resolution:hd,uhd kind:movie')).toEqual(['Paddington', 'Heat', 'Zodiac'])
   })
 
   it('keeps Titles with a Version under a Profile, by its name in any case', () => {
     expect(kept('profile:hd')).toEqual(['Paddington', 'Heat'])
-    expect(kept('profile:"Any (Original)",hd -slot:4k')).toEqual(['Heat', 'Breaking Bad'])
+    expect(kept('profile:"Any (Original)",hd -resolution:uhd')).toEqual(['Heat', 'Breaking Bad'])
     expect(kept('profile:Unknown')).toEqual([])
   })
 
@@ -120,7 +120,7 @@ describe('the state tabs', () => {
   it('write the one is: term, keeping the rest', () => {
     expect(tab('', 'wanted')).toBe('is:wanted')
     expect(tab('pad is:wanted kind:movie', 'downloading')).toBe('pad kind:movie is:downloading')
-    expect(tab('is:wanted -is:filled slot:4k', 'all')).toBe('slot:4k')
+    expect(tab('is:wanted -is:filled resolution:uhd', 'all')).toBe('resolution:uhd')
   })
 
   it('count the Titles each would show under the other terms', () => {

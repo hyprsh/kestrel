@@ -6,18 +6,18 @@ import { termText } from '../filter/query'
 import { ScrollText } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Profile, TitleDetail } from '../api/queries'
-import { useRemoveVersion, useSwitchProfile } from '../api/versions'
+import { usePutVersion, useRemoveVersion } from '../api/versions'
 import { placePath, useOpenPlace } from '../place'
 import { useReport } from '../toasts'
 import { ProfilePicker, RemoveConfirm } from './ManageVersion'
-import { useSlotNames } from './slots'
+import { useSlotNames, type TitleVersion, profilesFor } from './slots'
 import type { ManualSearchTarget } from './TitleDetail'
 import { useCancelDownloads, type SlotDownloads } from './TitleDownloads'
 import { useSearchVersion } from './VersionSearch'
 import { Button } from '../components/Button'
 import { DotsMenu, MenuDivider, MenuItem } from '../components/Menu'
 
-export type Version = TitleDetail['versions'][number]
+export type Version = TitleVersion
 
 /** What a Version card needs from its Title page. */
 export type VersionProps = { title: TitleDetail; profiles: Profile[]; profileName: (key: string) => string; onManualSearch: (target: ManualSearchTarget) => void }
@@ -81,9 +81,9 @@ export function VersionActions({
   /** What sits between the Button and the menu on a wide screen: a Movie's size. */
   trailing?: ReactNode
 }) {
-  const sw = useSwitchProfile(v.id)
+  const sw = usePutVersion(title.id)
   const report = useReport()
-  const rm = useRemoveVersion(v.id)
+  const rm = useRemoveVersion(title.id, v.slot)
   const cancel = useCancelDownloads()
   const openPlace = useOpenPlace()
   const action = useMainAction(title, v, downloads)
@@ -107,13 +107,13 @@ export function VersionActions({
         {!phone && <span className="flex-1" />}
         {trailing}
         <DotsMenu aria-label={`${name} Actions`} size={phone ? 'medium' : 'small'} width={260}>
-          <MenuItem onSelect={() => onManualSearch({ versionId: v.id, slot: v.slot, profileName: profileName(v.profile) })}>Manual Search…</MenuItem>
+          <MenuItem onSelect={() => onManualSearch({ versionId: v.id, slot: v.slot, profileName: profileName(v.profile_key) })}>Manual Search…</MenuItem>
           {onFileDetails && (
             <MenuItem disabled={!v.file} description={v.file ? undefined : 'No file yet'} onSelect={onFileDetails}>
               File Details…
             </MenuItem>
           )}
-          <MenuItem suffix={<span className="font-mono text-xs text-muted-foreground">{profileName(v.profile)}</span>} onSelect={() => setMode('switch')}>
+          <MenuItem suffix={<span className="font-mono text-xs text-muted-foreground">{profileName(v.profile_key)}</span>} onSelect={() => setMode('switch')}>
             Switch Profile…
           </MenuItem>
           <MenuItem prefix={<ScrollText aria-hidden className="size-4" />} onSelect={() => openPlace(placePath('log', termText({ name: 'title', values: [title.title], excluded: false })))}>
@@ -143,13 +143,13 @@ export function VersionActions({
       </span>
       {mode === 'switch' && (
         <ProfilePicker
-          profiles={profiles}
-          initial={v.profile}
+          profiles={profilesFor(profiles, title.kind, v.slot)}
+          initial={v.profile_key}
           label="Switch Profile"
           busy={sw.isPending}
           error={sw.error?.message}
           onCancel={() => setMode(null)}
-          onPick={(p) => void report(sw.mutateAsync(p), { done: 'Profile switched' }).then((r) => r !== undefined && setMode(null))}
+          onPick={(p) => void report(sw.mutateAsync({ resolution: v.slot, profile_key: p }), { done: 'Profile switched' }).then((r) => r !== undefined && setMode(null))}
         />
       )}
       {mode === 'remove' && (

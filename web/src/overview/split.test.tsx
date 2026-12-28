@@ -14,11 +14,11 @@ const renderApp = () => render(<App client={new QueryClient({ defaultOptions: { 
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
 
-/** A Title with a Wanted Standard Version, Wanted for `days`; `long` makes it Long Missing. */
+/** A Title with a Wanted HD Version, Wanted for `days`; `long` makes it Long Missing. */
 const wanted = (id: number, title: string, days: number, over: Partial<FixtureRow> = {}, long = false): FixtureRow =>
   row(id, title, title, {
     wanted_since: daysAgo(days),
-    slots: { standard: { version_id: id * 10 + 1, profile: 'hd-primary', state: 'wanted', long_missing: long }, '4k': null },
+    slots: { hd: { version_id: id * 10 + 1, profile: 'hd-primary', state: 'wanted', long_missing: long }, uhd: null },
     ...over,
   })
 
@@ -69,7 +69,7 @@ describe('Happening now, split in two cards', () => {
       wanted(4, 'Middle', 5),
       wanted(5, 'Fresh', 0),
       wanted(6, 'Oldest Long', 200, {}, true),
-      row(7, 'Filled', 'Filled', { slots: { standard: { version_id: 71, profile: 'hd-primary', state: 'filled', long_missing: false }, '4k': null }, wanted_since: null }),
+      row(7, 'Filled', 'Filled', { slots: { hd: { version_id: 71, profile: 'hd-primary', state: 'filled', long_missing: false }, uhd: null }, wanted_since: null }),
     ])
     renderApp()
 
@@ -80,7 +80,7 @@ describe('Happening now, split in two cards', () => {
     // A Long Missing row reads like any other: no red line, and a neutral chip that names the state only in its tooltip.
     expect(rows[0]).toHaveTextContent('Wanted 200 days')
     expect(rows[0]).not.toHaveTextContent('Long Missing')
-    expect(within(rows[0] as HTMLElement).getByRole('img', { name: 'Standard: Long Missing' })).toHaveAttribute('data-state', 'none')
+    expect(within(rows[0] as HTMLElement).getByRole('img', { name: 'HD: Long Missing' })).toHaveAttribute('data-state', 'none')
     expect(rows[1]).toHaveTextContent('Wanted 100 days')
     expect(rows[2]).toHaveTextContent('Wanted 20 days')
     expect(rows[4]).toHaveTextContent('Wanted 1 day')
@@ -91,7 +91,7 @@ describe('Happening now, split in two cards', () => {
       wanted(1, 'Breaking Bad', 3, {
         kind: 'series',
         wanted_episodes: { wanted: 3, long_missing: 0, seasons: [4] },
-        slots: { standard: null, '4k': { version_id: 11, profile: '4k-primary', state: 'wanted', long_missing: false } },
+        slots: { hd: null, uhd: { version_id: 11, profile: '4k-primary', state: 'wanted', long_missing: false } },
       }),
     ])
     renderApp()
