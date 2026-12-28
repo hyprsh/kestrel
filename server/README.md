@@ -75,33 +75,12 @@ Matching differs from Go:
   differently.
 - A .NET-only construct that TRaSH does not use today (`\p{L}`, `(?s)`, `\z`) rejects the snapshot.
 
-## API
-
-The contract is TypeScript: `src/api/contract/`, one file per area, imported by the server, the web app and the Silo
-plugin. There is no spec to edit and nothing to generate; `{base}/api/v2/openapi.json` is built from it for outside
-scripts. To add a route:
-
-1. Declare it in your area's contract file with `route()` and the schemas in `schema.ts`.
-2. Answer it with `handle()` (`src/api/router.ts`), which types the parameters, query, body and reply from the route.
-   Throw a `Problem` to refuse. The third argument names what open tabs refetch afterwards.
-3. Return the handlers from the `handlers` function `createApp` (`src/app.ts`) takes; it is given `history`, `jobs` and
-   `stream`.
-
-For a reply that is not JSON, give the route a `contentType` and return a `Response`. For a second success status, set
-`status` in the context.
-
-The router asks a `Guard` who is calling, refuses everything but the public routes without a login, and checks `Origin`
-on writes. Until accounts are ported the guard is nobody.
-
-`history.record()` writes the Log and tells the open streams; a request or a loop's pass supplies the trigger.
-`jobs.add()` registers a loop, `jobs.kick()` wakes it. `stream.snapshot()` adds a live state to `/stream`.
-
 ## Database
 
 `<config>/kestrel.db`, through `bun:sqlite`. The schema is `src/db/migrations/0001_init.sql`, with its conventions at
 the top; `PRAGMA user_version` counts the migrations run. A database that has data is copied to `backups/` before an
-upgrade, and daily, keeping a week of copies. The Go server's database is refused and left alone: an existing install starts fresh and adopts the files on
-disk.
+upgrade, and daily, keeping a week of copies. The Go server's database is refused and left alone: an existing install
+starts fresh and adopts the files on disk.
 
 Against the Go schema: one account and API key table instead of JSON in settings, every instant in Unix milliseconds,
 foreign keys to plugin instances and Profiles, and no Slots. A Title has at most one HD and one UHD Version. Each Profile
