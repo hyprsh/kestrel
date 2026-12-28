@@ -22,7 +22,8 @@ upgrade. The Go server's database is refused and left alone: an existing install
 disk.
 
 Against the Go schema: one account and API key table instead of JSON in settings, every instant in Unix milliseconds,
-foreign keys to plugin instances and Profiles, and no tables for Versions and Slots until their new model is settled.
+foreign keys to plugin instances and Profiles, and no Slots. A Title has at most one HD and one UHD Version. Each Profile
+belongs to one of the two, and `version_defaults` holds what a new Title gets (no row: off).
 
 ## Build
 

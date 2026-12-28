@@ -4,9 +4,6 @@
 -- Conventions: every table is STRICT. An instant is INTEGER Unix milliseconds. A calendar day (an air or release date)
 -- is TEXT 'YYYY-MM-DD'. A boolean is INTEGER 0 or 1. A column holding JSON checks that it is valid.
 
--- Versions, Slots and what hangs on them (files, search state, Original Offers, Reports, a Request's per-Slot choice) are
--- not here yet: how HD and 4K are kept is being redesigned.
-
 -- Accounts, sessions and settings ------------------------------------------------------------------------------------
 
 -- The one admin login.
@@ -99,13 +96,15 @@ CREATE TABLE indexer_grab_counts (
 CREATE TABLE profiles (
     key                  TEXT    PRIMARY KEY,
     name                 TEXT    NOT NULL UNIQUE,
+    resolution           TEXT    NOT NULL CHECK (resolution IN ('hd', 'uhd')), -- which Version it can be used for
     position             INTEGER NOT NULL,
     is_any               INTEGER NOT NULL DEFAULT 0 CHECK (is_any IN (0, 1)),
     custom               INTEGER NOT NULL DEFAULT 0 CHECK (custom IN (0, 1)),
     enabled              INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
     release_family       TEXT    NOT NULL DEFAULT 'bluray-web' CHECK (release_family IN ('bluray-web', 'remux-web', 'web', 'sqp')),
     language_rule        TEXT    NOT NULL CHECK (language_rule IN ('primary', 'original', 'en', 'de', 'fr')),
-    original_language    TEXT    NOT NULL DEFAULT 'reject' CHECK (original_language IN ('reject', 'offer', 'accept')),
+    -- What to do with a Release that only has the Original Language. A new Primary-Language Profile starts at 'offer'.
+    original_language    TEXT    NOT NULL CHECK (original_language IN ('reject', 'offer', 'accept')),
     original_fallback    INTEGER NOT NULL DEFAULT 0 CHECK (original_fallback IN (0, 1)),
     min_height           INTEGER NOT NULL CHECK (min_height >= 0),
     max_height           INTEGER NOT NULL CHECK (max_height <= 2160),
@@ -122,8 +121,18 @@ CREATE TABLE profiles (
     episode_min_size     INTEGER,
     episode_max_size     INTEGER,
     CHECK (min_height <= max_height),
-    CHECK (is_any = 0 OR release_family = 'bluray-web'),
+    CHECK (is_any = 0 OR (release_family = 'bluray-web' AND resolution = 'hd')),
+    UNIQUE (key, resolution), -- for the foreign keys that keep a Profile at its own resolution
     CHECK (language_rule <> 'original' OR (original_language = 'reject' AND original_fallback = 0))
+) STRICT;
+
+-- The Profile a new Title gets for each of its two Versions. No row means that Version is off for new Titles.
+CREATE TABLE version_defaults (
+    kind        TEXT NOT NULL CHECK (kind IN ('movie', 'series')),
+    resolution  TEXT NOT NULL,
+    profile_key TEXT NOT NULL,
+    PRIMARY KEY (kind, resolution),
+    FOREIGN KEY (profile_key, resolution) REFERENCES profiles (key, resolution) ON DELETE CASCADE
 ) STRICT;
 
 -- Library ---------------------------------------------------------------------------------------------------------------
@@ -206,12 +215,24 @@ CREATE TABLE episodes (
     FOREIGN KEY (title_id, season) REFERENCES seasons (title_id, number) ON DELETE CASCADE
 ) STRICT;
 
+-- A Title is kept in HD, in UHD or both.
+CREATE TABLE versions (
+    id          INTEGER PRIMARY KEY,
+    title_id    INTEGER NOT NULL REFERENCES titles (id) ON DELETE CASCADE,
+    resolution  TEXT    NOT NULL CHECK (resolution IN ('hd', 'uhd')),
+    profile_key TEXT    NOT NULL,
+    added_at    INTEGER NOT NULL,
+    UNIQUE (title_id, resolution),
+    FOREIGN KEY (profile_key, resolution) REFERENCES profiles (key, resolution)
+) STRICT;
+
 -- Grabs -----------------------------------------------------------------------------------------------------------------
 
--- A Grab outlives its Title and plugin instances.
+-- A Grab outlives its Title, Version and plugin instances.
 CREATE TABLE grabs (
     id                  INTEGER PRIMARY KEY,
     title_id            INTEGER REFERENCES titles (id) ON DELETE SET NULL,
+    version_id          INTEGER REFERENCES versions (id) ON DELETE SET NULL,
     release_guid        TEXT    NOT NULL,
     release_name        TEXT    NOT NULL,
     indexer_id          INTEGER REFERENCES plugin_instances (id) ON DELETE SET NULL,
@@ -242,6 +263,7 @@ CREATE TABLE grabs (
     created_at          INTEGER NOT NULL,
     updated_at          INTEGER NOT NULL
 ) STRICT;
+CREATE INDEX grabs_version ON grabs (version_id);
 CREATE INDEX grabs_state ON grabs (state);
 CREATE UNIQUE INDEX grabs_client_job ON grabs (client_instance_id, client_job_id);
 
@@ -266,6 +288,83 @@ CREATE TABLE blocklist (
 ) STRICT;
 CREATE INDEX blocklist_name ON blocklist (release_name);
 CREATE INDEX blocklist_guid ON blocklist (indexer_id, guid);
+
+CREATE TABLE files (
+    id             INTEGER PRIMARY KEY,
+    version_id     INTEGER NOT NULL REFERENCES versions (id) ON DELETE CASCADE,
+    grab_id        INTEGER REFERENCES grabs (id) ON DELETE SET NULL,
+    path           TEXT    NOT NULL,
+    size           INTEGER NOT NULL,
+    release_name   TEXT    NOT NULL,
+    parsed_release TEXT    CHECK (json_valid(parsed_release)),
+    probe          TEXT    CHECK (json_valid(probe)),
+    score          INTEGER,
+    replaced_score INTEGER, -- the Score of the file this one upgraded
+    misfit         INTEGER NOT NULL DEFAULT 0 CHECK (misfit IN (0, 1)),
+    original_only  INTEGER NOT NULL DEFAULT 0 CHECK (original_only IN (0, 1)), -- Original Language audio only
+    imported_at    INTEGER NOT NULL
+) STRICT;
+CREATE INDEX files_version ON files (version_id);
+
+CREATE TABLE file_episodes (
+    file_id    INTEGER NOT NULL REFERENCES files (id) ON DELETE CASCADE,
+    version_id INTEGER NOT NULL REFERENCES versions (id) ON DELETE CASCADE,
+    episode_id INTEGER NOT NULL REFERENCES episodes (id) ON DELETE CASCADE,
+    PRIMARY KEY (file_id, episode_id),
+    UNIQUE (version_id, episode_id)
+) STRICT;
+
+-- Searching -------------------------------------------------------------------------------------------------------------
+
+-- When a Version is next searched: one row per Movie Version, or per season of a Series Version.
+CREATE TABLE search_state (
+    id               INTEGER PRIMARY KEY,
+    version_id       INTEGER NOT NULL REFERENCES versions (id) ON DELETE CASCADE,
+    season           INTEGER,
+    next_missing_at  INTEGER,
+    last_missing_at  INTEGER,
+    next_upgrade_at  INTEGER,
+    last_upgrade_at  INTEGER,
+    fresh            INTEGER NOT NULL DEFAULT 0 CHECK (fresh IN (0, 1)),
+    requested_by     TEXT,
+    missing_failures INTEGER NOT NULL DEFAULT 0,
+    retry_count      INTEGER NOT NULL DEFAULT 0,
+    retry_not_before INTEGER
+) STRICT;
+CREATE UNIQUE INDEX search_state_unit ON search_state (version_id, coalesce(season, -1));
+
+-- What the last search found, for a Version (episode_id NULL) or for one of its episodes.
+CREATE TABLE searches (
+    version_id INTEGER NOT NULL REFERENCES versions (id) ON DELETE CASCADE,
+    episode_id INTEGER REFERENCES episodes (id) ON DELETE CASCADE,
+    at         INTEGER NOT NULL,
+    releases   INTEGER NOT NULL CHECK (releases >= 0),
+    outcome    TEXT    NOT NULL CHECK (outcome IN ('grabbed', 'nothing_fit', 'no_indexer', 'error')),
+    reasons    TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(reasons)),
+    upgrade    INTEGER NOT NULL DEFAULT 0 CHECK (upgrade IN (0, 1))
+) STRICT;
+CREATE UNIQUE INDEX searches_unit ON searches (version_id, coalesce(episode_id, 0));
+
+-- The best Release with only Original Language audio found for a Movie Version or an episode.
+CREATE TABLE original_offers (
+    id           INTEGER PRIMARY KEY,
+    version_id   INTEGER NOT NULL REFERENCES versions (id) ON DELETE CASCADE,
+    episode_id   INTEGER REFERENCES episodes (id) ON DELETE CASCADE,
+    release_guid TEXT    NOT NULL,
+    release_name TEXT    NOT NULL,
+    indexer_id   INTEGER REFERENCES plugin_instances (id) ON DELETE SET NULL,
+    indexer_name TEXT    NOT NULL,
+    download_url TEXT    NOT NULL,
+    size         INTEGER NOT NULL,
+    published_at INTEGER NOT NULL,
+    score        INTEGER NOT NULL,
+    parsed       TEXT    NOT NULL CHECK (json_valid(parsed)),
+    verdict      TEXT    NOT NULL CHECK (json_valid(verdict)),
+    pack         INTEGER NOT NULL DEFAULT 0 CHECK (pack IN (0, 1)),
+    dismissed    INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
+    found_at     INTEGER NOT NULL
+) STRICT;
+CREATE UNIQUE INDEX original_offers_unit ON original_offers (version_id, coalesce(episode_id, 0));
 
 -- Requests --------------------------------------------------------------------------------------------------------------
 
@@ -295,6 +394,45 @@ CREATE TABLE request_seasons (
 ) STRICT;
 
 
+-- What a Request asked for: HD, UHD or both.
+CREATE TABLE request_versions (
+    request_id  INTEGER NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+    resolution  TEXT    NOT NULL CHECK (resolution IN ('hd', 'uhd')),
+    profile_key TEXT    REFERENCES profiles (key) ON DELETE SET NULL,
+    version_id  INTEGER REFERENCES versions (id) ON DELETE SET NULL,
+    filled_at   INTEGER,
+    PRIMARY KEY (request_id, resolution)
+) STRICT;
+CREATE INDEX request_versions_version ON request_versions (version_id);
+
+CREATE TABLE reports (
+    id         INTEGER PRIMARY KEY,
+    source     TEXT    NOT NULL,
+    source_ref TEXT    NOT NULL,
+    version_id INTEGER NOT NULL REFERENCES versions (id) ON DELETE CASCADE,
+    target     TEXT    NOT NULL CHECK (target IN ('movie', 'season', 'episode')),
+    season     INTEGER, -- TheTVDB numbering
+    episode    INTEGER,
+    category   TEXT    NOT NULL,
+    reporter   TEXT    NOT NULL,
+    message    TEXT    NOT NULL,
+    status     TEXT    NOT NULL CHECK (status IN ('open', 'resolved')),
+    note       TEXT    NOT NULL, -- what Kestrel did last
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (source, source_ref)
+) STRICT;
+CREATE INDEX reports_version ON reports (version_id);
+
+-- One row per Movie or episode a Report covers, with the file that held it then.
+CREATE TABLE report_units (
+    report_id  INTEGER NOT NULL REFERENCES reports (id) ON DELETE CASCADE,
+    episode_id INTEGER REFERENCES episodes (id) ON DELETE CASCADE,
+    file_id    INTEGER REFERENCES files (id) ON DELETE SET NULL
+) STRICT;
+CREATE UNIQUE INDEX report_units_unit ON report_units (report_id, coalesce(episode_id, 0));
+CREATE INDEX report_units_file ON report_units (file_id);
+
 -- Log, health and jobs ----------------------------------------------------------------------------------------------------
 
 -- Append-only. Rows outlive what they point at.
@@ -304,6 +442,7 @@ CREATE TABLE events (
     kind          TEXT    NOT NULL,
     routine       INTEGER NOT NULL DEFAULT 0 CHECK (routine IN (0, 1)),
     title_id      INTEGER REFERENCES titles (id) ON DELETE SET NULL,
+    version_id    INTEGER REFERENCES versions (id) ON DELETE SET NULL,
     episode_id    INTEGER REFERENCES episodes (id) ON DELETE SET NULL,
     grab_id       INTEGER REFERENCES grabs (id) ON DELETE SET NULL,
     request_id    INTEGER REFERENCES requests (id) ON DELETE SET NULL,

@@ -14,7 +14,7 @@ const version = (db: Database) => db.query('PRAGMA user_version').get()
 const backups = () => readdirSync(join(dir, 'backups'))
 
 describe('a new database', () => {
-  test('has the schema and no Profiles', () => {
+  test('has the schema, no Profiles and no defaults', () => {
     const { db, close } = openStore(dir)
     expect(version(db)).toEqual({ user_version: migrations.length })
     expect(db.query('SELECT key FROM profiles').all()).toEqual([])
@@ -40,6 +40,31 @@ describe('a new database', () => {
     const { db, close } = openStore(dir)
     const tables = db.query<{ name: string }, []>("SELECT name FROM sqlite_schema WHERE type = 'table'").all()
     for (const { name } of tables) expect(() => db.query(`DELETE FROM "${name}"`).run()).not.toThrow()
+    close()
+  })
+
+  test('keeps a Title in HD and UHD, each with a Profile of its resolution', () => {
+    const { db, close } = openStore(dir)
+    db.run(`
+      INSERT INTO profiles (key, name, resolution, position, language_rule, original_language, min_height, max_height, trash_profile_movies, trash_profile_series)
+        VALUES ('hd', 'HD', 'hd', 0, 'primary', 'offer', 720, 1080, 'm', 's'), ('4k', '4K', 'uhd', 1, 'primary', 'offer', 2160, 2160, 'm', 's');
+      INSERT INTO version_defaults (kind, resolution, profile_key) VALUES ('movie', 'hd', 'hd');
+      INSERT INTO titles (id, kind, tmdb_id, title, original_title, primary_title, root_folder, added_at, refreshed_at)
+        VALUES (1, 'movie', 1, 'T', 'T', 'T', '/data', 0, 0);
+      INSERT INTO versions (id, title_id, resolution, profile_key, added_at) VALUES (1, 1, 'hd', 'hd', 0), (2, 1, 'uhd', '4k', 0);
+      INSERT INTO files (version_id, path, size, release_name, imported_at) VALUES (1, 'a.mkv', 1, 'a', 0);
+      INSERT INTO search_state (version_id) VALUES (1);
+    `)
+    const add = db.query('INSERT INTO versions (title_id, resolution, profile_key, added_at) VALUES (1, ?, ?, 0)')
+    expect(() => add.run('hd', 'hd')).toThrow('UNIQUE')
+    db.run('DELETE FROM versions WHERE id = 2')
+    expect(() => add.run('uhd', 'hd')).toThrow('FOREIGN KEY')
+    expect(() => db.run("DELETE FROM profiles WHERE key = 'hd'")).toThrow('FOREIGN KEY')
+
+    db.run('DELETE FROM titles')
+    for (const table of ['versions', 'files', 'search_state']) {
+      expect(db.query(`SELECT count(*) AS n FROM ${table}`).get()).toEqual({ n: 0 })
+    }
     close()
   })
 
