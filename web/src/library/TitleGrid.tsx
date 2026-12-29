@@ -13,12 +13,15 @@ import type { QueueItem } from "../api/queue";
 import { Entity } from "../components/Entity";
 import { Skeleton } from "../components/Skeleton";
 import { PosterSkeleton, TitlePoster } from "../poster";
-import { stateLine } from "./rowState";
+import { stateLine, toneText } from "./rowState";
 import { useWindowedRows } from "./TitleRows";
 
 const COLUMNS = 3;
-/** A row of posters before it is measured. */
-const ESTIMATE = 230;
+/**
+ * A row of posters before it is measured: a 2:3 poster a third of the screen, less the gaps, with two lines under it.
+ * Every row is that tall, so a saved scroll position lands where it was.
+ */
+const estimate = () => ((window.innerWidth - 56) / COLUMNS) * 1.5 + 56;
 
 export function TitleGrid({
   rows,
@@ -56,7 +59,7 @@ export function TitleGrid({
     true,
     topOffset,
     undefined,
-    ESTIMATE,
+    estimate(),
     true,
   );
   useLayoutEffect(() => {
@@ -66,8 +69,10 @@ export function TitleGrid({
     grid
       .querySelectorAll<HTMLElement>("[data-index]")
       .forEach((el) => virtualizer.measureElement(el));
+    // Without its own margin, which stands for the rows skipped above it.
     const top =
       grid.getBoundingClientRect().top -
+      (parseFloat(grid.style.marginTop) || 0) -
       scroller.getBoundingClientRect().top +
       scroller.scrollTop;
     setTopOffset((t) => (Math.abs(t - top) > 1 ? top : t));
@@ -153,7 +158,9 @@ export function TitleGrid({
                     <span className="truncate text-sm font-medium">
                       {r.title}
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span
+                      className={`truncate text-xs ${toneText[state.tone]}`}
+                    >
                       {state.short ?? state.text}
                     </span>
                   </div>

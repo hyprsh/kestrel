@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // The desktop's Library: shadcn's table as a cursor listbox. A row has its tick box, the poster, title and year, the
 // kind, a line saying why the Title is in its state (toned by it), a chip per Slot, the monitor mark and the size on
-// disk. A phone has TitleRows instead.
+// disk. A phone has TitleGrid, and TitleRows while ticking.
 import {
   useLayoutEffect,
   useState,

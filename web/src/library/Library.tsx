@@ -285,11 +285,22 @@ export function Library({
     ? null
     : [`${rows.length} of ${all.length}`, total > 0 ? size(total) : null];
 
-  // A phone's segment says its term, so the field holds only what comes after it.
-  const segment = segmentOf(parsed);
-  const own = phone ? segmentTerm(segment) : "";
+  // From the query itself, not the deferred copy, so a tapped segment is marked at once.
+  const segment = segmentOf(parseQuery(query, qualifiers));
+  // The term a phone's segment put there, which its field leaves out. Only a tap (or the address it opened at) sets it:
+  // a term typed into the field stays in the field.
+  const [tapped, setTapped] = useState(() => segmentTerm(segment));
   const hidden =
-    own !== "" && (query === own || query.startsWith(`${own} `)) ? own : "";
+    phone &&
+    tapped !== "" &&
+    (query === tapped || query.startsWith(`${tapped} `))
+      ? tapped
+      : "";
+  // Another list is read from its top.
+  const toTop = () => {
+    listScroll.current = 0;
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
   const field = (
     <FilterBar
       id="library-filter"
@@ -313,7 +324,7 @@ export function Library({
           if (hits.length + rows.length > 0) moveTo(next);
         } else if (e.key === "Escape") {
           e.preventDefault();
-          onQuery("");
+          onQuery(hidden);
           focusList();
         } else if (e.key === "Enter") {
           e.preventDefault();
@@ -334,7 +345,15 @@ export function Library({
     <LibraryMenu
       onAdopt={onAdopt}
       onCleanup={() => openCleanup()}
-      onTick={phone ? () => selection.setActive(true) : undefined}
+      // The rows with tick boxes take the posters' place, at their top.
+      onTick={
+        phone
+          ? () => {
+              toTop();
+              selection.setActive(true);
+            }
+          : undefined
+      }
     />
   );
   const count = (
@@ -370,10 +389,6 @@ export function Library({
     episodeView?.setView({ titleId: r.id, season: null, episode: null, slot });
     onOpenTitle(r.id);
   };
-  useEffect(() => {
-    // Tick boxes are asked for from the header, so show the top of the list they appear on.
-    if (selection.active && listRef.current) listRef.current.scrollTop = 0;
-  }, [selection.active]);
   const hitRows = (
     <EpisodeHitRows
       hits={hits}
@@ -548,9 +563,11 @@ export function Library({
             <>
               <Tabs
                 value={segment}
-                onValueChange={(v) =>
-                  onQuery(withSegment(query, v as Segment, qualifiers))
-                }
+                onValueChange={(v) => {
+                  toTop();
+                  setTapped(segmentTerm(v as Segment));
+                  onQuery(withSegment(query, v as Segment, qualifiers));
+                }}
               >
                 <TabsList aria-label="Show" className="w-full">
                   {segments.map((s) => (
