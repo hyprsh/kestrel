@@ -51,7 +51,7 @@ Adoption renames files into Kestrel's scheme and moves them into the Title's fol
    - **Matched:** Kestrel found the Title and its Version. These are ticked, and adopted when you commit.
    - **Needs choice:** Kestrel found candidates and ranks the best one as a suggested match. A match is _Confident_ when the year, the title and the runtime all fit and no other candidate comes close. Choose the right one by hand, or **Accept Suggested Matches** to settle only the Confident ones.
    - **Skipped:** Kestrel can't manage it, and says why: such as no readable video file, no enabled Profile for its resolution, or a Series Kestrel can't find on TheTVDB.
-3. **Review the plan.** Nothing changes until you commit. Untick what you don't want, and choose how adopted Titles are monitored.
+3. **Review the plan.** Nothing changes until you commit. Untick what you don't want, and choose how adopted Titles are monitored. On a phone the plan is split into **Ready**, **Needs you** and **Skipped**; monitoring and **Discard Plan** are in the **...** menu at the top, and a row's files are behind its arrow.
 4. **Adopt.** Choose **Adopt N Titles**. A Title either adopts completely or not at all: if one rename fails, the others for that Title are undone. The rows stay, with each outcome, until the next scan. **Try Again** puts failed ones back under review.
 5. **Clean up.** Files under a root folder that no Version holds are called _unmanaged_. **Clean Up Unmanaged Files** in the Library's **...** menu lists them, and can delete the ones you don't want.
 

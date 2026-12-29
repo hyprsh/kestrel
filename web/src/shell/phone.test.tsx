@@ -227,7 +227,7 @@ describe("the Library on a phone", () => {
   });
 
   it.each([
-    ["Adopt files", "Adopt existing library"],
+    ["Adopt files", "Adopt files"],
     ["Clean up", "Clean up Unmanaged files"],
   ])("shows %s once, as its heading", async (row, title) => {
     history.replaceState(null, "", "/");
