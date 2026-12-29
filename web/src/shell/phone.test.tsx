@@ -33,6 +33,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const filled = (id: number) => ({
+  version_id: id,
+  profile: "hd-primary",
+  state: "filled" as const,
+  long_missing: false,
+});
+
 const rows = () => [
   row(1, "Paddington", "Paddington"),
   row(2, "Heat", "Heat", { year: 1995 }),
@@ -153,7 +160,7 @@ describe("the shell on a phone", () => {
     ).toBeInTheDocument();
   });
 
-  it("has the Library screen header hold the name, the actions and the filter with Filter and Sort", async () => {
+  it("has the Library screen header hold the name, the buttons, the filter and the segments", async () => {
     fakeLibrary(rows());
     renderApp();
     await goTo("Library");
@@ -161,30 +168,19 @@ describe("the shell on a phone", () => {
     expect(
       within(header).getByRole("heading", { level: 1, name: "Library" }),
     ).toBeInTheDocument();
-    const order = [
-      within(header).getByRole("button", { name: "Library actions" }),
-      within(header).getByRole("button", { name: "Add Title" }),
-      within(header).getByRole("combobox", { name: "Filter the Library" }),
-      within(header).getByRole("button", { name: "Filter" }),
-      within(header).getByRole("button", { name: "Sort: Newest added" }),
-    ];
-    for (let i = 1; i < order.length; i++)
-      expect(
-        order[i - 1].compareDocumentPosition(order[i]) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    expect(screen.getAllByRole("banner")).toHaveLength(1);
-  });
-
-  it("opens the command menu in Add mode from the Library header's Add Title button", async () => {
-    renderApp();
-    await goTo("Library");
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Add Title" }),
-    );
+    for (const name of ["Filter", "Sort: Newest added", "Library actions"])
+      expect(within(header).getByRole("button", { name })).toBeInTheDocument();
     expect(
-      await screen.findByRole("dialog", { name: /command menu/i }),
-    ).toBeInTheDocument();
+      within(header).getByRole("combobox", { name: "Filter the Library" }),
+    ).toHaveAttribute("placeholder", "Filter titles");
+    expect(
+      within(header)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["All", "Movies", "Series", "Wanted"]);
+    // Titles are added from the Search tab.
+    expect(screen.queryByRole("button", { name: "Add Title" })).toBeNull();
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
   });
 });
 
@@ -296,27 +292,7 @@ describe("the Library on a phone", () => {
     );
   });
 
-  it("leads with posters of what was added, which give way to the list while filtering", async () => {
-    fakeLibrary(rows());
-    const list = await openLibrary();
-    const recent = await screen.findByRole("region", {
-      name: "Recently added",
-    });
-    expect(within(recent).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(list).getAllByRole("option")).toHaveLength(2); // the whole list follows
-    await userEvent.type(
-      screen.getByRole("combobox", { name: "Filter the Library" }),
-      "heat",
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: "Recently added" }),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
-  it("keeps the posters under a sort, and filters the list from a row's link", async () => {
-    history.replaceState(null, "", "/library?q=sort%3Aname");
+  it("shows posters, which the segments and the filter narrow", async () => {
     fakeLibrary([
       row(1, "Paddington", "Paddington", {
         slots: {
@@ -328,40 +304,37 @@ describe("the Library on a phone", () => {
           },
         },
       }),
+      row(2, "Heat", "Heat", { year: 1995, slots: { hd: filled(2) } }),
+      row(3, "Dark", "Dark", { kind: "series", slots: { hd: filled(3) } }),
     ]);
-    renderApp();
-    const wanted = await screen.findByRole("region", { name: /^Wanted/ });
-    await userEvent.click(
-      within(wanted).getByRole("button", { name: "Open All Wanted" }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: /^Wanted/ }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(
-      screen.getByRole("combobox", { name: "Filter the Library" }),
-    ).toHaveValue("sort:name is:wanted");
-    expect(screen.getByRole("listbox", { name: /library/i })).toHaveFocus();
-  });
-
-  it("shows the filter field with icon-only Filter and Sort buttons on one line, and no count line", async () => {
-    fakeLibrary(rows());
     const list = await openLibrary();
+    await waitFor(() =>
+      expect(within(list).getAllByRole("option")).toHaveLength(3),
+    );
+    const show = (name: string) =>
+      userEvent.click(screen.getByRole("tab", { name }));
+    const names = () =>
+      within(list)
+        .queryAllByRole("option")
+        .map((o) => o.id);
+
+    await show("Series");
+    await waitFor(() => expect(names()).toEqual(["title-3"]));
+    await show("Wanted");
+    await waitFor(() => expect(names()).toEqual(["title-1"]));
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    await show("Movies");
+    await waitFor(() => expect(names()).toHaveLength(2));
+    // The segment says Movies, so the field does not say it again.
+    const field = screen.getByRole("combobox", { name: "Filter the Library" });
+    expect(field).toHaveValue("");
     await userEvent.type(
       screen.getByRole("combobox", { name: "Filter the Library" }),
       "heat",
     );
-    expect(within(list).getAllByRole("option")).toHaveLength(1);
-    expect(screen.queryByRole("tab", { name: /^All/ })).not.toBeInTheDocument(); // the states are in the Filter menu
-    expect(screen.queryByText(/^1 of \d+/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("combobox", { name: "Filter the Library" }),
-    ).toHaveAttribute("placeholder", "Filter titles");
-    expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Sort: Newest added" }),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(names()).toEqual(["title-2"]));
+    expect(field).toHaveValue("heat");
+    expect(location.search).toBe("?q=kind%3Amovie+heat");
   });
 
   it("shows tick boxes once asked, and the ticked Titles' actions on a bar over the list", async () => {
@@ -376,7 +349,11 @@ describe("the Library on a phone", () => {
       screen.getByRole("menuitem", { name: "Select Titles" }),
     );
     await userEvent.click(
-      within(list).getByRole("checkbox", { name: "Select Heat" }),
+      // The rows with boxes take the posters' place.
+      within(screen.getByRole("listbox", { name: "Library" })).getByRole(
+        "checkbox",
+        { name: "Select Heat" },
+      ),
     );
     const bar = actionBar();
     expect(

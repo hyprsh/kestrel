@@ -195,6 +195,56 @@ export function withTab(
   return tab === "all" ? out : withValue(out, "is", tab, qualifiers);
 }
 
+/** A phone's segments over the posters: everything, one kind, or what is Wanted. */
+export const segments = [
+  { value: "all", label: "All" },
+  { value: "movie", label: "Movies" },
+  { value: "series", label: "Series" },
+  { value: "wanted", label: "Wanted" },
+] as const;
+
+export type Segment = (typeof segments)[number]["value"];
+
+/** The segment a query is on, "" for a filter none of them stands for. */
+export function segmentOf(q: Query): Segment | "" {
+  const kind = q.terms.filter((t) => t.name === "kind");
+  if (kind.length === 0) {
+    const tab = tabOf(q);
+    return tab === "all" || tab === "wanted" ? tab : "";
+  }
+  const [t] = kind;
+  if (kind.length > 1 || t.excluded || t.values.length !== 1) return "";
+  if (q.terms.some((x) => x.name === "is")) return "";
+  return t.values[0] === "movie" || t.values[0] === "series" ? t.values[0] : "";
+}
+
+/** The term a segment writes, "" for All. */
+export const segmentTerm = (segment: Segment | "") =>
+  segment === "wanted"
+    ? "is:wanted"
+    : segment === "movie" || segment === "series"
+      ? `kind:${segment}`
+      : "";
+
+/** The query on another segment: every `kind:` and `is:` term goes, and the segment adds its own. */
+export function withSegment(
+  text: string,
+  segment: Segment,
+  qualifiers: readonly Facet[],
+): string {
+  let out = withTab(text, "all", qualifiers);
+  for (;;) {
+    const i = parseQuery(out, qualifiers).terms.findIndex(
+      (t) => t.name === "kind",
+    );
+    if (i < 0) break;
+    out = withoutTerm(out, i, qualifiers);
+  }
+  const term = segmentTerm(segment);
+  // In front, so a phone's field can leave it out and keep what is typed as it is typed.
+  return [term, out.trim()].filter(Boolean).join(" ");
+}
+
 /** Whether a Title has one value of a qualifier. A `profile:` value is a name or a key, in any case. `grabbing` holds the Titles with a Grab on its way. */
 function has(
   r: TitleRow,
