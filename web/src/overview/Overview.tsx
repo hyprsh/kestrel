@@ -60,7 +60,7 @@ export function Overview({
       {/* A phone's header is the panel's: the title with what runs. A desktop has the title in the content. */}
       {phone && <SidePanel title="Home" />}
       <div className="relative min-h-0 flex-1 overflow-y-auto dock-clear">
-        {/* Left aligned beside the sidebar like every screen's content, 24/32 padding, and no wider than the dashboard needs. */}
+        {/* Left aligned beside the sidebar like every screen's content, 24/32 padding, and no wider than its three columns need. */}
         <div className="max-w-[1120px] p-4 sm:px-8 sm:py-6">
           {!phone && (
             <h1 className="mb-6 text-xl font-semibold tracking-tight">Home</h1>

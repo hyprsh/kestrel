@@ -56,7 +56,7 @@ const speedDays = (speeds: (number | null)[]) =>
     };
   });
 
-/** A month at the Overview of a library of six Titles; `over` replaces whole sections. */
+/** A month on the Stats screen of a library of six Titles; `over` replaces whole sections. */
 export function stats(over: Partial<Stats> = {}): Stats {
   const imported = Array.from({ length: 30 }, (_, i) => (i === 14 ? 7 : i % 3));
   const failed = Array.from({ length: 30 }, (_, i) => (i === 14 ? 1 : 0));

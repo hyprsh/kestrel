@@ -197,7 +197,7 @@ decides when a failure is worth one and runs the `health` loop, `routes.ts` answ
 It hears of the plugins through `instances.onCheck`, so whatever records a call with `instances.observe` needs nothing
 more, and of TMDB and TheTVDB through their clients' `onCall`. A new kind of row gets its buttons in `routes.ts`.
 
-`src/stats/` works the Overview's figures out of the database at each request and writes nothing. `src/updates/` asks
+`src/stats/` works the Stats screen's figures out of the database at each request and writes nothing. `src/updates/` asks
 GitHub once a day for a newer release and security advisories; `check_github_updates` (`/settings/updates`, and the
 Config File under the same name) switches that and the daily TRaSH check off.
 

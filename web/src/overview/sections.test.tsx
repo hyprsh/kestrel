@@ -63,6 +63,17 @@ const downloads = (n: number) =>
   );
 
 describe("Overview sections", () => {
+  it("has no statistics: those are on the Stats screen", async () => {
+    renderApp();
+    await screen.findByRole("region", { name: "Recently added" });
+    expect(
+      screen.queryByRole("combobox", { name: "Range" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: /^Grabs per/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows the first five downloads, the count in the heading and a link to Activity", async () => {
     fakeQueue(downloads(7));
     renderApp();

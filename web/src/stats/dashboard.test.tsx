@@ -4,6 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { PlaceOpener, placeOf } from "../place";
 import { Stats } from "./Stats";
+import { getStats } from "@contract/stats.ts";
+import { server } from "../test/server";
+import { on } from "../test/v2";
 import { fakeStats } from "../test/stats";
 import { emptyStats, grabDays, stats, withColumns } from "../test/statsData";
 
@@ -113,6 +116,34 @@ describe("the headline figures", () => {
     expect(screen.getByRole("group", { name: "Free space" })).toHaveTextContent(
       "No Root folder to read",
     );
+  });
+});
+
+describe("before the figures arrive", () => {
+  it("says so when the statistics cannot be loaded", async () => {
+    server.use(
+      on(getStats, (({
+        response,
+      }: {
+        response: (s: "default") => {
+          json: (b: unknown, o: { status: number }) => unknown;
+        };
+      }) =>
+        response("default").json(
+          {
+            type: "about:blank",
+            title: "x",
+            status: 500,
+            code: "internal",
+            detail: "no statistics",
+          },
+          { status: 500 },
+        )) as never),
+    );
+    renderStats();
+    expect(
+      await screen.findByText("Could not load the statistics."),
+    ).toBeInTheDocument();
   });
 });
 

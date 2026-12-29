@@ -14,7 +14,7 @@ describe("bytesText", () => {
     expect(bytesText(5 * 1024 ** 2)).toBe("5 MB");
   });
 
-  it("reads 109787.3 GB as 107 TB, in the Library footer and the Overview alike", () => {
+  it("reads 109787.3 GB as 107 TB, in the Library footer and the Stats screen alike", () => {
     const bytes = 109787.3 * GB;
     expect(bytesText(bytes)).toBe("107 TB");
     expect(size(bytes)).toBe("107 TB");
