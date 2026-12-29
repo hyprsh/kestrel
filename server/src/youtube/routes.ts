@@ -1,0 +1,116 @@
+import * as contract from "../api/contract/youtube.ts";
+import { Problem } from "../api/problem.ts";
+import { handle, type Handler } from "../api/router.ts";
+import type { ChannelRow, DownloadRow, Youtube } from "./youtube.ts";
+
+const at = (ms: number) => new Date(ms).toISOString();
+
+const downloadView = (d: DownloadRow) => ({
+  ...d,
+  created_at: at(d.created_at),
+});
+
+const channelView = (
+  c: ChannelRow & { videos: number; size: number; cover: number | null },
+) => ({
+  id: c.id,
+  youtube_id: c.youtube_id,
+  title: c.title,
+  root_folder: c.root_folder,
+  folder: c.folder,
+  videos: c.videos,
+  size: c.size,
+  cover_video_id: c.cover,
+  added_at: at(c.added_at),
+});
+
+/** YouTube's own trouble is answered as a bad gateway, with what yt-dlp said. */
+async function upstream<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    if (error instanceof Problem) throw error;
+    throw new Problem(
+      502,
+      "youtube",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+export function youtubeHandlers(youtube: Youtube): Handler[] {
+  return [
+    handle(
+      contract.addYoutubeDownload,
+      ({ body }) => downloadView(youtube.add(body.url, body.root_folder)),
+      ["youtube"],
+    ),
+    handle(contract.listYoutubeDownloads, () => ({
+      downloads: youtube.downloads().map(downloadView),
+    })),
+    handle(
+      contract.removeYoutubeDownload,
+      ({ params }) => youtube.removeDownload(params.id),
+      ["youtube"],
+    ),
+    handle(contract.listYoutubeChannels, () => ({
+      channels: youtube.channels().map(channelView),
+    })),
+    handle(contract.getYoutubeChannel, ({ params }) => {
+      const { channel, seasons } = youtube.channel(params.id);
+      return {
+        channel: channelView(channel),
+        seasons: seasons.map((s) => ({
+          number: s.number,
+          title: s.title,
+          videos: s.videos.map((v) => ({
+            id: v.id,
+            number: v.number,
+            title: v.title,
+            size: v.size,
+            added_at: at(v.added_at),
+          })),
+        })),
+      };
+    }),
+    handle(
+      contract.removeYoutubeChannel,
+      ({ params }) => youtube.removeChannel(params.id),
+      ["youtube"],
+    ),
+    handle(
+      contract.removeYoutubeVideo,
+      ({ params }) => youtube.removeVideo(params.id),
+      ["youtube"],
+    ),
+    handle(
+      contract.getYoutubeThumbnail,
+      ({ params }) =>
+        new Response(Bun.file(youtube.thumbnail(params.id)), {
+          headers: {
+            "Content-Type": "image/jpeg",
+            "Cache-Control": "private, max-age=86400",
+          },
+        }),
+    ),
+    handle(contract.listYoutubeFolders, () => ({
+      folders: youtube
+        .folders()
+        .map(({ path, name, videos }) => ({ path, name, videos })),
+    })),
+    handle(contract.searchYoutubeChannels, async ({ query }) => ({
+      channels: await upstream(youtube.search(query.q)),
+    })),
+    handle(
+      contract.matchYoutubeFolder,
+      async ({ body, noTimeout }) => {
+        noTimeout();
+        const done = await upstream(
+          youtube.match(body.path, body.url, AbortSignal.timeout(600_000)),
+        );
+        return { ...done, channel: channelView(done.channel) };
+      },
+      ["youtube"],
+    ),
+  ];
+}

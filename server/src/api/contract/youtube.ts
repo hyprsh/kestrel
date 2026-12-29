@@ -1,0 +1,159 @@
+import { route } from "./route.ts";
+import * as s from "./schema.ts";
+
+export const youtubeDownload = s.object({
+  id: s.int(),
+  url: s.string(),
+  root_folder: s.string(),
+  status: s.oneOf("queued", "running", "done", "failed"),
+  /** The channel or playlist, once it has been looked up; "" before. */
+  title: s.string(),
+  total: s.int(),
+  done: s.int(),
+  /** Why it, or some of its videos, failed; "" otherwise. */
+  error: s.string(),
+  created_at: s.instant(),
+});
+
+export const youtubeChannel = s.object({
+  id: s.int(),
+  youtube_id: s.string(),
+  title: s.string(),
+  root_folder: s.string(),
+  folder: s.string(),
+  videos: s.int(),
+  size: s.int(),
+  /** The video whose thumbnail stands for the channel, or null when it has no video. */
+  cover_video_id: s.nullable(s.int()),
+  added_at: s.instant(),
+});
+
+export const youtubeSeason = s.object({
+  number: s.int(),
+  title: s.string(),
+  videos: s.array(
+    s.object({
+      id: s.int(),
+      number: s.int(),
+      title: s.string(),
+      size: s.int(),
+      added_at: s.instant(),
+    }),
+  ),
+});
+
+export const addYoutubeDownload = route({
+  method: "POST",
+  path: "/youtube/downloads",
+  operationId: "addYoutubeDownload",
+  summary:
+    "Queue a YouTube video, playlist or channel. A channel brings its newest 50 videos",
+  body: s.object({
+    url: s.string(),
+    /** One of the series Root folders; left out, the first. */
+    root_folder: s.optional(s.nullable(s.string())),
+  }),
+  response: youtubeDownload,
+  status: 201,
+});
+
+export const listYoutubeDownloads = route({
+  method: "GET",
+  path: "/youtube/downloads",
+  operationId: "listYoutubeDownloads",
+  summary: "The YouTube download queue, newest first",
+  response: s.object({ downloads: s.array(youtubeDownload) }),
+});
+
+export const removeYoutubeDownload = route({
+  method: "DELETE",
+  path: "/youtube/downloads/:id",
+  operationId: "removeYoutubeDownload",
+  summary:
+    "Stop a queued or running download, or clear a finished one. Videos already filed stay",
+  params: s.object({ id: s.int() }),
+});
+
+export const listYoutubeChannels = route({
+  method: "GET",
+  path: "/youtube/channels",
+  operationId: "listYoutubeChannels",
+  summary: "The YouTube channels in the Library",
+  response: s.object({ channels: s.array(youtubeChannel) }),
+});
+
+export const getYoutubeChannel = route({
+  method: "GET",
+  path: "/youtube/channels/:id",
+  operationId: "getYoutubeChannel",
+  summary: "A channel with its videos by season",
+  params: s.object({ id: s.int() }),
+  response: s.object({
+    channel: youtubeChannel,
+    seasons: s.array(youtubeSeason),
+  }),
+});
+
+export const removeYoutubeChannel = route({
+  method: "DELETE",
+  path: "/youtube/channels/:id",
+  operationId: "removeYoutubeChannel",
+  summary: "Delete a channel's folder, with everything in it",
+  params: s.object({ id: s.int() }),
+});
+
+export const removeYoutubeVideo = route({
+  method: "DELETE",
+  path: "/youtube/videos/:id",
+  operationId: "removeYoutubeVideo",
+  summary: "Delete a video's file, NFO and thumbnail",
+  params: s.object({ id: s.int() }),
+});
+
+export const getYoutubeThumbnail = route({
+  method: "GET",
+  path: "/youtube/videos/:id/thumbnail",
+  operationId: "getYoutubeThumbnail",
+  summary: "A video's thumbnail",
+  params: s.object({ id: s.int() }),
+  contentType: "image/jpeg",
+});
+
+export const listYoutubeFolders = route({
+  method: "GET",
+  path: "/youtube/folders",
+  operationId: "listYoutubeFolders",
+  summary:
+    "Folders in the series Root folders that are neither a Series' nor a channel's",
+  response: s.object({
+    folders: s.array(
+      s.object({ path: s.string(), name: s.string(), videos: s.int() }),
+    ),
+  }),
+});
+
+export const searchYoutubeChannels = route({
+  method: "GET",
+  path: "/youtube/search",
+  operationId: "searchYoutubeChannels",
+  summary: "Channels a folder name could mean",
+  query: s.object({ q: s.string() }),
+  response: s.object({
+    channels: s.array(s.object({ name: s.string(), url: s.string() })),
+  }),
+});
+
+export const matchYoutubeFolder = route({
+  method: "POST",
+  path: "/youtube/match",
+  operationId: "matchYoutubeFolder",
+  summary:
+    "Make a folder a channel's: its videos are renamed and moved into the channel layout. Nothing is deleted",
+  body: s.object({ path: s.string(), url: s.string() }),
+  response: s.object({
+    channel: youtubeChannel,
+    /** Videos tied to one on YouTube, and videos kept under their own name. */
+    matched: s.int(),
+    unmatched: s.int(),
+  }),
+});

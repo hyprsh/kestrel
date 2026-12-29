@@ -4,6 +4,9 @@ import { KeyboardInput } from "../components/KeyboardInput";
 import { EmptyState } from "../components/EmptyState";
 import { Note } from "../components/Note";
 import { Plus } from "lucide-react";
+import { useChannels } from "../api/youtube";
+import { ChannelGrid } from "../youtube/ChannelGrid";
+import { YouTube } from "../youtube/YouTube";
 import {
   lazy,
   Suspense,
@@ -137,6 +140,9 @@ export function Library({
       ),
     [profiles, slots],
   );
+  // From the query itself, not the deferred copy, so a tapped segment is marked at once.
+  const segment = segmentOf(parseQuery(query, qualifiers));
+  const youtube = segment === "youtube";
   const grabs = useMemo(() => grabsByTitle(queue), [queue]);
   const grabbing = useMemo(() => new Set(grabs.keys()), [grabs]);
   // The field shows what is typed at once; the list follows from a deferred copy, so a keystroke is not held up by
@@ -253,7 +259,7 @@ export function Library({
   }, [titleOpen, current?.id, selectedId, titles.isSuccess]);
   // Where the list was scrolled to, for the way back from a Title's page.
   const listScroll = useRef(0);
-  const keys = !searching && !titleOpen;
+  const keys = !searching && !titleOpen && !youtube;
   useListNav(
     "lib",
     hits.length + rows.length,
@@ -303,14 +309,24 @@ export function Library({
     keys && hit !== null,
   );
 
-  const empty = titles.isSuccess && all.length === 0;
+  // Under All the channels follow the Titles; a filter is about Titles, so it hides them.
+  const channels = useChannels().data ?? [];
+  const channelStrip =
+    query.trim() === "" && channels.length > 0 ? (
+      <section className={phone ? "px-4 pb-4" : "px-4 pb-4 pt-2"}>
+        <h2 className="pb-2 text-sm font-medium text-muted-foreground">
+          YouTube
+        </h2>
+        <ChannelGrid channels={channels} />
+      </section>
+    ) : null;
+
+  const empty = titles.isSuccess && all.length === 0 && channels.length === 0;
   const total = rows.reduce((n, r) => n + r.size, 0);
   const counted = titles.isPending
     ? null
     : [`${rows.length} of ${all.length}`, total > 0 ? size(total) : null];
 
-  // From the query itself, not the deferred copy, so a tapped segment is marked at once.
-  const segment = segmentOf(parseQuery(query, qualifiers));
   // The term a phone's segment put there, which its field leaves out. Only a tap (or the address it opened at) sets it:
   // a term typed into the field stays in the field.
   const [tapped, setTapped] = useState(() => segmentTerm(segment));
@@ -468,10 +484,18 @@ export function Library({
     activeId: hit ? hitDomId(hit) : undefined,
     onOpenSlot: openSlot,
     // An empty list says why.
-    foot:
-      !phone && rows.length === 0 && hits.length === 0 && !titles.isPending
-        ? nothing
-        : bulk,
+    foot: (
+      <>
+        {channelStrip}
+        {!phone &&
+        rows.length === 0 &&
+        hits.length === 0 &&
+        !titles.isPending &&
+        !channelStrip
+          ? nothing
+          : bulk}
+      </>
+    ),
     single: singleSlot(all),
     profileName: (key: string) =>
       profiles?.find((p) => p.key === key)?.name ?? key,
@@ -603,7 +627,7 @@ export function Library({
                 chips={filterChips(query, onQuery, qualifiers, [
                   "sort",
                   ...(segment === "wanted" ? ["is"] : []),
-                  ...(segment === "movie" || segment === "series"
+                  ...(segment === "movie" || segment === "series" || youtube
                     ? ["kind"]
                     : []),
                 ])}
@@ -612,7 +636,13 @@ export function Library({
           }
         />
         <div className="relative flex min-h-0 flex-1 flex-col">
-          {rows.length === 0 && !titles.isPending ? nothing : items}
+          {youtube ? (
+            <YouTube search={parsed.text} />
+          ) : rows.length === 0 && !titles.isPending && !channelStrip ? (
+            nothing
+          ) : (
+            items
+          )}
         </div>
       </div>
     );
@@ -666,10 +696,10 @@ export function Library({
         </div>
         {chips}
       </div>
-      {items}
+      {youtube ? <YouTube search={parsed.text} /> : items}
       <footer className="flex shrink-0 items-center justify-between gap-3 px-4 py-2">
         {hints}
-        {count}
+        {!youtube && count}
       </footer>
     </div>
   );

@@ -10,7 +10,8 @@ export type Resource =
   | "queue"
   | "request"
   | "search"
-  | "title";
+  | "title"
+  | "youtube";
 
 export interface Route<P = unknown, Q = unknown, B = unknown, R = unknown> {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";

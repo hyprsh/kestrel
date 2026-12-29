@@ -22,6 +22,7 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
 
 ## Wanted, not built yet
 
+- YouTube: following a channel or playlist, and signing in for members-only videos.
 - Music: find, download and file albums (#71).
 - Maintenance: propose storage clean-up and smaller Versions from watch history (#363).
 - Torrents: qBittorrent, Torznab and several download clients (#523).

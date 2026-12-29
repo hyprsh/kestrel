@@ -100,6 +100,10 @@ const menuOrder = [
   "request",
   "request_ended",
   "watch_ahead",
+  "youtube_downloaded",
+  "youtube_failed",
+  "youtube_deleted",
+  "youtube_matched",
 ];
 
 /** The menu's own wording for the kinds it has always listed; every other kind takes the name the opened event gives it (`kindNames`). */

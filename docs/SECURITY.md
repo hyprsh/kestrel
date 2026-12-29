@@ -18,4 +18,6 @@ Kestrel holds the admin's password, API keys for indexers, download clients and 
 ## Outside input
 
 - Release names come from indexers and are untrusted. Every regular expression over them needs a bound. JavaScript cannot interrupt one, so the server reads nothing from a name longer than 512 characters, and runs the parser patterns that can backtrack for seconds on its own matcher, which gives up after 100 ms. New code that runs a regular expression that can backtrack over outside text goes through `server/src/release/index.ts`.
+- YouTube links are reduced to their ids and rebuilt before yt-dlp sees them, so nothing else of what was pasted reaches it. Video and channel titles are cleaned for file names and escaped for NFO files.
+- yt-dlp updates itself from its GitHub releases, checking their sums, into the config folder. It runs as Kestrel does, so whoever can publish a yt-dlp release can run code there.
 - TRaSH's data is downloaded from GitHub and is untrusted too. The server unpacks only the JSON under `docs/json`, keeps the files it needs if each is at most 8 MB, writes none of them to disk, and takes a set whole or not at all.

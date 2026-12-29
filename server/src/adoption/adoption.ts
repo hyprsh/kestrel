@@ -342,7 +342,16 @@ export function createAdoption(deps: AdoptionDeps) {
         bump();
       })();
       background("adoption scan", async () => {
-        const entries = entriesOf(roots);
+        // A YouTube channel's folder is not a Title, whatever its name matches.
+        const channels = new Set(
+          store.db
+            .query<{ root_folder: string; folder: string }, []>(
+              "SELECT root_folder, folder FROM youtube_channels",
+            )
+            .all()
+            .map((c) => join(c.root_folder, c.folder)),
+        );
+        const entries = entriesOf(roots).filter((e) => !channels.has(e.path));
         const planEntry = planner({ working });
         set({ total: entries.length });
         const planned: Planned[] = [];

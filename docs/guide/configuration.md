@@ -84,7 +84,7 @@ By default you generate the API key in Settings > Account > API key. Set `KESTRE
 
 ### Your files in /config
 
-`/config` holds `kestrel.db` (the SQLite database), `backups/` and `cache/posters/`.
+`/config` holds `kestrel.db` (the SQLite database), `backups/`, `cache/posters/` and `bin/yt-dlp` ([YouTube](#youtube)).
 
 Kestrel copies the database into `backups/` in two cases, and keeps each kind apart:
 
@@ -408,6 +408,31 @@ The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel chang
 - **After a long gap:** if Silo polls with a marker older than 30 days, or one from another Kestrel, Kestrel cannot say what changed, and Silo scans every Root folder once.
 - **The Silo media-server instance:** it keeps working. Once the scan source works in your Silo, the media-server instance is no longer needed for scans.
 - **Older Kestrel:** the scan source reports "no folder-change feed" in Silo's Autoscan activity log. Update Kestrel to the release that matches the plugin.
+
+## YouTube
+
+Kestrel downloads a YouTube video, playlist or channel when you ask. Open **Library**, choose **YouTube**, paste the link and, with more than one series Root folder, choose where it goes. A channel brings its newest 50 videos. Nothing is fetched again on its own.
+
+A channel is filed like a series, so put its folder where your media server looks for series:
+
+```
+<series Root folder>/<Channel>/tvshow.nfo
+<series Root folder>/<Channel>/Season 01/    videos asked for without a playlist
+<series Root folder>/<Channel>/Season 02/    the first playlist, named in season.nfo
+    <Channel> - S02E01 - <Title> [<video id>].mp4, with .nfo and -thumb.jpg
+```
+
+Episodes are numbered in playlist order, a channel's oldest first, and a number is never given out twice. A video is kept once, where it was first asked for. Videos are 1080p H.264 in MP4 where YouTube has it.
+
+Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it.
+
+**Folders you already have.** Under the YouTube filter, **Match folders to channels** lists the folders in your series Root folders that are neither a Series' nor a channel's. Pick a suggested channel or paste its link. A file whose name holds a video's id or title takes that video's name and its playlist's season; the others go to "Videos" under their own names. Files are renamed and moved, never deleted.
+
+**yt-dlp.** The image carries [yt-dlp](https://github.com/yt-dlp/yt-dlp). YouTube changes often, so once a day Kestrel updates its own copy in `/config/bin` with `yt-dlp -U`, which takes the newest release from GitHub. If the updated copy does not start, the image's is used. No YouTube account is used.
+
+Downloading from YouTube is against its terms of service, even for your own viewing.
+
+From a script, `POST /api/v2/youtube/downloads` with `{"url": "…"}` and your API key queues a link.
 
 ## The API
 

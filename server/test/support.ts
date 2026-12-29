@@ -15,6 +15,7 @@ export function startApp(
     env?: Record<string, string>;
     dir?: string;
     prober?: AppOptions["prober"];
+    ytdlp?: AppOptions["ytdlp"];
   } = {},
 ) {
   const dir = options.dir ?? tempDir();
@@ -24,6 +25,7 @@ export function startApp(
     env: options.env ?? {},
     store,
     prober: options.prober,
+    ytdlp: options.ytdlp,
   });
   const base = options.config?.baseUrl ?? "";
 
