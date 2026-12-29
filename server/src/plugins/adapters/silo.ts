@@ -1,6 +1,6 @@
 /**
  * Silo: one POST /api/v2/scan per changed folder, with an admin API key, which also reads every account's playback
- * history for Watch-ahead. Silo documents no cheap authenticated check, so `test` scans a path that is in no library:
+ * history. Silo documents no cheap authenticated check, so `test` scans a path that is in no library:
  * Silo checks the key first, so any answer but a 401 or 403 proves the key works.
  */
 import { baseUrl, json, sendMedia } from "../http.ts";
@@ -53,18 +53,26 @@ const scan = (
   );
 
 interface HistoryEntry {
+  session_id?: string;
+  user_id?: string | number;
+  profile_id?: string | number;
+  profile_name?: string;
   media_item_id?: string;
+  media_file_id?: string | number | null;
   media_type?: string;
   ended_at?: string;
   season_number?: number | null;
   episode_number?: number | null;
+  completed?: boolean;
+  played_seconds?: number | null;
+  duration_seconds?: number | null;
+  source_resolution?: string | null;
 }
 
 interface CatalogItem {
   series_id?: string;
   tvdb_id?: string;
   tmdb_id?: string;
-  imdb_id?: string;
 }
 
 interface Profile {
@@ -144,7 +152,7 @@ export const silo: PlayHistory = {
         label: "Admin API key",
         type: "secret",
         required: true,
-        help: "A Silo admin API key (starts with sa_). It scans folders and reads every account's playback history for Watch-ahead.",
+        help: "A Silo admin API key (starts with sa_). It scans folders and reads every profile's playback history.",
       },
     ],
   },
@@ -169,19 +177,14 @@ export const silo: PlayHistory = {
     if (first) throw first;
   },
 
-  // /api/v2/admin/playback-history lists the finished plays of every account, newest first. Silo cannot sort oldest
-  // first, so a read that stopped short would lose the older plays: it reads every page from `since` on.
+  // /api/v2/admin/playback-history lists the plays of every account, newest first. Silo cannot sort oldest first, so a
+  // read that stopped short would lose the older plays: it reads every page from `since` on.
   async plays(conn, since, signal) {
     let through = 0;
-    let profile = "";
-    const shows = new Map<string, string>(); // episode item id to its show's id, "" when unknown
     const newestFirst: Play[] = [];
     let cursor = "";
     do {
-      const query = new URLSearchParams({
-        limit: String(historyPage),
-        completed: "true",
-      });
+      const query = new URLSearchParams({ limit: String(historyPage) });
       if (since)
         query.set(
           "ended_after",
@@ -204,48 +207,49 @@ export const silo: PlayHistory = {
         const at = Date.parse(entry.ended_at ?? "");
         if (Number.isNaN(at)) continue;
         through = Math.max(through, at);
-        const {
-          media_item_id: id,
-          season_number: season,
-          episode_number: episode,
-        } = entry;
-        if (
-          entry.media_type !== "episode" ||
-          !id ||
-          season == null ||
-          episode == null
-        )
+        const { session_id: ref, media_item_id: itemKey } = entry;
+        const kind = entry.media_type;
+        const season = entry.season_number ?? null;
+        const episode = entry.episode_number ?? null;
+        if (!ref || !itemKey || (kind !== "movie" && kind !== "episode"))
           continue;
-        let show = shows.get(id);
-        if (show === undefined) {
-          profile ||= await profileOf(conn, signal);
-          show = (await item(conn, profile, id, signal))?.series_id ?? "";
-          shows.set(id, show);
-        }
-        if (show)
-          newestFirst.push({ viewedAt: at, showKey: show, season, episode });
+        if (kind === "episode" && (season === null || episode === null))
+          continue;
+        newestFirst.push({
+          ref,
+          endedAt: at,
+          account: String(entry.user_id ?? ""),
+          profile: String(entry.profile_id ?? ""),
+          profileName: entry.profile_name ?? "",
+          kind,
+          itemKey,
+          season: kind === "episode" ? season : null,
+          episode: kind === "episode" ? episode : null,
+          completed: entry.completed === true,
+          playedSeconds: entry.played_seconds ?? null,
+          durationSeconds: entry.duration_seconds ?? null,
+          fileKey:
+            entry.media_file_id == null ? null : String(entry.media_file_id),
+          resolution: entry.source_resolution || null,
+        });
       }
       cursor = body.page?.has_more ? (body.page.next_cursor ?? "") : "";
     } while (cursor);
     return { items: newestFirst.reverse(), through };
   },
 
-  async showGuids(conn, showKey, signal) {
-    const found = await item(
-      conn,
-      await profileOf(conn, signal),
-      showKey,
-      signal,
-    );
-    if (!found)
-      throw new PluginError("not_found", `Silo has no item ${showKey}`);
-    const ids = {
-      tvdb: found.tvdb_id,
-      tmdb: found.tmdb_id,
-      imdb: found.imdb_id,
+  catalog(conn, signal) {
+    let profile = "";
+    return async (key) => {
+      profile ||= await profileOf(conn, signal);
+      const found = await item(conn, profile, key, signal);
+      return (
+        found && {
+          showKey: found.series_id || null,
+          tmdbId: Number(found.tmdb_id) || null,
+          tvdbId: Number(found.tvdb_id) || null,
+        }
+      );
     };
-    return Object.entries(ids).flatMap(([scheme, id]) =>
-      id ? [`${scheme}://${id}`] : [],
-    );
   },
 };

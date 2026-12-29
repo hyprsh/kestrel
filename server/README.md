@@ -168,8 +168,9 @@ answers with a `search_id`, and the stream's `search_finished` frame says what t
 
 `src/requests/` takes asks from outside (`requests.ts`): a Request only ever adds a Title, a Version or season
 monitoring, and turns UHD on for episodes a UHD Version left out only when the Request names UHD. Where it stands is worked out
-on every read. `watch-ahead.ts` is the `watch-ahead` loop, which reads
-play history from the Silo instance named at `/settings/silo` (the Config File's `silo`). `attention.ts` flags the
+on every read. `watch-ahead.ts` is the `watch-ahead` loop, which counts the
+plays of the Silo instance named at `/settings/silo` (the Config File's `silo`). The `plays` loop
+(`src/history/plays.ts`) stores those plays, from every Silo instance, with the Member who played. `attention.ts` flags the
 open Requests Silo stopped asking about.
 
 `src/reports/` blocklists the Release behind a reported file and starts an Upgrade search. While a Report is open any
