@@ -39,7 +39,7 @@ RUN set -e; \
 # 3. The image: Alpine with ffmpeg (for ffprobe and yt-dlp), QuickJS (which yt-dlp reads YouTube with), tzdata, su-exec
 # and the C++ libraries the executable needs.
 FROM alpine:3.24
-RUN apk add --no-cache ffmpeg quickjs tzdata su-exec libstdc++ libgcc
+RUN apk add --no-cache ffmpeg quickjs tini tzdata su-exec libstdc++ libgcc
 COPY --from=ytdlp /yt-dlp /usr/local/bin/yt-dlp
 COPY --from=build /src/server/dist/kestrel /usr/local/bin/kestrel
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
@@ -56,5 +56,6 @@ EXPOSE 7676
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD wget -q -O /dev/null "http://127.0.0.1:${KESTREL_PORT}${KESTREL_BASE_URL}/ping" || exit 1
 
-ENTRYPOINT ["entrypoint.sh"]
+# Kestrel is not an init: tini reaps what a stopped yt-dlp leaves behind.
+ENTRYPOINT ["/sbin/tini", "--", "entrypoint.sh"]
 CMD ["kestrel"]
