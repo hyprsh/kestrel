@@ -72,6 +72,7 @@ interface GrabRecord {
   state: string;
   stalled_reason: string | null;
   stalled_since: number | null;
+  created_at: number;
 }
 
 /** What a rejected Import sets off: the Version's next best Release. */
@@ -220,6 +221,26 @@ export function createImporting({
   }
 
   /**
+   * Marks the episodes a season pack was grabbed for and held no file of, so that no further pack is grabbed for them.
+   * Nothing is marked where the Import could not tell what the pack held: it judged no file, or one it could not read.
+   * Nor is an episode that had not aired at the Grab, which an earlier pack cannot be expected to hold.
+   */
+  function noteUnheld(row: GrabRecord, episodes: EpisodeOutcome[]): void {
+    const unread = episodes.some((e) => e.episodeId === null && !e.number);
+    if (!(JSON.parse(row.parsed) as ParsedRelease).series?.fullSeason) return;
+    if (!episodes.length || unread) return;
+    db.query(
+      `UPDATE grab_episodes SET not_in_pack = 1 WHERE grab_id = ?1
+         AND episode_id NOT IN (SELECT value FROM json_each(?2))
+         AND episode_id IN (SELECT id FROM episodes WHERE unixepoch(air_date) * 1000 <= ?3)`,
+    ).run(
+      row.id,
+      JSON.stringify(episodes.flatMap((e) => e.episodeId ?? [])),
+      row.created_at,
+    );
+  }
+
+  /**
    * Records how a Grab's Import ended. `imported` and `rejected` end the Grab, and its job is removed with the data once
    * the client lets go of the files. A rejected Release goes on the Blocklist and the next best one is looked for.
    * `stalled` keeps the Grab `importing` and sets when to try again. A Grab canceled while its Import ran has nothing
@@ -273,6 +294,7 @@ export function createImporting({
         at,
         grabId,
       );
+      noteUnheld(row, outcome.episodes ?? []);
       // An Import ends a run of rejections.
       if (rejected === null) {
         if (row.version_id !== null) cooldown.clear(row.version_id);

@@ -50,6 +50,8 @@ export interface Unit extends EpisodeRef {
   held: Held | null;
   /** An episode TheTVDB does not list yet that qualifies for a Placeholder Episode. */
   unlisted?: boolean;
+  /** A season pack grabbed for it did not hold it: only a Release that names the episode can fill it. */
+  notInPacks?: boolean;
 }
 
 export interface Version {
@@ -144,7 +146,8 @@ function eligible(
   // Only units the Version wants count; an unlisted one only for a Release that names it and whose unlisted ones qualify.
   refs = refs.filter((r) => {
     const unit = units.get(key(r));
-    return unit && !(unit.unlisted && (pack || c.unqualified));
+    if (!unit || (pack && !unit.held && unit.notInPacks)) return false;
+    return !(unit.unlisted && (pack || c.unqualified));
   });
   return refs.length
     ? { c, score: verdict.score, pack, refs: refs.sort(compareRef) }
@@ -235,9 +238,23 @@ function decideSeason(
       (r) => (planned.get(key(r)) ?? -Infinity) > o.score,
     )
       ? singles
-      : pack;
+      : besidePack(units, pack, singles);
   }
   return singles;
+}
+
+/** Next to a pack, the single episodes for those it is known not to hold. */
+function besidePack(
+  units: Map<string, Unit>,
+  pack: Plan[],
+  singles: Plan[],
+): Plan[] {
+  return [
+    ...pack,
+    ...singles.filter((s) =>
+      s.covers.some((r) => units.get(key(r))!.notInPacks),
+    ),
+  ];
 }
 
 /**

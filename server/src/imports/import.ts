@@ -20,9 +20,8 @@ import { unlistedOf, wants } from "../library/rules.ts";
 import type { TitleRecord, VersionRecord } from "../library/records.ts";
 import {
   durationPlausible,
-  episodeFloorMs,
+  episodePlausible,
   type Info,
-  movieFloorMs,
   NotInstalled,
 } from "../probe/probe.ts";
 import { parse } from "../release/index.ts";
@@ -285,9 +284,7 @@ export function createImporter(context: Context) {
     // The resolution class passed above, so a misfit is in the wrong language.
     const fit = fitOf(profile, info, verdict, job.overridden);
     if (fit.misfit) return rejected("language");
-    if (
-      !durationPlausible(info.durationMs, title.runtime_minutes, movieFloorMs)
-    )
+    if (!durationPlausible(info.durationMs, title.runtime_minutes))
       return rejected("invalid");
     // A misfit or a reported file is replaced by any fitting Release, whatever its Score, and so is an Original by any
     // that is not one.
@@ -518,9 +515,7 @@ export function createImporter(context: Context) {
     );
     const fit = fitOf(profile, info, verdict, job.overridden);
     if (fit.misfit) return rejectAll("language");
-    if (
-      !durationPlausible(info.durationMs, title.runtime_minutes, episodeFloorMs)
-    )
+    if (!episodePlausible(info.durationMs, title.runtime_minutes))
       return rejectAll("invalid");
 
     const facts: FileFacts = {
