@@ -55,6 +55,15 @@ async function openJobs(
   return screen.findByRole("region", { name: /^Background jobs/ });
 }
 
+/** The section with its list unfolded. */
+async function openList(client?: QueryClient) {
+  const section = await openJobs(client);
+  await userEvent.click(
+    await within(section).findByRole("button", { name: "Show" }),
+  );
+  return section;
+}
+
 const rowOf = async (section: HTMLElement, name: string) =>
   (await within(section).findAllByRole("listitem")).find((li) =>
     within(li).queryByText(name, { selector: "span" }),
@@ -85,7 +94,7 @@ describe("Background jobs", () => {
       }),
       job({ name: "import", schedule: every(min) }),
     ]);
-    const section = await openJobs();
+    const section = await openList();
 
     const rss = await rowOf(section, "RSS");
     expect(rss).toHaveTextContent("Checks indexers' new Releases");
@@ -112,7 +121,7 @@ describe("Background jobs", () => {
       }),
       job({ name: "refresh", status: "running", last_run: ran() }),
     ]);
-    const section = await openJobs();
+    const section = await openList();
 
     expect(await rowOf(section, "Search pass")).toHaveTextContent(
       "not run since start",
@@ -130,7 +139,7 @@ describe("Background jobs", () => {
       defaultOptions: { queries: { retry: false } },
     });
     fakeJobs([job({ name: "refresh", status: "running" })]);
-    const section = await openJobs(client);
+    const section = await openList(client);
     act(() =>
       client.setQueryData(["activity"], {
         running: ["refresh"],
@@ -168,7 +177,7 @@ describe("Background jobs", () => {
         schedule: daily,
       }),
     ]);
-    const section = await openJobs();
+    const section = await openList();
 
     const updates = await rowOf(section, "Updates");
     expect(updates).toHaveTextContent(
@@ -196,7 +205,7 @@ describe("Background jobs", () => {
       }),
       job({ name: "prune" }),
     ]);
-    const section = await openJobs();
+    const section = await openList();
 
     const poll = await rowOf(section, "Download check");
     const bars = within(poll).getByRole("img", {
@@ -237,7 +246,7 @@ describe("Background jobs", () => {
       job({ name: "import", runnable: false }),
       job({ name: "rss" }),
     ]);
-    const section = await openJobs();
+    const section = await openList();
 
     expect(
       within(await rowOf(section, "Import")).queryByRole("button", {
@@ -281,7 +290,7 @@ describe("Background jobs", () => {
       ),
     );
     fakeJobs([job({ name: "search" })]);
-    const section = await openJobs();
+    const section = await openList();
 
     await userEvent.click(
       within(await rowOf(section, "Search pass")).getByRole("button", {
@@ -299,7 +308,7 @@ describe("Background jobs", () => {
       defaultOptions: { queries: { retry: false } },
     });
     fakeJobs([job({ name: "rss" })]);
-    const section = await openJobs(client);
+    const section = await openList(client);
     expect(await rowOf(section, "RSS")).toHaveTextContent(
       "not run since start",
     );

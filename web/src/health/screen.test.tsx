@@ -185,14 +185,17 @@ describe("Health screen", () => {
     expect(panel).toHaveTextContent("1.8.2 · up to date");
   });
 
-  it("says how many checks are ok and how many fail, over Run Checks Again", async () => {
+  it("says how many checks are ok and how many fail, with Run Checks Again in the header", async () => {
     fakeStatus(status());
     const panel = await openHealth();
 
     const checks = await within(panel).findByRole("region", { name: "Checks" });
     expect(within(checks).getByText("6 ok · 1 failing")).toBeInTheDocument();
     expect(
-      within(checks).getByRole("button", { name: "Run Checks Again" }),
+      within(screen.getByRole("complementary", { name: "Health" })).getByRole(
+        "button",
+        { name: "Run Checks Again" },
+      ),
     ).toBeInTheDocument();
   });
 
@@ -226,10 +229,10 @@ describe("Health screen", () => {
       ),
     );
     fakeStatus(status());
-    const panel = await openHealth();
+    await openHealth();
 
     await userEvent.click(
-      await within(panel).findByRole("button", { name: "Run Checks Again" }),
+      await screen.findByRole("button", { name: "Run Checks Again" }),
     );
 
     await waitFor(() => expect(posted).toEqual(["health"]));
@@ -347,33 +350,6 @@ describe("Health screen", () => {
     });
   });
 
-  it("counts the failing checks in red on Checks in the panel and hides the count when all is well", async () => {
-    fakeStatus(status());
-    await openHealth();
-
-    const checks = within(
-      screen.getByRole("navigation", { name: "Views" }),
-    ).getByRole("button", { name: /^Checks/ });
-    await waitFor(() => expect(checks).toHaveTextContent("1"));
-    expect(checks.querySelector("[data-tone]")).toHaveAttribute(
-      "data-tone",
-      "failing",
-    );
-  });
-
-  it("hides the Checks count while all is well", async () => {
-    fakeStatus(status({ indexers: [alpha] }));
-    await openHealth();
-
-    const checks = within(
-      screen.getByRole("navigation", { name: "Views" }),
-    ).getByRole("button", { name: /^Checks/ });
-    await within(
-      await screen.findByRole("region", { name: "Health" }),
-    ).findByRole("heading", { name: "Connections" });
-    expect(checks).toHaveAccessibleName("Checks");
-  });
-
   it("says the version, the uptime and how fresh the checks are in the panel's footer", async () => {
     fakeStatus(status());
     await openHealth();
@@ -385,39 +361,28 @@ describe("Health screen", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens at /health with its header and Views, and no view switcher", async () => {
+  it("opens at /health with its header and no view switcher", async () => {
     fakeStatus(status());
     await openHealth();
 
     expect(
       screen.getByRole("complementary", { name: "Health" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /^Activity:/ }),
+      screen.queryByRole("navigation", { name: "Views" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("puts Running now first, then Checks, then Background jobs, in the sections and in the Views", async () => {
+  it("puts Checks before Background jobs, and leaves Running now out while nothing runs", async () => {
     fakeStatus(status());
     const panel = await openHealth();
     await within(panel).findByRole("heading", { name: "Storage" });
 
-    const order = ["Running now", "Checks", "Background jobs"];
     const headings = within(panel)
       .getAllByRole("heading", { level: 3 })
-      .map((h) => h.textContent ?? "")
-      .filter((t) => order.some((o) => t.startsWith(o)));
-    expect(headings.map((t) => order.find((o) => t.startsWith(o)))).toEqual(
-      order,
-    );
-    const views = within(
-      screen.getByRole("navigation", { name: "Views" }),
-    ).getAllByRole("button");
-    order.forEach((name, i) =>
-      expect(views[i]).toHaveAccessibleName(new RegExp(`^${name}`)),
-    );
-    expect(views[0]).toHaveAttribute("aria-current", "true");
+      .map((h) => (h.textContent ?? "").split(" ·")[0]);
+    expect(headings).toEqual(["Checks", "Background jobs"]);
   });
 
   // The rail is the navigation named Screens.
@@ -473,9 +438,6 @@ describe("Health screen", () => {
       const region = await screen.findByRole("region", { name: "Health" });
       expect(
         await within(region).findByRole("region", { name: /^Checks/ }),
-      ).toBeInTheDocument();
-      expect(
-        within(region).getByRole("region", { name: /^Running now/ }),
       ).toBeInTheDocument();
       expect(
         await within(region).findByRole("region", { name: /^Background jobs/ }),

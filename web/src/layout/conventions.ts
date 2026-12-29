@@ -54,8 +54,9 @@
 // the content instead. Its rules:
 //   - The title is the screen name, the h1 and the panel's accessible name. A screen has one panel, and no other heading
 //     above its content. The desktop Library uses PageHeader itself, over its filter and its table in a TableFrame.
-//   - `actions` are icon buttons only: a "…" menu (a DotsMenu named "<Screen> actions") and at most one primary "+" (a
-//     svgOnly primary Button named for what it adds, such as "Add Title"). Text buttons live in the body or the content.
+//   - `actions` are a "…" menu (a DotsMenu named "<Screen> actions") and at most one primary button: a svgOnly "+" named
+//     for what it adds, such as "Add Title", or on a desktop the screen's one main action in words (Health's Run Checks
+//     Again). Other text buttons live in the body or the content.
 //   - `filter` is the screen's FilterBar, with its id kept (`/` focuses it) and its `?` help. `controls` is the
 //     FilterButton (or FacetFilterButton) and the SortButton, in that order.
 //   - `chips` are FilterChips built from the query by `filterChips`: one removable chip per active term value.

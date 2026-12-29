@@ -192,6 +192,10 @@ const subscribeUrl = (l: () => void) => {
   };
 };
 
+/** The address's section ("jobs" in "/health/jobs"), kept up as the address changes. */
+export const usePlaceSection = () =>
+  useSyncExternalStore(subscribeUrl, () => currentPlace().section);
+
 /** Shows `path` in the address bar without adding a history entry; the Overview is the root. */
 export function showPlace(path: string): void {
   const url = placeURL(path);
