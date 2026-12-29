@@ -26,8 +26,6 @@
 //   PageHeader.tsx        a screen's header inside the frame: the    <PageHeader title={name} parent={{ label: "Library", href: "library", onClick }} actions={...} />
 //                         h1, or a breadcrumb back to its parent
 //   PageSurface.tsx       centred card page (Login)              <PageSurface>{form}</PageSurface>
-//   PosterRow.tsx         Titles as posters in one row that       <PosterRow title="Recently added" items={items} onOpenTitle={open} />
-//                         scrolls sideways (a phone)
 //   RowList.tsx           RowList, stackedRow, stackedRight: a    <RowList>{<Entity className={stackedRow} rightClassName={stackedRight} />}</RowList>
 //                         list whose rows stack their right content when the list is narrow (container query)
 //   SectionBlock.tsx      static section with a title and count  <SectionBlock title="Downloading" count={3}>{rows}</SectionBlock>

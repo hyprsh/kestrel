@@ -1,4 +1,4 @@
-// Happening now: above two equal cards, Downloading (left) and Searching (right, with the Wanted list), the Needs attention
+// Happening now: above two equal cards, Downloading (left) and Searching (right, with the Wanted list; not on a phone), the Needs attention
 // card: the rows the server raised, with the actions it built, then the groups (an Adoption plan, Originals available), one
 // slim line each. Nothing here knows a kind of row; it draws message, severity and buttons. Long Missing is not here: the
 // Searching card's Wanted line counts it and opens the Library on it.
@@ -20,6 +20,7 @@ import { useTitles } from "../api/queries";
 import { useQueue } from "../api/queue";
 import { useSearchStatus } from "../api/search";
 import { useCancel } from "../grabs/useCancel";
+import { usePhone } from "../responsive";
 import { planWaiting, useAdoption, type Adoption } from "../api/adoption";
 import { NowCard, NowList, NowRow } from "../layout/NowCard";
 import { useAttentionAction } from "./useAttentionAction";
@@ -92,6 +93,8 @@ export function useHappeningNow(
   onOpen: (path: string) => void,
   onOpenTitle: (id: number) => void,
   onOpenAdoption: () => void,
+  /** A phone leaves the Searching card out. */
+  phone: boolean,
 ) {
   const attention = useAttention();
   const queue = useQueue();
@@ -126,15 +129,19 @@ export function useHappeningNow(
     // The left card, top to bottom, then the right: the running search pass (Enter opens the Title it is searching), the
     // Wanted line (Enter opens the Library on the Long Missing ones), then the Wanted rows.
     ...items.map((i) => () => i.title_id != null && onOpenTitle(i.title_id)),
-    ...(search
-      ? [() => search.current && onOpenTitle(search.current.title_id)]
-      : finished.pass
-        ? [() => {}]
-        : []),
-    ...(wantedLoaded && wanted.length > 0
-      ? [() => onOpen(wantedLinePath(longMissing))]
-      : []),
-    ...wantedShown.map((w) => () => onOpenTitle(w.titleId)),
+    ...(phone
+      ? []
+      : [
+          ...(search
+            ? [() => search.current && onOpenTitle(search.current.title_id)]
+            : finished.pass
+              ? [() => {}]
+              : []),
+          ...(wantedLoaded && wanted.length > 0
+            ? [() => onOpen(wantedLinePath(longMissing))]
+            : []),
+          ...wantedShown.map((w) => () => onOpenTitle(w.titleId)),
+        ]),
   ];
   return {
     attention,
@@ -176,6 +183,7 @@ export function HappeningNow({
   nav: OverviewNav;
 }) {
   const cancel = useCancel();
+  const phone = usePhone();
   const {
     attention,
     adoption,
@@ -265,18 +273,20 @@ export function HappeningNow({
           onCancel={(id, blocklist) => void cancel.run(id, blocklist)}
           onOpenTitle={onOpenTitle}
         />
-        <SearchingCard
-          pass={search}
-          finished={finished.pass}
-          onDismiss={finished.dismiss}
-          nextPassAt={model.nextPassAt}
-          wanted={model.wanted}
-          shown={model.wantedShown}
-          wantedLoaded={model.wantedLoaded}
-          searchIndex={searchBase}
-          nav={nav}
-          onOpenTitle={onOpenTitle}
-        />
+        {!phone && (
+          <SearchingCard
+            pass={search}
+            finished={finished.pass}
+            onDismiss={finished.dismiss}
+            nextPassAt={model.nextPassAt}
+            wanted={model.wanted}
+            shown={model.wantedShown}
+            wantedLoaded={model.wantedLoaded}
+            searchIndex={searchBase}
+            nav={nav}
+            onOpenTitle={onOpenTitle}
+          />
+        )}
       </div>
     </div>
   );

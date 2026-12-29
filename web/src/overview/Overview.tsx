@@ -1,7 +1,7 @@
 // Overview, the home screen: "Happening now" (the Needs attention card when anything does, then the Downloading and
 // Searching cards side by side), Recently added, Recent requests and Coming this week, in a column of at most 1120px. Every
-// section is the same card (NowCard) but a phone's posters. A phone shows Recently added as posters and Coming this week
-// before Recent requests. The statistics are on the Stats screen (../stats).
+// section is the same card (NowCard). A phone shows only what needs the person, what is downloading and what is coming:
+// the rest is a tap away in the Library and under More. The statistics are on the Stats screen (../stats).
 import { useState } from "react";
 import { useRecentRequests } from "../api/requests";
 import { useRecent, useUpcoming } from "../api/upcoming";
@@ -24,36 +24,32 @@ export function Overview({
   onOpenAdoption?: () => void;
 }) {
   const phone = usePhone();
-  const happening = useHappeningNow(onOpen, onOpenTitle, onOpenAdoption);
+  const happening = useHappeningNow(onOpen, onOpenTitle, onOpenAdoption, phone);
   const recent = useRecent().data?.items ?? [];
-  // A phone's row of posters scrolls sideways, so it holds them all.
-  const recentItems = phone ? recent : firstThree(recent);
-  const requests = firstThree(useRecentRequests().data?.items ?? []);
+  const recentItems = phone ? [] : firstThree(recent);
+  const asked = useRecentRequests().data?.items ?? [];
+  const requests = phone ? [] : firstThree(asked);
   const coming = firstThree(useUpcoming(6).data ?? []);
 
   // One selection runs through every row in the order the screen reads: Happening now (its Needs attention rows, then its
   // groups, then the Downloading card, then the Searching card), then the row under it left to right: Recently added, Recent
-  // requests, Coming this week (a phone shows Coming this week before Recent requests). Enter does what clicking would.
+  // requests, Coming this week. Enter does what clicking would.
   const [sel, setSel] = useState(0);
-  const openRequests = requests.map(
-    (r) => () => r.title_id != null && onOpenTitle(r.title_id),
-  );
-  const openComing = coming.map((c) => () => onOpenTitle(c.title_id));
   const enter: (() => void)[] = [
     ...happening.enter,
     ...recentItems.map((r) => () => onOpenTitle(r.title_id)),
-    ...(phone
-      ? [...openComing, ...openRequests]
-      : [...openRequests, ...openComing]),
+    ...requests.map((r) => () => r.title_id != null && onOpenTitle(r.title_id)),
+    ...coming.map((c) => () => onOpenTitle(c.title_id)),
   ];
   const nav = (base: number): OverviewNav => ({ base, sel, select: setSel });
   useListNav("ov", enter.length, sel, setSel, (i) => enter[i]?.());
   const happeningEnd = happening.enter.length;
-  const recentEnd = happeningEnd + recentItems.length;
-  const comingStart = phone ? recentEnd : recentEnd + requests.length;
-  const requestsStart = phone ? recentEnd + coming.length : recentEnd;
+  const requestsStart = happeningEnd + recentItems.length;
   const comingCard = (
-    <Coming onOpenTitle={onOpenTitle} nav={nav(comingStart)} />
+    <Coming
+      onOpenTitle={onOpenTitle}
+      nav={nav(requestsStart + requests.length)}
+    />
   );
   return (
     <>
@@ -74,19 +70,21 @@ export function Overview({
               onOpenAdoption={onOpenAdoption}
               nav={nav(0)}
             />
-            <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
-              <RecentlyAdded
-                onOpenTitle={onOpenTitle}
-                nav={nav(happeningEnd)}
-                phone={phone}
-              />
-              {phone && comingCard}
-              <RecentRequests
-                onOpenTitle={onOpenTitle}
-                nav={nav(requestsStart)}
-              />
-              {!phone && comingCard}
-            </div>
+            {phone ? (
+              comingCard
+            ) : (
+              <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
+                <RecentlyAdded
+                  onOpenTitle={onOpenTitle}
+                  nav={nav(happeningEnd)}
+                />
+                <RecentRequests
+                  onOpenTitle={onOpenTitle}
+                  nav={nav(requestsStart)}
+                />
+                {comingCard}
+              </div>
+            )}
           </div>
         </div>
       </div>
