@@ -19,7 +19,7 @@ export function firstFive<T>(
   return items.filter((item) => keep(item) || room-- > 0);
 }
 
-/** The rows of Recently added, Recent requests and Coming this week: the first three. A phone's Recently added shows them all. */
+/** The rows of Recently added, Recent requests and Coming this week: the first three. */
 export const firstThree = <T,>(items: T[]): T[] => items.slice(0, LIST);
 
 /** "View all 7" for a section with no screen of its own: it expands the section in place. */

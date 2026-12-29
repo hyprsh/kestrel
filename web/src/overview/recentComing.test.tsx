@@ -250,7 +250,7 @@ describe("Coming this week", () => {
   });
 });
 
-describe("Recently added on a phone", () => {
+describe("Home on a phone", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width: 639"),
@@ -262,39 +262,40 @@ describe("Recently added on a phone", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("is a row of every latest Import as a poster, each opening its Title", async () => {
-    fakeRecent([1, 2, 3, 4, 5].map((n) => recent(n)));
-    fakeLibrary([row(45, "Imported 5", "Imported 5")]);
-    renderApp();
-    // The loading card gives way to the row, so wait for a poster before taking the region.
-    await screen.findAllByRole("button", { name: /^Imported 5/ });
-    const section = screen.getByRole("region", { name: "Recently added · 5" });
-    expect(within(section).getAllByRole("listitem")).toHaveLength(5);
-    await userEvent.click(
-      within(section).getByRole("button", { name: /Imported 5/ }),
-    );
-    expect(location.pathname).toBe("/library/45");
-  });
-
-  it("leads with the posters, then Coming this week, then Recent requests, and j steps through in that order", async () => {
+  it("shows only what is downloading and what is coming, and j steps through what it shows", async () => {
     fakeRecent([recent(1)]);
     fakeUpcoming([upcoming(1)]);
+    fakeLibrary([
+      row(1, "Paddington 2", "Paddington 2", {
+        wanted_since: new Date().toISOString(),
+        slots: {
+          hd: {
+            version_id: 11,
+            profile: "hd-primary",
+            state: "wanted",
+            long_missing: false,
+          },
+          uhd: null,
+        },
+      }),
+    ]);
     renderApp();
-    const added = await screen.findByRole("region", {
-      name: "Recently added · 1",
-    });
     const coming = await screen.findByRole("region", {
       name: /^Coming this week ·/,
     });
+    const downloading = screen.getByRole("region", { name: "Downloading" });
     expect(
-      added.compareDocumentPosition(coming) & Node.DOCUMENT_POSITION_FOLLOWING,
+      downloading.compareDocumentPosition(coming) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    const poster = within(added).getByRole("listitem");
-    await waitFor(() => expect(poster).toHaveAttribute("aria-current", "true"));
-    await userEvent.keyboard("j");
-    expect(within(coming).getByRole("listitem")).toHaveAttribute(
-      "aria-current",
-      "true",
+    for (const name of [/^Searching/, /^Recently added/, /^Recent requests/])
+      expect(screen.queryByRole("region", { name })).toBeNull();
+    // Nothing off the screen takes a place in the j/k list: the first row is the first thing coming.
+    await waitFor(() =>
+      expect(within(coming).getByRole("listitem")).toHaveAttribute(
+        "aria-current",
+        "true",
+      ),
     );
   });
 });
