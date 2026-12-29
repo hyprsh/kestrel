@@ -775,7 +775,7 @@ describe("Adoption review of a large plan", () => {
     await user.click(await screen.findByLabelText("Select Film 0"));
     await user.click(screen.getByLabelText("Select Film 1"));
     expect(actionBar()).toHaveTextContent("2 selected");
-    await runQuiet(actionBar(), "Don't Adopt Selected");
+    await runQuiet(actionBar(), "Mark to Leave");
 
     expect(
       await screen.findByRole("button", { name: "Adopt 1 Title" }),
@@ -789,7 +789,7 @@ describe("Adoption review of a large plan", () => {
     await user.click(await screen.findByLabelText("Select Film 0"));
     await runQuiet(actionBar(), "Select All 120");
     expect(actionBar()).toHaveTextContent("120 selected");
-    await runQuiet(actionBar(), "Don't Adopt Selected");
+    await runQuiet(actionBar(), "Mark to Leave");
 
     expect(
       await screen.findByRole("button", { name: "Adopt 0 Titles" }),
@@ -809,7 +809,7 @@ describe("Adoption review of a large plan", () => {
       screen.getByRole("button", { name: "Select All 120 in This Filter" }),
     );
     expect(actionBar()).toHaveTextContent("120 selected");
-    await runQuiet(actionBar(), "Don't Adopt Selected");
+    await runQuiet(actionBar(), "Mark to Leave");
 
     expect(state.bulks).toEqual([{ action: "untick", filter: "all" }]);
   });
@@ -819,7 +819,7 @@ describe("Adoption review of a large plan", () => {
 
     await screen.findByText("Showing 100 of 120");
     expect(
-      screen.queryByRole("button", { name: "Don't Adopt Selected" }),
+      screen.queryByRole("button", { name: "Mark to Leave" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Clear Selection" }),
@@ -845,7 +845,7 @@ describe("Adoption review of a large plan", () => {
       screen.getByRole("menuitem", { name: "Select All 120" }),
     ).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await runQuiet(actionBar(), "Don't Adopt Selected");
+    await runQuiet(actionBar(), "Mark to Leave");
 
     expect(state.bulks).toHaveLength(1);
     expect(state.bulks[0].filter).toBeUndefined();
