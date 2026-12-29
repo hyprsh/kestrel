@@ -205,13 +205,13 @@ If you already have files in those folders, Kestrel can scan them and take them 
 
 The last step lists what is set up. Choose **Finish Setup**, and you land on Home. If a required step was missed, Finish names it instead. The links in the step, to **Home**, to **Health** and to **Profiles**, finish setup first and then open that place. Media servers are not a step: Kestrel works without Jellyfin or Plex, and you connect them later in Settings > Media servers.
 
-A phone has a tab bar at the foot: **Home**, **Library**, **Search**, **Activity** and **More**, which holds every other screen, the theme and **Log Out**.
+A phone has a tab bar at the foot: **Home**, **Library**, **Search**, **Activity** and **More**, which holds every other screen, the theme and **Log Out**. The phone's Library is a grid of posters under **All**, **Movies**, **Series** and **Wanted**.
 
 Now look at the **Health** button near the bottom of the sidebar (on a phone, under **More**). Green means the download client, the indexer and the disks are fine. If it is amber or red, open it to see what is wrong.
 
 ## Add your first Title
 
-Choose **+** at the top of the Library (on a phone, in the top bar), or press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux; **Search or add** in the sidebar, or the **Search** tab on a phone, opens the same menu), and type a name. The menu searches your Library, its commands and TMDB together; **Add Title…** searches TMDB alone. Each result's second line tells two of one name apart: Movie or Series, the network or studio, the country, the seasons or the runtime, and its TMDB score with the votes behind it. Titles you already have say "In Library" and open instead.
+Choose **+** at the top of the Library (on a phone, the **Search** tab), or press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux; **Search or add** in the sidebar opens the same menu), and type a name. The menu searches your Library, its commands and TMDB together; **Add Title…** searches TMDB alone. Each result's second line tells two of one name apart: Movie or Series, the network or studio, the country, the seasons or the runtime, and its TMDB score with the votes behind it. Titles you already have say "In Library" and open instead.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/05-add-title-dark.png">

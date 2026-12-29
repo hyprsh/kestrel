@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { createRef } from "react";
 import type { TitleRow } from "../api/queries";
-import { gridLayout, PosterGrid } from "./PosterGrid";
+import { gridLayout, TitleGrid } from "./TitleGrid";
 
 const row = (id: number): TitleRow =>
   ({
@@ -86,7 +86,7 @@ const listRef = createRef<HTMLDivElement>();
 const layout = { current: gridLayout() };
 const grid = (index: number) => (
   <QueryClientProvider client={client}>
-    <PosterGrid
+    <TitleGrid
       rows={rows}
       index={index}
       loading={false}
@@ -96,6 +96,7 @@ const grid = (index: number) => (
       listRef={listRef}
       onPick={() => {}}
       layout={layout}
+      scrollMemory={{ current: 0 }}
     />
   </QueryClientProvider>
 );

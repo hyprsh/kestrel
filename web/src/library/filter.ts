@@ -195,31 +195,41 @@ export function withTab(
   return tab === "all" ? out : withValue(out, "is", tab, qualifiers);
 }
 
-/** The desktop's tabs over the posters: the kinds, and what is Wanted. The Filter menu has the other states. */
-export const viewTabs = [
+/** The tabs over the posters: everything, one kind, or what is Wanted. The Filter menu has the other states. */
+export const segments = [
   { value: "all", label: "All" },
   { value: "movie", label: "Movies" },
   { value: "series", label: "Series" },
   { value: "wanted", label: "Wanted" },
 ] as const;
 
-export type ViewTab = (typeof viewTabs)[number]["value"];
+export type Segment = (typeof segments)[number]["value"];
 
-/** The tab a query is on; none ('') when its `kind:` and `is:` terms say something a tab does not. */
-export function viewOf(q: Query): ViewTab | "" {
-  const terms = q.terms.filter((t) => t.name === "kind" || t.name === "is");
-  if (terms.length === 0) return "all";
-  const [t] = terms;
-  if (terms.length > 1 || t.excluded || t.values.length !== 1) return "";
-  const value = t.values[0];
-  if (t.name === "is") return value === "wanted" ? "wanted" : "";
-  return value === "movie" || value === "series" ? value : "";
+/** The segment a query is on, "" for a filter none of them stands for. */
+export function segmentOf(q: Query): Segment | "" {
+  const kind = q.terms.filter((t) => t.name === "kind");
+  if (kind.length === 0) {
+    const tab = tabOf(q);
+    return tab === "all" || tab === "wanted" ? tab : "";
+  }
+  const [t] = kind;
+  if (kind.length > 1 || t.excluded || t.values.length !== 1) return "";
+  if (q.terms.some((x) => x.name === "is")) return "";
+  return t.values[0] === "movie" || t.values[0] === "series" ? t.values[0] : "";
 }
 
-/** The query on another tab: the `kind:` and `is:` terms give way to the tab's own. Other terms and text stay. */
-export function withView(
+/** The term a segment writes, "" for All. */
+export const segmentTerm = (segment: Segment | "") =>
+  segment === "wanted"
+    ? "is:wanted"
+    : segment === "movie" || segment === "series"
+      ? `kind:${segment}`
+      : "";
+
+/** The query on another segment: every `kind:` and `is:` term goes, and the segment adds its own. */
+export function withSegment(
   text: string,
-  tab: ViewTab,
+  segment: Segment,
   qualifiers: readonly Facet[],
 ): string {
   let out = withTab(text, "all", qualifiers);
@@ -230,10 +240,9 @@ export function withView(
     if (i < 0) break;
     out = withoutTerm(out, i, qualifiers);
   }
-  if (tab === "all") return out;
-  return tab === "wanted"
-    ? withValue(out, "is", tab, qualifiers)
-    : withValue(out, "kind", tab, qualifiers);
+  const term = segmentTerm(segment);
+  // In front, so a phone's field can leave it out and keep what is typed as it is typed.
+  return [term, out.trim()].filter(Boolean).join(" ");
 }
 
 /** Whether a Title has one value of a qualifier. A `profile:` value is a name or a key, in any case. `grabbing` holds the Titles with a Grab on its way. */

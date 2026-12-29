@@ -1,7 +1,9 @@
 // chrome: domain-visual
-// The desktop's Library: posters in a grid that is one cursor listbox. A card has the poster with its tick box, the
-// title and year, and a line saying why the Title is in its state (toned by it). A phone has TitleRows instead.
+// The Library: posters in a grid that is one cursor listbox, drawn a screenful at a time. A card has the poster, the
+// title and a line saying why the Title is in its state (toned by it); a desktop's also has its year and tick box. A
+// phone has three to a row and takes TitleRows instead to tick.
 import {
+  useEffect,
   useLayoutEffect,
   useState,
   type ReactNode,
@@ -9,6 +11,7 @@ import {
 } from "react";
 import type { TitleRow } from "../api/queries";
 import type { QueueItem } from "../api/queue";
+import { Entity } from "../components/Entity";
 import { Skeleton } from "../components/Skeleton";
 import { PosterSkeleton, TitlePoster } from "../poster";
 import type { Selection } from "../selection";
@@ -18,14 +21,16 @@ import { isMonitoredRow, stateLine, toneText } from "./rowState";
 import { TickBox } from "./TickBox";
 import { useWindowedRows } from "./TitleRows";
 
-/** A card is at least this wide, with this gap to the next; the grid pads this much at each side. */
+/** A desktop's card is at least this wide, with this gap to the next; the grid pads this much at each side. */
 const CARD = 150;
 const GAP = 12;
 const PAD = 16;
 /** Without a measured width (before the first layout), as on a laptop. */
 const COLUMNS = 6;
+/** A phone's cards to a row, however wide. */
+const PHONE_COLUMNS = 3;
 /** A row is its poster, half as tall again as the card is wide, and this: the two lines of text and the spacing. */
-const UNDER = 54;
+const UNDER = { desktop: 54, phone: 56 };
 
 /** How many cards a row holds in a grid this wide. */
 const fit = (width: number) =>
@@ -36,7 +41,7 @@ const fit = (width: number) =>
 export type GridLayout = { width: number; columns: number };
 export const gridLayout = (): GridLayout => ({ width: 0, columns: COLUMNS });
 
-export function PosterGrid({
+export function TitleGrid({
   rows,
   index,
   loading,
@@ -49,8 +54,9 @@ export function PosterGrid({
   navOffset = 0,
   activeId,
   foot,
-  scroll,
+  scrollMemory,
   layout,
+  phone = false,
 }: {
   rows: TitleRow[];
   /** The cursor's Title. */
@@ -70,16 +76,17 @@ export function PosterGrid({
   activeId?: string;
   /** Last in the scroller, so a sticky ActionBar for the ticked Titles rests at its foot. */
   foot?: ReactNode;
-  /** The scroll position, kept by the screen: the grid is gone while a Title's page is open. */
-  scroll?: { current: number };
+  /** Where the grid was scrolled to, kept by the screen while the grid is gone, and put back. */
+  scrollMemory: RefObject<number>;
   /**
    * Kept at the grid's width and the number of cards in a row: the arrow keys go by the row, and a grid drawn again (back
    * from a Title's page) starts at the right width, so its scroll position means what it meant.
    */
   layout: { current: GridLayout };
+  phone?: boolean;
 }) {
   const [width, setWidth] = useState(layout.current.width);
-  const cols = fit(width);
+  const cols = phone ? PHONE_COLUMNS : fit(width);
   layout.current = { width, columns: cols };
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -91,23 +98,39 @@ export function PosterGrid({
     watch.observe(el);
     return () => watch.disconnect();
   }, [listRef]);
-  useLayoutEffect(() => {
-    if (listRef.current && scroll) listRef.current.scrollTop = scroll.current;
-  }, []);
+  useEffect(() => {
+    const scroller = listRef.current;
+    if (!scroller) return;
+    const saved = scrollMemory.current;
+    const frame = requestAnimationFrame(() => (scroller.scrollTop = saved));
+    const save = () => (scrollMemory.current = scroller.scrollTop);
+    scroller.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", save);
+    };
+  }, [listRef, scrollMemory]);
   // Where the Titles start in the scroller: below the `lead` rows.
   const [topOffset, setTopOffset] = useState(0);
-  const card = width > 0 ? (width - 2 * PAD - (cols - 1) * GAP) / cols : CARD;
+  const around = 2 * PAD + (cols - 1) * GAP;
+  const card =
+    width > 0
+      ? (width - around) / cols
+      : phone
+        ? (window.innerWidth - around) / cols
+        : CARD;
   const { virtualizer, items, total } = useWindowedRows(
     Math.ceil(rows.length / cols),
     listRef,
     index < 0 ? -1 : Math.floor(index / cols),
-    false,
+    phone,
     topOffset,
-    scroll?.current,
-    Math.round(card * 1.5) + UNDER,
-    false,
-    // A row is several cards: fewer of them around the view than a list draws rows.
-    { cursor: index, overscan: 2 },
+    scrollMemory.current,
+    Math.round(card * 1.5) + (phone ? UNDER.phone : UNDER.desktop),
+    // A phone's list keeps its own place.
+    phone,
+    // A desktop's row is many cards: fewer of them around the view than a list draws rows.
+    { cursor: index, overscan: phone ? 8 : 2 },
   );
   // Heights measured at another width are wrong for every row, drawn or not.
   useLayoutEffect(() => virtualizer.measure(), [width]);
@@ -140,6 +163,24 @@ export function PosterGrid({
       const i = at * cols + n;
       const line = stateLine(r, grabs.get(r.id) ?? [], now);
       const monitored = isMonitoredRow(r);
+      if (phone)
+        return (
+          <div
+            key={r.id}
+            id={`title-${r.id}`}
+            // chrome-ok: an option of the cursor listbox
+            role="option"
+            aria-selected={i === index}
+            data-nav={`lib-${i + navOffset}`}
+            className="flex min-w-0 cursor-pointer flex-col gap-1"
+          >
+            <TitlePoster id={r.id} hasPoster={r.has_poster} size="fill" />
+            <span className="truncate text-sm font-medium">{r.title}</span>
+            <span className={`truncate text-xs ${toneText[line.tone]}`}>
+              {line.short ?? line.text}
+            </span>
+          </div>
+        );
       return (
         <div
           key={r.id}
@@ -207,10 +248,7 @@ export function PosterGrid({
   return (
     <div
       ref={listRef}
-      onScroll={(e) => {
-        if (scroll) scroll.current = e.currentTarget.scrollTop;
-      }}
-      className="min-h-0 flex-1 overflow-auto pt-1 dock-clear"
+      className={`min-h-0 flex-1 overflow-auto dock-clear ${phone ? "" : "pt-1"}`}
     >
       <div
         // chrome-ok: a cursor listbox (aria-activedescendant) over a grid of cards; no component is one, Select and Combobox are pickers
@@ -221,7 +259,7 @@ export function PosterGrid({
           activeId ?? (rows[index] ? `title-${rows[index].id}` : undefined)
         }
         tabIndex={0}
-        className="px-3 outline-none"
+        className={`outline-none ${phone ? "" : "px-3"}`}
         onClick={(e) => {
           // One handler for the listbox: cards are plain options, so Tab has one stop and aria-activedescendant stays valid.
           const id = (e.target as Element).closest('[role="option"]')?.id;
@@ -230,7 +268,11 @@ export function PosterGrid({
         }}
       >
         {loading && (
-          <div aria-hidden className="grid gap-3" style={grid}>
+          <div
+            aria-hidden
+            className={`grid gap-3 ${phone ? "p-4" : ""}`}
+            style={grid}
+          >
             {Array.from({ length: cols * 2 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2 p-1">
                 <PosterSkeleton size="fill" />
@@ -240,9 +282,9 @@ export function PosterGrid({
           </div>
         )}
         {lead && (
-          <ul role="presentation" data-lead="">
-            {lead}
-          </ul>
+          <div data-lead="" role="presentation">
+            <Entity.List role="presentation">{lead}</Entity.List>
+          </div>
         )}
         {startPad > 0 && <div aria-hidden style={{ height: startPad }} />}
         {drawn.map((at) => (
@@ -250,7 +292,7 @@ export function PosterGrid({
             key={at}
             role="presentation"
             data-index={at}
-            className="grid gap-3 pb-3"
+            className={`grid gap-x-3 ${phone ? "px-4 pb-4" : "pb-3"} ${phone && at === 0 ? "pt-3" : ""}`}
             style={grid}
           >
             {cardsOf(at)}

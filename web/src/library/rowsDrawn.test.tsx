@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { createRef } from "react";
+import { gridLayout, TitleGrid } from "./TitleGrid";
 import { TitleRows } from "./TitleRows";
 import type { TitleRow } from "../api/queries";
 
@@ -80,5 +81,42 @@ describe("the Library list of thousands of Titles", () => {
     expect(drawn.length).toBeLessThan(40);
     expect(drawn[0]).toHaveAttribute("id", "title-1");
     expect(drawn[drawn.length - 1].style.marginBottom).not.toBe("");
+  });
+});
+
+describe("the phone's grid of thousands of Titles", () => {
+  it("draws the posters in view once scrolled far down", async () => {
+    // As in a browser, the listbox moves up with the scroll; the rows skipped are inside it.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        const top =
+          this.getAttribute("role") === "listbox"
+            ? -this.parentElement!.scrollTop
+            : 0;
+        const height = this.hasAttribute("data-index") ? 100 : 600;
+        return new DOMRect(0, top, 400, height);
+      },
+    );
+    const listRef = createRef<HTMLDivElement>();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TitleGrid
+          {...props}
+          rows={rows}
+          index={0}
+          listRef={listRef}
+          scrollMemory={{ current: 0 }}
+          layout={{ current: gridLayout() }}
+          phone
+        />
+      </QueryClientProvider>,
+    );
+    await act(async () => {
+      listRef.current!.scrollTop = 20_000;
+      listRef.current!.dispatchEvent(new Event("scroll"));
+    });
+    const drawn = screen.getAllByRole("option");
+    expect(drawn.length).toBeLessThan(90);
+    expect(Number(drawn[0].id.slice("title-".length))).toBeGreaterThan(100);
   });
 });

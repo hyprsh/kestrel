@@ -39,6 +39,13 @@ const stubPhone = (hover = false) =>
 async function openLibrary() {
   history.replaceState(null, "", "/library");
   renderApp();
+  // A phone draws posters; the rows with chips come with the tick boxes.
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Library actions" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Select Titles" }),
+  );
   return screen.findByRole("listbox", { name: /library/i });
 }
 

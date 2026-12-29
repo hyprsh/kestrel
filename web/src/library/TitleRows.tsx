@@ -100,7 +100,6 @@ export function TitleRows({
   phone,
   listRef,
   onPick,
-  header,
   scrollMemory,
   lead,
   navOffset = 0,
@@ -125,8 +124,6 @@ export function TitleRows({
   onPick: (row: TitleRow) => void;
   /** Where the list was scrolled to, kept by the caller while the list is away (a phone's Title page) and put back. */
   scrollMemory?: RefObject<number>;
-  /** Scrolls above the list and is no part of it (a phone's poster rows). */
-  header?: ReactNode;
   /** Rows above the Titles in the same listbox (the Episode and Season results of the filter). */
   lead?: ReactNode;
   /** How many options come before the Titles, so `data-nav` numbers keep running. */
@@ -141,7 +138,7 @@ export function TitleRows({
   /** Last in the scroller, so a sticky ActionBar for the ticked Titles rests at its foot. */
   foot?: ReactNode;
 }) {
-  // Where the Titles start in the scroller: below the `header` and the Episode results (the `lead` rows) the filter finds.
+  // Where the Titles start in the scroller: below the Episode results (the `lead` rows) the filter finds.
   const [topOffset, setTopOffset] = useState(0);
   const { virtualizer, items, total } = useWindowedRows(
     rows.length,
@@ -198,7 +195,6 @@ export function TitleRows({
       ref={listRef}
       className="min-h-0 flex-1 overflow-auto p-1.5 dock-clear"
     >
-      {header}
       <Entity.List
         // chrome-ok: a cursor listbox (aria-activedescendant) over Entity rows; no component is one, Select and Combobox are pickers
         role="listbox"

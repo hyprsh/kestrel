@@ -43,17 +43,17 @@ import { useSlotNames, cellOf } from "./slots";
 import {
   filterLibrary,
   libraryQualifiers,
+  segmentOf,
+  segments,
+  segmentTerm,
+  type Segment,
+  withSegment,
   tabCounts,
   tabOf,
-  viewOf,
-  viewTabs,
-  type ViewTab,
   withTab,
-  withView,
 } from "./filter";
 import { singleSlot } from "./rowChips";
 import { AddTitle, LibraryMenu, StatusSection } from "./LibraryBar";
-import { LibraryRows } from "./LibraryRows";
 import { scopeCode } from "./scopeCode";
 import { grabsByTitle } from "./rowState";
 import {
@@ -61,8 +61,8 @@ import {
   TitlePending,
   type ManualSearchTarget,
 } from "./TitleDetail";
+import { gridLayout, TitleGrid } from "./TitleGrid";
 import { TitleRows } from "./TitleRows";
-import { gridLayout, PosterGrid } from "./PosterGrid";
 import { useEpisodeResults, type EpisodeHit } from "./useEpisodeResults";
 import { Button } from "../components/Button";
 import { Skeleton } from "../components/Skeleton";
@@ -76,9 +76,9 @@ const noHits: EpisodeHit[] = [];
 
 /**
  * The Library. Two screens: the list, and a Title's page (`titleOpen`, kept by the Shell in the address bar so Back
- * returns to the list). On a desktop the list is a grid of posters under the tabs, the filter and the Filter and Sort buttons;
- * on a phone the SidePanel is its header, rows of posters (./LibraryRows.tsx) lead the list until it is filtered or
- * ticked, and the rows show tick boxes once Select Titles in the "…" menu asks for them.
+ * returns to the list). On a desktop the list is a grid of posters (./TitleGrid.tsx) under the tabs, the filter and the
+ * Filter and Sort buttons; on a phone the SidePanel is its header, with the same tabs over a grid of three posters to a
+ * row, which gives way to rows with tick boxes once Select Titles in the "…" menu asks for them.
  *
  * Everything is reachable from the keyboard: j/k and the arrows move, Enter opens the Title, Escape steps back, `/`
  * filters (with qualifiers such as is:wanted, see ./filter.ts, kept in the address bar), x ticks the Title under the
@@ -308,6 +308,22 @@ export function Library({
     ? null
     : [`${rows.length} of ${all.length}`, total > 0 ? size(total) : null];
 
+  // From the query itself, not the deferred copy, so a tapped segment is marked at once.
+  const segment = segmentOf(parseQuery(query, qualifiers));
+  // The term a phone's segment put there, which its field leaves out. Only a tap (or the address it opened at) sets it:
+  // a term typed into the field stays in the field.
+  const [tapped, setTapped] = useState(() => segmentTerm(segment));
+  const hidden =
+    phone &&
+    tapped !== "" &&
+    (query === tapped || query.startsWith(`${tapped} `))
+      ? tapped
+      : "";
+  // Another list is read from its top.
+  const toTop = () => {
+    listScroll.current = 0;
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
   const field = (
     <FilterBar
       id="library-filter"
@@ -316,8 +332,10 @@ export function Library({
       placeholder={
         phone ? "Filter titles" : "Filter titles, e.g. resolution:uhd"
       }
-      value={query}
-      onChange={onQuery}
+      value={hidden ? query.slice(hidden.length + 1) : query}
+      onChange={(text) =>
+        onQuery(hidden ? [hidden, text].filter(Boolean).join(" ") : text)
+      }
       qualifiers={qualifiers}
       onKeyDown={(e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -330,7 +348,7 @@ export function Library({
           if (hits.length + rows.length > 0) moveTo(next);
         } else if (e.key === "Escape") {
           e.preventDefault();
-          onQuery("");
+          onQuery(hidden);
           focusList();
         } else if (e.key === "Enter") {
           e.preventDefault();
@@ -351,7 +369,15 @@ export function Library({
     <LibraryMenu
       onAdopt={onAdopt}
       onCleanup={() => openCleanup()}
-      onTick={phone ? () => selection.setActive(true) : undefined}
+      // The rows with tick boxes take the posters' place, at their top.
+      onTick={
+        phone
+          ? () => {
+              toTop();
+              selection.setActive(true);
+            }
+          : undefined
+      }
     />
   );
   const count = (
@@ -387,17 +413,6 @@ export function Library({
     episodeView?.setView({ titleId: r.id, season: null, episode: null, slot });
     onOpenTitle(r.id);
   };
-  // Sorting keeps a phone's poster rows; a filter or ticking takes them away, to leave the list.
-  const leads =
-    phone &&
-    all.length > 0 &&
-    !selection.active &&
-    parsed.text === "" &&
-    parsed.terms.every((term) => term.name === "sort");
-  useEffect(() => {
-    // Tick boxes are asked for from the header, so show the top of the list they appear on.
-    if (selection.active && listRef.current) listRef.current.scrollTop = 0;
-  }, [selection.active]);
   const hitRows = (
     <EpisodeHitRows
       hits={hits}
@@ -446,7 +461,8 @@ export function Library({
     selection,
     listRef,
     onPick: pick,
-    lead: hitRows,
+    // None without results: an empty list of them would still draw its border.
+    lead: hits.length > 0 ? hitRows : undefined,
     navOffset: hits.length,
     activeId: hit ? hitDomId(hit) : undefined,
     onOpenSlot: openSlot,
@@ -459,34 +475,13 @@ export function Library({
     profileName: (key: string) =>
       profiles?.find((p) => p.key === key)?.name ?? key,
   };
-  const items = phone ? (
-    <TitleRows
-      {...listProps}
-      ticks={selection.active}
-      phone
-      scrollMemory={listScroll}
-      header={
-        leads ? (
-          <LibraryRows
-            all={all}
-            profiles={profiles ?? []}
-            qualifiers={qualifiers}
-            grabs={grabs}
-            now={now}
-            onOpenTitle={pick}
-            query={query}
-            onQuery={(q) => {
-              // The rows go away with the filter, the pressed button among them.
-              if (listRef.current) listRef.current.scrollTop = 0;
-              onQuery(q);
-              focusList();
-            }}
-          />
-        ) : undefined
-      }
-    />
+  // Posters on both; ticking on a phone needs rows with boxes, so it takes the list's.
+  const items = !phone ? (
+    <TitleGrid {...listProps} scrollMemory={listScroll} layout={layout} />
+  ) : selection.active ? (
+    <TitleRows {...listProps} ticks phone scrollMemory={listScroll} />
   ) : (
-    <PosterGrid {...listProps} scroll={listScroll} layout={layout} />
+    <TitleGrid {...listProps} phone scrollMemory={listScroll} layout={layout} />
   );
   const startSearchFor = (titleId: number, s: ManualSearchTarget) =>
     onSearch({ titleId, versionId: s.versionId, scope: s.scope?.code ?? null });
@@ -579,13 +574,41 @@ export function Library({
           title="Library"
           actions={
             <>
+              {filterControls}
               {menu}
-              <AddTitle onAdd={onAdd} />
             </>
           }
           filter={field}
-          controls={filterControls}
-          chips={chips}
+          chips={
+            <>
+              <Tabs
+                value={segment}
+                onValueChange={(v) => {
+                  toTop();
+                  setTapped(segmentTerm(v as Segment));
+                  onQuery(withSegment(query, v as Segment, qualifiers));
+                }}
+              >
+                <TabsList aria-label="Show" className="w-full">
+                  {segments.map((s) => (
+                    <TabsTrigger key={s.value} value={s.value}>
+                      {s.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+              {/* The segment says its own term, so it is not a chip too. */}
+              <FilterChips
+                chips={filterChips(query, onQuery, qualifiers, [
+                  "sort",
+                  ...(segment === "wanted" ? ["is"] : []),
+                  ...(segment === "movie" || segment === "series"
+                    ? ["kind"]
+                    : []),
+                ])}
+              />
+            </>
+          }
         />
         <div className="relative flex min-h-0 flex-1 flex-col">
           {rows.length === 0 && !titles.isPending ? nothing : items}
@@ -620,13 +643,14 @@ export function Library({
         {/* The filter drops under the tabs where the two do not fit side by side. */}
         <div className="flex flex-wrap items-center gap-2">
           <Tabs
-            value={viewOf(parsed)}
-            onValueChange={(tab) =>
-              onQuery(withView(query, tab as ViewTab, qualifiers))
-            }
+            value={segment}
+            onValueChange={(v) => {
+              toTop();
+              onQuery(withSegment(query, v as Segment, qualifiers));
+            }}
           >
             <TabsList aria-label="Show">
-              {viewTabs.map((t) => (
+              {segments.map((t) => (
                 <TabsTrigger key={t.value} value={t.value}>
                   {t.label}
                 </TabsTrigger>
