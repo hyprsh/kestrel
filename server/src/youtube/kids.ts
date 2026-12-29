@@ -9,13 +9,20 @@ export async function madeForKids(
   signal?: AbortSignal,
 ): Promise<1 | 0 | -1> {
   const timeout = AbortSignal.timeout(30_000);
-  const response = await get(
-    `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
-    {
-      redirect: "error",
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    },
-  );
+  const init: RequestInit = {
+    redirect: "manual",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  };
+  let url = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+  let response = await get(url, init);
+  // YouTube may send a video's page on to another of its own addresses, and nowhere else is followed.
+  for (let hops = 0; response.status >= 300 && response.status < 400; hops++) {
+    const to = new URL(response.headers.get("location") ?? "", url);
+    if (hops === 3 || to.origin !== "https://www.youtube.com")
+      throw new Error(`YouTube sent the page on to ${to.origin}${to.pathname}`);
+    url = to.href;
+    response = await get(url, init);
+  }
   if (response.status === 429 || response.status >= 500)
     throw new Error(`YouTube answered ${response.status}`);
   if (!response.ok || !response.body) return -1;

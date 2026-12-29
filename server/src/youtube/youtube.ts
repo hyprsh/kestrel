@@ -1267,6 +1267,10 @@ export function createYoutube(deps: YoutubeDeps) {
           "SELECT coalesce(youtube_id, copy_of) AS video, kids FROM youtube_videos WHERE video IS NOT NULL AND (kids IS NULL OR (kids < 0 AND kids > ?)) ORDER BY id",
         )
         .all(-detailTries);
+      // Those that could not be had last time go last, so that they do not keep the others waiting.
+      const failed = (v: { video: string }) =>
+        Number(failedAt.has(`kids ${v.video}`));
+      unasked.sort((a, b) => failed(a) - failed(b));
       let refused = 0;
       for (const v of unasked) {
         signal.throwIfAborted();
@@ -1275,11 +1279,14 @@ export function createYoutube(deps: YoutubeDeps) {
           continue;
         const kids = await askKids(v.video, signal);
         if (kids === null) {
-          // YouTube cannot be asked just now.
+          failedAt.set(key, now() - retryAfterMs);
+          // Three in a row: YouTube cannot be asked just now.
           if (++refused === 3) break;
           continue;
         }
+        refused = 0;
         if (kids < 0) failedAt.set(key, now());
+        else failedAt.delete(key);
         db.query(
           "UPDATE youtube_videos SET kids = ?1 WHERE youtube_id = ?2 OR copy_of = ?2",
         ).run(kids < 0 ? (v.kids ?? 0) - 1 : kids, v.video);
