@@ -70,7 +70,7 @@ export function useWindowedRows(
     if (opened.current === index) return;
     opened.current = null;
     if (index < 0 || index >= count) return;
-    // The table's first row belongs under its column names: to it is to the very top, where a new table already is.
+    // A desktop's first row is under whatever leads the list: to it is to the very top, where a new list already is.
     if (index === 0 && !phone) {
       if (!first) virtualizer.scrollToOffset(0);
     } else virtualizer.scrollToIndex(index, { align: "auto" });

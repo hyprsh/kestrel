@@ -3,7 +3,7 @@
 // WHAT THE MODULE IS
 // Kestrel owns its layout: the strips, headers, footers and pages that frame the components. They live
 // here, one file per piece, and there is no index file: import from the piece's own file
-// (`import { TableFrame } from '../layout/TableFrame'`), so area tickets add pieces without touching each
+// (`import { PageHeader } from '../layout/PageHeader'`), so area tickets add pieces without touching each
 // other's files. A piece uses theme tokens and Tailwind utilities only, takes `children` (and a callback or
 // a count where it needs one), and never takes `className`, `style` or any other styling prop. If a screen
 // needs a piece to look different, change the piece or add another; do not pass styling in.
@@ -43,7 +43,6 @@
 //   StatCard.tsx          StatCard, StatStrip, StatTile: a       <StatCard title meta aside>{chart}</StatCard>  <StatStrip label><StatTile label>{figure}</StatTile></StatStrip>
 //                         dashboard card in the NowCard, and the
 //                         headline figures as one card of cells
-//   TableFrame.tsx        the card around a data table, with a       <TableFrame footer={status}>{table}</TableFrame>
 //                         status line at its foot
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
@@ -53,7 +52,7 @@
 // and Filter and Sort, then the chips. With `column` (Settings, for its list of sections) it is a 280px column beside
 // the content instead. Its rules:
 //   - The title is the screen name, the h1 and the panel's accessible name. A screen has one panel, and no other heading
-//     above its content. The desktop Library uses PageHeader itself, over its filter and its table in a TableFrame.
+//     above its content. The desktop Library uses PageHeader itself, over its tabs, its filter and its grid of posters.
 //   - `actions` are a "…" menu (a DotsMenu named "<Screen> actions") and at most one primary button: a svgOnly "+" named
 //     for what it adds, such as "Add Title", or on a desktop the screen's one main action in words (Health's Run Checks
 //     Again). Other text buttons live in the body or the content.

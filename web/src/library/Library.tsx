@@ -23,7 +23,6 @@ import { useKey, useListNav } from "../keys";
 import { FacetFilterButton, SortButton } from "../layout/FilterButton";
 import { PageHeader } from "../layout/PageHeader";
 import { FilterChips, SidePanel } from "../layout/SidePanel";
-import { TableFrame } from "../layout/TableFrame";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ManualSearchAt } from "../place";
 import { usePhone } from "../responsive";
@@ -44,11 +43,13 @@ import { useSlotNames, cellOf } from "./slots";
 import {
   filterLibrary,
   libraryQualifiers,
-  stateTabs,
-  type StateTab,
   tabCounts,
   tabOf,
+  viewOf,
+  viewTabs,
+  type ViewTab,
   withTab,
+  withView,
 } from "./filter";
 import { singleSlot } from "./rowChips";
 import { AddTitle, LibraryMenu, StatusSection } from "./LibraryBar";
@@ -61,7 +62,7 @@ import {
   type ManualSearchTarget,
 } from "./TitleDetail";
 import { TitleRows } from "./TitleRows";
-import { TitleTable } from "./TitleTable";
+import { PosterGrid } from "./PosterGrid";
 import { useEpisodeResults, type EpisodeHit } from "./useEpisodeResults";
 import { Button } from "../components/Button";
 import { Skeleton } from "../components/Skeleton";
@@ -75,7 +76,7 @@ const noHits: EpisodeHit[] = [];
 
 /**
  * The Library. Two screens: the list, and a Title's page (`titleOpen`, kept by the Shell in the address bar so Back
- * returns to the list). On a desktop the list is a table under the statuses, the filter and the Filter and Sort buttons;
+ * returns to the list). On a desktop the list is a grid of posters under the tabs, the filter and the Filter and Sort buttons;
  * on a phone the SidePanel is its header, rows of posters (./LibraryRows.tsx) lead the list until it is filtered or
  * ticked, and the rows show tick boxes once Select Titles in the "…" menu asks for them.
  *
@@ -119,6 +120,8 @@ export function Library({
   const openCleanup = useOpenCleanup();
   const profiles = useProfiles().data;
   const listRef = useRef<HTMLDivElement>(null);
+  // How many posters a row of the desktop's grid holds, which the grid keeps up to date.
+  const columns = useRef(1);
   const paneRef = useRef<HTMLElement>(null);
 
   const all = useMemo(() => titles.data ?? [], [titles.data]);
@@ -192,6 +195,30 @@ export function Library({
       onSelect(rows[i - hits.length].id);
     }
   };
+  // The desktop's grid moves by poster sideways and by row up and down; the results above it are a list.
+  const arrow = (at: number, key: string): number | null => {
+    if (phone) return null;
+    const count = hits.length + rows.length;
+    const title = at - hits.length;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      if (title < 0) return null;
+      const to = title + (key === "ArrowLeft" ? -1 : 1);
+      return hits.length + Math.min(Math.max(to, 0), rows.length - 1);
+    }
+    const cols = columns.current;
+    if (key === "ArrowDown") {
+      if (title < 0) return Math.min(at + 1, count - 1);
+      // The last row may be short: from the one above, go to its end.
+      if (title + cols < rows.length) return at + cols;
+      return Math.floor(title / cols) < Math.floor((rows.length - 1) / cols)
+        ? count - 1
+        : at;
+    }
+    if (key !== "ArrowUp") return null;
+    if (title < 0) return Math.max(at - 1, 0);
+    if (title >= cols) return at - cols;
+    return hits.length > 0 ? hits.length - 1 : at;
+  };
   // A new first result (a new filter, or its episodes arriving) takes the cursor.
   const firstHit = hits[0]?.key ?? null;
   useEffect(() => {
@@ -238,6 +265,7 @@ export function Library({
       } else if (current) onOpenTitle(current.id);
     },
     keys,
+    arrow,
   );
   useKey("x", () => current && !hit && selection.toggle(current.id), keys);
   // `s` and `m` on a result: Search now, and Manual search (in the Slot that is Wanted, else the first).
@@ -294,6 +322,7 @@ export function Library({
       onKeyDown={(e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
+          // From the field the arrows go one Title at a time: left and right are the caret's.
           const next = Math.min(
             Math.max(cursor + (e.key === "ArrowDown" ? 1 : -1), 0),
             hits.length + rows.length - 1,
@@ -375,7 +404,6 @@ export function Library({
       current={hit}
       actionsOf={actionsOf}
       phone={phone}
-      table={!phone}
       onPick={(h) => {
         showHit(h);
         onOpenTitle(h.title.id);
@@ -458,7 +486,7 @@ export function Library({
       }
     />
   ) : (
-    <TitleTable {...listProps} scroll={listScroll} />
+    <PosterGrid {...listProps} scroll={listScroll} columns={columns} />
   );
   const startSearchFor = (titleId: number, s: ManualSearchTarget) =>
     onSearch({ titleId, versionId: s.versionId, scope: s.scope?.code ?? null });
@@ -591,28 +619,20 @@ export function Library({
       <div className="flex shrink-0 flex-col gap-2.5 p-4">
         {/* The filter drops under the statuses where the two do not fit side by side. */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* The same statuses as the Filter menu's, a click away where there is room. */}
-          <div className="max-xl:hidden">
-            <Tabs
-              value={tabOf(parsed)}
-              onValueChange={(tab) =>
-                onQuery(withTab(query, tab as StateTab, qualifiers))
-              }
-            >
-              <TabsList aria-label="Status">
-                {stateTabs.map((t) => (
-                  <TabsTrigger key={t.value} value={t.value}>
-                    {t.label}
-                    {counts && (
-                      <span className="text-muted-foreground tabular-nums">
-                        {counts[t.value]}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
+          <Tabs
+            value={viewOf(parsed)}
+            onValueChange={(tab) =>
+              onQuery(withView(query, tab as ViewTab, qualifiers))
+            }
+          >
+            <TabsList aria-label="Show">
+              {viewTabs.map((t) => (
+                <TabsTrigger key={t.value} value={t.value}>
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <div className="ml-auto flex min-w-0 items-center gap-2">
             <div className="w-80 min-w-0 shrink">{field}</div>
             {filterControls}
@@ -620,16 +640,11 @@ export function Library({
         </div>
         {chips}
       </div>
-      <TableFrame
-        footer={
-          <>
-            {hints}
-            {count}
-          </>
-        }
-      >
-        {items}
-      </TableFrame>
+      {items}
+      <footer className="flex shrink-0 items-center justify-between gap-3 px-4 py-2">
+        {hints}
+        {count}
+      </footer>
     </div>
   );
 }

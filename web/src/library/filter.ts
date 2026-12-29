@@ -195,6 +195,47 @@ export function withTab(
   return tab === "all" ? out : withValue(out, "is", tab, qualifiers);
 }
 
+/** The desktop's tabs over the posters: the kinds, and what is Wanted. The Filter menu has the other states. */
+export const viewTabs = [
+  { value: "all", label: "All" },
+  { value: "movie", label: "Movies" },
+  { value: "series", label: "Series" },
+  { value: "wanted", label: "Wanted" },
+] as const;
+
+export type ViewTab = (typeof viewTabs)[number]["value"];
+
+/** The tab a query is on; none ('') when its `kind:` and `is:` terms say something a tab does not. */
+export function viewOf(q: Query): ViewTab | "" {
+  const terms = q.terms.filter((t) => t.name === "kind" || t.name === "is");
+  if (terms.length === 0) return "all";
+  const [t] = terms;
+  if (terms.length > 1 || t.excluded || t.values.length !== 1) return "";
+  const value = t.values[0];
+  if (t.name === "is") return value === "wanted" ? "wanted" : "";
+  return value === "movie" || value === "series" ? value : "";
+}
+
+/** The query on another tab: the `kind:` and `is:` terms give way to the tab's own. Other terms and text stay. */
+export function withView(
+  text: string,
+  tab: ViewTab,
+  qualifiers: readonly Facet[],
+): string {
+  let out = withTab(text, "all", qualifiers);
+  for (;;) {
+    const i = parseQuery(out, qualifiers).terms.findIndex(
+      (t) => t.name === "kind",
+    );
+    if (i < 0) break;
+    out = withoutTerm(out, i, qualifiers);
+  }
+  if (tab === "all") return out;
+  return tab === "wanted"
+    ? withValue(out, "is", tab, qualifiers)
+    : withValue(out, "kind", tab, qualifiers);
+}
+
 /** Whether a Title has one value of a qualifier. A `profile:` value is a name or a key, in any case. `grabbing` holds the Titles with a Grab on its way. */
 function has(
   r: TitleRow,

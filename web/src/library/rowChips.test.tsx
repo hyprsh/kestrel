@@ -1,10 +1,10 @@
 import { on } from "../test/v2";
 import { getTitle } from "@contract/library.ts";
-// The Library list draws a chip per Version, HD first; where no Title has a 4K Version the chips say the state alone.
+// A phone's Library rows draw a chip per Version, HD first; where no Title has a 4K Version the chips say the state alone.
 import { QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
 import type { TitleRow } from "../api/queries";
 import {
@@ -14,6 +14,8 @@ import {
   version as titleVersion,
 } from "../test/library";
 import { server } from "../test/server";
+import { grab, rawQueueItem } from "../test/queue";
+import { listQueue } from "@contract/acquire.ts";
 
 const renderApp = () =>
   render(
@@ -24,9 +26,19 @@ const renderApp = () =>
     />,
   );
 
+/** A phone's screen, and with `hover` a pointer that can rest on things. */
+const stubPhone = (hover = false) =>
+  vi.stubGlobal("matchMedia", (q: string) => ({
+    matches:
+      q.includes("max-width: 639") || (hover && q.includes("hover: hover")),
+    media: q,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+
 async function openLibrary() {
+  history.replaceState(null, "", "/library");
   renderApp();
-  await userEvent.click(await screen.findByRole("button", { name: "Library" }));
   return screen.findByRole("listbox", { name: /library/i });
 }
 
@@ -50,6 +62,9 @@ const versions = (
 ): TitleRow["versions"] => ({ hd, uhd });
 
 describe("Library rows: Version chips", () => {
+  beforeEach(() => stubPhone());
+  afterEach(() => vi.unstubAllGlobals());
+
   it("draws an unmonitored, not out yet Title as Not monitored on its row and chip, with not out yet in the tooltip", async () => {
     fakeLibrary([
       row(1, "Saul", "Saul", {
@@ -118,6 +133,22 @@ describe("Library rows: Version chips", () => {
     expect(await chip(/mike/i, /^HD: Wanted/)).toHaveTextContent(/^5\/8$/);
   });
 
+  it("says how far a Grab is in the Version's chip", async () => {
+    fakeLibrary([row(1, "Heat", "Heat")]);
+    server.use(
+      on(listQueue, ({ response }) =>
+        response(200).json({
+          items: [rawQueueItem(grab(1, "hd", 40))],
+          stalled: [],
+        }),
+      ),
+    );
+    const list = await openLibrary();
+    expect(
+      await within(list).findByRole("button", { name: "HD: Downloading 40%" }),
+    ).toBeInTheDocument();
+  });
+
   it("narrows to the Titles with a 4K Version through resolution:", async () => {
     fakeLibrary([
       row(1, "Heat", "Heat"),
@@ -131,8 +162,14 @@ describe("Library rows: Version chips", () => {
       screen.getByRole("combobox", { name: "Filter the Library" }),
       "resolution:uhd",
     );
-    expect(within(list).getAllByRole("option")).toHaveLength(1);
-    expect(within(list).getByRole("option")).toHaveTextContent("Zodiac");
+    // The phone's poster rows go away with the filter, and the list is drawn anew.
+    await waitFor(() => {
+      const shown = within(
+        screen.getByRole("listbox", { name: "Library" }),
+      ).getAllByRole("option");
+      expect(shown).toHaveLength(1);
+      expect(shown[0]).toHaveTextContent("Zodiac");
+    });
   });
 
   it("opens a popover with what the Version holds, and its Open link opens the Title at that Version", async () => {
@@ -214,7 +251,7 @@ describe("Library rows: Version chips", () => {
       }),
     );
     // Back from the Title's page, to the list.
-    await userEvent.click(screen.getByRole("link", { name: "Library" }));
+    await userEvent.click(screen.getByRole("button", { name: "Library" }));
     const back = await screen.findByRole("listbox", { name: "Library" });
     await userEvent.click(
       within(within(back).getByRole("option", { name: /heat/i })).getByRole(
@@ -233,39 +270,29 @@ describe("Library rows: Version chips", () => {
   });
 
   it("opens on hover without taking focus from the filter field", async () => {
-    const hover = vi.fn((q: string) => ({
-      matches: q.includes("hover: hover"),
-      media: q,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    vi.stubGlobal("matchMedia", hover);
-    try {
-      fakeLibrary([
-        row(1, "Paddington", "Paddington"),
-        row(2, "Heat", "Heat", {
-          versions: versions(version("filled"), version("wanted")),
-        }),
-      ]);
-      const list = await openLibrary();
-      const field = screen.getByRole("combobox", {
-        name: "Filter the Library",
-      });
-      field.focus();
-      expect(field).toHaveFocus();
+    stubPhone(true);
+    fakeLibrary([
+      row(1, "Paddington", "Paddington"),
+      row(2, "Heat", "Heat", {
+        versions: versions(version("filled"), version("wanted")),
+      }),
+    ]);
+    const list = await openLibrary();
+    const field = screen.getByRole("combobox", {
+      name: "Filter the Library",
+    });
+    field.focus();
+    expect(field).toHaveFocus();
 
-      await userEvent.hover(
-        within(
-          await within(list).findByRole("option", { name: /heat/i }),
-        ).getByRole("button", { name: /^4K:/ }),
-      );
+    await userEvent.hover(
+      within(
+        await within(list).findByRole("option", { name: /heat/i }),
+      ).getByRole("button", { name: /^4K:/ }),
+    );
 
-      expect(
-        await screen.findByRole("dialog", { name: /^4K/ }),
-      ).toBeInTheDocument();
-      expect(field).toHaveFocus();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(
+      await screen.findByRole("dialog", { name: /^4K/ }),
+    ).toBeInTheDocument();
+    expect(field).toHaveFocus();
   });
 });
