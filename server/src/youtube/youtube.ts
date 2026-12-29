@@ -34,6 +34,7 @@ import {
   showNfo,
   withMissing,
   withRating,
+  withTag,
 } from "./files.ts";
 import { madeForKids } from "./kids.ts";
 import { type Link, parseLink } from "./links.ts";
@@ -65,6 +66,11 @@ const retryAfterMs = 3_600_000;
 const detailTries = 3;
 /** The rating a show gets by itself when every video in it is made for kids. */
 const kidsRating = "TV-Y";
+/**
+ * Written where a rating is taken away again: a media server keeps the old one when an NFO merely stops naming one,
+ * and Silo hides this like any unrated show from its kids profiles.
+ */
+const noRating = "NR";
 
 export interface ChannelRow {
   id: number;
@@ -227,7 +233,8 @@ export function createYoutube(deps: YoutubeDeps) {
       ...c,
       ...counts,
       has_poster: !!pictureOf(c, "poster"),
-      rating,
+      rating:
+        rating === noRating && c.written_rating === noRating ? "" : rating,
       chosen_rating: c.rating,
       rating_by_hand: !!rating && rating !== c.written_rating,
     };
@@ -253,14 +260,15 @@ export function createYoutube(deps: YoutubeDeps) {
     const has = ratingOf(old);
     if (!choosing && has && has !== c.written_rating) return;
     const rating = c.rating ?? automaticRating(c);
-    // Nothing of Kestrel's to take away, and nothing to add.
-    if (!choosing && !rating && !has) return;
+    // Nothing there to take away, and nothing to add.
+    if (!rating && !has) return;
+    const put = rating || noRating;
     db.query("UPDATE youtube_channels SET written_rating = ? WHERE id = ?").run(
-      rating,
+      put,
       c.id,
     );
-    c.written_rating = rating;
-    const text = withRating(old, rating);
+    c.written_rating = put;
+    const text = withRating(old, put);
     if (text === old) return;
     writeFileSync(path, text);
     folderChanged(folderOf(c));
@@ -317,14 +325,35 @@ export function createYoutube(deps: YoutubeDeps) {
    * now, or filed by an earlier Kestrel. All of it is renamed or none.
    */
   function mark(c: ChannelRow): ChannelRow {
-    const old = present(c);
     const folder = c.folder.endsWith(marker)
       ? c.folder
       : freeFolder(c.root_folder, c.title, c.youtube_id);
+    const { show, done, titled } = refile(c, folder);
+    if (!done.length && !titled) return c;
+    history.record({
+      kind: "youtube_matched",
+      message: `Renamed the files of ${c.title} to carry "${marker.trim()}"`,
+      reason: "so a media server does not take it for a TV series",
+      data: { channel_id: c.id, renamed: done },
+    });
+    changed();
+    return show;
+  }
+
+  /**
+   * Gives a show this folder and its title to the file names and NFOs. All of the renaming happens or none. `c.title` is
+   * the title to file it under, saved with the rest.
+   */
+  function refile(c: ChannelRow, folder: string) {
+    const old = present(c);
     const dir = join(c.root_folder, folder);
     const done: Move[] = [];
     try {
       db.transaction(() => {
+        db.query("UPDATE youtube_channels SET title = ? WHERE id = ?").run(
+          c.title,
+          c.id,
+        );
         if (dir !== old) {
           renameAll([[old, dir]]);
           done.push([old, dir]);
@@ -372,19 +401,14 @@ export function createYoutube(deps: YoutubeDeps) {
     }
     const nfo = join(dir, "tvshow.nfo");
     const text = read(nfo)?.toString();
-    const titled = text !== undefined && markShowNfo(text) !== text;
-    if (titled) writeFileSync(nfo, markShowNfo(text));
-    if (!done.length && !titled) return c;
-    folderChanged(old);
-    folderChanged(dir);
-    history.record({
-      kind: "youtube_matched",
-      message: `Renamed the files of ${c.title} to carry "${marker.trim()}"`,
-      reason: "so a media server does not take it for a TV series",
-      data: { channel_id: c.id, renamed: done },
-    });
-    changed();
-    return channel(c.id);
+    const next = text === undefined ? undefined : markShowNfo(text);
+    const titled = next !== text;
+    if (titled) writeFileSync(nfo, next!);
+    if (done.length || titled) {
+      folderChanged(old);
+      folderChanged(dir);
+    }
+    return { show: channel(c.id), done, titled };
   }
 
   /** The channel's row, made when it is new. A channel stays in the Root folder it was first asked into. */
@@ -1045,6 +1069,54 @@ export function createYoutube(deps: YoutubeDeps) {
         }))
         .filter((s) => s.videos.length);
       return { channel: summary(c), seasons };
+    },
+
+    /**
+     * Gives a show another name: its folder, files and NFOs follow. It stays the same channel's, with its rating and
+     * videos.
+     */
+    rename(id: number, asked: string) {
+      const c = channel(id);
+      const title = showAsked(asked);
+      if (!title)
+        throw invalidFields([
+          { field: "title", code: "required", message: "Name the show" },
+        ]);
+      if (title === c.title) return summary(c);
+      const same = showCalled(title);
+      if (same && same.id !== id)
+        throw conflict(`there is a show called ${same.title} already`);
+      if (running)
+        throw conflict("a YouTube download is running; try again after it");
+      const named = { ...c, title };
+      const folder =
+        showName(title) === c.folder
+          ? c.folder
+          : freeFolder(c.root_folder, title, c.youtube_id);
+      const { done } = refile(named, folder);
+      folderChanged(join(named.root_folder, folder));
+      const nfo = join(named.root_folder, folder, "tvshow.nfo");
+      const show = read(nfo)?.toString();
+      if (show !== undefined)
+        writeFileSync(nfo, withTag(show, "title", `${title}${marker}`));
+      for (const v of videosOf(named)) {
+        const path = `${v.path.slice(0, -extension(v.path).length)}.nfo`;
+        const text = read(path)?.toString();
+        if (text !== undefined)
+          writeFileSync(path, withTag(text, "showtitle", title));
+      }
+      db.query("UPDATE youtube_downloads SET show = ? WHERE show = ?").run(
+        title,
+        c.title,
+      );
+      history.record({
+        kind: "youtube_matched",
+        message: `Renamed ${c.title} to ${title}`,
+        reason: "renamed in the Library",
+        data: { channel_id: id, renamed: done },
+      });
+      changed();
+      return summary(channel(id));
     },
 
     /** Sets a show's age rating, "" for none; null leaves it to Kestrel again. */

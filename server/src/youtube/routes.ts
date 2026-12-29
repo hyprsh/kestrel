@@ -93,6 +93,11 @@ export function youtubeHandlers(youtube: Youtube): Handler[] {
       ["youtube"],
     ),
     handle(
+      contract.renameYoutubeChannel,
+      ({ params, body }) => channelView(youtube.rename(params.id, body.title)),
+      ["youtube"],
+    ),
+    handle(
       contract.setYoutubeRating,
       ({ params, body }) =>
         channelView(youtube.setRating(params.id, body.rating)),

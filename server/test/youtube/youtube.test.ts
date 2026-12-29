@@ -504,8 +504,12 @@ describe("downloads", () => {
       chosen_rating: null,
     });
     await fetchLink("https://www.youtube.com/playlist?list=PLstories");
-    expect(nfo()).not.toContain("<mpaa>");
-    expect(await theShow()).toMatchObject({ rating: "" });
+    // Named as none, so that a media server drops the one it has.
+    expect(nfo()).toContain("<mpaa>NR</mpaa>");
+    expect(await theShow()).toMatchObject({
+      rating: "",
+      rating_by_hand: false,
+    });
   });
 
   test("a chosen rating stays, and can be given back to Kestrel", async () => {
@@ -518,11 +522,11 @@ describe("downloads", () => {
     await server.app.jobs.pass("youtube-details");
     expect(nfo()).toContain("<mpaa>TV-PG</mpaa>");
     await choose("");
-    expect(nfo()).not.toContain("<mpaa>");
+    expect(nfo()).toContain("<mpaa>NR</mpaa>");
     expect(await theShow()).toMatchObject({ rating: "", chosen_rating: "" });
     await choose("TV-14");
     await choose(null);
-    expect(nfo()).not.toContain("<mpaa>");
+    expect(nfo()).toContain("<mpaa>NR</mpaa>");
     expect(await theShow()).toMatchObject({ chosen_rating: null });
   });
 
@@ -573,7 +577,7 @@ describe("downloads", () => {
       path: folder,
       url: "https://www.youtube.com/@TestKids",
     });
-    expect(nfo()).not.toContain("<mpaa>");
+    expect(nfo()).toContain("<mpaa>NR</mpaa>");
   });
 
   test("a second copy in another show counts for that show's rating", async () => {
@@ -592,6 +596,56 @@ describe("downloads", () => {
     expect(
       readFileSync(join(shows, "Stories (YouTube)", "tvshow.nfo"), "utf8"),
     ).toContain("<mpaa>TV-Y</mpaa>");
+  });
+
+  test("a renamed show takes its folder, files and NFOs, and stays the channel's", async () => {
+    forKids.add(ids.one).add(ids.two);
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    const { id } = await theShow();
+    const rename = (title: string) =>
+      call("PUT", `/youtube/channels/${id}/title`, { title });
+    expect((await rename("  ")).status).toBe(422);
+    expect((await rename("Little Ones")).body).toMatchObject({
+      title: "Little Ones",
+      youtube_id: channelId,
+      rating: "TV-Y",
+    });
+    expect(readdirSync(shows)).toEqual(["Little Ones (YouTube)"]);
+    const folder = join(shows, "Little Ones (YouTube)");
+    expect(readFileSync(join(folder, "tvshow.nfo"), "utf8")).toContain(
+      "<title>Little Ones (YouTube)</title>",
+    );
+    await fetchLink(`https://youtu.be/${ids.two}`);
+    await server.app.jobs.pass("youtube-details");
+    expect(await showsNow()).toEqual([["Little Ones", 2]]);
+    const season = join(folder, "Season 01");
+    const files = readdirSync(season).filter((f) => f !== "season.nfo");
+    expect(files).toHaveLength(6);
+    for (const file of files) {
+      expect(file).toStartWith("Little Ones (YouTube) - ");
+      if (file.endsWith(".nfo"))
+        expect(readFileSync(join(season, file), "utf8")).toContain(
+          "<showtitle>Little Ones</showtitle>",
+        );
+    }
+    const res = await call("GET", `/youtube/channels/${id}`);
+    expect(res.body.seasons[0].videos).toHaveLength(2);
+  });
+
+  test("a show is not renamed to another show's name", async () => {
+    await call("POST", "/youtube/downloads", {
+      url: `https://youtu.be/${ids.one}`,
+      show: "Stories",
+    });
+    await pass();
+    await fetchLink(`https://youtu.be/${ids.two}`);
+    const { id } = (await channels()).find(
+      (c: { title: string }) => c.title === "Test Kids",
+    );
+    const res = await call("PUT", `/youtube/channels/${id}/title`, {
+      title: "stories",
+    });
+    expect(res.status).toBe(409);
   });
 
   test("only a folder of a series Root folder can be matched", async () => {

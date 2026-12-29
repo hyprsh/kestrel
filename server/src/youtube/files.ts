@@ -170,3 +170,10 @@ export function withRating(text: string, rating: string): string {
       )
     : bare;
 }
+
+/** The NFO with this text in its `tag`, where it has one. */
+export const withTag = (text: string, tag: string, value: string) =>
+  text.replace(
+    new RegExp(`<${tag}>[\\s\\S]*?</${tag}>`),
+    () => `<${tag}>${xml(value)}</${tag}>`,
+  );

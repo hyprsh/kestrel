@@ -16,6 +16,7 @@ import {
   matchYoutubeFolder,
   removeYoutubeChannel,
   removeYoutubeDownload,
+  renameYoutubeChannel,
   removeYoutubeVideo,
   searchYoutubeChannels,
   setYoutubeRating,
@@ -116,4 +117,8 @@ export const useMatchFolder = () =>
 export const useSetRating = () =>
   useChange(({ id, rating }: { id: number; rating: Rating | "" | null }) =>
     call(setYoutubeRating, { params: { id }, body: { rating } }),
+  );
+export const useRenameChannel = () =>
+  useChange(({ id, title }: { id: number; title: string }) =>
+    call(renameYoutubeChannel, { params: { id }, body: { title } }),
   );
