@@ -3,7 +3,7 @@ import type { GrabEntry } from "../api/activity";
 import type { QueueItem } from "../api/queue";
 import { size } from "../library/bits";
 import { reasonWords, rejectionText } from "../rejection";
-import { speedText } from "../overview/statsText";
+import { speedText } from "../stats/statsText";
 import { span } from "../time";
 
 /** Why a failed Grab failed, in words; an Import's own reasons (`language`, …) are in rejection.ts. */

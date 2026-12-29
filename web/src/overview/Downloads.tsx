@@ -19,7 +19,7 @@ import { cx } from "../ui";
 import { useOpenPlace } from "../place";
 import { span } from "../time";
 import type { OverviewNav } from "./nav";
-import { speedText } from "./statsText";
+import { speedText } from "../stats/statsText";
 import { DotsMenu, MenuItem } from "../components/Menu";
 
 /** "12% · 22 min" while downloading; the state otherwise ("Queued", "Importing"). An importing Grab is full and warns. */

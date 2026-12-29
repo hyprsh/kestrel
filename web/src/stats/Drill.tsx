@@ -1,4 +1,4 @@
-// A figure or a line of an Overview card that opens the screen behind it: the layout's DrillLink around text in the card's own classes.
+// A figure or a line of a Stats card that opens the screen behind it: the layout's DrillLink around text in the card's own classes.
 import type { ReactNode } from "react";
 import { DrillLink } from "../layout/DrillLink";
 

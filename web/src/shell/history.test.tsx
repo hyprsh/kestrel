@@ -57,9 +57,10 @@ describe("history between screens", () => {
     expect(history.length).toBe(before);
   });
 
-  it("returns from a drill-down to the Overview with the range it had", async () => {
+  it("returns from a drill-down to Stats with the range it had", async () => {
     fakeStats();
     renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Stats" }));
     await userEvent.selectOptions(
       await screen.findByRole("combobox", { name: "Range" }),
       "Last 7 days",
@@ -83,9 +84,9 @@ describe("history between screens", () => {
     expect(location.search).toBe("?range=7d");
   });
 
-  it("opens the Overview at the range in its address", async () => {
+  it("opens Stats at the range in its address", async () => {
     fakeStats();
-    history.replaceState(null, "", "/?range=90d");
+    history.replaceState(null, "", "/stats?range=90d");
     renderApp();
     expect(await screen.findByRole("combobox", { name: "Range" })).toHaveValue(
       "90d",

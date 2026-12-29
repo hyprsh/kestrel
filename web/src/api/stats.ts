@@ -1,4 +1,4 @@
-// GET /stats: the Overview's dashboard figures for the last 7, 30 or 90 days.
+// GET /stats: the Stats screen's figures for the last 7, 30 or 90 days.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { Reply } from "@contract/route.ts";
 import { getStats } from "@contract/stats.ts";

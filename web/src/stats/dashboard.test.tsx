@@ -3,11 +3,11 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { PlaceOpener, placeOf } from "../place";
-import { Overview } from "./Overview";
+import { Stats } from "./Stats";
 import { fakeStats } from "../test/stats";
 import { emptyStats, grabDays, stats, withColumns } from "../test/statsData";
 
-const renderOverview = (open: (path: string) => void = () => {}) =>
+const renderStats = (open: (path: string) => void = () => {}) =>
   render(
     <QueryClientProvider
       client={
@@ -15,7 +15,7 @@ const renderOverview = (open: (path: string) => void = () => {}) =>
       }
     >
       <PlaceOpener.Provider value={open}>
-        <Overview />
+        <Stats />
       </PlaceOpener.Provider>
     </QueryClientProvider>,
   );
@@ -41,7 +41,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the headline figures", () => {
   it("shows Library, Wanted, Grabs, Time to fill and Free space from the statistics", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
 
     const library = await screen.findByRole("group", { name: "Library" });
     expect(library).toHaveTextContent("6 Titles");
@@ -83,7 +83,7 @@ describe("the headline figures", () => {
         },
       }),
     );
-    renderOverview();
+    renderStats();
 
     const free = await screen.findByRole("group", { name: "Free space" });
     expect(free).not.toHaveTextContent("full in");
@@ -94,7 +94,7 @@ describe("the headline figures", () => {
 
   it("shows plain zeros and dashes on a fresh install", async () => {
     fakeStats((r) => emptyStats(r));
-    renderOverview();
+    renderStats();
 
     expect(
       await screen.findByRole("group", { name: "Library" }),
@@ -129,7 +129,7 @@ describe("the range", () => {
         }),
       });
     });
-    renderOverview();
+    renderStats();
 
     const select = await screen.findByRole("combobox", { name: "Range" });
     expect(select).toHaveValue("30d");
@@ -165,7 +165,7 @@ describe("the range", () => {
 
   it("offers 7, 30 and 90 days", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
     const select = await screen.findByRole("combobox", { name: "Range" });
     expect(
       within(select)
@@ -179,7 +179,7 @@ describe("Grabs per week and per day", () => {
   it("has a legend with totals, a summary, a column and a table row per week, and a tooltip on hover", async () => {
     const s = stats();
     fakeStats(() => s);
-    renderOverview();
+    renderStats();
 
     const card = await screen.findByRole("region", { name: "Grabs per week" });
     expect(card).toHaveTextContent(`Imported${s.grabs.imported}`);
@@ -221,7 +221,7 @@ describe("Grabs per week and per day", () => {
         }),
       });
     });
-    renderOverview();
+    renderStats();
     const select = await screen.findByRole("combobox", { name: "Range" });
     let card = await screen.findByRole("region", { name: "Grabs per week" });
     expect(
@@ -250,7 +250,7 @@ describe("Grabs per week and per day", () => {
 
   it("shows the same tooltip for a column reached with the keyboard", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", { name: "Grabs per week" });
     const columns = within(card).getAllByRole("button", {
       name: /^Open [A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+: /,
@@ -268,7 +268,7 @@ describe("Grabs per week and per day", () => {
   it("opens Activity on the week, and on the week and status from a segment", async () => {
     const open = vi.fn();
     fakeStats();
-    renderOverview(open);
+    renderStats(open);
     const card = await screen.findByRole("region", { name: "Grabs per week" });
     const oldest = within(card).getByRole("button", {
       name: /^Open Oct 2 – Oct 3: /,
@@ -313,7 +313,7 @@ describe("Grabs per week and per day", () => {
         }),
       }),
     );
-    renderOverview(open);
+    renderStats(open);
     await userEvent.selectOptions(
       await screen.findByRole("combobox", { name: "Range" }),
       "Last 7 days",
@@ -330,7 +330,7 @@ describe("Grabs per week and per day", () => {
 
   it("says what stands out per day, and leaves the sentence out when the data is thin", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", { name: "Grabs per week" });
     expect(card).toHaveTextContent(
       /Busiest: Oct 16, 8 Grabs\. Failures cluster on altHUB\./,
@@ -348,7 +348,7 @@ describe("Grabs per week and per day", () => {
         indexers: stats().indexers.map((i) => ({ ...i, failed: 0 })),
       }),
     );
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", { name: "Grabs per week" });
     expect(card).not.toHaveTextContent("Busiest");
     expect(card).not.toHaveTextContent("Failures cluster");
@@ -356,7 +356,7 @@ describe("Grabs per week and per day", () => {
 
   it("says so when no Grab finished", async () => {
     fakeStats((r) => emptyStats(r));
-    renderOverview();
+    renderStats();
     expect(
       await screen.findByText("No Grabs finished in this range."),
     ).toBeInTheDocument();
@@ -366,7 +366,7 @@ describe("Grabs per week and per day", () => {
 describe("Indexers", () => {
   it("lists each indexer with its imported bar, Hit, Answer and Failed, and badges the best one", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
 
     const card = await screen.findByRole("region", { name: "Indexers" });
     expect(card).toHaveTextContent("Best: NZBgeek");
@@ -390,10 +390,10 @@ describe("Indexers", () => {
     ).toEqual(["Indexer", "Grabs imported", "Hit", "Answer", "Failed"]);
   });
 
-  it("opens Activity on an indexer over the range of the Overview", async () => {
+  it("opens Activity on an indexer over the range of the Stats screen", async () => {
     const open = vi.fn();
     fakeStats();
-    renderOverview(open);
+    renderStats(open);
     const card = await screen.findByRole("region", { name: "Indexers" });
 
     await userEvent.click(within(card).getByRole("button", { name: "altHUB" }));
@@ -419,7 +419,7 @@ describe("Indexers", () => {
         ],
       }),
     );
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", { name: "Indexers" });
     expect(card).not.toHaveTextContent("Best:");
     expect(
@@ -430,7 +430,7 @@ describe("Indexers", () => {
 
   it("says so with no indexer activity", async () => {
     fakeStats((r) => emptyStats(r));
-    renderOverview();
+    renderStats();
     expect(
       await screen.findByText(
         "No indexer was asked or grabbed from in this range.",
@@ -442,7 +442,7 @@ describe("Indexers", () => {
 describe("the download client", () => {
   it("shows its name, state, figures and a speed chart over the range with a summary and a table", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
 
     const card = await screen.findByRole("region", { name: "Download client" });
     expect(card).toHaveTextContent("SABnzbd");
@@ -477,7 +477,7 @@ describe("the download client", () => {
         },
       }),
     );
-    renderOverview();
+    renderStats();
     await userEvent.selectOptions(
       await screen.findByRole("combobox", { name: "Range" }),
       "Last 7 days",
@@ -492,7 +492,7 @@ describe("the download client", () => {
 
   it("says when no client is enabled", async () => {
     fakeStats((r) => emptyStats(r));
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", { name: "Download client" });
     expect(card).toHaveTextContent("No download client is enabled.");
   });
@@ -503,7 +503,7 @@ describe("the download client", () => {
         download_client: { ...stats().download_client, state: "failing" },
       }),
     );
-    renderOverview();
+    renderStats();
     expect(await screen.findByText("Not connecting")).toBeInTheDocument();
   });
 });
@@ -511,7 +511,7 @@ describe("the download client", () => {
 describe("Library quality, Storage, release groups and Requests", () => {
   it("draws one bar per Slot with its shares, a legend and a table", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
 
     const card = await screen.findByRole("region", { name: "Library quality" });
     expect(card).toHaveTextContent("HD");
@@ -537,12 +537,12 @@ describe("Library quality, Storage, release groups and Requests", () => {
 
   it("leaves the cutoff line out when no file is below its Profile’s cutoff, and says 1 file for one", async () => {
     fakeStats(() => stats({ below_cutoff: 0 }));
-    const { unmount } = renderOverview();
+    const { unmount } = renderStats();
     const card = await screen.findByRole("region", { name: "Library quality" });
     expect(card).not.toHaveTextContent("cutoff");
     unmount();
     fakeStats(() => stats({ below_cutoff: 1 }));
-    renderOverview();
+    renderStats();
     expect(
       await screen.findByText(
         "1 file below their Profile's cutoff: Upgrades wanted.",
@@ -552,7 +552,7 @@ describe("Library quality, Storage, release groups and Requests", () => {
 
   it("shows a bar per Root folder and the growth line", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
 
     const card = await screen.findByRole("region", { name: "Storage" });
     expect(card).toHaveTextContent("/media/tv");
@@ -576,14 +576,14 @@ describe("Library quality, Storage, release groups and Requests", () => {
         },
       }),
     );
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", { name: "Storage" });
     expect(card).not.toHaveTextContent("Growing");
   });
 
   it("ranks the release groups", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", {
       name: "Top release groups",
     });
@@ -599,7 +599,7 @@ describe("Library quality, Storage, release groups and Requests", () => {
       files: 20 - i,
     }));
     fakeStats(() => stats({ release_groups: many }));
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", {
       name: "Top release groups",
     });
@@ -620,7 +620,7 @@ describe("Library quality, Storage, release groups and Requests", () => {
 
   it("has no toggle when five groups or fewer", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", {
       name: "Top release groups",
     });
@@ -629,7 +629,7 @@ describe("Library quality, Storage, release groups and Requests", () => {
 
   it("counts the Requests, how fast they were filled and who asked", async () => {
     fakeStats();
-    renderOverview();
+    renderStats();
     const card = await screen.findByRole("region", { name: "Requests" });
     expect(card).toHaveTextContent("14this month");
     expect(card).toHaveTextContent("1 d 4 hmedian to fulfil");
@@ -640,7 +640,7 @@ describe("Library quality, Storage, release groups and Requests", () => {
 
   it("says so when there is nothing to chart", async () => {
     fakeStats((r) => emptyStats(r));
-    renderOverview();
+    renderStats();
     expect(
       await screen.findByText("No files in the Library yet."),
     ).toBeInTheDocument();
@@ -657,10 +657,10 @@ describe("Library quality, Storage, release groups and Requests", () => {
 });
 
 describe("on a phone", () => {
-  it("shows four figures, the Grabs chart, Indexers with three columns and the client on one line", async () => {
+  it("shows four figures, Indexers with three columns and every card below", async () => {
     phone();
     fakeStats();
-    renderOverview();
+    renderStats();
 
     expect(
       await screen.findByRole("group", { name: "Wanted" }),
@@ -676,13 +676,7 @@ describe("on a phone", () => {
     expect(
       within(ix).getByRole("button", { name: "NZBgeek" }).closest("tr"),
     ).toHaveTextContent("81%");
-    expect(
-      screen.getByRole("region", { name: "Download client" }),
-    ).toHaveTextContent(
-      "24 MB/s average · 9 min median · 64 completed · 4 failed · last 30 days",
-    );
-    expect(
-      screen.queryByRole("region", { name: "Storage" }),
-    ).not.toBeInTheDocument();
+    for (const name of ["Download client", "Storage", "Requests"])
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
   });
 });

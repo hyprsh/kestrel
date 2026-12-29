@@ -8,7 +8,7 @@ import { StatCard } from "../layout/StatCard";
 import { placePath } from "../place";
 import { span } from "../time";
 import { Drill } from "./Drill";
-import { firstFive, ViewAllHere } from "./Section";
+import { firstFive, ViewAllHere } from "../overview/Section";
 import { rangeOf } from "./statsText";
 
 export function GroupsCard({ stats }: { stats: Stats }) {

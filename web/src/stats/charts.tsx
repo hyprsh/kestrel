@@ -1,5 +1,5 @@
 // chrome: domain-visual
-// The Overview's chart parts the screens share, in plain React: the legend, swatch and screen-reader table. Grabs per day, the
+// The chart parts the screens share, in plain React: the legend, swatch and screen-reader table. Grabs per day, the
 // download client's speed, Indexers and the release groups use ColumnChart and BarList. They follow the dataviz rules: thin marks, a 2px gap
 // between touching marks, a 4px rounded data end on a square baseline, a legend for two or more series, status colours only
 // for status, text in text tokens, and a tooltip on every mark that shows on hover and on keyboard focus. Every chart also

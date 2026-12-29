@@ -1,4 +1,4 @@
-// The Overview's headline figures, as one card split into cells: Library, Wanted, Grabs in the range, Time to fill and Free
+// The headline figures, as one card split into cells: Library, Wanted, Grabs in the range, Time to fill and Free
 // space. A phone shows the last four (the Library's size is on its own screen).
 import { Progress } from "../components/Progress";
 import type { Stats } from "../api/stats";
