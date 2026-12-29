@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // A channel's page, laid out as a Series' Title page: the poster, name and facts, then one season's videos, picked with a
 // button per season, with deleting a video or the whole channel.
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   channelPosterUrl,
@@ -11,12 +11,15 @@ import {
   thumbnailUrl,
   useChannel,
   useRemoveChannel,
+  useRenameChannel,
   useRemoveVideo,
   type ChannelDetail,
 } from "../api/youtube";
 import { Button } from "../components/Button";
 import { DestructiveActionModal } from "../components/DestructiveActionModal";
 import { DotsMenu, MenuItem } from "../components/Menu";
+import { Input } from "../components/Input";
+import { Modal, ModalAction } from "../components/Modal";
 import { Note } from "../components/Note";
 import { Select } from "../components/Select";
 import { WideThumbnail } from "../components/PosterTiles";
@@ -85,6 +88,13 @@ function Body({
   const removeVideo = useRemoveVideo();
   const removeChannel = useRemoveChannel();
   const setRating = useSetRating();
+  const rename = useRenameChannel();
+  // The name being typed, null while the dialog is closed.
+  const [newName, setNewName] = useState<string | null>(null);
+  const closeRename = () => {
+    rename.reset();
+    setNewName(null);
+  };
   const kind = isCustomShow(channel) ? "Show" : "Channel";
   const [video, setVideo] = useState<{ id: number; title: string } | null>(
     null,
@@ -161,6 +171,12 @@ function Body({
   );
   const menu = (
     <DotsMenu size="medium" aria-label={`${kind} actions`}>
+      <MenuItem
+        prefix={<Pencil aria-hidden className="size-4" />}
+        onSelect={() => setNewName(channel.title)}
+      >
+        Rename {kind}
+      </MenuItem>
       <MenuItem
         type="error"
         prefix={<Trash2 aria-hidden className="size-4" />}
@@ -256,6 +272,48 @@ function Body({
             {videos}
           </div>
         </div>
+      )}
+      {newName !== null && (
+        <Modal
+          open
+          onClose={() => !rename.isPending && closeRename()}
+          title={`Rename ${channel.title}`}
+          description="Its folder and files are renamed too. A media server takes it for a new show."
+          actions={
+            <>
+              <ModalAction
+                variant="secondary"
+                disabled={rename.isPending}
+                onClick={closeRename}
+              >
+                Cancel
+              </ModalAction>
+              <ModalAction
+                loading={rename.isPending}
+                disabled={!newName.trim()}
+                onClick={() =>
+                  rename.mutate(
+                    { id: channel.id, title: newName },
+                    { onSuccess: closeRename },
+                  )
+                }
+              >
+                Rename
+              </ModalAction>
+            </>
+          }
+        >
+          <Input
+            label="Name"
+            value={newName}
+            maxLength={100}
+            error={rename.error?.message}
+            onChange={(e) => {
+              rename.reset();
+              setNewName(e.target.value);
+            }}
+          />
+        </Modal>
       )}
       <DestructiveActionModal
         open={video !== null}

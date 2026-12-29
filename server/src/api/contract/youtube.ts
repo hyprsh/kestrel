@@ -116,6 +116,17 @@ export const removeYoutubeChannel = route({
   params: s.object({ id: s.int() }),
 });
 
+export const renameYoutubeChannel = route({
+  method: "PUT",
+  path: "/youtube/channels/:id/title",
+  operationId: "renameYoutubeChannel",
+  summary:
+    "Rename a show: its folder, files and NFOs follow. It keeps its channel and rating",
+  params: s.object({ id: s.int() }),
+  body: s.object({ title: s.string() }),
+  response: youtubeChannel,
+});
+
 export const setYoutubeRating = route({
   method: "PUT",
   path: "/youtube/channels/:id/rating",
