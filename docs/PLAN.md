@@ -22,10 +22,17 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
 
 ## Wanted, not built yet
 
-- Music: find, download and file albums (#71).
-- Maintenance: propose storage clean-up and smaller Versions from watch history (#363).
-- Torrents: qBittorrent, Torznab and several download clients (#523).
+- Free up space: propose what to delete from watch history (#675).
+- Search by TMDB, TheTVDB or IMDb id, and set a Series' TheTVDB id by hand (#570).
+
+## Deferred
+
+- Music: find, download and file albums (#673).
+- Audiobooks (#676).
+- Follow YouTube channels and playlists (#677).
 
 ## Left out
 
 - IMDb and Rotten Tomatoes ratings. Neither has a free API, and OMDb needs a key from every user. TMDB's score is shown.
+- Torrents. Usenet only.
+- Changing Custom Format Scores. Profiles use TRaSH's.
