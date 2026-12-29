@@ -193,7 +193,7 @@ describe("watch-ahead", () => {
       } as never,
     });
     store.db.run(
-      "INSERT INTO requests (id, source, source_request_id, requester_id, requester_name, outcome, created_at) VALUES (7, 's', '1', 'u', 'n', 'accepted', 1000)",
+      "INSERT INTO requests (id, source, source_request_id, requester_id, requester_name, outcome, watch_ahead, created_at) VALUES (7, 's', '1', 'u', 'n', 'accepted', 1, 1000)",
     );
     await read();
     pass();
