@@ -1,0 +1,273 @@
+// The Free up space screen: what watch history says can go, ticked by hand, confirmed, then deleted permanently.
+import { useState } from "react";
+import {
+  useFreeSpace,
+  useSetKeep,
+  useSetRules,
+  useSpace,
+  type Freed,
+  type Proposal,
+  type Space as Overview,
+} from "../api/space";
+import { ApiError } from "../api/queries";
+import { Button } from "../components/Button";
+import { Checkbox } from "../components/Checkbox";
+import { DestructiveActionModal } from "../components/DestructiveActionModal";
+import { EmptyState } from "../components/EmptyState";
+import { Entity } from "../components/Entity";
+import { Note } from "../components/Note";
+import { Toggle } from "../components/Toggle";
+import { bytesText } from "../format";
+import { PanelContent, SidePanel } from "../layout/SidePanel";
+import { PageSkeleton } from "../loading";
+
+const keyOf = (p: Proposal) => `${p.title_id}:${p.season ?? ""}`;
+
+const nameOf = (p: Proposal) =>
+  `${p.title}${p.year ? ` (${p.year})` : ""}${p.season ? `, season ${p.season}` : ""}`;
+
+const day = (instant: string) =>
+  new Date(instant).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+const why = (p: Proposal) =>
+  p.rule === "never_played"
+    ? `never played since ${day(p.arrived_at)}`
+    : `last played ${day(p.last_played_at!)}`;
+
+export function Space() {
+  const { data, error } = useSpace();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <SidePanel title="Free up space" />
+      <PanelContent reading>
+        {data ? (
+          <Loaded data={data} />
+        ) : error ? (
+          <Note variant="error" size="small">
+            {error.message}
+          </Note>
+        ) : (
+          <PageSkeleton />
+        )}
+      </PanelContent>
+    </div>
+  );
+}
+
+function Loaded({ data }: { data: Overview }) {
+  const rules = useSetRules();
+  const keep = useSetKeep();
+  const free = useFreeSpace();
+  const [ticked, setTicked] = useState(() => new Set<string>());
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState<Freed | null>(null);
+  // Only what is listed now: a row can drop out while it is ticked.
+  const chosen = data.proposals.filter((p) => ticked.has(keyOf(p)));
+  const bytes = chosen.reduce((n, p) => n + p.size, 0);
+  const total = data.proposals.reduce((n, p) => n + p.size, 0);
+  const failed = rules.error ?? keep.error;
+  const count = `${chosen.length} ${chosen.length === 1 ? "item" : "items"}`;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        Movies and seasons nobody has watched for a long time; a season only
+        once it has aired and every episode was watched. Deleting is permanent:
+        the files go and Kestrel stops monitoring them. Nothing is deleted until
+        you confirm. Titles requested in the last year or on a Watchlist are
+        left out, and so are YouTube channels.
+      </p>
+      <div className="flex flex-col items-start gap-2">
+        <Toggle
+          size="small"
+          switchFirst
+          checked={data.rules.never_played}
+          onChange={(never_played) => rules.mutate({ never_played })}
+        >
+          Movies never played, 180 days after they arrived
+        </Toggle>
+        <Toggle
+          size="small"
+          switchFirst
+          checked={data.rules.not_played_lately}
+          onChange={(not_played_lately) => rules.mutate({ not_played_lately })}
+        >
+          Not played for 365 days
+        </Toggle>
+      </div>
+      {failed instanceof ApiError && (
+        <Note variant="error" size="small">
+          {failed.message}
+        </Note>
+      )}
+      {done && (
+        <Note
+          role="status"
+          variant={done.failed.length ? "warning" : "success"}
+        >
+          Deleted {done.deleted} {done.deleted === 1 ? "item" : "items"} (
+          {bytesText(done.bytes)}).
+          {done.failed.map((f) => ` ${f.title}: ${f.reason}.`)}
+        </Note>
+      )}
+      {data.unidentified_plays > 0 && data.state === "ready" && (
+        <Note variant="warning" size="small">
+          Silo could not identify {data.unidentified_plays}{" "}
+          {data.unidentified_plays === 1 ? "play" : "plays"}, so something
+          watched may show here as never played. Check before you delete.
+        </Note>
+      )}
+      {data.state === "no_server" ? (
+        <EmptyState
+          title="No Watch History"
+          description="Add your Silo server in Settings > Media servers. Kestrel reads what was watched from it."
+        />
+      ) : data.state === "reading" ? (
+        <EmptyState
+          title="Reading the Watch History"
+          description="Nothing is suggested until Silo's history has been read in the last day. Health shows the Play history job."
+        />
+      ) : data.proposals.length === 0 ? (
+        <EmptyState
+          title="Nothing to Suggest"
+          description={
+            data.history_since
+              ? `The watch history goes back to ${day(data.history_since)}. Nothing has gone unwatched long enough.`
+              : "Silo has no plays yet."
+          }
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <div className="px-3">
+              <Checkbox
+                checked={chosen.length === data.proposals.length}
+                onChange={() =>
+                  setTicked(
+                    chosen.length === data.proposals.length
+                      ? new Set()
+                      : new Set(data.proposals.map(keyOf)),
+                  )
+                }
+              >
+                Tick all
+              </Checkbox>
+            </div>
+            <span className="text-muted-foreground">
+              {data.proposals.length} suggested, {bytesText(total)}
+            </span>
+          </div>
+          <Entity.List aria-label="Suggested to delete">
+            {data.proposals.map((p) => (
+              <Entity
+                key={keyOf(p)}
+                left={
+                  <Checkbox
+                    checked={ticked.has(keyOf(p))}
+                    onChange={() => {
+                      const next = new Set(ticked);
+                      if (!next.delete(keyOf(p))) next.add(keyOf(p));
+                      setTicked(next);
+                    }}
+                    aria-label={`Delete ${nameOf(p)}`}
+                  />
+                }
+                right={
+                  <Button
+                    variant="tertiary"
+                    size="small"
+                    aria-label={`Keep ${p.title}`}
+                    onClick={() => keep.mutate({ id: p.title_id, keep: true })}
+                  >
+                    Keep
+                  </Button>
+                }
+              >
+                <Entity.Content
+                  fill
+                  title={nameOf(p)}
+                  description={
+                    <>
+                      {bytesText(p.size)}
+                      <br />
+                      {why(p)}
+                    </>
+                  }
+                />
+              </Entity>
+            ))}
+          </Entity.List>
+          <div className="flex justify-end max-sm:flex-col">
+            <Button
+              variant="error"
+              size="small"
+              disabled={chosen.length === 0}
+              onClick={() => {
+                setDone(null);
+                free.reset();
+                setConfirming(true);
+              }}
+            >
+              Delete {count} ({bytesText(bytes)})
+            </Button>
+          </div>
+        </div>
+      )}
+      {data.kept.length > 0 && (
+        <section aria-label="Kept" className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            Kept, never suggested
+          </h2>
+          <Entity.List aria-label="Kept Titles">
+            {data.kept.map((t) => (
+              <Entity
+                key={t.title_id}
+                right={
+                  <Button
+                    variant="tertiary"
+                    size="small"
+                    aria-label={`Stop keeping ${t.title}`}
+                    onClick={() => keep.mutate({ id: t.title_id, keep: false })}
+                  >
+                    Stop Keeping
+                  </Button>
+                }
+              >
+                <Entity.Content
+                  fill
+                  title={t.year ? `${t.title} (${t.year})` : t.title}
+                />
+              </Entity>
+            ))}
+          </Entity.List>
+        </section>
+      )}
+      <DestructiveActionModal
+        open={confirming}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() =>
+          free.mutate(
+            chosen.map((p) => ({ title_id: p.title_id, season: p.season })),
+            {
+              onSuccess: (result) => {
+                setDone(result);
+                setTicked(new Set());
+                setConfirming(false);
+              },
+            },
+          )
+        }
+        title="Delete Files"
+        description={`Delete ${count} (${bytesText(bytes)}) and stop monitoring them.`}
+        irreversibleDescription="Deleting these files is permanent and cannot be undone."
+        confirmLabel="Delete Files"
+        loading={free.isPending}
+        error={free.error instanceof ApiError ? free.error.message : null}
+      />
+    </div>
+  );
+}

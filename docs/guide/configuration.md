@@ -373,7 +373,27 @@ The plugin's Kestrel connection takes Kestrel's address and an API key. Each of 
 
 ## Watch history from Silo
 
-Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. Nothing shows these plays yet: [Watch-ahead](#watch-ahead-for-silo) counts them, and a screen for freeing up disk space will.
+Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. [Watch-ahead](#watch-ahead-for-silo) counts them, and [Free up space](#free-up-space) goes by them.
+
+## Free up space
+
+**More > Free up space** lists Movies and seasons nobody has watched for a long time, with what deleting each frees. It only suggests: tick what should go, then confirm. **Deleting is permanent.** Both Versions' files and their subtitles are deleted, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
+
+There are two rules, each with a switch:
+
+| Rule                    | Lists                                                                                                                                                                      |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Never played            | A Movie nobody has played since it arrived, at least 180 days ago. The watch history has to reach back that far too.                                                       |
+| Not played for 365 days | A Movie whose last play, finished or not, is that old. A season only once it has aired, every episode Kestrel holds was watched to the end, and its last play is that old. |
+
+Never listed:
+
+- What you **Keep** with the button on its row (undo it under **Kept**, at the foot of the screen).
+- A Title requested in the last 365 days, on a Plex Watchlist or being downloaded.
+- A season with episodes still to air, and Specials.
+- YouTube channels. They are not Titles, and a video deleted here might not be on YouTube any more.
+
+The list is empty until Kestrel has read Silo's history within the last day. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never played. A file also hardlinked from elsewhere frees nothing.
 
 ## Watch-ahead for Silo
 

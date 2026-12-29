@@ -159,10 +159,9 @@ export function createPlays({
           play.fileKey,
           play.resolution,
         );
-      if (through)
-        db.query(
-          "INSERT OR REPLACE INTO play_positions (instance_id, through) VALUES (?, ?)",
-        ).run(instanceId, through);
+      db.query(
+        "INSERT INTO play_positions (instance_id, through, read_at) VALUES (?, ?, ?) ON CONFLICT (instance_id) DO UPDATE SET through = max(through, excluded.through), read_at = excluded.read_at",
+      ).run(instanceId, through, now());
       return count() - before;
     })();
   }
@@ -171,17 +170,7 @@ export function createPlays({
   return async function read(signal?: AbortSignal): Promise<number> {
     let added = 0;
     let failed: unknown;
-    const named = also();
-    for (const instance of instances.list()) {
-      if (instance.contract !== "media_server.v1") continue;
-      if (!instance.enabled && instance.name !== named) continue;
-      const { plugin } = instances.resolve(
-        instance.pluginId,
-        instance.id,
-        undefined,
-        false,
-      );
-      if (!hasPlayHistory(plugin as PlayHistory)) continue;
+    for (const instance of historyServers(instances, also())) {
       await readServer(instance.id, instance.pluginId, signal).then(
         (count) => (added += count),
         (error) => (failed = error),
@@ -190,4 +179,22 @@ export function createPlays({
     if (failed) throw failed;
     return added;
   };
+}
+
+/** The media servers whose history is read: those switched on that keep one, and the one named. */
+export function historyServers(
+  instances: ReturnType<typeof createInstances>,
+  named: string | null,
+) {
+  return instances.list().filter((instance) => {
+    if (instance.contract !== "media_server.v1") return false;
+    if (!instance.enabled && instance.name !== named) return false;
+    const { plugin } = instances.resolve(
+      instance.pluginId,
+      instance.id,
+      undefined,
+      false,
+    );
+    return hasPlayHistory(plugin as PlayHistory);
+  });
 }

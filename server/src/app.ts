@@ -17,6 +17,8 @@ import { requestHandlers } from "./requests/routes.ts";
 import { createSiloSettings } from "./requests/settings.ts";
 import { createWatchAhead } from "./requests/watch-ahead.ts";
 import { createPlays } from "./history/plays.ts";
+import { spaceHandlers } from "./space/routes.ts";
+import { createSpace } from "./space/space.ts";
 import { createReports } from "./reports/reports.ts";
 import { reportHandlers } from "./reports/routes.ts";
 import { acquireHandlers, offerView } from "./acquire/routes.ts";
@@ -431,6 +433,15 @@ export function createApp({
     if (!acquire.blockGrab(grabId, reason)) throw new Error("the Grab is gone");
   });
   const cleanup = createCleanup(imports);
+  const space = createSpace({
+    store,
+    documents,
+    library,
+    organiser,
+    imports,
+    instances,
+    watchAheadInstance: () => silo.get().instance,
+  });
   const adoption = createAdoption({
     store,
     context: imports,
@@ -667,6 +678,7 @@ export function createApp({
     ...reportHandlers(reports),
     ...youtubeHandlers(youtube),
     ...importsHandlers({ library, organiser, cleanup, feed }),
+    ...spaceHandlers(space),
     ...adoptionHandlers({
       adoption,
       baseUrl: config.baseUrl,

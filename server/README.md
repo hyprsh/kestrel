@@ -176,6 +176,11 @@ open Requests Silo stopped asking about.
 `src/reports/` blocklists the Release behind a reported file and starts an Upgrade search. While a Report is open any
 acceptable Release replaces its files, whatever the Score: the Import and the search read that from `report_units`.
 
+## Free up space
+
+`src/space/` suggests what to delete from the stored plays (`space.ts`): `GET /space` works it out on every read, and
+`POST /space/delete` deletes only what is still suggested, unmonitoring it first.
+
 ## Adoption
 
 `src/adoption/` takes over files already on disk, which is how an existing install moves over. `POST /adoption/scan`

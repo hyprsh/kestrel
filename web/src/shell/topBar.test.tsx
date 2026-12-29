@@ -61,6 +61,7 @@ describe("the desktop's top bar", () => {
       "Requests",
       "Adopt files",
       "Clean up",
+      "Free up space",
       "Stats",
       "Health",
       "Log",

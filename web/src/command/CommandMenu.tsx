@@ -12,6 +12,7 @@ import {
   Command,
   Eraser,
   FolderInput,
+  HardDrive,
   LogOut,
   Plus,
   Search,
@@ -70,6 +71,7 @@ const actionNotes: Record<string, string> = {
   setup: "Walk through the setup again",
   adopt: "Bring in files already on disk",
   cleanup: "Samples, subtitles and other leftovers",
+  space: "Delete what nobody watches",
   logout: "End this session",
 };
 
@@ -79,6 +81,7 @@ const actionIcons: Record<string, ReactNode> = {
   setup: <Wand />,
   adopt: <FolderInput />,
   cleanup: <Eraser />,
+  space: <HardDrive />,
   logout: <LogOut />,
 };
 
