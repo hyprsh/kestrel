@@ -55,9 +55,11 @@ export function useListNav(
   setSel: (i: number) => void,
   onEnter?: (i: number) => void,
   enabled = true,
+  /** Where an arrow key goes in a grid; null leaves the key alone. */
+  arrow?: (sel: number, key: string) => number | null,
 ) {
-  const latest = useRef({ count, sel, setSel, onEnter });
-  latest.current = { count, sel, setSel, onEnter };
+  const latest = useRef({ count, sel, setSel, onEnter, arrow });
+  latest.current = { count, sel, setSel, onEnter, arrow };
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
@@ -70,9 +72,13 @@ export function useListNav(
         menuOpen()
       )
         return;
-      const { count, sel, setSel, onEnter } = latest.current;
+      const { count, sel, setSel, onEnter, arrow } = latest.current;
       if (count === 0) return;
-      if (e.key === "j" || e.key === "ArrowDown") {
+      const to = e.key.startsWith("Arrow") ? arrow?.(sel, e.key) : null;
+      if (to != null) {
+        e.preventDefault();
+        setSel(to);
+      } else if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
         setSel(Math.min(sel + 1, count - 1));
       } else if (e.key === "k" || e.key === "ArrowUp") {

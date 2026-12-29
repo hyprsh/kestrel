@@ -60,7 +60,7 @@ const shown = (list: HTMLElement) =>
     .map((o) => o.textContent);
 
 describe("the Library list", () => {
-  it("shows the title and year, a line on why the Title is in its state, a dot per Slot and the size", async () => {
+  it("shows the title and year and a line on why the Title is in its state, with the size of all in the footer", async () => {
     fakeLibrary([
       ...rows(),
       row(4, "Amélie", "Die fabelhafte Welt der Amélie", {
@@ -89,21 +89,11 @@ describe("the Library list", () => {
     expect(first.querySelector("[data-state-line]")).toHaveTextContent(
       /^HD Wanted for .* · not searched yet$/,
     );
-    // A chip per Slot, in Slot order, each named for its Slot and state.
-    const std = within(first).getByRole("button", { name: "HD: Wanted" });
-    const fourK = within(first).getByRole("button", { name: "4K: Have" });
-    expect(std).toHaveAttribute("data-state", "wanted");
-    expect(fourK).toHaveAttribute("data-state", "filled");
-    expect(
-      std.compareDocumentPosition(fourK) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-
-    // A Title that wants nothing says what it holds: here its Primary-Language title, and its size.
+    // A Title that wants nothing says what it holds: here its Primary-Language title.
     const amelie = within(list).getByRole("option", { name: /amélie/i });
     expect(amelie.querySelector("[data-state-line]")).toHaveTextContent(
       "Die fabelhafte Welt der Amélie",
     );
-    expect(amelie).toHaveTextContent("8 GB");
     expect(screen.getByText("4 of 4 · 8 GB")).toBeInTheDocument();
   });
 
@@ -127,7 +117,7 @@ describe("the Library list", () => {
     expect(name.parentElement).toBe(year.parentElement);
   });
 
-  it("shows a tick box on every row, out of the Tab order", async () => {
+  it("shows a tick box on every poster, out of the Tab order", async () => {
     fakeLibrary(rows());
     const list = await openLibrary();
     const boxes = await within(list).findAllByRole("checkbox", {
@@ -137,7 +127,7 @@ describe("the Library list", () => {
     for (const b of boxes) expect(b).toHaveAttribute("tabindex", "-1");
   });
 
-  it("is driven by j and k, the arrow keys and Enter", async () => {
+  it("is driven by j and k, the left and right arrow keys and Enter", async () => {
     fakeLibrary(rows());
     const list = await openLibrary();
     await within(list).findAllByRole("option");
@@ -145,13 +135,13 @@ describe("the Library list", () => {
 
     await userEvent.keyboard("j");
     expect(selected()).toHaveTextContent("Heat");
-    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowRight}");
     expect(selected()).toHaveTextContent("Zodiac");
     await userEvent.keyboard("j"); // clamped at the end
     expect(selected()).toHaveTextContent("Zodiac");
     await userEvent.keyboard("k");
     expect(selected()).toHaveTextContent("Heat");
-    await userEvent.keyboard("{ArrowUp}");
+    await userEvent.keyboard("{ArrowLeft}");
     expect(selected()).toHaveTextContent("Paddington");
     await userEvent.keyboard("k"); // clamped at the start
     expect(selected()).toHaveTextContent("Paddington");
@@ -164,6 +154,27 @@ describe("the Library list", () => {
     await waitFor(() => expect(theList()).toHaveFocus());
     await userEvent.keyboard("j");
     expect(selected()).toHaveTextContent("Heat");
+  });
+
+  it("moves a row at a time with the up and down arrows", async () => {
+    // Without a measured width a row holds six posters.
+    fakeLibrary(
+      Array.from({ length: 8 }, (_, i) =>
+        row(i + 1, `Title ${i + 1}`, `Title ${i + 1}`, {
+          added_at: `2025-01-0${9 - i}T00:00:00Z`,
+        }),
+      ),
+    );
+    const list = await openLibrary();
+    await within(list).findAllByRole("option");
+
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+    expect(selected()).toHaveTextContent("Title 8");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(selected()).toHaveTextContent("Title 2");
+    // The last row is short: below the third poster there is none, so its end takes the cursor.
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+    expect(selected()).toHaveTextContent("Title 8");
   });
 
   it("marks the cursor option with aria-current and scrolls it into view as j and k move it", async () => {
@@ -540,7 +551,7 @@ describe("the Library list posters", () => {
     expect(without.querySelector("[data-poster] img")).not.toBeInTheDocument();
   });
 
-  it("reserves a poster box in each loading row", async () => {
+  it("reserves a poster box for each loading card", async () => {
     server.use(on(listTitles, () => new Promise(() => {})));
     renderApp();
     await userEvent.click(
@@ -548,9 +559,8 @@ describe("the Library list posters", () => {
     );
 
     const list = await screen.findByRole("listbox", { name: /library/i });
-    expect(
-      list.querySelectorAll('[style*="width: 32px"][style*="height: 48px"]'),
-    ).toHaveLength(8);
+    // Two rows of six cards, each a poster's box over a line.
+    expect(list.querySelectorAll('[style*="width: 100%"]')).toHaveLength(12);
   });
 });
 
