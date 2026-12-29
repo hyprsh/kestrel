@@ -263,7 +263,7 @@ describe("Background jobs", () => {
     expect(await findToast("Search started")).toBeInTheDocument();
     expect(
       within(await toastRegion()).getByRole("button", {
-        name: "Watch on Home",
+        name: "Watch on Activity",
       }),
     ).toBeInTheDocument();
     await userEvent.click(

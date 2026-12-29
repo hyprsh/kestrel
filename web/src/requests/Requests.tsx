@@ -1,4 +1,4 @@
-// The Requests screen, behind the Overview's "View all": every Request from outside Kestrel,
+// The Requests screen: every Request from outside Kestrel,
 // newest first, filtered by status:, requester: and source: (asked of the server) and free text
 // on the Title and who asked (over the rows loaded). Under More; its place is "/requests".
 import { parseQuery } from "../filter/query";

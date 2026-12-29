@@ -14,7 +14,7 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
     on the manual search.
   - Reusing a search's answers for a moment (`reuse.go` on `go-legacy`) and the log of skipped Releases (`skips.go`).
   - "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page (the API does not say
-    whether a file is below the Cutoff), and what the last search found, on Home's Searching card.
+    whether a file is below the Cutoff).
   - How many indexers a manual search asked, manual search of several chosen episodes (it searches their season),
     "checking N files" while an Import runs, and saying at once that an Upgrade search had nothing to look for.
   - On Activity, the episodes and the Release count of the search running now (it names the Title, and the season

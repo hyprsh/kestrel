@@ -95,7 +95,7 @@ describe("the search Toast", () => {
         .length,
     ).toBeGreaterThan(0);
     expect(
-      (await toast()).getByRole("button", { name: "Watch on Home" }),
+      (await toast()).getByRole("button", { name: "Watch on Activity" }),
     ).toBeInTheDocument();
 
     await frame({
@@ -123,18 +123,18 @@ describe("the search Toast", () => {
     );
   });
 
-  it("has an action that opens Home, where the search row is", async () => {
+  it("has an action that opens Activity, where the running search shows", async () => {
     await frame({});
     await openHealth();
     await userEvent.click(await searchAll());
     await frame({ pass: passOf({ done: 3, total: 12 }) });
     await userEvent.click(
-      (await toast()).getByRole("button", { name: "Watch on Home" }),
+      (await toast()).getByRole("button", { name: "Watch on Activity" }),
     );
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Home" }),
+      await screen.findByRole("heading", { level: 1, name: "Activity" }),
     ).toBeInTheDocument();
-    expect(location.pathname).toBe("/");
+    expect(location.pathname).toBe("/activity");
   });
 
   it("is the same Toast for Run now on the Search job", async () => {

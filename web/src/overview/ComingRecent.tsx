@@ -19,7 +19,8 @@ import {
 import { SlotPills } from "../library/SlotPills";
 import { useSlotNames } from "../library/slots";
 import { useOpenPlace } from "../place";
-import { TitlePoster } from "../poster";
+import { PosterSkeleton, TitlePoster } from "../poster";
+import { cx } from "../ui";
 import { ago, useNow } from "../time";
 import {
   dayLabel,
@@ -145,6 +146,8 @@ export function Coming({
 /** How many posters Recently added shows. */
 const POSTERS = 8;
 
+const posterGrid = "grid grid-cols-4 gap-x-3 gap-y-4 @3xl:grid-cols-8";
+
 /** The latest Import of each Title, newest first: a Title imported in HD and 4K is one poster. */
 export const latestTitles = (items: RecentItem[]): RecentItem[] =>
   items
@@ -179,12 +182,18 @@ export function RecentlyAdded({
       }
     >
       {recent.isPending ? (
-        <NowSkeletonRows />
+        <NowBody>
+          <div aria-busy="true" className={posterGrid}>
+            {Array.from({ length: POSTERS }, (_, i) => (
+              <PosterSkeleton key={i} size="fill" />
+            ))}
+          </div>
+        </NowBody>
       ) : recent.data && items.length === 0 ? (
         <NowEmpty>Nothing has been imported yet.</NowEmpty>
       ) : (
         <NowBody>
-          <ul className="m-0 grid list-none grid-cols-4 gap-x-3 gap-y-4 p-0 @3xl:grid-cols-8">
+          <ul className={cx("m-0 list-none p-0", posterGrid)}>
             {items.map((item, j) => {
               const i = nav.base + j;
               return (
