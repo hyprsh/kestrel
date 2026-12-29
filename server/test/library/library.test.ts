@@ -96,6 +96,54 @@ describe("lookup", () => {
   });
 });
 
+describe("a TheTVDB id set by hand", () => {
+  const orphan = 9001;
+  const link = `/lookup/series/${orphan}/tvdb`;
+
+  test("makes a Series Kestrel cannot find addable", async () => {
+    const { call } = await start();
+    const found = () => call("GET", "/lookup?q=tmdb:9001&kind=series");
+    expect((await found()).body.items[0]).toMatchObject({
+      addable: false,
+      not_addable_reason: "not_on_tvdb",
+    });
+
+    const set = await call("PUT", link, {
+      tvdb: "https://thetvdb.com/series/orphan-show",
+    });
+    expect(set.body).toEqual({ tvdb_id: 300001, name: "Bridge Show" });
+    expect((await found()).body.items[0]).toMatchObject({
+      addable: true,
+      tvdb_id: 300001,
+    });
+    // TMDB knows no TheTVDB link either way, so the search by that id uses this one.
+    expect(
+      (await call("GET", "/lookup?q=tvdb:300001")).body.items[0].tmdb_id,
+    ).toBe(orphan);
+    const added = await call("POST", "/titles", {
+      kind: "series",
+      tmdb_id: orphan,
+    });
+    expect(added.body).toMatchObject({ tvdb_id: 300001 });
+    const overview = () => call("GET", `/lookup/series/${orphan}/overview`);
+    expect((await overview()).body.by_hand).toBe(300001);
+
+    // A wrong id is put right by setting another; one TheTVDB drops later says so again.
+    await call("PUT", link, { tvdb: "81189" });
+    expect((await overview()).body.by_hand).toBe(81189);
+  });
+
+  test("is refused when TheTVDB has no such Series", async () => {
+    const { call } = await start();
+    for (const tvdb of ["999999", "thetvdb.com/series/nothing", "Paddington"])
+      expect((await call("PUT", link, { tvdb })).status).toBe(422);
+    expect(
+      (await call("GET", "/lookup?q=tmdb:9001")).body.items[0].addable,
+    ).toBeFalse();
+    expect((await call("PUT", link, { tvdb: "300001" })).status).toBe(200);
+  });
+});
+
 describe("Movies", () => {
   test("an added Movie is Wanted, due a search, and has its poster", async () => {
     const { call, store, dir } = await start();

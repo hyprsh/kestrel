@@ -1,5 +1,10 @@
 import { on } from "../test/v2";
-import { lookup } from "@contract/library.ts";
+import {
+  linkSeries,
+  lookup,
+  lookupSeriesOverview,
+  lookupTitle,
+} from "@contract/library.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "bun:test";
@@ -370,7 +375,7 @@ describe("the command menu", () => {
     ).toBeInTheDocument();
   });
 
-  it("greys out a Series TheTVDB does not have, and says so", async () => {
+  it("takes the TheTVDB link of a Series TheTVDB was not found for", async () => {
     fakeLibrary([]);
     server.use(
       on(lookup, ({ response }) =>
@@ -386,13 +391,64 @@ describe("the command menu", () => {
         }),
       ),
     );
+    server.use(
+      on(lookupTitle, ({ response }) =>
+        response(200).json({
+          kind: "series",
+          tmdb_id: 5,
+          title: "Lost Show",
+          year: 2014,
+          overview: "",
+          poster: null,
+          runtime_minutes: null,
+          genres: [],
+          certification: null,
+          certification_country: null,
+          ratings: [],
+          in_library: null,
+          versions: { hd: "hd-primary", uhd: null },
+        }),
+      ),
+      on(lookupSeriesOverview, ({ response }) =>
+        response("default").json(
+          {
+            type: "about:blank",
+            title: "Not Found",
+            status: 404,
+            code: "not_on_tvdb",
+            detail: "Kestrel could not find this Series on TheTVDB",
+          },
+          { status: 404 },
+        ),
+      ),
+    );
     renderApp();
     const menu = await search("lost show");
     const option = await within(menu).findByRole("option", {
       name: /lost show/i,
     });
-    expect(option).toHaveAttribute("aria-disabled", "true");
     expect(option).toHaveTextContent("Not Found on TheTVDB");
+    await userEvent.click(option);
+
+    const sent: unknown[] = [];
+    server.use(
+      on(linkSeries, async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json({ tvdb_id: 7, name: "Lost Show" });
+      }),
+    );
+    await userEvent.type(
+      await within(menu).findByRole("textbox", {
+        name: "TheTVDB link or id for Lost Show",
+      }),
+      "thetvdb.com/series/lost-show{Enter}",
+    );
+    await waitFor(() =>
+      expect(sent).toEqual([{ tvdb: "thetvdb.com/series/lost-show" }]),
+    );
+    expect(
+      within(menu).getByRole("option", { name: /^Add Series/ }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   it("offers the best result as the query when it differs a lot from what was typed", async () => {

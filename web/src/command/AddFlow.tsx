@@ -37,6 +37,7 @@ import { orderSeasons, seasonName } from "../library/episodes";
 import { useDisplay } from "../display/useDisplay";
 import { LoadingRegion } from "../loading";
 import { Ratings } from "../library/Ratings";
+import { TvdbLinkForm } from "../library/TvdbLinkForm";
 import { Poster } from "../poster";
 import { usePhone } from "../responsive";
 import {
@@ -158,7 +159,13 @@ export function AddFlow({
   const versions = versionsOf(picked);
   const suggested = pickedFrom(suggestion.data);
   const kindWord = result.kind === "series" ? "Series" : "Movie";
-  const ready = seeded && versions.length > 0 && !create.isPending;
+  // A Series the search could not find on TheTVDB needs its id by hand before its seasons load. The form stays for
+  // changing what was entered, and shows too when TheTVDB turns out not to have the id TMDB gave.
+  const notFound = result.not_addable_reason === "not_on_tvdb";
+  const unlinked = notFound && !overview.data;
+  const askTvdb =
+    notFound || overview.data === null || !!overview.data?.by_hand;
+  const ready = seeded && !unlinked && versions.length > 0 && !create.isPending;
 
   const nameOfProfile = (key: string | undefined) =>
     all.find((p) => p.key === key)?.name ?? key ?? "";
@@ -561,6 +568,15 @@ export function AddFlow({
             </div>
           </div>
           <Separator />
+        </div>
+      )}
+      {!level && askTvdb && (
+        <div className="shrink-0 px-4 py-3">
+          <TvdbLinkForm
+            tmdbId={result.tmdb_id}
+            title={result.title}
+            current={overview.data?.by_hand}
+          />
         </div>
       )}
       {!level && result.kind === "series" && overview.error && (

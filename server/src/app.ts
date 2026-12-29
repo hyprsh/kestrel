@@ -60,6 +60,7 @@ import {
   type NewEvent,
 } from "./history/history.ts";
 import { libraryHandlers } from "./library/routes.ts";
+import { createLinks } from "./metadata/links.ts";
 import { createRefresher } from "./library/refresh.ts";
 import { createUpcoming } from "./library/upcoming.ts";
 import { createLibrary } from "./library/service.ts";
@@ -219,7 +220,9 @@ export function createApp({
     changed: rescore,
   });
 
+  const links = createLinks(store);
   const tmdb = new Tmdb({
+    links,
     key: () => keys.key("tmdb"),
     baseUrl: config.tmdbApiUrl || undefined,
     imageBase: config.tmdbImageUrl || undefined,
@@ -551,6 +554,7 @@ export function createApp({
       dataDir,
       tmdb,
       tvdb,
+      links,
       posters,
       refresher,
       upcoming,

@@ -139,6 +139,11 @@ export function fakeTvdb() {
     const page = searchParams.get("page") ?? "0";
     if (path === "updates")
       return file(`tvdb_updates_${page}.json`, 200, notFound);
+    const slug = /^series\/slug\/(.+)$/.exec(path);
+    if (slug)
+      return slug[1] === "orphan-show"
+        ? Response.json({ data: { id: 300001 }, status: "success" })
+        : file(...notFound);
     const series = /^series\/(\d+)(\/extended)?$/.exec(path);
     if (series) return file(`tvdb_series_${series[1]}.json`, 200, notFound);
     const episodes = /^series\/(\d+)\/episodes\/[a-z]+(?:\/([a-z]+))?$/.exec(

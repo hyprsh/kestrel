@@ -245,7 +245,10 @@ export function CommandMenu({
                 : "Not Found on TheTVDB"
               : undefined
         }
-        disabled={!r.addable && !inLibrary}
+        // One Kestrel cannot find on TheTVDB opens, to take its id by hand.
+        disabled={
+          !r.addable && !inLibrary && r.not_addable_reason !== "not_on_tvdb"
+        }
         closes={inLibrary}
         run={() => (inLibrary ? onOpenTitle(r.in_library!) : startFlow(r))}
       />

@@ -33,6 +33,7 @@ import { useSelection } from "../selection";
 import { useReport } from "../toasts";
 import { Finished, type FinishedActions } from "./Finished";
 import { currentText, skipText } from "./text";
+import { TvdbLinkForm } from "../library/TvdbLinkForm";
 import { ActionBar } from "../components/ActionBar";
 import { Entity } from "../components/Entity";
 import { LoadMoreButton } from "../components/LoadMoreButton";
@@ -664,7 +665,9 @@ function Row({
 }) {
   if (row.status === "matched")
     return <MatchedRow row={row} planMonitor={planMonitor} />;
-  if (row.status === "needs_choice") return <NeedsChoice row={row} />;
+  // One skipped for TheTVDB can be chosen again, with the id set by hand.
+  if (row.status === "needs_choice" || row.skip_reason === "not_on_tvdb")
+    return <NeedsChoice row={row} />;
   return (
     <div>
       <div className="text-sm">{baseName(row.entry)}</div>
@@ -825,10 +828,11 @@ function MatchedRow({
 /** A Title's name can be longer than a phone is wide, so these buttons wrap it. */
 const wrapping = "h-auto min-h-8 max-w-full py-1 text-left whitespace-normal";
 
-function NeedsChoice({ row }: { row: AdoptionRow }) {
+export function NeedsChoice({ row }: { row: AdoptionRow }) {
   const patch = usePatchRow();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
+  const [unlinked, setUnlinked] = useState<number>();
   const search = useLookup(query);
   const choose = (tmdb: number) =>
     patch.mutate({ id: row.id, patch: { tmdb_id: tmdb } });
@@ -837,13 +841,30 @@ function NeedsChoice({ row }: { row: AdoptionRow }) {
     setQuery(q.trim());
   };
   const found = (search.data?.items ?? []).filter((r) => r.kind === row.kind);
+  // The search knows some have no TheTVDB id; for others only choosing them tells.
+  const refused =
+    patch.data?.skip_reason === "not_on_tvdb"
+      ? patch.variables?.patch.tmdb_id
+      : undefined;
+  const asked = unlinked ?? refused;
   return (
     <div>
       <div className="text-sm flex flex-wrap items-center gap-2 break-all">
         {baseName(row.entry)}{" "}
-        <Badge variant="amber" contrast="low" size="sm">
-          Needs choice
-        </Badge>
+        {row.status === "skipped" ? (
+          <>
+            <Badge variant="gray" contrast="low" size="sm">
+              Skipped
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              {skipText[row.skip_reason ?? ""]}
+            </span>
+          </>
+        ) : (
+          <Badge variant="amber" contrast="low" size="sm">
+            Needs choice
+          </Badge>
+        )}
       </div>
       {patch.error instanceof ApiError && (
         <Note variant="error" size="small" className="mt-2">
@@ -892,7 +913,11 @@ function NeedsChoice({ row }: { row: AdoptionRow }) {
               <Button
                 size="small"
                 className={wrapping}
-                onClick={() => choose(r.tmdb_id)}
+                onClick={() =>
+                  r.not_addable_reason === "not_on_tvdb"
+                    ? setUnlinked(r.tmdb_id)
+                    : choose(r.tmdb_id)
+                }
                 disabled={patch.isPending}
               >
                 Pick {r.title}
@@ -901,6 +926,23 @@ function NeedsChoice({ row }: { row: AdoptionRow }) {
             </li>
           ))}
         </ul>
+      )}
+      {row.kind === "series" && asked !== undefined && (
+        <div className="mt-2">
+          <TvdbLinkForm
+            key={asked}
+            tmdbId={asked}
+            title={
+              found.find((r) => r.tmdb_id === asked)?.title ??
+              row.candidates.find((c) => c.tmdb_id === asked)?.title ??
+              baseName(row.entry)
+            }
+            onLinked={() => {
+              setUnlinked(undefined);
+              choose(asked);
+            }}
+          />
+        </div>
       )}
     </div>
   );
