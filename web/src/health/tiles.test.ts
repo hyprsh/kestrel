@@ -148,6 +148,22 @@ describe("healthOf", () => {
     });
   });
 
+  it("puts two or more indexers that are off into one tile", () => {
+    const tiles = tilesOf(
+      status({
+        indexers: [
+          indexer(11, "NZBgeek", { state: "disabled" }),
+          indexer(12, "DrunkenSlug", { state: "disabled" }),
+        ],
+      }),
+      "Connections",
+    );
+    expect(tiles.find((t) => t.name === "NZBgeek, DrunkenSlug")).toMatchObject({
+      tone: "idle",
+      detail: "Disabled",
+    });
+  });
+
   it("says how fast the indexers that answer are, from their real searches: a range for the group, a time for a lone one", () => {
     const s = status({
       indexers: [

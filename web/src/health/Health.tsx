@@ -1,9 +1,7 @@
 // The Health screen: the verdict first, in words, then what runs now, the checks in groups and the background jobs. The
-// header's Views jump between the three sections and its status says the version, the uptime and how fresh the checks are.
-import { NavItem } from "../components/NavList";
+// header's status says the version, the uptime and how fresh the checks are.
 import { Note } from "../components/Note";
-import { Clock, HeartPulse, Loader } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useAttention, useStatus } from "../api/attention";
 import { useJobs, useRunJob } from "../api/jobs";
 import { SkeletonRows } from "../loading";
@@ -14,7 +12,8 @@ import { BackgroundJobs } from "../activity/BackgroundJobs";
 import type { Running } from "../activity/running";
 import { RunningNow } from "../activity/RunningNow";
 import { useSearchAll } from "../activity/useSearchAll";
-import { PanelContent, SidePanel, SidePanelViews } from "../layout/SidePanel";
+import { PanelContent, SidePanel } from "../layout/SidePanel";
+import { usePhone } from "../responsive";
 import { HealthGroups } from "./HealthGroups";
 import { healthOf } from "./tiles";
 import { Verdict } from "./Verdict";
@@ -48,10 +47,9 @@ function useRunChecks() {
   };
 }
 
-/** The Checks section: "10 ok · 1 failing" and Run Checks Again over the tiles in their groups. */
+/** The Checks section: "10 ok · 1 failing" over the checks in their groups. */
 function HealthChecks() {
   const status = useStatus();
-  const checks = useRunChecks();
   const title = useId();
   let body;
   let counts: string | null = null;
@@ -79,39 +77,25 @@ function HealthChecks() {
           Checks
         </h3>
         {counts && (
-          <span className="text-[13px]/4 text-muted-foreground max-sm:order-last max-sm:basis-full">
-            {counts}
-          </span>
+          <span className="text-[13px]/4 text-muted-foreground">{counts}</span>
         )}
-        <Button
-          variant="tertiary"
-          size="small"
-          loading={checks.pending}
-          onClick={checks.run}
-          className="shrink-0 whitespace-nowrap"
-        >
-          Run Checks Again
-        </Button>
       </div>
       {body}
     </section>
   );
 }
 
-type HealthView = "checks" | "running" | "jobs";
-
-/** The section a place opens: "/health/jobs" is the jobs, "/health/checks" the checks, else what runs now (the top). */
-const viewOf = (section: string): HealthView =>
-  section === "jobs" || section === "checks" ? section : "running";
-
-function HealthMenu() {
+/** A phone's menu also runs the checks; a desktop has the button beside it. */
+function HealthMenu({ phone }: { phone: boolean }) {
   const searchAll = useSearchAll();
   const checks = useRunChecks();
   return (
     <DotsMenu aria-label="Health actions" width={220}>
-      <MenuItem disabled={checks.pending} onSelect={checks.run}>
-        Run Checks Again
-      </MenuItem>
+      {phone && (
+        <MenuItem disabled={checks.pending} onSelect={checks.run}>
+          Run Checks Again
+        </MenuItem>
+      )}
       <MenuItem disabled={searchAll.blocked} onSelect={searchAll.run}>
         Search All Wanted
       </MenuItem>
@@ -119,60 +103,18 @@ function HealthMenu() {
   );
 }
 
-/** The panel's Views: Running now, Checks (with how many fail or warn) and Background jobs. Choosing one scrolls to its section. */
-function HealthViews({
-  running,
-  current,
-  onSelect,
-}: {
-  running: number;
-  current: HealthView;
-  onSelect: (view: HealthView) => void;
-}) {
-  const status = useStatus().data;
-  const jobs = useJobs().data?.items.length;
-  const { failing, warnings } = status
-    ? healthOf(status)
-    : { failing: 0, warnings: 0 };
-  const problems = failing + warnings;
-  // Nothing is counted while nothing is wrong: an OK count is noise beside Running now and Background jobs.
-  const checks =
-    status === undefined || problems === 0 ? undefined : (
-      <span
-        data-tone={failing > 0 ? "failing" : "warning"}
-        className={`text-xs tabular-nums ${failing > 0 ? "text-destructive" : "text-amber-700 dark:text-amber-400"}`}
-      >
-        {problems}
-      </span>
-    );
+/** The screen's one button. */
+function RunChecksButton() {
+  const checks = useRunChecks();
   return (
-    <SidePanelViews>
-      <NavItem
-        icon={<Loader />}
-        trailing={running}
-        current={current === "running" ? "true" : false}
-        onClick={() => onSelect("running")}
-      >
-        Running now
-      </NavItem>
-      <NavItem
-        icon={<HeartPulse />}
-        trailing={checks}
-        trailingLabel={problems > 0 ? String(problems) : undefined}
-        current={current === "checks" ? "true" : false}
-        onClick={() => onSelect("checks")}
-      >
-        Checks
-      </NavItem>
-      <NavItem
-        icon={<Clock />}
-        trailing={jobs}
-        current={current === "jobs" ? "true" : false}
-        onClick={() => onSelect("jobs")}
-      >
-        Background jobs
-      </NavItem>
-    </SidePanelViews>
+    <Button
+      variant="default"
+      size="small"
+      loading={checks.pending}
+      onClick={checks.run}
+    >
+      Run Checks Again
+    </Button>
   );
 }
 
@@ -207,9 +149,8 @@ function HealthVerdict() {
 }
 
 /**
- * A SidePanel with the Views, and the sections as a centred column like the Overview's, so tiles do not stretch across a wide
- * window. The sections have ids so a place can scroll to them: "/health/checks", "/health/running" and "/health/jobs".
- * A phone shows no Views (the panel is its header); the sections are stacked, so scrolling reaches them.
+ * The verdict, what runs now (only while something does), the checks and the background jobs, in one column. The
+ * sections have ids so a place can scroll to them: "/health/checks", "/health/running" and "/health/jobs".
  */
 export function Health({
   running,
@@ -220,44 +161,41 @@ export function Health({
   onOpenAdoption: () => void;
   onOpenTitle: (id: number) => void;
 }) {
-  const [view, setView] = useState(() => viewOf(currentPlace().section));
-  const show = (v: HealthView) => {
-    setView(v);
-    document
-      .getElementById(`health-${v}`)
-      ?.scrollIntoView?.({ block: "start" });
-  };
+  const phone = usePhone();
   // A place that names a section (the Running indicator's "/health/jobs") opens scrolled to it.
   useEffect(() => {
-    if (currentPlace().section)
-      document.getElementById(`health-${view}`)?.scrollIntoView?.();
-    // Only on arrival: later changes are the Views' own scrolls.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const { section } = currentPlace();
+    if (section)
+      document.getElementById(`health-${section}`)?.scrollIntoView?.();
   }, []);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SidePanel
         title="Health"
-        actions={<HealthMenu />}
-        views={
-          <HealthViews
-            running={running.length}
-            current={view}
-            onSelect={show}
-          />
+        actions={
+          <>
+            {!phone && <RunChecksButton />}
+            <HealthMenu phone={phone} />
+          </>
         }
         footer={<HealthFooter />}
       />
-      <PanelContent reading>
-        <div role="region" aria-label="Health" className="flex flex-col gap-6">
+      <PanelContent>
+        <div
+          role="region"
+          aria-label="Health"
+          className="mx-auto flex w-full max-w-6xl flex-col gap-8"
+        >
           <HealthVerdict />
-          <div id="health-running">
-            <RunningNow
-              running={running}
-              onOpenAdoption={onOpenAdoption}
-              onOpenTitle={onOpenTitle}
-            />
-          </div>
+          {running.length > 0 && (
+            <div id="health-running">
+              <RunningNow
+                running={running}
+                onOpenAdoption={onOpenAdoption}
+                onOpenTitle={onOpenTitle}
+              />
+            </div>
+          )}
           <div id="health-checks">
             <HealthChecks />
           </div>

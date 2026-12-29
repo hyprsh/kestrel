@@ -188,6 +188,10 @@ describe("Running now", () => {
       await screen.findByRole("complementary", { name: "Health" }),
     ).toBeInTheDocument();
     expect(location.pathname).toBe("/health/jobs");
+    // The jobs unfold, though Health rendered before the address changed.
+    expect(
+      await screen.findByRole("list", { name: "Background jobs" }),
+    ).toBeInTheDocument();
     expect(
       runningNow()
         .getAllByRole("listitem")
@@ -283,12 +287,13 @@ describe("Running now", () => {
     ).toBeInTheDocument();
   });
 
-  it("says when nothing is running", async () => {
+  it("has no Running now section while nothing is running", async () => {
     await withActivity({});
     await user().click(await screen.findByRole("button", { name: /^Health/ }));
+    await screen.findByRole("region", { name: /^Checks/ });
 
     expect(
-      runningNow().getByText("Nothing is running right now."),
-    ).toBeInTheDocument();
+      screen.queryByRole("region", { name: /^Running now/ }),
+    ).not.toBeInTheDocument();
   });
 });

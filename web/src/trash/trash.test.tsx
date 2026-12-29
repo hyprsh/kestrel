@@ -138,7 +138,12 @@ describe("Update from TRaSH", () => {
       await userEvent.click(
         await screen.findByRole("button", { name: /^Health/ }),
       );
-      await screen.findByRole("region", { name: /^Background jobs/ });
+      const jobs = await screen.findByRole("region", {
+        name: /^Background jobs/,
+      });
+      await userEvent.click(
+        await within(jobs).findByRole("button", { name: "Show" }),
+      );
       const toasts = await screen.findByRole("region", {
         name: "Notifications",
       });
@@ -177,6 +182,7 @@ describe("Update from TRaSH", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /^Health/ }),
     );
+    await userEvent.click(await screen.findByRole("button", { name: "Show" }));
 
     expect(
       await screen.findByText("Refreshing: 12 of 40 Titles"),

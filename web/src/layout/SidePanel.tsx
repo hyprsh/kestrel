@@ -14,7 +14,7 @@ export const SidePanelPhoneContext = createContext<ReactNode>(null);
 
 /**
  * A screen's header. The screen renders it first, its content after it. On a desktop it is a PageHeader (`title` as the
- * h1, the `footer`'s status, then `actions`, the icon buttons) over one row holding the `views` (SidePanelViews), the
+ * h1, the `footer`'s status, then `actions`) over one row holding the `views` (SidePanelViews), the
  * `filter` field and the `controls` (a FilterButton, a SortButton), then `chips` (FilterChips). With `column` it is
  * instead a column beside the content, for Settings and its list of sections. On a phone the same props become
  * the screen's top header (sticky and opaque, clear of the status bar, like the TitleBar): the name with Health and the
@@ -121,7 +121,7 @@ export function SidePanel({
 
 /**
  * The main content beside a panel: it scrolls itself and pads its content 24px above and below and 32px at the sides (16 all
- * round on a phone). `reading` keeps the column to 880px, left aligned, for text and cards (Settings, Health); a
+ * round on a phone). `reading` keeps the column to 880px, left aligned, for text and cards (Settings); a
  * screen of a wide list or grid (Upcoming, Activity's History table) leaves it off. The Log's table runs edge to edge and has no PanelContent. It is
  * `relative` so a screen reader's hidden table (`sr-only`, absolutely placed) stays inside it rather than lengthening the page.
  */
