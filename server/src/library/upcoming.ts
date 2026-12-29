@@ -46,7 +46,8 @@ const windowDays = 30;
 const dayMs = 24 * 60 * 60 * 1000;
 /** How far back the Imports "Recently added" counts, and how many it lists. */
 const recentWindowMs = 7 * dayMs;
-const recentShown = 10;
+// Home shows one poster per Title, so this is more than it draws: a run of one Series' episodes must not fill it.
+const recentShown = 50;
 
 // The typed release dates listed for a Movie.
 const movieReleases: {

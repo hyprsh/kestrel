@@ -7,7 +7,7 @@ const hoursAgo = (h: number) =>
   new Date(Date.now() - h * 3_600_000).toISOString();
 
 /** A Slot of a Request, still searching for its Version 11. */
-export const requestSlot = (over: Partial<RequestSlot> = {}): RequestSlot => ({
+const requestSlot = (over: Partial<RequestSlot> = {}): RequestSlot => ({
   slot: "hd",
   profile: "hd-primary",
   version_id: 11,

@@ -630,6 +630,6 @@ export const listRecentlyAdded = route({
   method: "GET",
   path: "/recent",
   operationId: "listRecentlyAdded",
-  summary: "The ten latest Imports",
+  summary: "The latest Imports",
   response: recent,
 });

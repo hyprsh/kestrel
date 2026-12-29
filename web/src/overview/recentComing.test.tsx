@@ -85,9 +85,9 @@ const url = () => location.pathname + location.search;
 beforeEach(() => history.replaceState(null, "", "/"));
 
 describe("Recently added", () => {
-  it("is up to three rows with the poster, the name and the Version and age, the week count in the heading", async () => {
+  it("is up to eight posters with the name and age, one for each Title, the week count in the heading", async () => {
     fakeRecent(
-      many(10, (n) => recent(n)),
+      [recent(1, { resolution: "uhd" }), ...many(10, (n) => recent(n))],
       14,
     );
     renderApp();
@@ -96,12 +96,10 @@ describe("Recently added", () => {
       name: "Recently added · 14",
     });
     const posters = await within(section).findAllByRole("listitem");
-    expect(posters).toHaveLength(3);
+    expect(posters).toHaveLength(8);
     expect(posters[0]).toHaveTextContent("Imported 1");
     expect(posters[0]).toHaveTextContent("3 h ago");
-    expect(
-      within(posters[0]).getByRole("img", { name: "HD: Have" }),
-    ).toBeInTheDocument();
+    expect(posters[1]).toHaveTextContent("Imported 2");
     expect(posters[1].querySelector("img")).toHaveAttribute(
       "src",
       expect.stringContaining("/titles/42/poster"),
@@ -110,7 +108,7 @@ describe("Recently added", () => {
     expect(posters[0].querySelector("img")).not.toBeInTheDocument();
   });
 
-  it("opens the Title from its row", async () => {
+  it("opens the Title from its poster", async () => {
     fakeRecent([recent(1)]);
     fakeLibrary([row(41, "Imported 1", "Imported 1")]);
     renderApp();
@@ -127,7 +125,7 @@ describe("Recently added", () => {
     ).toBeInTheDocument();
   });
 
-  it("links to the Library from the pill below its rows", async () => {
+  it("links to the Library from its header", async () => {
     fakeRecent([recent(1)]);
     renderApp();
 
@@ -223,7 +221,7 @@ describe("Coming this week", () => {
     expect(poster).toHaveTextContent("S02E04");
   });
 
-  it("links to Upcoming from the pill below its rows", async () => {
+  it("links to Upcoming from its header", async () => {
     fakeUpcoming([upcoming(1)]);
     renderApp();
 
@@ -288,8 +286,9 @@ describe("Home on a phone", () => {
       downloading.compareDocumentPosition(coming) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    for (const name of [/^Searching/, /^Recently added/, /^Recent requests/])
-      expect(screen.queryByRole("region", { name })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: /^Recently added/ }),
+    ).toBeNull();
     // Nothing off the screen takes a place in the j/k list: the first row is the first thing coming.
     await waitFor(() =>
       expect(within(coming).getByRole("listitem")).toHaveAttribute(

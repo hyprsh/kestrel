@@ -19,8 +19,9 @@ const renderApp = () =>
   );
 
 const openRequests = async () => {
+  await userEvent.click(await screen.findByRole("button", { name: "More" }));
   await userEvent.click(
-    await screen.findByRole("button", { name: "Open Requests" }),
+    await screen.findByRole("menuitem", { name: "Requests" }),
   );
   return screen.findByRole("combobox", { name: "Filter Requests" });
 };
@@ -28,7 +29,7 @@ const openRequests = async () => {
 const list = () => screen.findByRole("list", { name: "Requests" });
 
 describe("the Requests screen", () => {
-  it("opens from the Overview’s View All and lists every Request the same way", async () => {
+  it("opens from More and lists every Request the same way", async () => {
     fakeRequests(
       Array.from({ length: 7 }, (_, i) =>
         request({ id: 10 - i, title: `Movie ${i + 1}` }),

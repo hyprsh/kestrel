@@ -1,11 +1,13 @@
-// "Recently added" (the latest Imports) and "Coming this week" (the next 7 days of Upcoming): compact cards like "Recent
-// requests", three rows at most, each with a link in the header to its screen. Their rows are part of the Overview's one j/k
-// selection (see OverviewNav).
-import type { UpcomingItem } from "../api/upcoming";
+// chrome: domain-visual
+// "Coming this week" (the next 7 days of Upcoming), a compact card of three rows, and "Recently added" (the latest
+// Imports), a row of posters. Both link to their screen from the header, and what they list is part of the Overview's one
+// j/k selection (see OverviewNav).
+import type { RecentItem, UpcomingItem } from "../api/upcoming";
 import { localDay, useRecent, useUpcoming } from "../api/upcoming";
 import type { ReactNode } from "react";
 import { useQueue } from "../api/queue";
 import {
+  NowBody,
   NowCard,
   NowEmpty,
   NowLine,
@@ -14,10 +16,11 @@ import {
   NowSkeletonRows,
   NowTitle,
 } from "../layout/NowCard";
-import { SlotPills, SlotTag } from "../library/SlotPills";
+import { SlotPills } from "../library/SlotPills";
 import { useSlotNames } from "../library/slots";
 import { useOpenPlace } from "../place";
-import { TitlePoster } from "../poster";
+import { PosterSkeleton, TitlePoster } from "../poster";
+import { cx } from "../ui";
 import { ago, useNow } from "../time";
 import {
   dayLabel,
@@ -87,7 +90,6 @@ function TitleRows({
   );
 }
 
-/** Its rows come last in the j/k selection. */
 export function Coming({
   onOpenTitle,
   nav,
@@ -141,7 +143,20 @@ export function Coming({
   );
 }
 
-/** The count is the week's Imports, which the Done stage lists; the rows are the latest few. */
+/** How many posters Recently added shows. */
+const POSTERS = 8;
+
+const posterGrid = "grid grid-cols-4 gap-x-3 gap-y-4 @3xl:grid-cols-8";
+
+/** The latest Import of each Title, newest first: a Title imported in HD and 4K is one poster. */
+export const latestTitles = (items: RecentItem[]): RecentItem[] =>
+  items
+    .filter(
+      (item, i) => items.findIndex((o) => o.title_id === item.title_id) === i,
+    )
+    .slice(0, POSTERS);
+
+/** The count is the week's Imports, which the Done stage lists; the posters are the latest few Titles. */
 export function RecentlyAdded({
   onOpenTitle,
   nav,
@@ -152,15 +167,7 @@ export function RecentlyAdded({
   const recent = useRecent();
   const now = useNow();
   const openPlace = useOpenPlace();
-  const all = recent.data?.items ?? [];
-  const items = firstThree(all).map((item) => ({
-    key: `${item.title_id}-${item.resolution}-${item.imported_at}`,
-    titleId: item.title_id,
-    hasPoster: item.has_poster,
-    name: item.title,
-    line: ago(item.imported_at, now),
-    right: <SlotTag slot={item.resolution} state="filled" />,
-  }));
+  const items = latestTitles(recent.data?.items ?? []);
   return (
     <NowCard
       title="Recently added"
@@ -169,17 +176,56 @@ export function RecentlyAdded({
       }
       meta={recent.data?.total || undefined}
       link={
-        all.length > 0
+        items.length > 0
           ? { label: "Library", onOpen: () => openPlace("/library") }
           : undefined
       }
     >
       {recent.isPending ? (
-        <NowSkeletonRows />
-      ) : recent.data && all.length === 0 ? (
+        <NowBody>
+          <div aria-busy="true" className={posterGrid}>
+            {Array.from({ length: POSTERS }, (_, i) => (
+              <PosterSkeleton key={i} size="fill" />
+            ))}
+          </div>
+        </NowBody>
+      ) : recent.data && items.length === 0 ? (
         <NowEmpty>Nothing has been imported yet.</NowEmpty>
       ) : (
-        <TitleRows items={items} nav={nav} onOpenTitle={onOpenTitle} />
+        <NowBody>
+          <ul className={cx("m-0 list-none p-0", posterGrid)}>
+            {items.map((item, j) => {
+              const i = nav.base + j;
+              return (
+                <li
+                  key={item.title_id}
+                  data-nav={`ov-${i}`}
+                  aria-current={i === nav.sel ? "true" : undefined}
+                  onClick={() => nav.select(i)}
+                  className="min-w-0 rounded-xl p-1 aria-[current]:bg-muted aria-[current]:ring-2 aria-[current]:ring-ring"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpenTitle(item.title_id)}
+                    className="flex w-full min-w-0 cursor-pointer flex-col gap-1 border-0 bg-transparent p-0 text-left"
+                  >
+                    <TitlePoster
+                      id={item.title_id}
+                      hasPoster={item.has_poster}
+                      size="fill"
+                    />
+                    <span className="truncate text-sm font-medium">
+                      {item.title}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {ago(item.imported_at, now)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </NowBody>
       )}
     </NowCard>
   );

@@ -65,14 +65,6 @@ export function useRequestList(f: RequestFilter) {
   });
 }
 
-/** The newest five Requests and how many there are in all, for the Overview. */
-export function useRecentRequests() {
-  return useQuery({
-    queryKey: ["requests", "recent"],
-    queryFn: () => list({ limit: 5 }),
-  });
-}
-
 /** One Request by its id (GET /requests/{id}); a Request that is gone fails with a 404. */
 export function useRequest(id: number | null) {
   return useQuery({

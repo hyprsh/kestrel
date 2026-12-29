@@ -34,17 +34,6 @@ async function save(target, name, theme, opts = {}) {
   console.log("saved", path);
 }
 
-// A search pass that has just ended shows "Search done" on Home for a minute, which shifts the
-// Wanted list down; whether it is there depends on timing, so dismiss it for steady shots.
-async function dismissSearchDone(page) {
-  const row = page.locator("[data-search-done]");
-  await wait(500);
-  if (await row.count()) {
-    await row.getByRole("button", { name: "Dismiss" }).click();
-    await row.waitFor({ state: "detached" });
-  }
-}
-
 // setup shoots the wizard: the empty account step, then, with the account made, the download client
 // and indexer forms filled in the way the guide says.
 async function setup() {
@@ -123,7 +112,6 @@ async function app() {
       await save(h.page, "04-series", theme);
 
       await h.page.goto(h.base + "/", { waitUntil: "domcontentloaded" });
-      await dismissSearchDone(h.page);
       await h.page
         .locator('[aria-label^="Search or Add"]')
         .locator("visible=true")

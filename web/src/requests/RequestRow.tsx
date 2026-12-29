@@ -1,4 +1,4 @@
-// One Request as the Overview's Recent requests and the Requests screen draw it: the Title,
+// One Request as the Requests screen draws it: the Title,
 // who asked through what and when, the seasons asked for, and where each Slot stands.
 import { Entity } from "../components/Entity";
 import { stackedRow, stackedRight } from "../layout/RowList";
@@ -6,7 +6,7 @@ import type { Request } from "../api/requests";
 import type { RowNav } from "../keys";
 import { useOpenPlace } from "../place";
 import { ago, useNow } from "../time";
-import { Poster, TitlePoster, type PosterSize } from "../poster";
+import { Poster, TitlePoster } from "../poster";
 import { sourceName } from "./source";
 import { RequestSlots, requestStatus } from "./RequestSlots";
 import { useQueue } from "../api/queue";
@@ -16,17 +16,14 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 
 /** A Request's row; clicking it, or Enter on it, opens the Title when there is one. */
-/** `posterSize` is `sm` on the Requests screen; the Overview's rows are `md`, like its Downloading now rows. */
 export function RequestRow({
   request: r,
   nav,
   onOpenTitle,
-  posterSize = "sm",
 }: {
   request: Request;
   nav: RowNav;
   onOpenTitle: (id: number) => void;
-  posterSize?: PosterSize;
 }) {
   const now = useNow();
   const queue = useQueue().data ?? [];
@@ -50,13 +47,9 @@ export function RequestRow({
       rightClassName={stackedRight}
       left={
         r.title_id != null ? (
-          <TitlePoster
-            id={r.title_id}
-            hasPoster={r.has_poster}
-            size={posterSize}
-          />
+          <TitlePoster id={r.title_id} hasPoster={r.has_poster} size="sm" />
         ) : (
-          <Poster src={null} size={posterSize} />
+          <Poster src={null} size="sm" />
         )
       }
       right={

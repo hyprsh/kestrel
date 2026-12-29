@@ -57,8 +57,8 @@ export function useWatchSearch() {
         text: <ToastBody queued={queued} />,
         preserve: true,
         action: {
-          label: "Watch on Home",
-          onClick: () => open("/overview"),
+          label: "Watch on Activity",
+          onClick: () => open("/activity"),
         },
       });
     };

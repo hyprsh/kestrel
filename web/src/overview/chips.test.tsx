@@ -203,7 +203,7 @@ describe("the Overview on a desktop", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("group", { name: /Searching/ }),
-    ).not.toBeInTheDocument(); // the Searching card of Happening now is a region, not a pill
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /indexers?\b/ }),
     ).not.toBeInTheDocument();

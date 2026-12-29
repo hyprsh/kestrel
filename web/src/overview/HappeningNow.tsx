@@ -1,7 +1,6 @@
-// Happening now: above two equal cards, Downloading (left) and Searching (right, with the Wanted list; not on a phone), the Needs attention
-// card: the rows the server raised, with the actions it built, then the groups (an Adoption plan, Originals available), one
-// slim line each. Nothing here knows a kind of row; it draws message, severity and buttons. Long Missing is not here: the
-// Searching card's Wanted line counts it and opens the Library on it.
+// Happening now: the Needs attention card when anything does (the rows the server raised, with the actions it built, then
+// the groups: an Adoption plan, Originals available, one slim line each), above the Downloading card and the card the
+// Overview puts beside it. Nothing here knows a kind of row; it draws message, severity and buttons.
 import { Note } from "../components/Note";
 import {
   ClipboardList,
@@ -9,25 +8,20 @@ import {
   OctagonAlert,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   useAttention,
   type ActionResult,
   type AttentionRow,
 } from "../api/attention";
 import type { OriginalsAvailable } from "../api/offers";
-import { useTitles } from "../api/queries";
 import { useQueue } from "../api/queue";
-import { useSearchStatus } from "../api/search";
 import { useCancel } from "../grabs/useCancel";
-import { usePhone } from "../responsive";
 import { planWaiting, useAdoption, type Adoption } from "../api/adoption";
 import { NowCard, NowList, NowRow } from "../layout/NowCard";
 import { useAttentionAction } from "./useAttentionAction";
 import { Offers } from "./OriginalsRow";
 import { DownloadingCard } from "./Downloads";
-import { SearchingCard, wantedLinePath } from "./SearchingCard";
-import { wantedVersions } from "./wanted";
 import type { OverviewNav } from "./nav";
 import { firstFive, ViewAllHere } from "./Section";
 import { Button } from "../components/Button";
@@ -40,79 +34,26 @@ import { DotsMenu, MenuItem } from "../components/Menu";
 const shownRows = (rows: AttentionRow[], all: boolean) =>
   all ? rows : firstFive(rows, (r) => r.severity === "blocking");
 
-/** How many Wanted Versions the Searching card lists. */
-const WANTED_SHOWN = 5;
-
 type Group = "adoption" | "originals";
-
-/** How long a finished search pass stays as a row, in ms. */
-const FINISHED_ROW_MS = 60_000;
-type LastPass = NonNullable<
-  NonNullable<ReturnType<typeof useSearchStatus>["data"]>["last_pass"]
->;
-
-/**
- * The pass that has just finished, while it is still worth a row: the search status's `last_pass` for a minute after it
- * ended (from any tab, and whether this one saw it end), until dismissed. Null while a pass runs.
- */
-function useFinishedPass(
-  running: boolean,
-  last: LastPass | null | undefined,
-): { pass: LastPass | null; dismiss: () => void } {
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const [, tick] = useState(0);
-  const finished = last ? Date.parse(last.finished_at) : null;
-  // Re-render once the minute is up, so the row goes without waiting for the next frame.
-  useEffect(() => {
-    if (finished === null) return;
-    const left = FINISHED_ROW_MS - (Date.now() - finished);
-    if (left <= 0) return;
-    const id = setTimeout(() => tick((n) => n + 1), left + 20);
-    return () => clearTimeout(id);
-  }, [finished]);
-  // A pass that found nothing to search is not news: the Search loop runs one every few minutes.
-  const show =
-    !running &&
-    last &&
-    (last.searched > 0 || last.upgrades > 0 || last.grabbed > 0) &&
-    finished !== null &&
-    dismissed !== last.finished_at &&
-    Date.now() - finished < FINISHED_ROW_MS;
-  return {
-    pass: show ? last : null,
-    dismiss: () => last && setDismissed(last.finished_at),
-  };
-}
 
 /**
  * What the section shows and the Overview's j/k list needs to know: the Overview calls this and hands the result
- * to `HappeningNow`, so the selection runs through exactly the rows on screen (attention rows, groups, downloads,
- * the search pass, the Wanted line and its rows).
+ * to `HappeningNow`, so the selection runs through exactly the rows on screen (attention rows, groups, downloads).
  */
 export function useHappeningNow(
   onOpen: (path: string) => void,
   onOpenTitle: (id: number) => void,
   onOpenAdoption: () => void,
-  /** A phone leaves the Searching card out. */
-  phone: boolean,
 ) {
   const attention = useAttention();
   const queue = useQueue();
   const adoption = useAdoption().data;
-  const titles = useTitles();
-  const status = useSearchStatus().data;
-  const search = status?.pass ?? null;
-  const finished = useFinishedPass(search !== null, status?.last_pass);
   const [all, setAll] = useState(false);
   const [originalsOpen, setOriginalsOpen] = useState(false);
   const rows = attention.data?.rows ?? [];
   const shown = shownRows(rows, all);
   const downloads = queue.data ?? [];
   const items = firstFive(downloads);
-  const wanted = wantedVersions(titles.data ?? []);
-  const wantedShown = wanted.slice(0, WANTED_SHOWN);
-  const wantedLoaded = !titles.isPending;
-  const longMissing = wanted.filter((w) => w.longMissing).length;
   const groups: Group[] = [];
   if (adoption && planWaiting(adoption.state)) groups.push("adoption");
   if (attention.data?.originals && attention.data.originals.count > 0)
@@ -126,22 +67,7 @@ export function useHappeningNow(
     ...groups.map(
       (g) => () => (g === "adoption" ? onOpenAdoption() : toggleOriginals()),
     ),
-    // The left card, top to bottom, then the right: the running search pass (Enter opens the Title it is searching), the
-    // Wanted line (Enter opens the Library on the Long Missing ones), then the Wanted rows.
     ...items.map((i) => () => i.title_id != null && onOpenTitle(i.title_id)),
-    ...(phone
-      ? []
-      : [
-          ...(search
-            ? [() => search.current && onOpenTitle(search.current.title_id)]
-            : finished.pass
-              ? [() => {}]
-              : []),
-          ...(wantedLoaded && wanted.length > 0
-            ? [() => onOpen(wantedLinePath(longMissing))]
-            : []),
-          ...wantedShown.map((w) => () => onOpenTitle(w.titleId)),
-        ]),
   ];
   return {
     attention,
@@ -156,12 +82,6 @@ export function useHappeningNow(
     downloads,
     items,
     groups,
-    search,
-    finished,
-    nextPassAt: status?.next_pass_at ?? null,
-    wanted,
-    wantedShown,
-    wantedLoaded,
     enter,
     loaded: !attention.isPending && !queue.isPending,
   };
@@ -175,15 +95,17 @@ export function HappeningNow({
   onOpenTitle,
   onOpenAdoption,
   nav,
+  beside,
 }: {
   model: HappeningNowModel;
   onOpen: (path: string) => void;
   onOpenTitle: (id: number) => void;
   onOpenAdoption: () => void;
   nav: OverviewNav;
+  /** The card beside Downloading; below it where the column is narrow. */
+  beside: ReactNode;
 }) {
   const cancel = useCancel();
-  const phone = usePhone();
   const {
     attention,
     adoption,
@@ -196,13 +118,10 @@ export function HappeningNow({
     downloads,
     items,
     groups,
-    search,
-    finished,
     loaded,
   } = model;
   const groupBase = nav.base + shown.length;
   const downloadBase = groupBase + groups.length;
-  const searchBase = downloadBase + items.length;
   return (
     <div className="flex flex-col gap-4">
       {loaded && (shown.length > 0 || groups.length > 0) && (
@@ -273,20 +192,7 @@ export function HappeningNow({
           onCancel={(id, blocklist) => void cancel.run(id, blocklist)}
           onOpenTitle={onOpenTitle}
         />
-        {!phone && (
-          <SearchingCard
-            pass={search}
-            finished={finished.pass}
-            onDismiss={finished.dismiss}
-            nextPassAt={model.nextPassAt}
-            wanted={model.wanted}
-            shown={model.wantedShown}
-            wantedLoaded={model.wantedLoaded}
-            searchIndex={searchBase}
-            nav={nav}
-            onOpenTitle={onOpenTitle}
-          />
-        )}
+        {beside}
       </div>
     </div>
   );

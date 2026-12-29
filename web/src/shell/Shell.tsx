@@ -208,7 +208,7 @@ const cleanup = {
   label: "Clean up Unmanaged files",
   icon: <Eraser />,
 };
-// Reached from Home's Recent requests and More; a place, so "/requests?q=…" opens it.
+// Reached from More; a place, so "/requests?q=…" opens it.
 const requests = { key: "requests", label: "Requests", icon: <ListPlus /> };
 // Reached from More; a place, so "/health" opens it.
 const health = { key: "health", label: "Health", icon: <HeartPulse /> };

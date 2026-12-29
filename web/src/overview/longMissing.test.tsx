@@ -1,6 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "bun:test";
 import { App } from "../App";
 import { fakeLibrary, row } from "../test/library";
@@ -36,7 +35,7 @@ const warning: Attention["rows"][number] = {
   actions: [],
 };
 
-/** Seven Versions Long Missing on the server, and two of them in the Library rows the Searching card reads. */
+/** Seven Versions Long Missing on the server, and two of them in the Library. */
 function fakeLongMissing(rows: Attention["rows"] = []) {
   const long_missing: Attention["long_missing"] = {
     count: 7,
@@ -136,40 +135,13 @@ describe("Long Missing on the Overview", () => {
     renderApp();
 
     await within(
-      await screen.findByRole("region", { name: "Searching" }),
-    ).findByRole("button", { name: /long missing/ });
+      await screen.findByRole("region", { name: "Downloading" }),
+    ).findByText("Nothing downloading");
     expect(
       screen.queryByRole("region", { name: /needs attention/i }),
     ).not.toBeInTheDocument();
     expect(
       await screen.findByRole("button", { name: "Home" }),
     ).toBeInTheDocument(); // no "N need attention" in its name
-  });
-
-  it("is one quiet line in the Searching card that links to the Library filtered to is:long_missing, the longest Wanted first", async () => {
-    fakeLongMissing();
-    renderApp();
-
-    const card = await screen.findByRole("region", { name: "Searching" });
-    await userEvent.click(
-      await within(card).findByRole("button", {
-        name: "Wanted 3 · 2 long missing",
-      }),
-    );
-
-    const list = await screen.findByRole("listbox", { name: /library/i });
-    expect(
-      await within(list).findByRole("option", { name: /ancient film/i }),
-    ).toBeInTheDocument();
-    expect(
-      within(list).queryByRole("option", { name: /recent film/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("combobox", { name: "Filter the Library" }),
-    ).toHaveValue("is:long_missing sort:wanted_since");
-    expect(location.pathname).toBe("/library");
-    expect(new URLSearchParams(location.search).get("q")).toBe(
-      "is:long_missing sort:wanted_since",
-    );
   });
 });

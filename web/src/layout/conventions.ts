@@ -20,7 +20,7 @@
 //                         of a screen bar, and its Sort          <SortButton query onQuery qualifiers />
 //   MiddlePath.tsx       MiddlePath and splitPath: a folder path   <MiddlePath path="/data/media/movies-family" />
 //                         cut in the middle, keeping its last folder
-//   NowCard.tsx           NowCard, NowBody, NowSub, NowList,      <NowCard title meta aside link>{<NowList><NowRow navIndex current lead right>{lines}</NowRow></NowList>}</NowCard>
+//   NowCard.tsx           NowCard, NowBody, NowList,      <NowCard title meta aside link>{<NowList><NowRow navIndex current lead right>{lines}</NowRow></NowList>}</NowCard>
 //                         NowRow, NowLine, NowTitle, NowEmpty,
 //                         NowSkeletonRows: the Overview's one card (every section of it) and its hairline rows
 //   PageHeader.tsx        a screen's header inside the frame: the    <PageHeader title={name} actions={...} />

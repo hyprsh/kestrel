@@ -1,5 +1,5 @@
 // chrome: layout
-import { ArrowRight, Clock, ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { PosterSkeleton } from "../poster";
 import { cx } from "../ui";
@@ -8,7 +8,7 @@ import { Skeleton } from "../components/Skeleton";
 /**
  * The Overview's one card: a card fill in a 1px border, and a header row of the title, a grey `meta` (a count or a
  * note), `aside` (a legend, a badge) and `link`, a link to the screen with all of it ("Activity", "Library"). `children` are
- * NowRow lists, a NowSub line, a NowEmpty line or a NowBody. `label` names the region when the title alone does not.
+ * NowRow lists, a NowEmpty line or a NowBody. `label` names the region when the title alone does not.
  */
 export function NowCard({
   title,
@@ -62,46 +62,6 @@ export function NowBody({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 pb-4">
       {children}
-    </div>
-  );
-}
-
-/**
- * A quiet line under a card's header that opens a screen ("Wanted 15 · 12 long missing"): a clock, the text, a chevron, on a
- * faint tint, set off by a hairline. `navIndex` puts it in the j/k list, `current` marks it the selected one.
- */
-export function NowSub({
-  navIndex,
-  current,
-  onSelect,
-  onOpen,
-  children,
-}: {
-  navIndex?: number;
-  current?: boolean;
-  onSelect?: () => void;
-  onOpen: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      data-nav={navIndex !== undefined ? `ov-${navIndex}` : undefined}
-      aria-current={current ? "true" : undefined}
-      onClick={onSelect}
-      className={cx(
-        "border-t border-border",
-        current ? "bg-foreground/5" : "bg-background",
-      )}
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        className="text-[13px]/4 flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-muted-foreground hover:text-foreground"
-      >
-        <Clock aria-hidden className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate tabular-nums">{children}</span>
-        <ChevronRight aria-hidden className="size-3.5 shrink-0" />
-      </button>
     </div>
   );
 }
