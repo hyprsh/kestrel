@@ -1,6 +1,6 @@
 // The Adoption review screen: scan the Movie and Series Root folders, review the plan of matched,
 // needs-choice and skipped entries, settle the doubtful ones and adopt what is ticked.
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type ComponentProps, type FormEvent } from "react";
 import {
   useAdoption,
   useAdoptionRows,
@@ -25,7 +25,9 @@ import { LoadingRegion, SkeletonRows } from "../loading";
 import { useSlotNames, type SlotNames } from "../library/slots";
 import { PosterSkeleton, TitlePoster } from "../poster";
 import { usePhone } from "../responsive";
+import { FootBar } from "../layout/FootBar";
 import { PanelContent, SidePanel } from "../layout/SidePanel";
+import { PhonePlan } from "./PhonePlan";
 import { TickBox } from "../library/TickBox";
 import { useSelection } from "../selection";
 import { useReport } from "../toasts";
@@ -42,6 +44,7 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "../components/Checkbox";
+import { DotsMenu, MenuItem, MenuSection } from "../components/Menu";
 import { Skeleton } from "../components/Skeleton";
 import { Spinner } from "../components/ui/spinner";
 import { Input } from "../components/Input";
@@ -222,28 +225,26 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
     </>
   );
   const busy = commit.isPending || discard.isPending;
+  const discardPlan = () =>
+    void toast(discard.mutateAsync(), { done: "Adoption plan discarded" });
+  const adoptButton = planned && (
+    <Button
+      variant="primary"
+      size="small"
+      onClick={() =>
+        started(commit.mutateAsync(p.revision), "Adopting the plan started")
+      }
+      disabled={busy || p.summary.adopting === 0}
+    >
+      Adopt {p.summary.adopting} {p.summary.adopting === 1 ? "Title" : "Titles"}
+    </Button>
+  );
   const planButtons = planned && (
     <>
-      <Button
-        size="small"
-        onClick={() =>
-          void toast(discard.mutateAsync(), { done: "Adoption plan discarded" })
-        }
-        disabled={busy}
-      >
+      <Button size="small" onClick={discardPlan} disabled={busy}>
         Discard Plan
       </Button>
-      <Button
-        variant="primary"
-        size="small"
-        onClick={() =>
-          started(commit.mutateAsync(p.revision), "Adopting the plan started")
-        }
-        disabled={busy || p.summary.adopting === 0}
-      >
-        Adopt {p.summary.adopting}{" "}
-        {p.summary.adopting === 1 ? "Title" : "Titles"}
-      </Button>
+      {adoptButton}
     </>
   );
   const scanButton = p && (state === "idle" || state === undefined) && (
@@ -259,6 +260,8 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
     </Button>
   );
 
+  // The wizard keeps the one plan at every width; the screen has a phone's own.
+  const onPhone = phone && !embedded;
   const body = !p ? (
     <div className="text-sm text-muted-foreground">
       {plan.isError ? (
@@ -272,9 +275,9 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
   ) : (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Kestrel scans your Movie and Series Root folders and plans how to manage
-        the files already there without downloading them again. Nothing changes
-        until you adopt the plan.
+        {onPhone && state === "planned"
+          ? "Files already on disk. Nothing changes until you press Adopt."
+          : "Kestrel scans your Movie and Series Root folders and plans how to manage the files already there without downloading them again. Nothing changes until you adopt the plan."}
       </p>
       {failed instanceof ApiError && (
         <Note variant="error" size="small">
@@ -333,13 +336,23 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
               {patchPlan.error.message}
             </Note>
           )}
-          {/* Keyed by the filter, so a change of it starts with nothing ticked and no report. */}
-          <Plan
-            key={filter}
-            filter={filter}
-            summary={p.summary}
-            monitor={p.monitor}
-          />
+          {onPhone ? (
+            <>
+              <PhonePlanWithBulk
+                summary={p.summary}
+                detail={(row) => <Row row={row} planMonitor={p.monitor} />}
+              />
+              <FootBar>{adoptButton}</FootBar>
+            </>
+          ) : (
+            // Keyed by the filter, so a change of it starts with nothing ticked and no report.
+            <Plan
+              key={filter}
+              filter={filter}
+              summary={p.summary}
+              monitor={p.monitor}
+            />
+          )}
         </>
       )}
     </div>
@@ -348,31 +361,55 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
   if (embedded) return body;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SidePanel
-        title="Adopt existing library"
-        // A desktop has the summary and Selects where Views go and the buttons at the row's end; a phone's header has
-        // them as its filter and chips.
-        views={
-          planned ? (
-            <div className="flex flex-wrap items-center gap-3">
-              {planFilters}
-            </div>
-          ) : undefined
-        }
-        filter={
-          phone && planned ? (
-            <div className="flex flex-col gap-2.5">{planFilters}</div>
-          ) : undefined
-        }
-        controls={!phone && planned ? planButtons : undefined}
-        chips={
-          phone && planned ? (
-            <div className="flex gap-2 [&>*]:flex-1">{planButtons}</div>
-          ) : !planned && scanButton ? (
-            <div className="flex [&>*]:flex-1">{scanButton}</div>
-          ) : undefined
-        }
-      />
+      {phone ? (
+        <SidePanel
+          title="Adopt files"
+          actions={
+            planned ? (
+              <DotsMenu aria-label="Adopt files actions" size="medium">
+                <MenuSection title="Monitoring">
+                  {planMonitorOptions.map((o) => (
+                    <MenuItem
+                      key={o.value}
+                      role="radio"
+                      checked={p.monitor === o.value}
+                      onSelect={() => patchPlan.mutate(o.value)}
+                    >
+                      {o.label}
+                    </MenuItem>
+                  ))}
+                </MenuSection>
+                <MenuItem disabled={busy} onSelect={discardPlan}>
+                  Discard Plan
+                </MenuItem>
+              </DotsMenu>
+            ) : undefined
+          }
+          chips={
+            !planned && scanButton ? (
+              <div className="flex [&>*]:flex-1">{scanButton}</div>
+            ) : undefined
+          }
+        />
+      ) : (
+        <SidePanel
+          title="Adopt existing library"
+          // The summary and Selects go where Views go, the buttons at the row's end.
+          views={
+            planned ? (
+              <div className="flex flex-wrap items-center gap-3">
+                {planFilters}
+              </div>
+            ) : undefined
+          }
+          controls={planned ? planButtons : undefined}
+          chips={
+            !planned && scanButton ? (
+              <div className="flex [&>*]:flex-1">{scanButton}</div>
+            ) : undefined
+          }
+        />
+      )}
       <PanelContent reading>{body}</PanelContent>
     </div>
   );
@@ -403,6 +440,37 @@ function Kept({
       </Note>
       <Finished outcomes={result.outcomes} actions={actions} />
     </div>
+  );
+}
+
+/** The phone's plan with "Accept Suggested Matches", which reports as the desktop's bulk bar does. */
+function PhonePlanWithBulk(
+  props: Pick<ComponentProps<typeof PhonePlan>, "summary" | "detail">,
+) {
+  const bulk = useBulkRows();
+  const [report, setReport] = useState("");
+  return (
+    <>
+      {bulk.error instanceof ApiError && (
+        <Note variant="error" size="small">
+          {bulk.error.message}
+        </Note>
+      )}
+      <PhonePlan
+        {...props}
+        report={report}
+        accepting={bulk.isPending}
+        onAccept={() =>
+          bulk.mutate(
+            { action: "accept_suggested", filter: "needs_choice" },
+            {
+              onSuccess: (res) =>
+                setReport(bulkReport("accept_suggested", res.items)),
+            },
+          )
+        }
+      />
+    </>
   );
 }
 
