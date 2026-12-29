@@ -105,7 +105,8 @@ export function youtubeHandlers(youtube: Youtube): Handler[] {
       return new Response(file, {
         headers: {
           "Content-Type": file.type,
-          "Cache-Control": "private, max-age=3600",
+          // The picture behind the address changes: ask each time.
+          "Cache-Control": "private, no-cache",
         },
       });
     }),

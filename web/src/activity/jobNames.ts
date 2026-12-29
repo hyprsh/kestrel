@@ -70,6 +70,24 @@ const jobs: Record<string, JobWords> = {
     running: "Reading what was watched",
     short: "Reading history…",
   },
+  youtube: {
+    label: "YouTube downloads",
+    does: "Downloads what was asked for from YouTube",
+    running: "Downloading from YouTube",
+    short: "Downloading…",
+  },
+  "youtube-details": {
+    label: "YouTube details",
+    does: "Fills in descriptions and pictures of YouTube videos",
+    running: "Reading details from YouTube",
+    short: "Reading YouTube…",
+  },
+  "youtube-update": {
+    label: "yt-dlp update",
+    does: "Updates the YouTube downloader",
+    running: "Updating yt-dlp",
+    short: "Updating yt-dlp…",
+  },
   "watch-ahead": {
     label: "Watch-ahead",
     does: "Adds the next seasons of series you are watching",

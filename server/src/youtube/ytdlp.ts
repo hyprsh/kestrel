@@ -191,7 +191,7 @@ export function createYtDlp(bin: () => string | null): YtDlp {
     async about(channelId, signal) {
       const info = await dump(
         ["--flat-playlist", "--playlist-items", "0"],
-        channelUrl(`channel/${channelId}`, "featured"),
+        channelUrl(`channel/${channelId}`, "about"),
         signal,
       );
       const picture = (id: string) =>

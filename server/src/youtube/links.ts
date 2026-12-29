@@ -56,6 +56,6 @@ export const playlistUrl = (id: string) =>
   `https://www.youtube.com/playlist?list=${id}`;
 export const channelUrl = (
   path: string,
-  tab: "featured" | "videos" | "playlists",
+  tab: "about" | "videos" | "playlists",
 ) =>
   `https://www.youtube.com/${path.split("/").map(encodeURIComponent).join("/").replace("%40", "@")}/${tab}`;

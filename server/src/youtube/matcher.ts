@@ -153,9 +153,12 @@ export type Move = [from: string, to: string];
 /** The renames that give a video and its sidecars the name `target`. */
 export function movesOf(video: string, target: string): Move[] {
   const stem = stemOf(basename(video));
-  return [video, ...sidecars(video)].map((path) => [
+  const files = [video, ...sidecars(video)];
+  const named = files.map((path) => basename(path).slice(stem.length));
+  return files.map((path, i) => [
     path,
-    `${target}${basename(path).slice(stem.length)}`,
+    // Other downloaders name the thumbnail like the video; media servers and Kestrel look for "-thumb".
+    `${target}${named[i] === ".jpg" && !named.includes("-thumb.jpg") ? "-thumb.jpg" : named[i]}`,
   ]);
 }
 

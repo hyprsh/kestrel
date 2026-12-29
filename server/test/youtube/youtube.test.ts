@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { episodeStem, safeName } from "../../src/youtube/files.ts";
+import { episodeStem, safeName, withMissing } from "../../src/youtube/files.ts";
 import { parseLink } from "../../src/youtube/links.ts";
 import { createYtDlp, type YtDlp, ytDlpCopy } from "../../src/youtube/ytdlp.ts";
 import { startApp, tempDir } from "../support.ts";
@@ -322,7 +322,53 @@ describe("downloads", () => {
     expect(readdirSync(old).filter((f) => f.startsWith("."))).toEqual([]);
   });
 
-  test("a picture from elsewhere is not fetched, and a failing channel is given up on", async () => {
+  test("one bad picture costs neither the description nor the other one", async () => {
+    await server.stop();
+    await start({
+      ...fake(),
+      about: async () => ({
+        description: "Songs",
+        poster: "https://yt3.googleusercontent.com/avatar=s0",
+        backdrop: "https://example.com/b.jpg",
+      }),
+    });
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    await describeAll();
+    const [c] = await channels();
+    expect(c.description).toBe("Songs");
+    expect(
+      readFileSync(join(shows, "Test Kids", "poster.jpg"), "utf8"),
+    ).toEndWith("avatar=s0");
+  });
+
+  test("an NFO's own words stay however they are written", () => {
+    const nfo =
+      '<tvshow><plot lang="de"><![CDATA[Mine]]></plot><aired></aired></tvshow>';
+    const out = withMissing(nfo, [
+      ["plot", "Theirs"],
+      ["aired", "2026-03-04"],
+    ]);
+    expect(out).not.toContain("Theirs");
+    expect(out.match(/<aired>/g)).toHaveLength(1);
+    expect(out).toContain("<aired>2026-03-04</aired>");
+  });
+
+  test("YouTube refusing for now costs no try", async () => {
+    await server.stop();
+    let asked = 0;
+    await start({
+      ...fake(),
+      about: async () => {
+        asked++;
+        throw new Error("HTTP Error 429: Too Many Requests");
+      },
+    });
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    for (let i = 0; i < 5; i++) await describeAll();
+    expect(asked).toBeGreaterThanOrEqual(5);
+  });
+
+  test("a picture from elsewhere is not fetched, and a failing channel waits before its next try", async () => {
     await server.stop();
     let asked = 0;
     await start({
@@ -338,7 +384,7 @@ describe("downloads", () => {
     });
     await fetchLink("https://www.youtube.com/@TestKids");
     for (let i = 0; i < 5; i++) await describeAll();
-    expect(asked).toBe(3);
+    expect(asked).toBe(1);
     expect(readFileSync(join(shows, "Test Kids", "poster.jpg"), "utf8")).toBe(
       "jpeg",
     );
@@ -423,6 +469,26 @@ describe("downloads", () => {
     expect(readFileSync(join(season, nfo), "utf8")).toBe(
       "<episodedetails><title>Mine</title><season>2</season><episode>1</episode></episodedetails>",
     );
+  });
+
+  test("another downloader's thumbnail, dates and show name are put right", async () => {
+    const old = folder("Old", {
+      [`a [${ids.one}].mp4`]: "1",
+      [`a [${ids.one}].jpg`]: "pic",
+      [`a [${ids.one}].nfo`]:
+        "<episodedetails><title>Mine</title><showtitle>Old name</showtitle><season>2022</season><episode>7</episode><aired>2025-05-29 00:00:00Z</aired></episodedetails>",
+    });
+    await match(old);
+    const season = join(old, "Season 02");
+    const file = (end: string) =>
+      join(
+        season,
+        readdirSync(season).find((f) => f.endsWith(end))!,
+      );
+    expect(readFileSync(file("-thumb.jpg"), "utf8")).toBe("pic");
+    const nfo = readFileSync(file(`[${ids.one}].nfo`), "utf8");
+    expect(nfo).toContain("<aired>2025-05-29</aired>");
+    expect(nfo).toContain("<showtitle>Test Kids</showtitle>");
   });
 
   test("a video Kestrel did not file keeps its channel from being deleted", async () => {

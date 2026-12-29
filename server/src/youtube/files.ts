@@ -59,15 +59,38 @@ function nfo(root: string, fields: [string, string | number][], id = "") {
 export const showNfo = (title: string, id: string) =>
   nfo("tvshow", [["title", title]], id);
 
+/** Dates written with a time ("2025-05-29 00:00:00Z") cut to the day, which is all media servers read. */
+export const dayDates = (text: string) =>
+  text.replace(
+    /<(aired|premiered)>\s*(\d{4}-\d{2}-\d{2})[ T][^<]*<\/\1>/g,
+    "<$1>$2</$1>",
+  );
+
+/** Whether the NFO says something under `tag`, however it is written; `premiered` is a date aired. */
+export function hasTag(text: string, tag: string): boolean {
+  const found = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`).exec(
+    text,
+  );
+  if (found?.[1]?.trim()) return true;
+  return tag === "aired" && hasTag(text, "premiered");
+}
+
 /** The NFO with those of `fields` it lacks added; what it says already stays. */
 export function withMissing(text: string, fields: [string, string][]): string {
-  const lines = fields
-    .filter(([tag, value]) => value && !new RegExp(`<${tag}>[^<]`).test(text))
-    .map(([tag, value]) => `  <${tag}>${xml(value)}</${tag}>\n`);
-  const end = text.lastIndexOf("</");
-  if (!lines.length || end < 0) return text;
-  const rest = text.slice(0, end).replace(/<(plot|aired)\s*\/>\s*/g, "");
-  return `${rest}${lines.join("")}${text.slice(end)}`;
+  const lacking = fields.filter(([tag, value]) => value && !hasTag(text, tag));
+  if (!lacking.length || !text.includes("</")) return text;
+  // An empty one of the same name goes, so there are not two.
+  let rest = text;
+  for (const [tag] of lacking)
+    rest = rest.replace(
+      new RegExp(`<${tag}\\s*/>\\s*|<${tag}>\\s*</${tag}>\\s*`, "g"),
+      "",
+    );
+  const end = rest.lastIndexOf("</");
+  const added = lacking
+    .map(([tag, value]) => `  <${tag}>${xml(value)}</${tag}>\n`)
+    .join("");
+  return `${rest.slice(0, end)}${added}${rest.slice(end)}`;
 }
 
 export const seasonNfo = (title: string, season: number) =>

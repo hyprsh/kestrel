@@ -415,7 +415,7 @@ The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel chang
 
 ## YouTube
 
-Kestrel downloads a YouTube video, playlist or channel when you ask. Open **Library**, choose **YouTube**, paste the link and, with more than one series Root folder, choose where it goes. A channel brings its newest 50 videos. Nothing is fetched again on its own.
+Kestrel downloads a YouTube video, playlist or channel when you ask. Open **Library**, choose **YouTube**, paste the link and, with more than one series Root folder, choose where it goes. A channel brings its newest 50 videos. No new videos are fetched on their own.
 
 A channel is filed like a series, so put its folder where your media server looks for series:
 
@@ -430,9 +430,9 @@ Episodes are numbered in playlist order, a channel's oldest first, and a number 
 
 Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it; Kestrel refuses while the folder holds videos it did not file.
 
-**Folders you already have.** Under the YouTube filter, **Match folders to channels** lists the folders in your series Root folders that are neither a Series' nor a channel's. Pick a suggested channel or paste its link. A file whose name or `.info.json` holds a video's id, or whose name is or ends with a video's title, takes that video's name and its playlist's season; the others go to "Videos" under their own names. A channel that already has a folder takes the files into it. Files are renamed and moved, never deleted, and an existing NFO keeps what it says apart from the season and episode numbers. What matched videos lack (description, date, thumbnail) is then fetched from YouTube. A channel with only Shorts or streams cannot be downloaded or matched by its link.
+**Folders you already have.** Under the YouTube filter, **Match folders to channels** lists the folders in your series Root folders that are neither a Series' nor a channel's. Pick a suggested channel or paste its link. A file whose name or `.info.json` holds a video's id, or whose name is or ends with a video's title, takes that video's name and its playlist's season; the others go to "Videos" under their own names. A channel that already has a folder takes the files into it. Files are renamed and moved, never deleted, and an existing NFO keeps what it says apart from the season and episode numbers, the show's name and the form of its dates. A `.jpg` named like a video becomes its thumbnail. What matched videos lack (description, date, thumbnail) is then fetched from YouTube. A channel with only Shorts or streams cannot be downloaded or matched by its link.
 
-**What Silo shows.** Kestrel writes NFO files and pictures beside the videos, and the media server reads those. Each video has its title, description, date and thumbnail. The show has the channel's name and description, its picture as `poster` and its banner as `fanart`; a `poster` of your own is kept. These are filled in shortly after a download or match.
+**What Silo shows.** Kestrel writes NFO files and pictures beside the videos, and the media server reads those. Each video has its title, description, date and thumbnail. The show has the channel's name and description, its picture as `poster` and its banner as `fanart`; a `poster` of your own is kept. These are filled in shortly after a download or match, and for channels already there. One that keeps failing is left as it is after three tries.
 
 **yt-dlp.** The image carries [yt-dlp](https://github.com/yt-dlp/yt-dlp). YouTube changes often, so once a day Kestrel updates its own copy in `/config/bin` with `yt-dlp -U`, which takes the newest release from GitHub. If an update does not start, the image's copy is used. No YouTube account is used.
 

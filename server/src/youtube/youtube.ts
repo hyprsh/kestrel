@@ -21,8 +21,10 @@ import { extension, isInside } from "../imports/files.ts";
 import { seasonFolder } from "../imports/naming.ts";
 import { pickRootFolder, type RootFolders } from "../settings/root-folders.ts";
 import {
+  dayDates,
   episodeNfo,
   episodeStem,
+  hasTag,
   safeName,
   seasonNfo,
   showNfo,
@@ -48,6 +50,11 @@ const matchVideos = 5000;
 const matchPlaylists = 100;
 /** The season of the videos asked for without a playlist. */
 const looseSeason = { number: 1, playlist: "", title: "Videos" };
+/** What says YouTube cannot be asked just now, not that this channel or video is at fault. */
+const unreachableYoutube =
+  /HTTP Error (429|5\d\d)|rate.?limit|confirm you.re not a bot|Unable to download|timed out|getaddrinfo|not installed/i;
+/** How long a failed one waits for its next try. */
+const retryAfterMs = 3_600_000;
 /** Failed tries at a description and pictures before they are left as they are; also what "done" is stored as. */
 const detailTries = 3;
 
@@ -109,6 +116,8 @@ export function createYoutube(deps: YoutubeDeps) {
   const { store, history, ytdlp, folderChanged } = deps;
   const { db } = store;
   const now = deps.now ?? Date.now;
+  /** When each channel or video last failed to be described, in this run of the server. */
+  const failedAt = new Map<string, number>();
   const changed = () => deps.changed?.();
   let running: { id: number; abort: AbortController } | null = null;
 
@@ -333,41 +342,79 @@ export function createYoutube(deps: YoutubeDeps) {
     if (text !== old) writeFileSync(path, text);
   }
 
+  /** The channel's folder when it is there: nothing is made anew in one that went missing. */
+  function present(c: ChannelRow): string {
+    const folder = reachable(c);
+    if (!existsSync(folder)) throw conflict(`the folder of ${c.title} is gone`);
+    return folder;
+  }
+
   /** The description and pictures of a channel, from YouTube into its row and folder. */
   async function describeChannel(c: ChannelRow, signal: AbortSignal) {
+    present(c);
     const about = await ytdlp.about(c.youtube_id, signal);
-    const poster = await fetchPicture(about.poster, deps.fetch, signal);
-    const backdrop = await fetchPicture(about.backdrop, deps.fetch, signal);
+    // One picture that cannot be had does not cost the description or the other one.
+    const failed: unknown[] = [];
+    const picture = (url: string) =>
+      fetchPicture(url, deps.fetch, signal).catch((error: unknown) => {
+        failed.push(error);
+        return null;
+      });
+    const poster = await picture(about.poster);
+    const backdrop = await picture(about.backdrop);
     signal.throwIfAborted();
     // Deleted while YouTube was asked.
     if (!channelBy(c.youtube_id)) return;
-    reachable(c);
+    present(c);
     if (poster) savePicture(c, "poster", poster);
     if (backdrop) savePicture(c, "fanart", backdrop);
     addToNfo(join(folderOf(c), "tvshow.nfo"), [["plot", about.description]]);
-    db.query(
-      "UPDATE youtube_channels SET description = ?, details = ? WHERE id = ?",
-    ).run(about.description, detailTries, c.id);
+    db.query("UPDATE youtube_channels SET description = ? WHERE id = ?").run(
+      about.description,
+      c.id,
+    );
     folderChanged(folderOf(c));
     changed();
+    if (failed.length) throw failed[0];
+    db.query("UPDATE youtube_channels SET details = ? WHERE id = ?").run(
+      detailTries,
+      c.id,
+    );
   }
 
   /** The date, description and thumbnail a video's files lack, mostly after a match. */
   async function describeVideo(v: VideoRow, signal: AbortSignal) {
     const c = channel(v.channel_id);
     const stem = v.path.slice(0, -extension(v.path).length);
-    const nfo = read(`${stem}.nfo`)?.toString() ?? "";
+    let nfo = read(`${stem}.nfo`)?.toString() ?? "";
+    // A match made before these were put right left them as the other downloader wrote them.
+    let repaired = false;
+    if (dayDates(nfo) !== nfo) {
+      present(c);
+      nfo = dayDates(nfo);
+      writeFileSync(`${stem}.nfo`, nfo);
+      repaired = true;
+    }
+    if (!existsSync(`${stem}-thumb.jpg`) && existsSync(`${stem}.jpg`)) {
+      present(c);
+      renameSync(`${stem}.jpg`, `${stem}-thumb.jpg`);
+      repaired = true;
+    }
+    if (repaired) folderChanged(folderOf(c));
     const done = () =>
       db
         .query("UPDATE youtube_videos SET details = ? WHERE id = ?")
         .run(detailTries, v.id);
     if (
       existsSync(`${stem}-thumb.jpg`) &&
-      /<plot>[^<]/.test(nfo) &&
-      /<aired>[^<]/.test(nfo)
+      hasTag(nfo, "plot") &&
+      hasTag(nfo, "aired")
     )
       return void done();
-    const temp = join(reachable(c), ".kestrel-youtube-details");
+    present(c);
+    if (!existsSync(v.path)) throw conflict(`${v.title} is gone`);
+    // In the Root folder, so deleting the channel meanwhile leaves no folder of it behind.
+    const temp = join(c.root_folder, ".kestrel-youtube-details");
     try {
       rmSync(temp, { recursive: true, force: true });
       mkdirSync(temp, { recursive: true });
@@ -438,7 +485,7 @@ export function createYoutube(deps: YoutubeDeps) {
     place(got.video, `${stem}.mp4`);
     if (got.thumbnail) {
       const poster = join(folderOf(c), "poster.jpg");
-      if (!existsSync(poster)) copyFileSync(got.thumbnail, poster);
+      if (!pictureOf(c, "poster")) copyFileSync(got.thumbnail, poster);
       place(got.thumbnail, `${stem}-thumb.jpg`);
     }
     writeFileSync(
@@ -468,7 +515,6 @@ export function createYoutube(deps: YoutubeDeps) {
       detailTries,
     );
     folderChanged(folderOf(c));
-    deps.describeSoon();
     history.record({
       kind: "youtube_downloaded",
       message: `Downloaded ${got.title} from ${c.title}`,
@@ -547,6 +593,8 @@ export function createYoutube(deps: YoutubeDeps) {
       });
     } finally {
       rmSync(temp, { recursive: true, force: true });
+      // Once for the whole request, not per video.
+      deps.describeSoon();
     }
   }
 
@@ -610,7 +658,7 @@ export function createYoutube(deps: YoutubeDeps) {
     }
   }
 
-  /** An NFO that is there keeps what it says but its place; otherwise a new one is written. */
+  /** An NFO that is there keeps what it says but its place and show; otherwise a new one is written. */
   function writeEpisodeNfo(
     path: string,
     episode: Parameters<typeof episodeNfo>[0],
@@ -622,11 +670,14 @@ export function createYoutube(deps: YoutubeDeps) {
     } catch {
       // none yet
     }
+    const show = episodeNfo(episode, id).match(
+      /<showtitle>.*<\/showtitle>/,
+    )?.[0];
     writeFileSync(
       path,
       /<season>[^<]*<\/season>/.test(old) &&
         /<episode>[^<]*<\/episode>/.test(old)
-        ? old
+        ? dayDates(old)
             .replace(
               /<season>[^<]*<\/season>/,
               `<season>${episode.season}</season>`,
@@ -635,6 +686,7 @@ export function createYoutube(deps: YoutubeDeps) {
               /<episode>[^<]*<\/episode>/,
               `<episode>${episode.number}</episode>`,
             )
+            .replace(/<showtitle>[^<]*<\/showtitle>/, () => show ?? "")
         : episodeNfo(episode, id),
     );
   }
@@ -801,22 +853,29 @@ export function createYoutube(deps: YoutubeDeps) {
      * again on a later pass, three times in all.
      */
     async describe(signal: AbortSignal) {
+      /** False when YouTube cannot be asked at all, which ends the pass. */
       const attempt = async (
         table: "youtube_channels" | "youtube_videos",
         id: number,
         work: () => Promise<void>,
       ) => {
+        const key = `${table} ${id}`;
+        if (now() - (failedAt.get(key) ?? -retryAfterMs) < retryAfterMs)
+          return true;
         try {
           await work();
         } catch (error) {
           signal.throwIfAborted();
-          // A Root folder that is away says nothing about YouTube: the try does not count.
-          if (error instanceof Problem && error.status === 409) return;
+          // A folder that is away says nothing about YouTube: the try does not count.
+          if (error instanceof Problem && error.status === 409) return true;
+          console.warn(`YouTube details: ${message(error)}`);
+          if (unreachableYoutube.test(message(error))) return false;
+          failedAt.set(key, now());
           db.query(
             `UPDATE ${table} SET details = details + 1 WHERE id = ?`,
           ).run(id);
-          console.warn(`YouTube details: ${message(error)}`);
         }
+        return true;
       };
       const channels = db
         .query<ChannelRow, [number]>(
@@ -825,9 +884,8 @@ export function createYoutube(deps: YoutubeDeps) {
         .all(detailTries);
       for (const c of channels) {
         signal.throwIfAborted();
-        await attempt("youtube_channels", c.id, () =>
-          describeChannel(c, signal),
-        );
+        const work = () => describeChannel(c, signal);
+        if (!(await attempt("youtube_channels", c.id, work))) return;
       }
       const videos = db
         .query<VideoRow, [number]>(
@@ -836,14 +894,16 @@ export function createYoutube(deps: YoutubeDeps) {
         .all(detailTries);
       for (const v of videos) {
         signal.throwIfAborted();
-        await attempt("youtube_videos", v.id, () => describeVideo(v, signal));
+        const work = () => describeVideo(v, signal);
+        if (!(await attempt("youtube_videos", v.id, work))) return;
       }
     },
 
     /** The path of a channel's poster. */
     poster(id: number): string {
       const path = pictureOf(channel(id), "poster");
-      if (!path) throw notFound("the channel has no poster");
+      if (!path || !lstatSync(path).isFile())
+        throw notFound("the channel has no poster");
       return path;
     },
 
