@@ -340,10 +340,10 @@ function Summary({
             ))}
           </ul>
           <p className="text-sm">
-            After setup, open the <Link {...link("/")}>Home</Link> to see what
-            needs attention, or <Link {...link("/health")}>Health</Link> to
-            check that the download client, indexers and disks are fine. Set
-            each Profile&rsquo;s Cutoff and size limits in{" "}
+            After setup, open <Link {...link("/")}>Home</Link> to see what needs
+            attention, or <Link {...link("/health")}>Health</Link> to check that
+            the download client, indexers and disks are fine. Set each
+            Profile&rsquo;s Cutoff and size limits in{" "}
             <Link {...link("/settings/profiles")}>Profiles</Link>.
           </p>
           <p className="text-sm">

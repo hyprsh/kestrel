@@ -28,7 +28,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAttention } from "../api/attention";
-import { useAuth, useLogout } from "../api/queries";
+import { useAuth, useLogout, useSystem } from "../api/queries";
 import type { MenuAction, MenuMode } from "../command/CommandMenu";
 import { adoptionLabel, useAdoption } from "../api/adoption";
 import { CleanupLauncher } from "../cleanup/launch";
@@ -374,6 +374,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   const auth = useAuth();
   const logout = useLogout();
   const running = useRunningNow();
+  const offline = useSystem().isError;
   // What a phone's header shows before the screen's own actions: what runs. A desktop has it in the sidebar.
   const phoneExtras = (
     <RunningIndicator
@@ -608,7 +609,10 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         if (at.screen === "library" && isTitleId(at.section))
           pushPlace(placePath("library", "", ""));
         setTitleOpen(false);
+        setManual(null);
       }
+      // Clean up from here is for every Title, not the ones it was last opened for.
+      if (key === "cleanup") setCleanupTitles(undefined);
       if (key === "health") setHealthSection("");
       if (key === "settings") setSettingsSection("");
     });
@@ -751,6 +755,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                 {phone && (
                   <TabBar
                     screen={screen}
+                    offline={offline}
                     onSelect={select}
                     onSearch={() => setMenu({ mode: "root" })}
                     {...attention}
@@ -766,7 +771,10 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                     onClose={closeMenu}
                     onGo={(place) => {
                       if (place === "about") return goPath("/settings/about");
-                      if (place === "library") setTitleOpen(false);
+                      if (place === "library") {
+                        setTitleOpen(false);
+                        setManual(null);
+                      }
                       setScreen(place);
                     }}
                     onOpenTitle={openTitle}
@@ -781,7 +789,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   );
 }
 
-/** The badge's words, shared by the sidebar and the phone's Menu; the tone is visual only, so Blocking is said here. */
+/** The badge's words, shared by the sidebar and the phone's More screen; the tone is visual only, so Blocking is said here. */
 function attentionLabel(a: { count: number; rows: { severity: string }[] }) {
   const blocking = a.rows.filter((r) => r.severity === "blocking").length;
   return `${a.count} ${a.count === 1 ? "needs" : "need"} attention${blocking > 0 ? `, ${blocking} blocking` : ""}`;

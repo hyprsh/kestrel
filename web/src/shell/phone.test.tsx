@@ -1,5 +1,6 @@
 // The SPA at a phone's width (below 640px): matchMedia answers for the phone breakpoint, as in responsive.ts.
 import { QueryClient } from "@tanstack/react-query";
+import { http, HttpResponse } from "msw";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
@@ -8,6 +9,9 @@ import { fakeLibrary, row } from "../test/library";
 import { fakeRequests, oneRequest, request } from "../test/requests";
 import { server } from "../test/server";
 import { actionBar } from "../test/actionBar";
+import { chooseTitleItem } from "../test/titleHeader";
+import { on } from "../test/v2";
+import { previewCleanup } from "@contract/imports.ts";
 import { goTo } from "../test/goTo";
 
 const renderApp = () =>
@@ -101,6 +105,44 @@ describe("the shell on a phone", () => {
       await screen.findByRole("region", { name: "Health" }),
     ).toBeInTheDocument();
     expect(location.pathname).toBe("/health");
+  });
+
+  it("leaves a manual search behind when the Library tab is tapped", async () => {
+    fakeLibrary(rows());
+    history.replaceState(null, "", "/library/2/search?version=1");
+    renderApp();
+    await goTo("Library");
+    await waitFor(() => expect(location.pathname).toBe("/library"));
+    expect(location.search).toBe("");
+  });
+
+  it("looks at every Title from More's Clean up, after one Title's own", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      on(previewCleanup, async ({ request, response }) => {
+        bodies.push(await request.clone().json());
+        return response(200).json({ preview_id: "p1", categories: [] });
+      }),
+    );
+    fakeLibrary(rows());
+    history.replaceState(null, "", "/library/2");
+    renderApp();
+    await screen.findByRole("button", { name: "Monitored" });
+    await chooseTitleItem(document.body, /clean up/i, "Files");
+    await goTo("Clean up");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /look for unmanaged files/i }),
+    );
+    await waitFor(() => expect(bodies).toEqual([{}]));
+  });
+
+  it("marks the More tab when the server cannot be reached", async () => {
+    server.use(http.get("*/api/v2/system", () => HttpResponse.error()));
+    renderApp();
+    const tabs = await screen.findByRole("navigation", { name: "Screens" });
+    expect(
+      await within(tabs).findByRole("button", { name: "More, Offline" }),
+    ).toBeInTheDocument();
   });
 
   it("has a Search tab that opens the command menu, with no keyboard shortcut needed", async () => {
