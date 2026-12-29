@@ -2,31 +2,33 @@
 
 ## [0.18.0](https://github.com/hyprsh/kestrel/compare/v0.17.0...v0.18.0) (2026-12-29)
 
-> Kestrel is rewritten in TypeScript on Bun, with new layouts for phone and desktop. **It is a clean break, not an upgrade:** it cannot read the database of 0.17.0 or earlier, so you set it up again and take your files back in with Adoption. Read the steps below before you update.
+> Kestrel is rewritten in TypeScript on Bun, with redesigned layouts for phone and desktop. **It is a clean break, not an upgrade:** it cannot read the database of 0.17.0 or earlier, so you set it up again and take your files back in with Adoption. Read the steps below before you update.
 
 ### Upgrade Steps
 
-If you run `:latest` with automatic updates, pin `0.17.0` first: 0.18.0 refuses to start on the old database.
+If your container updates on its own (`:latest` or `:0`), pin `0.17.0` first: 0.18.0 refuses to start on the old database.
 
-* **[ACTION REQUIRED]** Back up `/config` and your library. Stop Kestrel, move `kestrel.db`, `kestrel.db-wal` and `kestrel.db-shm` out of `/config`, start 0.18.0 and walk through the setup screen. Accounts, API keys, settings, history and the Blocklist are not carried over.
-* **[ACTION REQUIRED]** Turn off **Grab automatically** (Settings > Downloads > Automatic Grabs) before you adopt.
-* **[ACTION REQUIRED]** Adopt your library ([Moving in](https://hyprsh.github.io/kestrel/guide/moving-from-radarr-and-sonarr#point-kestrel-at-your-library)). Adoption renames files and moves them into Kestrel's folders, including files an earlier Kestrel named, and it has no undo. Review the plan before you commit.
-* **[ACTION REQUIRED]** Check how adopted Series are monitored before you turn **Grab automatically** back on. A Series monitored for all episodes searches for every aired episode you don't have.
-* **Config File:** `slots` is replaced by `version_defaults`, a Profile's `resolution` is `hd` or `uhd` (with `any: true` for Any), and an unknown key stops startup. Compare your file with [the example](https://hyprsh.github.io/kestrel/guide/configuration#the-config-file).
-* **Silo:** update the Kestrel plugin together with Kestrel, give its connection a new API key, and check the Profiles and Root folder it uses. The new plugin needs glibc, which Silo's own image has.
+Follow [Coming from an older Kestrel](https://hyprsh.github.io/kestrel/guide/moving-from-radarr-and-sonarr#coming-from-an-older-kestrel) in this order:
+
+* **[ACTION REQUIRED] While 0.17.0 still runs:** write down the Titles you have no file for and which Titles use a Profile other than the default. Finish or close open Silo requests and issues. Turn off **Grab automatically** and let downloads and Imports finish.
+* **[ACTION REQUIRED]** Back up `/config` and your library. Stop Kestrel, move `kestrel.db`, `kestrel.db-wal` and `kestrel.db-shm` out of `/config` and start 0.18.0.
+* **[ACTION REQUIRED]** In the setup screen, skip **Adopt existing library**. Then turn off **Grab automatically** again (Settings > Downloads > Automatic Grabs).
+* **[ACTION REQUIRED]** Adopt your library. Adoption renames files and moves them into Kestrel's folders, including files an earlier Kestrel named, and it has no undo. Review the plan before you commit.
+* **[ACTION REQUIRED]** Before you turn **Grab automatically** back on, check what is Wanted. Series monitored for all episodes search for every aired episode you don't have. A file whose audio its new Profile refuses counts as missing too, and the next fitting Release replaces it: switch that Version to the right Profile first.
+* **Config File:** update it before you start 0.18.0. An unknown key stops startup. `slots` is replaced by `version_defaults`; a Profile's `resolution` is `hd` or `uhd` (with `any: true` for Any); `default_movies`, `default_series` and `original_fallback` are gone; a built-in Profile takes only `enabled` and `original_language`; and `silo` needs `watch_ahead`. [The example](https://hyprsh.github.io/kestrel/guide/configuration#the-config-file) shows all of it.
+* **Silo:** update the Kestrel plugin together with Kestrel, give its connection the new API key, and check the Profiles and Root folder it uses. Don't reopen requests or issues from before the update: Silo remembers them by numbers that the new database gives out again. The new plugin needs glibc.
 * **Scripts:** the API is now `/api/v2`, and `/api/v1` is gone ([API](https://hyprsh.github.io/kestrel/guide/api)).
 
 ### Breaking Changes
 
-* The database, the API and the Config File are new.
-* Slots are gone. A Title has an HD Version, a 4K one or both.
+* The database, the API and the Config File are new. Accounts, API keys, settings, history, the Blocklist and Titles without a file are not carried over.
+* Slots are gone. A Title has an HD Version, a 4K one or both. If you kept two copies of one resolution, Adoption takes the better one and leaves the other unmanaged, where **Clean Up Unmanaged Files** offers to delete it.
 * `KESTREL_LOG_LEVEL` is not read.
 
 ### New Features
 
-* A phone layout with a tab bar, and a desktop layout with a top bar. Home, Library and Title pages are redesigned, and figures and charts moved to a Stats screen.
+* New layouts: a tab bar on a phone and a top bar on desktop. Home, Library and Title pages are redesigned, and figures and charts moved to a Stats screen.
 * 4K per episode: a Series can be 4K for some episodes only.
-* The image is built for amd64 and arm64 with a build provenance attestation, as are the Silo plugin binaries.
 
 ### Not carried over yet
 
@@ -97,7 +99,7 @@ If you run `:latest` with automatic updates, pin `0.17.0` first: 0.18.0 refuses 
 
 ## [0.15.0](https://github.com/hyprsh/kestrel/compare/v0.14.0...v0.15.0) (2026-11-07)
 
-> The first run now works as documented: a new install connects to SABnzbd by name, and if SABnzbd refuses that name Kestrel says so instead of blaming your API key. The Log records what every TRaSH update changed and why, every Release, file and Grab shows its facts the same way, and a new [Customizing](https://hyprsh.github.io/kestrel/guide/customizing) guide lists what you can change and where.
+> The first run now works as documented: a new install connects to SABnzbd by name, and if SABnzbd refuses that name Kestrel says so instead of blaming your API key. The Log records what every TRaSH update changed and why, every Release, file and Grab shows its facts the same way, and a new [Customizing](https://github.com/hyprsh/kestrel/blob/v0.17.0/docs/guide/customizing.md) guide lists what you can change and where.
 
 ### New Features
 

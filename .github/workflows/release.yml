@@ -30,8 +30,9 @@ jobs:
           echo "version=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
           echo "tags=$major.$minor.$patch $major.$minor $major latest" >> "$GITHUB_OUTPUT"
 
+  # After the plugin, so that :latest never moves to a release that has no plugin to go with it.
   image:
-    needs: version
+    needs: [version, plugin]
     permissions:
       contents: read
       packages: write
