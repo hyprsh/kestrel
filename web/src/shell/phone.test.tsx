@@ -204,13 +204,15 @@ describe("the Library on a phone", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Heat" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { name: "Heat" })).toHaveLength(1); // the artwork's, not a second one
+    expect(screen.getAllByRole("heading", { name: "Heat" })).toHaveLength(1); // the page's, not a second one
     expect(
       screen.queryByRole("listbox", { name: /library/i }),
     ).not.toBeInTheDocument();
     expect(location.pathname).toBe("/library/2");
 
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Library" }),
+    );
     await waitFor(() =>
       expect(
         screen.getByRole("listbox", { name: /library/i }),
@@ -270,14 +272,16 @@ describe("the Library on a phone", () => {
     fakeLibrary(rows());
     history.replaceState(null, "", "/library/2");
     renderApp();
-    await screen.findByRole("button", { name: "Back" });
+    await screen.findByRole("button", { name: "Back to Library" });
     // With its Title there, the page and Back are both drawn for it.
     await screen.findByRole("button", { name: "Monitored" });
 
     narrow = false;
     act(() => listeners.forEach((fn) => fn()));
 
-    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Back to Library" }),
+    ).toBeNull();
   });
 
   it("opens a Title from its address", async () => {

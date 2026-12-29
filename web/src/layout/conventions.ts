@@ -13,10 +13,6 @@
 //
 // THE PIECES
 // One file per piece, except where noted: a file that exports two pieces lists both.
-//   Artwork.tsx           ArtworkHeader, FloatingBack and       <ArtworkHeader art={poster}>{name, facts}</ArtworkHeader>
-//                         FloatingCorner: a phone's Title page,      <FloatingBack onClick={back} />
-//                         artwork from edge to edge with Back and    <FloatingCorner>{menu}</FloatingCorner>
-//                         a "…" menu over it
 //   DrillLink.tsx         a figure or line that opens the      <DrillLink to="/library?q=is:wanted" label="Open Wanted in the Library"><span>9</span></DrillLink>
 //                         screen behind it (Overview)
 //   FilterButton.tsx      FilterButton,FacetFilterButton and    <FilterButton count={n}>{checkable items}</FilterButton>
@@ -47,6 +43,9 @@
 //                         headline figures as one card of cells
 //   TableFrame.tsx        the card around a data table, with a       <TableFrame footer={status}>{table}</TableFrame>
 //                         status line at its foot
+//   TitleHeader.tsx       TitleBack and TitleCorner: the          <TitleBack onClick={back} />
+//                         header bar of a phone's Title page,       <TitleCorner>{menu}</TitleCorner>
+//                         Back and a "…" menu
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
 // THE SCREEN HEADER (SidePanel; the full-width top bar is gone)

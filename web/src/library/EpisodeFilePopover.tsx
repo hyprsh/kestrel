@@ -177,7 +177,7 @@ export function FileDetailsPopover({
           />
           {note && <p className="text-xs text-muted-foreground">{note}</p>}
           <EndOfPath path={file.path} />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {onUpgrade && (
               <Button
                 variant="secondary"

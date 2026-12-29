@@ -16,7 +16,7 @@ import { detail, fakeLibrary, row, version } from "../test/library";
 import { on } from "../test/v2";
 import { serveDisplay } from "../test/serveDisplay";
 import { server } from "../test/server";
-import { chooseSearchItem } from "../test/titleHeader";
+import { chooseSearchItem, chooseTitleItem } from "../test/titleHeader";
 import { findToast, toastRegion } from "../test/toasts";
 import { fakeQueue, queueItem } from "../test/queue";
 import {
@@ -1126,7 +1126,7 @@ describe("manual search on a phone", () => {
         await screen.findByRole("listbox", { name: /library/i }),
       ).findByRole("option", { name: /paddington/i }),
     );
-    await chooseSearchItem(document.body, /manual search/i);
+    await chooseTitleItem(document.body, /manual search/i);
     return screen.findByRole("list", { name: /releases/i });
   }
 
@@ -1139,7 +1139,7 @@ describe("manual search on a phone", () => {
           await screen.findByRole("listbox", { name: /library/i }),
         ).findByRole("option", { name: /paddington/i }),
       );
-      await chooseSearchItem(document.body, /manual search/i);
+      await chooseTitleItem(document.body, /manual search/i);
     });
     const list = await screen.findByRole("list", { name: /releases/i });
     expect(list).toHaveAttribute("aria-busy", "true");

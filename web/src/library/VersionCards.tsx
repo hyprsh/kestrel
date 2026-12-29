@@ -193,8 +193,8 @@ export function ReportTag({ version: v }: { version: Version }) {
 }
 
 /**
- * A Version's card, in a grid of two per row on a wide screen and one per row on a phone (the Movie page's layout): its Slot (with the
- * short label its column carries in the table below, on a phone only) and Profile, its state line, the reason for the last search, the bar
+ * A Version's card, in a grid of two per row on a wide screen and one per row on a phone (the Movie page's layout): its Slot
+ * and Profile, its state line, the reason for the last search, the bar
  * with the count and the actions.
  */
 export function VersionCard({
@@ -224,11 +224,6 @@ export function VersionCard({
       className={`flex min-w-0 flex-col gap-2.5 rounded-lg p-3.5 ring-1 ring-foreground/10 ${marked ? "ring-2 ring-blue-600" : ""}`}
     >
       <span className="flex min-w-0 items-baseline gap-1.5">
-        {phone && (
-          <span className="font-mono text-xs w-9 shrink-0 text-muted-foreground">
-            {slots.short(v.slot)}
-          </span>
-        )}
         <span className="text-sm font-semibold truncate">{name}</span>
         <span className="text-xs min-w-0 flex-1 truncate text-muted-foreground">
           {rest.profileName(v.profile_key)}

@@ -8,7 +8,7 @@ import {
   type TitleDetail as Detail,
   type TitleRow,
 } from "../api/queries";
-import { PosterSkeleton, TitlePoster } from "../poster";
+import { TitlePoster } from "../poster";
 import { plural } from "../format";
 import { usePhone } from "../responsive";
 import { rated, Ratings } from "./Ratings";
@@ -16,13 +16,14 @@ import { SeriesSection } from "./SeriesSection";
 import { MovieSection } from "./MovieSection";
 import { TitleHistory } from "./TitleHistory";
 import { TitleActions } from "./TitleActions";
-import { ArtworkHeader } from "../layout/Artwork";
+import { MonitorButton } from "./MonitorButton";
+import { slotVersions, useSlotNames } from "./slots";
 import { TitleBadges } from "./TitleBadges";
 import { Skeleton } from "../components/Skeleton";
 
 /**
  * A Title's page: its header with its search button and menu, its Versions, and a Series' episodes (beside the Versions where the page is wide).
- * It takes the width it is given. On a phone the header is the poster across the whole width, with the name and facts over it.
+ * It takes the width it is given. On a phone it starts with a small poster beside the name and facts, and the episodes come before the Versions.
  */
 export const TitleDetail = forwardRef<
   HTMLElement,
@@ -45,17 +46,14 @@ export const TitleDetail = forwardRef<
           onEscape();
         }
       }}
-      className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none sm:px-8 sm:py-6"
+      className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none max-sm:pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-8 sm:py-6"
     >
-      {/* A phone's heading is over the artwork, so until that is drawn the name is said here. */}
+      {/* A phone's skeleton has no name, so until the page is drawn it is said here. */}
       {phone && !data && <h1 className="sr-only">{row.title}</h1>}
       {isError ? (
-        // Clear of the Back button a phone lays over the page.
-        <div className="max-sm:pt-[calc(env(safe-area-inset-top)+3.5rem)]">
-          <Note variant="error" size="small">
-            Could not load this Title.
-          </Note>
-        </div>
+        <Note variant="error" size="small">
+          Could not load this Title.
+        </Note>
       ) : data ? (
         <Body title={data} onManualSearch={onManualSearch} />
       ) : (
@@ -79,8 +77,12 @@ function TitleSkeleton() {
   return (
     <div className="@container" aria-hidden>
       {phone ? (
-        <div className="-mx-4 -mt-4">
-          <PosterSkeleton size="hero" />
+        <div className="flex items-center gap-4">
+          <Skeleton width={96} height={144} />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton width="60%" height={28} />
+            <Skeleton width="40%" height={20} />
+          </div>
         </div>
       ) : (
         <div className="flex gap-5">
@@ -169,6 +171,7 @@ function Body({
 }) {
   const phone = usePhone();
   const profiles = useProfiles();
+  const slots = useSlotNames();
   const names = new Map((profiles.data ?? []).map((p) => [p.key, p.name]));
   const profileName = (key: string) => names.get(key) ?? key;
   const seasons = title.seasons.filter((s) => s.number > 0).length;
@@ -191,9 +194,22 @@ function Body({
 
   const muted = title.kind === "movie" && !title.monitored;
   const dimmed = muted ? "opacity-70 grayscale" : "";
+  // "HD 54 of 56 · 4K 50 of 56": what a Series has of what is out, per Version.
+  const counts =
+    title.kind === "series"
+      ? slotVersions(title)
+          .flatMap((v) => {
+            const c = v.coverage;
+            const out = c ? c.episodes + c.unmonitored : 0;
+            return c && out > 0
+              ? [`${slots.name(v.slot)} ${c.filled} of ${out}`]
+              : [];
+          })
+          .join(" · ")
+      : "";
   const name = (
     <h1
-      className={`text-3xl font-semibold tracking-tight min-w-0 ${phone ? "text-balance" : "flex-1 basis-48"} ${muted ? "text-muted-foreground" : ""}`}
+      className={`font-semibold tracking-tight min-w-0 ${phone ? "text-2xl text-balance" : "text-3xl flex-1 basis-48"} ${muted ? "text-muted-foreground" : ""}`}
     >
       {title.title}
     </h1>
@@ -235,7 +251,7 @@ function Body({
       id={title.id}
       hasPoster={title.has_poster}
       alt={`${title.title} poster`}
-      size={phone ? "hero" : "title"}
+      size="title"
     />
   );
   return (
@@ -243,13 +259,23 @@ function Body({
     <div className={phone ? undefined : "@container"}>
       {phone ? (
         <>
-          <div data-muted={muted ? "" : undefined}>
-            <ArtworkHeader art={<div className={dimmed}>{poster}</div>}>
+          <div className="flex items-center gap-4">
+            <span
+              data-muted={muted ? "" : undefined}
+              className={`w-24 shrink-0 ${dimmed}`}
+            >
+              {poster}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
               {name}
               {facts}
-            </ArtworkHeader>
+              {counts && (
+                <div className="text-sm text-muted-foreground">{counts}</div>
+              )}
+              <MonitorButton title={title} short />
+            </div>
           </div>
-          <div className="mt-3 flex flex-col gap-3">
+          <div className="mt-4 flex flex-col gap-3">
             {actions}
             {primary}
             {about}

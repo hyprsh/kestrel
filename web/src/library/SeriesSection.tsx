@@ -19,7 +19,8 @@ import {
 import { useDisplay } from "../display/useDisplay";
 import { LoadingRegion } from "../loading";
 import { useUrlParam } from "../place";
-import { TickedBar, useEpisodeActions } from "./EpisodeActions";
+import { TickedBar, useEpisodeActions, wantedIn } from "./EpisodeActions";
+import { Search } from "lucide-react";
 import { EpisodeRows } from "./EpisodeRows";
 import { useEpisodeView } from "./episodeView";
 import {
@@ -30,6 +31,7 @@ import {
   orderEpisodes,
   orderSeasons,
   type EpisodeFilter,
+  seasonName,
 } from "./episodes";
 import { grabsByEpisode } from "./cellDetail";
 import { SeasonPicker } from "./SeasonPicker";
@@ -40,6 +42,7 @@ import { VersionTable } from "./VersionTable";
 import { cellOf, slotsOf } from "./slots";
 import type { ManualSearchTarget } from "./TitleDetail";
 import { Skeleton } from "../components/Skeleton";
+import { Menu, MenuButton, MenuContainer, MenuItem } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 
 const noEpisodes: Episode[] = [];
@@ -321,6 +324,36 @@ export function SeriesSection({
         onShowWanted={showWanted}
         now={now}
         body={body}
+        menuExtra={
+          phone
+            ? (n) => (
+                <>
+                  {/* One Version's own search: the season's menu searches them all. */}
+                  {actions.versions.length > 1 &&
+                    actions.versions
+                      .filter((v) =>
+                        wantedIn(grouped.get(n) ?? noEpisodes, [v]),
+                      )
+                      .map((v) => (
+                        <MenuItem
+                          key={v.slot}
+                          prefix={<Search aria-hidden className="size-4" />}
+                          onSelect={() =>
+                            actions.search(
+                              grouped.get(n) ?? noEpisodes,
+                              seasonName(n),
+                              () => ({ season: n }),
+                              v.slot,
+                            )
+                          }
+                        >
+                          {`Search ${seasonName(n)} for ${v.slotName}`}
+                        </MenuItem>
+                      ))}
+                </>
+              )
+            : undefined
+        }
       />
     );
   return (
@@ -339,12 +372,38 @@ export function SeriesSection({
           filter={
             ok && (
               <>
-                <Tabs
-                  aria-label="Show episodes"
-                  tabs={filterTabs}
-                  selected={filter}
-                  onChange={(v) => setFilter(v as EpisodeFilter)}
-                />
+                {/* A phone has no room for the tabs: one button says what shows and opens the choices. */}
+                {phone ? (
+                  <MenuContainer position="bottom-start">
+                    <MenuButton
+                      variant="secondary"
+                      size="small"
+                      showChevron
+                      aria-label="Show episodes"
+                    >
+                      {filterTabs.find((t) => t.value === filter)?.title}
+                    </MenuButton>
+                    <Menu aria-label="Show episodes">
+                      {filterTabs.map((t) => (
+                        <MenuItem
+                          key={t.value}
+                          role="radio"
+                          checked={t.value === filter}
+                          onSelect={() => setFilter(t.value)}
+                        >
+                          {t.title}
+                        </MenuItem>
+                      ))}
+                    </Menu>
+                  </MenuContainer>
+                ) : (
+                  <Tabs
+                    aria-label="Show episodes"
+                    tabs={filterTabs}
+                    selected={filter}
+                    onChange={(v) => setFilter(v as EpisodeFilter)}
+                  />
+                )}
                 {picked !== null && listed.length > 1 && (
                   <SeasonPicker
                     seasons={listed}

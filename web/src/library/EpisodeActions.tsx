@@ -14,7 +14,12 @@ import {
   type LucideIcon,
   MonitorUp,
 } from "lucide-react";
-import { useMemo, type FocusEvent, type KeyboardEvent } from "react";
+import {
+  useMemo,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useSearchNow } from "../api/grabs";
 import {
   useMonitorEpisodes,
@@ -617,12 +622,14 @@ export function SeasonMenu({
   episodes,
   monitored,
   onSelectAll,
+  extra,
 }: {
   actions: EpisodeActions;
   season: number;
   episodes: Episode[];
   monitored: boolean;
   onSelectAll: () => void;
+  extra?: ReactNode;
 }) {
   const { versions, selection } = actions;
   const name = seasonName(season);
@@ -676,6 +683,7 @@ export function SeasonMenu({
           onSelect={(on) => actions.fourK!.season(season, on, monitored)}
         />
       )}
+      {extra}
       <MenuDivider />
       <DeleteMenuItems
         deletes={actions.deletes}

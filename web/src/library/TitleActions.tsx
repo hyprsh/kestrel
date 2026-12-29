@@ -1,8 +1,9 @@
 // The Title page's header controls: the Monitored button (MonitorButton.tsx), one primary Search button with its dropdown
-// (Monitor instead on an unmonitored Movie, which moves Search into the menu), and the Title "…" menu. What the rarer
+// (Monitor instead on an unmonitored Movie, which moves Search into the menu), and the Title "…" menu. A phone has one full-width
+// Search button, only while there is something to search, and the menu in its header bar. What the rarer
 // items open (the Root folder picker, the removal confirmation, Add Version) shows in a Modal.
 import { useState } from "react";
-import type { Profile, TitleDetail } from "../api/queries";
+import { useEpisodes, type Profile, type TitleDetail } from "../api/queries";
 import { useRefreshTitle, useSetFrozen } from "../api/titleActions";
 import { useOpenCleanup } from "../cleanup/launch";
 import {
@@ -14,19 +15,23 @@ import {
   Plus,
   RefreshCw,
   ScrollText,
+  Search,
   Snowflake,
   Trash2,
 } from "lucide-react";
 import { termText } from "../filter/query";
 import { usePhone } from "../responsive";
-import { FloatingCorner } from "../layout/Artwork";
+import { TitleCorner } from "../layout/TitleHeader";
 import { placePath, useOpenPlace } from "../place";
 import { useReport } from "../toasts";
+import { plural } from "../format";
+import { Button } from "../components/Button";
 import { externalIdItems } from "./ExternalIds";
 import { AddVersion, RemoveTitle } from "./ManageVersion";
 import { MonitorButton, isMonitored } from "./MonitorButton";
 import { MoveTitle } from "./MoveTitle";
 import {
+  cellOf,
   useSlotNames,
   slotVersions,
   resolutionKeys,
@@ -104,9 +109,33 @@ export function TitleActions({
   ];
   const free = slotVersions(title).length < resolutionKeys.length;
   const links = externalIdItems(title);
-  const size = phone ? "large" : "medium";
+  // A phone's one main button says how much it will search; the rest of the search menu is in "…".
+  const episodes = useEpisodes(title.id, phone && title.kind === "series").data;
+  const wantedEpisodes = (episodes ?? []).filter((e) =>
+    wanted.some((v) => cellOf(e, v.slot)?.state === "wanted"),
+  ).length;
+  const phoneLabel =
+    title.kind === "series" && wantedEpisodes > 0
+      ? `Search ${plural(wantedEpisodes, "Wanted Episode")}`
+      : label;
   const dots = (
     <DotsMenu size="medium" aria-label="Title actions">
+      {phone && (
+        <>
+          {searchItems.map((m) => (
+            <MenuItem
+              key={m.title}
+              prefix={<Search aria-hidden className="size-4" />}
+              description={m.description}
+              disabled={"disabled" in m ? m.disabled : false}
+              onSelect={m.onSelect}
+            >
+              {m.title}
+            </MenuItem>
+          ))}
+          <MenuDivider />
+        </>
+      )}
       <MenuItem
         prefix={<Plus aria-hidden className="size-4" />}
         disabled={!free}
@@ -208,14 +237,28 @@ export function TitleActions({
   );
   return (
     <>
-      <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap">
-        <div className="max-sm:flex-auto max-sm:[&>*]:w-full">
-          <MonitorButton title={title} size={size} short={phone} />
-        </div>
-        <div className="max-sm:flex-auto max-sm:[&>*]:w-full">
+      {phone ? (
+        <>
+          {!why && (
+            <Button
+              size="large"
+              variant="primary"
+              className="w-full"
+              prefix={<Search aria-hidden className="size-4" />}
+              disabled={search.mutation.isPending}
+              onClick={() => search.run()}
+            >
+              {phoneLabel}
+            </Button>
+          )}
+          {/* The menu sits in the header, across from Back. */}
+          <TitleCorner>{dots}</TitleCorner>
+        </>
+      ) : (
+        <div className="flex shrink-0 items-center gap-2">
+          <MonitorButton title={title} />
           <SplitButton
             buttonProps={{
-              size,
               variant: "default",
               disabled: !!why || search.mutation.isPending,
               title: why,
@@ -227,10 +270,9 @@ export function TitleActions({
           >
             {label}
           </SplitButton>
+          {dots}
         </div>
-        {/* On a phone the menu sits in the artwork's corner, across from Back. */}
-        {phone ? <FloatingCorner>{dots}</FloatingCorner> : dots}
-      </div>
+      )}
       {panel === "add" && (
         <AddVersion
           title={title}

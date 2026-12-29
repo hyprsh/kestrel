@@ -78,7 +78,7 @@ function years(eps: Episode[], now: number): string | null {
  * The seasons as rows of the table, aligned to its Version columns: the season's name with "19 episodes · 2024", then a cell per Version
  * (a quiet check when the Version has the whole season, else a dot and what is Wanted or downloading, a button with that Version's menu for
  * the season) and the row's ⋯ menu, season-wide. The name opens the season's episodes in place (`body` draws them). A season that is not
- * monitored has its name dimmed, never its cells or ⋯. A phone is given the one season picked (SeasonPicker.tsx), always open. `onShowWanted` filters the table to a season's Wanted episodes.
+ * monitored has its name dimmed, never its cells or ⋯. A phone is given the one season picked (SeasonPicker.tsx), always open, and its row has no cells. `onShowWanted` filters the table to a season's Wanted episodes.
  */
 export function SeasonRows({
   seasons,
@@ -91,6 +91,7 @@ export function SeasonRows({
   onShowWanted,
   now,
   body,
+  menuExtra,
 }: {
   seasons: number[];
   episodes: Map<number, Episode[]>;
@@ -103,11 +104,13 @@ export function SeasonRows({
   onShowWanted: (season: number) => void;
   now: number;
   body: (season: number) => ReactNode;
+  /** A phone's extra items of a season's ⋯ menu. */
+  menuExtra?: (season: number) => ReactNode;
 }) {
   const phone = usePhone();
   const items = useCellItems(actions);
   const keys = slots.map((s) => s.key);
-  const grid = gridOf(slots.length, phone);
+  const grid = gridOf(slots.length);
   const latest = Math.max(0, ...episodes.keys());
   const Name = phone ? "span" : "button";
   return (
@@ -146,8 +149,8 @@ export function SeasonRows({
             {/* A click anywhere in the row opens or closes the season, except on its buttons and in the menus they open (portals, outside the row). */}
             <div
               role="row"
-              style={grid.style}
-              className={`${grid.className} ${phone ? "min-h-14 px-1.5 py-2" : "min-h-16 cursor-pointer hover:bg-foreground/5"} ${isOpen ? "bg-foreground/5" : ""}`}
+              style={phone ? undefined : grid.style}
+              className={`${phone ? "flex min-h-14 items-center justify-between gap-2 px-1.5 py-2" : `${grid.className} min-h-16 cursor-pointer hover:bg-foreground/5`} ${isOpen ? "bg-foreground/5" : ""}`}
               onClick={(e) => {
                 // A phone's one season is always open.
                 if (phone) return;
@@ -207,7 +210,7 @@ export function SeasonRows({
                   </span>
                 </Name>
               </span>
-              {slots.map((s, i) => {
+              {(phone ? [] : slots).map((s, i) => {
                 const v = actions.versions.find((x) => x.slot === s.key);
                 const view = seasonCellView(tallies[i], monitored, leftOut[i]);
                 const cellItems = v
@@ -218,7 +221,7 @@ export function SeasonRows({
                   <span
                     key={s.key}
                     role="cell"
-                    className="flex min-w-0 items-center justify-center max-sm:border-l max-sm:border-border"
+                    className="flex min-w-0 items-center justify-center"
                   >
                     {v && (
                       <CellButton
@@ -228,7 +231,6 @@ export function SeasonRows({
                         title={`${name} · ${s.name}`}
                         status={view.say}
                         items={cellItems}
-                        phone={phone}
                       />
                     )}
                   </span>
@@ -241,6 +243,7 @@ export function SeasonRows({
                   episodes={eps}
                   monitored={monitored}
                   onSelectAll={() => onSelectAll(n)}
+                  extra={menuExtra?.(n)}
                 />
               </span>
             </div>

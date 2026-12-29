@@ -269,7 +269,7 @@ describe("on a phone", () => {
       removeEventListener: () => {},
     }));
 
-  it("gives a cell its actions in a bottom sheet, leaves a tap on the row alone, and selects all from the season menu", async () => {
+  it("gives an episode its actions in a bottom sheet, and selects all from the season menu", async () => {
     stubPhone();
     const state = await openSeriesWith();
     state.get().episodes = [
@@ -285,14 +285,11 @@ describe("on a phone", () => {
     expect(
       await screen.findByRole("button", { name: /^Monitoring: / }),
     ).toHaveTextContent("All episodes");
-    const pilot = within(within(grid).getByRole("row", { name: /Pilot/ }));
-    await userEvent.click(pilot.getByText("Pilot"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(
-      pilot.getByRole("button", { name: "S01E01 4K: Wanted" }),
+      within(grid).getByRole("button", { name: /Pilot.*4K wanted/ }),
     );
     const sheet = await screen.findByRole("dialog", {
-      name: "S01E01 \u00b7 4K",
+      name: "S01E01 \u00b7 Pilot",
     });
     expect(within(sheet).getByText("Search S01E01 for 4K")).toBeInTheDocument();
     // The sheet takes focus a frame after it appears; Escape before that would go to the page behind it.

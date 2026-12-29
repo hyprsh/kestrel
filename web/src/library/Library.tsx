@@ -1,4 +1,4 @@
-import { FloatingBack } from "../layout/Artwork";
+import { TitleBack } from "../layout/TitleHeader";
 import { parseQuery } from "../filter/query";
 import { KeyboardInput } from "../components/KeyboardInput";
 import { EmptyState } from "../components/EmptyState";
@@ -522,7 +522,7 @@ export function Library({
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Back floats over the Title page's artwork and stays while the page scrolls; a manual search has its own header. */}
         {!searching && (
-          <FloatingBack key={`back-${current?.id}`} onClick={onCloseTitle} />
+          <TitleBack key={`back-${current?.id}`} onClick={onCloseTitle} />
         )}
         {titlePage}
       </div>
