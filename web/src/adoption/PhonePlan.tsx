@@ -28,22 +28,59 @@ const nameOf = (row: AdoptionRow) =>
     ? `${row.match.title}${row.match.year ? ` (${row.match.year})` : ""}`
     : row.entry.slice(row.entry.lastIndexOf("/") + 1);
 
-/** "HD, 4K": what adopting the row would keep. */
-function resolutions(row: AdoptionRow, slots: SlotNames) {
-  const found = row.files.filter((f) => !f.left).map((f) => f.resolution);
-  return slots
-    .order([...new Set(found)])
-    .map((s) => slots.name(s))
-    .join(", ");
+/** The files adopting the row could take: the rest are left in place whatever is ticked. */
+const takeable = (row: AdoptionRow) => row.files.filter((f) => !f.left);
+
+/** As the server decides it: a ticked row with a ticked file it can take. */
+const willAdopt = (row: AdoptionRow) =>
+  row.ticked && takeable(row).some((f) => f.ticked);
+
+const leftText: Record<string, string> = {
+  duplicate: "Duplicate, left in place",
+  unmatched: "No matching episode, left in place",
+  no_enabled_profile: "No enabled Profile, left in place",
+  path_occupied: "Name taken, left in place",
+};
+
+/** A matched row in words: what adopting it keeps and replaces, and the folder or file it was found as. */
+function about(row: AdoptionRow, slots: SlotNames) {
+  const files = takeable(row);
+  if (files.length === 0)
+    return leftText[row.files[0]?.left ?? ""] ?? "Nothing to adopt";
+  const kept = files.filter((f) => f.ticked);
+  const shown = (kept.length > 0 ? kept : files).map((f) => f.resolution);
+  const parts = [
+    slots
+      .order([...new Set(shown)])
+      .map((s) => slots.name(s))
+      .join(", "),
+  ];
+  if (files.some((f) => f.action === "replace"))
+    parts.push(
+      kept.some((f) => f.action === "replace")
+        ? "replaces the current file"
+        : "would replace the current file",
+    );
+  return parts.join(" · ");
 }
+
+const folderOf = (row: AdoptionRow) =>
+  row.entry.slice(row.entry.lastIndexOf("/") + 1);
 
 export function PhonePlan({
   summary,
   detail,
+  onAccept,
+  accepting,
+  report,
 }: {
   summary: Adoption["summary"];
   /** Everything about one row, with its controls. */
   detail: (row: AdoptionRow) => ReactNode;
+  /** Settles every row whose suggested match is confident; `report` says what that did. */
+  onAccept: () => void;
+  accepting: boolean;
+  report: string;
 }) {
   // Chosen when the plan appears: settling a row must not move the person to another list.
   const [segment, setSegment] = useState<Segment>(() =>
@@ -56,6 +93,8 @@ export function PhonePlan({
   const [openId, setOpenId] = useState<number>();
   const list = useAdoptionRows({ filter: segment }, true);
   const patch = usePatchRow();
+  // A choice can plan the row as Skipped, which takes it off this list as a good one does.
+  const chosen = patch.data?.status === "skipped" ? patch.data : undefined;
   const bulk = useBulkRows();
   const slots = useSlotNames();
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -67,6 +106,7 @@ export function PhonePlan({
   );
   const failed = patch.error ?? bulk.error;
   const unticking = summary.adopting > 0;
+  const canTick = rows.some((r) => !r.ticked) || list.hasNextPage;
   if (summary.matched + summary.needs_choice + summary.skipped === 0)
     return (
       <EmptyState
@@ -94,7 +134,28 @@ export function PhonePlan({
           {failed.message}
         </Note>
       )}
-      {segment === "matched" && rows.length > 0 && (
+      {chosen && (
+        <Note size="small">
+          {nameOf(chosen)} was skipped:{" "}
+          {skipText[chosen.skip_reason ?? ""] ?? chosen.skip_reason}
+        </Note>
+      )}
+      {segment === "needs_choice" && report && (
+        <Note size="small">{report}</Note>
+      )}
+      {segment === "needs_choice" && rows.length > 0 && (
+        <div>
+          <Button
+            variant="tertiary"
+            size="small"
+            disabled={accepting}
+            onClick={onAccept}
+          >
+            Accept Suggested Matches
+          </Button>
+        </div>
+      )}
+      {segment === "matched" && rows.length > 0 && (unticking || canTick) && (
         <div>
           <Button
             variant="tertiary"
@@ -115,6 +176,10 @@ export function PhonePlan({
         <LoadingRegion>
           <SkeletonRows count={3} />
         </LoadingRegion>
+      ) : list.isError ? (
+        <Note variant="error" size="small">
+          Could not load the plan.
+        </Note>
       ) : rows.length === 0 ? (
         <EmptyState
           title="Nothing Here"
@@ -130,10 +195,25 @@ export function PhonePlan({
                   key={r.id}
                   left={
                     <Checkbox
-                      checked={r.ticked}
-                      onChange={(ticked) =>
-                        patch.mutate({ id: r.id, patch: { ticked } })
-                      }
+                      checked={willAdopt(r)}
+                      disabled={takeable(r).length === 0}
+                      onChange={(ticked) => {
+                        const files = takeable(r);
+                        patch.mutate({
+                          id: r.id,
+                          patch: {
+                            ticked,
+                            // A row whose files are all unticked, such as a replacement, takes them with its own tick.
+                            ...(ticked &&
+                              !files.some((f) => f.ticked) && {
+                                files: files.map((f) => ({
+                                  path: f.path,
+                                  ticked: true,
+                                })),
+                              }),
+                          },
+                        });
+                      }}
                       aria-label={`Adopt ${name}`}
                     />
                   }
@@ -148,11 +228,14 @@ export function PhonePlan({
                     </Button>
                   }
                 >
-                  <Entity.Content
-                    fill
-                    title={name}
-                    description={resolutions(r, slots)}
-                  />
+                  <Entity.Content fill title={name}>
+                    <div className="text-sm break-words text-muted-foreground">
+                      {about(r, slots)}
+                    </div>
+                    <div className="text-xs break-all text-muted-foreground">
+                      {folderOf(r)}
+                    </div>
+                  </Entity.Content>
                 </Entity>
               );
             if (r.status === "needs_choice")
@@ -182,11 +265,12 @@ export function PhonePlan({
               );
             return (
               <Entity key={r.id}>
-                <Entity.Content
-                  fill
-                  title={name}
-                  description={skipText[r.skip_reason ?? ""] ?? r.skip_reason}
-                />
+                <Entity.Content fill>
+                  <div className="text-sm font-medium break-all">{name}</div>
+                  <div className="text-sm text-muted-foreground">
+                    {skipText[r.skip_reason ?? ""] ?? r.skip_reason}
+                  </div>
+                </Entity.Content>
               </Entity>
             );
           })}

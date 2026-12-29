@@ -35,6 +35,8 @@
 //   RowList.tsx           RowList, stackedRow, stackedRight: a    <RowList>{<Entity className={stackedRow} rightClassName={stackedRight} />}</RowList>
 //                         list whose rows stack their right content when the list is narrow (container query)
 //   SectionBlock.tsx      static section with a title and count  <SectionBlock title="Downloading" count={3}>{rows}</SectionBlock>
+//   FootBar.tsx           FootBar: a phone screen's main    <FootBar><Button variant="primary">Adopt 3 Titles</Button></FootBar>
+//                         action, held above the tab bar
 //   SidePanel.tsx         SidePanel, FilterChips, SidePanelViews  <SidePanel title actions filter controls chips views footer />
 //                         and SidePanelView: a screen's header,      chips={<FilterChips chips={filterChips(query, onQuery, qualifiers)} />}
 //                         with its Views, filter, Filter, Sort       views={<SidePanelViews><NavItem trailing onClick>Errors</NavItem></SidePanelViews>}

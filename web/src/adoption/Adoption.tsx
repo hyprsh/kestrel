@@ -1,6 +1,6 @@
 // The Adoption review screen: scan the Movie and Series Root folders, review the plan of matched,
 // needs-choice and skipped entries, settle the doubtful ones and adopt what is ticked.
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type ComponentProps, type FormEvent } from "react";
 import {
   useAdoption,
   useAdoptionRows,
@@ -275,7 +275,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
   ) : (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        {onPhone
+        {onPhone && state === "planned"
           ? "Files already on disk. Nothing changes until you press Adopt."
           : "Kestrel scans your Movie and Series Root folders and plans how to manage the files already there without downloading them again. Nothing changes until you adopt the plan."}
       </p>
@@ -338,7 +338,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
           )}
           {onPhone ? (
             <>
-              <PhonePlan
+              <PhonePlanWithBulk
                 summary={p.summary}
                 detail={(row) => <Row row={row} planMonitor={p.monitor} />}
               />
@@ -366,7 +366,7 @@ export function Adoption({ embedded = false }: { embedded?: boolean } = {}) {
           title="Adopt files"
           actions={
             planned ? (
-              <DotsMenu aria-label="Plan options" size="medium">
+              <DotsMenu aria-label="Adopt files actions" size="medium">
                 <MenuSection title="Monitoring">
                   {planMonitorOptions.map((o) => (
                     <MenuItem
@@ -440,6 +440,37 @@ function Kept({
       </Note>
       <Finished outcomes={result.outcomes} actions={actions} />
     </div>
+  );
+}
+
+/** The phone's plan with "Accept Suggested Matches", which reports as the desktop's bulk bar does. */
+function PhonePlanWithBulk(
+  props: Pick<ComponentProps<typeof PhonePlan>, "summary" | "detail">,
+) {
+  const bulk = useBulkRows();
+  const [report, setReport] = useState("");
+  return (
+    <>
+      {bulk.error instanceof ApiError && (
+        <Note variant="error" size="small">
+          {bulk.error.message}
+        </Note>
+      )}
+      <PhonePlan
+        {...props}
+        report={report}
+        accepting={bulk.isPending}
+        onAccept={() =>
+          bulk.mutate(
+            { action: "accept_suggested", filter: "needs_choice" },
+            {
+              onSuccess: (res) =>
+                setReport(bulkReport("accept_suggested", res.items)),
+            },
+          )
+        }
+      />
+    </>
   );
 }
 

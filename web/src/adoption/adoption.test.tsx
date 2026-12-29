@@ -1164,11 +1164,60 @@ describe("Adoption review on a phone", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("keeps monitoring and Discard Plan under Plan options", async () => {
+  it("ticks only what will really be adopted, and says why not", async () => {
+    const user = userEvent.setup();
+    const replacement: Row = {
+      ...matched,
+      id: 6,
+      files: [file("newer", { action: "replace", ticked: false })],
+    };
+    const duplicate: Row = {
+      ...matched,
+      id: 7,
+      match: { ...matched.match!, title: "Paddington 2" },
+      files: [file("again", { left: "duplicate" })],
+    };
+    const state = await scanned([replacement, duplicate]);
+    const box = await screen.findByRole("checkbox", {
+      name: "Adopt Paddington (2014)",
+    });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/would replace the current file/)).toBeVisible();
+    const dead = screen.getByRole("checkbox", {
+      name: "Adopt Paddington 2 (2014)",
+    });
+    expect(dead).not.toBeChecked();
+    expect(dead).toBeDisabled();
+    expect(screen.getByText("Duplicate, left in place")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Tick All" })).toBeNull();
+
+    await user.click(box);
+    expect(state.patches.at(-1)).toEqual({
+      id: "6",
+      body: {
+        ticked: true,
+        files: [{ path: replacement.files[0].path, ticked: true }],
+      },
+    });
+  });
+
+  it("accepts every suggested match from Needs you", async () => {
+    const user = userEvent.setup();
+    const state = await scanned([doubtful]);
+    await user.click(
+      await screen.findByRole("button", { name: "Accept Suggested Matches" }),
+    );
+    expect(state.bulks.at(-1)).toEqual({
+      action: "accept_suggested",
+      filter: "needs_choice",
+    });
+  });
+
+  it("keeps monitoring and Discard Plan under its actions menu", async () => {
     const user = userEvent.setup();
     const state = await scanned();
     await user.click(
-      await screen.findByRole("button", { name: "Plan options" }),
+      await screen.findByRole("button", { name: "Adopt files actions" }),
     );
     expect(
       await screen.findByRole("menuitem", { name: "Discard Plan" }),
