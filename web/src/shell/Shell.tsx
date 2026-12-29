@@ -572,7 +572,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     setTitleOpen(true);
     pushPlace(placePath("library", "", String(id)));
   }, []);
-  // A Title opened from the Library's list: the entry says so, so the breadcrumb can go back to it.
+  // A Title opened from the Library's list: the entry says so, so Back to Library can go back to it.
   const openLibraryTitle = useCallback(
     (id: number) => {
       setLibraryId(id);
@@ -581,7 +581,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     },
     [query],
   );
-  // A phone's back arrow returns to wherever the Title was opened from. The desktop's breadcrumb says "Library", so it
+  // A phone's back arrow returns to wherever the Title was opened from. The desktop's button says "Library", so it
   // goes there.
   const closeLibraryTitle = useCallback(() => {
     if (phone ? pushedPlace() : openedFromList()) history.back();

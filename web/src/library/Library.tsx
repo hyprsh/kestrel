@@ -57,6 +57,7 @@ import { AddTitle, LibraryMenu, StatusSection } from "./LibraryBar";
 import { scopeCode } from "./scopeCode";
 import { grabsByTitle } from "./rowState";
 import {
+  BackToLibrary,
   TitleDetail,
   TitlePending,
   type ManualSearchTarget,
@@ -619,11 +620,12 @@ export function Library({
   if (titleOpen)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <PageHeader
-          title={current?.title ?? ""}
-          parent={{ label: "Library", href: "library", onClick: onCloseTitle }}
-          actions={<AddTitle onAdd={onAdd} />}
-        />
+        {/* The Title page has its own Back; until there is one (loading, failed, unknown), it is here. */}
+        {!current && (
+          <div className="px-8 pt-6">
+            <BackToLibrary onClick={onCloseTitle} />
+          </div>
+        )}
         <div className="flex min-h-0 flex-1">{titlePage}</div>
       </div>
     );

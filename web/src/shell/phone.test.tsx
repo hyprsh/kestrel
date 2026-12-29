@@ -271,7 +271,7 @@ describe("the Library on a phone", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("takes the phone's Back button away when the phone turns to landscape", async () => {
+  it("has one Back button still when the phone turns to landscape", async () => {
     let narrow = true;
     const listeners = new Set<() => void>();
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -292,9 +292,10 @@ describe("the Library on a phone", () => {
     narrow = false;
     act(() => listeners.forEach((fn) => fn()));
 
+    // The wide page's own Back, not that and the header bar's.
     expect(
-      screen.queryByRole("button", { name: "Back to Library" }),
-    ).toBeNull();
+      screen.getAllByRole("button", { name: "Back to Library" }),
+    ).toHaveLength(1);
   });
 
   it("opens a Title from its address", async () => {

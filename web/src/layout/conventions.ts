@@ -23,8 +23,8 @@
 //   NowCard.tsx           NowCard, NowBody, NowSub, NowList,      <NowCard title meta aside link>{<NowList><NowRow navIndex current lead right>{lines}</NowRow></NowList>}</NowCard>
 //                         NowRow, NowLine, NowTitle, NowEmpty,
 //                         NowSkeletonRows: the Overview's one card (every section of it) and its hairline rows
-//   PageHeader.tsx        a screen's header inside the frame: the    <PageHeader title={name} parent={{ label: "Library", href: "library", onClick }} actions={...} />
-//                         h1, or a breadcrumb back to its parent
+//   PageHeader.tsx        a screen's header inside the frame: the    <PageHeader title={name} actions={...} />
+//                         h1
 //   PageSurface.tsx       centred card page (Login)              <PageSurface>{form}</PageSurface>
 //   RowList.tsx           RowList, stackedRow, stackedRight: a    <RowList>{<Entity className={stackedRow} rightClassName={stackedRight} />}</RowList>
 //                         list whose rows stack their right content when the list is narrow (container query)

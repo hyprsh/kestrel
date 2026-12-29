@@ -184,7 +184,6 @@ silo: # Watch-ahead for Silo; see "Watch-ahead for Silo"
 
 display: # optional; each key you name is read-only in Settings > General > Display
   season_order: newest_first # oldest_first (default) or newest_first; Specials come first oldest first, last newest first
-  seasons_open: none # none (default) opens no season on a Series page; latest_and_wanted opens its newest season and every season with something Wanted; all its first season with something Wanted, else its first
   manual_search_sort: best_first # best_first (default), or <column>_asc / <column>_desc
   upcoming_display: agenda # agenda (default) or month; a browser's own last choice wins
   upcoming_filters:
@@ -329,13 +328,13 @@ List a proxy that ends TLS in `trusted_proxies` (here or in Settings > Security 
 
 The household-wide view defaults. Name any of the keys: each one you name is read-only in Settings, and each you leave out stays the UI's. They are where a view starts. A sort picked in Manual search and the Upcoming filter changed in a session still win.
 
-| Field                | Value                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `season_order`       | `oldest_first` or `newest_first`. Newest first reverses the seasons and the episodes in each. Specials come before Season 1 oldest first, and last newest first.                                                                                                                                                                                                            |
-| `seasons_open`       | `none` (default) opens no season on a Series page, Settings' "Open the newest season" switched off. `latest_and_wanted` opens its newest season and every season with something Wanted, the switch on. `all` opens its first season with something Wanted, else its first season. A link to a season or an episode wins. A phone ignores it: it shows one season at a time. |
-| `manual_search_sort` | `best_first`, or a column and a direction such as `size_desc`. The columns are `score`, `release`, `quality`, `languages`, `formats`, `size`, `age` and `indexer`. `score_desc` is `best_first`.                                                                                                                                                                            |
-| `upcoming_display`   | `agenda` (default) or `month`: the display Upcoming opens with. A browser that picked its own display keeps it.                                                                                                                                                                                                                                                             |
-| `upcoming_filters`   | `kind` (`all`, `movie` or `series`), `wanted_only` and `hide_imported`. Declared as a whole: a filter you leave out takes its default (`all`, `false`, `false`).                                                                                                                                                                                                            |
+| Field                | Value                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `season_order`       | `oldest_first` or `newest_first`. Newest first reverses the seasons and the episodes in each. Specials come before Season 1 oldest first, and last newest first.                                 |
+| `seasons_open`       | Ignored: a Series page shows one season at a time. Still accepted, so an older Config File keeps working.                                                                                        |
+| `manual_search_sort` | `best_first`, or a column and a direction such as `size_desc`. The columns are `score`, `release`, `quality`, `languages`, `formats`, `size`, `age` and `indexer`. `score_desc` is `best_first`. |
+| `upcoming_display`   | `agenda` (default) or `month`: the display Upcoming opens with. A browser that picked its own display keeps it.                                                                                  |
+| `upcoming_filters`   | `kind` (`all`, `movie` or `series`), `wanted_only` and `hide_imported`. Declared as a whole: a filter you leave out takes its default (`all`, `false`, `false`).                                 |
 
 #### pause_grabs
 

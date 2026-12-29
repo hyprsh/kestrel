@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   getTitle,
@@ -17,7 +17,6 @@ import {
   type TitleRow,
 } from "./library";
 import { server } from "./server";
-import { serveDisplay } from "./serveDisplay";
 import { on } from "./v2";
 
 type Episode = Reply<typeof listEpisodes>["items"][number];
@@ -101,9 +100,7 @@ export const seriesRow = (id: number, title: string): TitleRow =>
  * A Library holding one Series with a Special and two aired episodes of season 1,
  * served with the monitoring endpoints. `sent` records every monitoring call.
  */
-export function fakeSeries(serveOpenSeasons = true) {
-  // Most Series tests are about what is in an open season, so the newest one opens; a test of Display serves its own settings and passes false.
-  if (serveOpenSeasons) serveDisplay({ seasons_open: "latest_and_wanted" });
+export function fakeSeries() {
   const r = seriesRow(5, "Breaking Bad");
   const lib = fakeLibrary([r]);
   const state = {
@@ -195,15 +192,26 @@ export function fakeSeries(serveOpenSeasons = true) {
   return { ...state, lib, get: () => state };
 }
 
-/** Shows just one season of a Series' Title page, by its name ("Season 1", "Specials"): closes the other open ones in the Seasons accordion and opens it. */
+/** Shows one season of a Series' Title page, by its name ("Season 1", "Specials"). A Series with one season has no buttons for it. */
 export async function pickSeason(name: string) {
-  for (const open of screen.queryAllByRole("button", {
-    name: /^(Season \d+|Specials):/,
-    expanded: true,
-  })) {
-    if (!new RegExp(`^${name}:`).test(open.getAttribute("aria-label") ?? ""))
-      await userEvent.click(open);
-  }
-  const row = screen.getByRole("button", { name: new RegExp(`^${name}:`) });
-  if (row.getAttribute("aria-expanded") !== "true") await userEvent.click(row);
+  const button = screen.queryByRole("button", { name });
+  if (button) await userEvent.click(button);
+}
+
+/** Opens an episode's sheet from its row ("S01E01"): each Version's actions, its file, and the episode's ⋯ menu. */
+export async function openEpisode(code: string) {
+  const row = screen.getByRole("row", { name: new RegExp(`^${code} `) });
+  await userEvent.click(
+    row.querySelector<HTMLElement>("button[data-cell]") as HTMLElement,
+  );
+  return within(
+    await screen.findByRole("dialog", { name: new RegExp(`^${code} ·`) }),
+  );
+}
+
+/** Opens the ⋯ menu of an episode, which is in its sheet. */
+export async function openEpisodeMenu(code: string) {
+  const sheet = await openEpisode(code);
+  await userEvent.click(sheet.getByRole("button", { name: `${code} Actions` }));
+  return within(await screen.findByRole("menu", { name: `${code} Actions` }));
 }

@@ -9,6 +9,9 @@ import {
   type TitleRow,
 } from "../api/queries";
 import { TitlePoster } from "../poster";
+import { ChevronLeft } from "lucide-react";
+import { Button } from "../components/Button";
+import { TitleCorner } from "../layout/TitleHeader";
 import { plural } from "../format";
 import { usePhone } from "../responsive";
 import { rated, Ratings } from "./Ratings";
@@ -21,9 +24,27 @@ import { slotVersions, useSlotNames } from "./slots";
 import { TitleBadges } from "./TitleBadges";
 import { Skeleton } from "../components/Skeleton";
 
+/** A wide screen's way back, above the page. A phone has its own in the header bar. */
+export function BackToLibrary({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="mx-auto mb-4 w-full max-w-6xl">
+      <Button
+        variant="tertiary"
+        aria-label="Back to Library"
+        className="-ml-3"
+        prefix={<ChevronLeft aria-hidden className="size-4" />}
+        onClick={onClick}
+      >
+        Library
+      </Button>
+    </div>
+  );
+}
+
 /**
- * A Title's page: its header with its search button and menu, its Versions, and a Series' episodes (beside the Versions where the page is wide).
- * It takes the width it is given. On a phone it starts with a small poster beside the name and facts, and the episodes come before the Versions.
+ * A Title's page: its poster, name and facts with its search button and menu, then a Movie's Versions, or a Series' season of episodes
+ * and its Versions. On a wide screen Back to the Library is above, and the poster has a column of its own with the button under it.
+ * A phone starts with a small poster beside the name and facts, and has Back and the menu in its header bar.
  */
 export const TitleDetail = forwardRef<
   HTMLElement,
@@ -48,6 +69,7 @@ export const TitleDetail = forwardRef<
       }}
       className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none max-sm:pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-8 sm:py-6"
     >
+      {!phone && <BackToLibrary onClick={onEscape} />}
       {/* A phone's skeleton has no name, so until the page is drawn it is said here. */}
       {phone && !data && <h1 className="sr-only">{row.title}</h1>}
       {isError ? (
@@ -74,9 +96,30 @@ export const TitleDetail = forwardRef<
  */
 function TitleSkeleton() {
   const phone = usePhone();
-  return (
-    <div className="@container flex flex-col" aria-hidden>
-      {phone ? (
+  const card = (rows: number, className?: string) => (
+    <div className={className}>
+      <Skeleton width={72} height={20} />
+      {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
+      <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
+        <Entity.List>
+          {Array.from({ length: rows }, (_, i) => (
+            <Entity key={i} left={<Skeleton width={16} height={16} />}>
+              <Entity.Content
+                fill
+                title={
+                  <Skeleton width={`${28 + ((i * 9) % 20)}%`} height={16} />
+                }
+                description={<Skeleton width="60%" height={14} />}
+              />
+            </Entity>
+          ))}
+        </Entity.List>
+      </div>
+    </div>
+  );
+  if (phone)
+    return (
+      <div className="flex flex-col" aria-hidden>
         <div className="flex items-center gap-4">
           <Skeleton width={96} height={144} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -84,52 +127,22 @@ function TitleSkeleton() {
             <Skeleton width="40%" height={20} />
           </div>
         </div>
-      ) : (
-        <div className="flex gap-5">
-          <Skeleton width={88} height={132} />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Skeleton width="40%" height={32} />
-            <Skeleton width="25%" height={20} />
-            <Skeleton width="50%" height={24} />
-            <Skeleton height={60} />
-          </div>
-        </div>
-      )}
-      <div className="mt-6 max-sm:order-last">
-        <Skeleton width={72} height={20} />
-        {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
-        <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
-          <Entity.List>
-            {[0, 1].map((i) => (
-              <Entity key={i} left={<Skeleton width={16} height={16} />}>
-                <Entity.Content
-                  fill
-                  title={<Skeleton width={120} height={16} />}
-                  description={<Skeleton width="60%" height={14} />}
-                />
-              </Entity>
-            ))}
-          </Entity.List>
-        </div>
+        {card(2, "order-last mt-6")}
+        {card(4, "mt-6")}
       </div>
-      <div className="mt-6">
-        <Skeleton width={72} height={20} />
-        {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
-        <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
-          <Entity.List>
-            {[0, 1, 2, 3].map((i) => (
-              <Entity key={i} left={<Skeleton width={16} height={16} />}>
-                <Entity.Content
-                  fill
-                  title={
-                    <Skeleton width={`${28 + ((i * 9) % 20)}%`} height={16} />
-                  }
-                  description={<Skeleton height={8} />}
-                />
-              </Entity>
-            ))}
-          </Entity.List>
-        </div>
+    );
+  return (
+    <div
+      className="mx-auto grid w-full max-w-6xl grid-cols-[13rem_minmax(0,1fr)] items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10"
+      aria-hidden
+    >
+      <Skeleton width="100%" height={312} />
+      <div className="flex min-w-0 flex-col gap-2">
+        <Skeleton width="40%" height={32} />
+        <Skeleton width="25%" height={20} />
+        <Skeleton height={60} />
+        {card(4, "mt-4")}
+        {card(2, "mt-4")}
       </div>
     </div>
   );
@@ -194,22 +207,20 @@ function Body({
 
   const muted = title.kind === "movie" && !title.monitored;
   const dimmed = muted ? "opacity-70 grayscale" : "";
-  // "HD 54 of 56 · 4K 50 of 56": what a Series has of what is out, per Version.
+  // "HD 54 of 56", "4K 50 of 56": what a Series has of what is out, per Version.
   const counts =
     title.kind === "series"
-      ? slotVersions(title)
-          .flatMap((v) => {
-            const c = v.coverage;
-            const out = c ? c.episodes + c.unmonitored : 0;
-            return c && out > 0
-              ? [`${slots.name(v.slot)} ${c.filled} of ${out}`]
-              : [];
-          })
-          .join(" · ")
-      : "";
+      ? slotVersions(title).flatMap((v) => {
+          const c = v.coverage;
+          const out = c ? c.episodes + c.unmonitored : 0;
+          return c && out > 0
+            ? [`${slots.name(v.slot)} ${c.filled} of ${out}`]
+            : [];
+        })
+      : [];
   const name = (
     <h1
-      className={`font-semibold tracking-tight min-w-0 ${phone ? "text-2xl text-balance" : "text-3xl flex-1 basis-48"} ${muted ? "text-muted-foreground" : ""}`}
+      className={`font-semibold tracking-tight min-w-0 ${phone ? "text-2xl text-balance" : "text-3xl"} ${muted ? "text-muted-foreground" : ""}`}
     >
       {title.title}
     </h1>
@@ -220,14 +231,6 @@ function Body({
         <span key={i}>{i < meta.length - 1 ? <>{m}&nbsp;·</> : m}</span>
       ))}
     </div>
-  );
-  const actions = (
-    <TitleActions
-      title={title}
-      profiles={profiles.data ?? []}
-      profileName={profileName}
-      onManualSearch={onManualSearch}
-    />
   );
   const primary = title.primary_title !== title.title && (
     <div className="text-sm text-muted-foreground">{title.primary_title}</div>
@@ -251,56 +254,11 @@ function Body({
       id={title.id}
       hasPoster={title.has_poster}
       alt={`${title.title} poster`}
-      size={phone ? "fill" : "title"}
+      size="fill"
     />
   );
-  return (
-    // No container on a phone: in some browsers it would hold the floating "…" menu, and nothing there asks its width.
-    <div className={phone ? undefined : "@container"}>
-      {phone ? (
-        <>
-          <div className="flex items-center gap-4">
-            <span
-              data-muted={muted ? "" : undefined}
-              className={`w-24 shrink-0 ${dimmed}`}
-            >
-              {poster}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-              {name}
-              {facts}
-              {counts && (
-                <div className="text-sm text-muted-foreground">{counts}</div>
-              )}
-              <MonitorButton title={title} short />
-            </div>
-          </div>
-          <div className="mt-4 flex flex-col gap-3">
-            {actions}
-            {primary}
-            {about}
-          </div>
-        </>
-      ) : (
-        <div className="flex gap-5">
-          <span
-            data-muted={muted ? "" : undefined}
-            className={`shrink-0 self-start ${dimmed}`}
-          >
-            {poster}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              {name}
-              {actions}
-            </div>
-            {primary}
-            {facts}
-            {about}
-          </div>
-        </div>
-      )}
-
+  const sections = (
+    <>
       {title.kind === "series" ? (
         <SeriesSection
           title={title}
@@ -317,7 +275,79 @@ function Body({
         />
       )}
       <TitleHistory title={title} />
-    </div>
+    </>
+  );
+  return (
+    <TitleActions
+      title={title}
+      profiles={profiles.data ?? []}
+      profileName={profileName}
+      onManualSearch={onManualSearch}
+    >
+      {(search, menu) =>
+        phone ? (
+          // No container on a phone: in some browsers it would hold the floating "…" menu, and nothing there asks its width.
+          <div>
+            <div className="flex items-center gap-4">
+              <span
+                data-muted={muted ? "" : undefined}
+                className={`w-24 shrink-0 ${dimmed}`}
+              >
+                {poster}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                {name}
+                {facts}
+                {counts.length > 0 && (
+                  <div className="text-sm text-muted-foreground">
+                    {counts.join(" · ")}
+                  </div>
+                )}
+                <MonitorButton title={title} short />
+              </div>
+            </div>
+            <div className="mt-4 flex flex-col gap-3">
+              {search}
+              {/* The menu sits in the header, across from Back. */}
+              <TitleCorner>{menu}</TitleCorner>
+              {primary}
+              {about}
+            </div>
+            {sections}
+          </div>
+        ) : (
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-[13rem_minmax(0,1fr)] items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
+            <div className="flex flex-col items-center gap-3">
+              <span
+                data-muted={muted ? "" : undefined}
+                className={`w-full ${dimmed}`}
+              >
+                {poster}
+              </span>
+              {search}
+              <MonitorButton title={title} short />
+              {counts.length > 0 && (
+                <div className="self-start text-sm text-muted-foreground">
+                  {counts.map((c) => (
+                    <div key={c}>{c}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex items-start justify-between gap-3">
+                {name}
+                {menu}
+              </div>
+              {primary}
+              {facts}
+              {about}
+              {sections}
+            </div>
+          </div>
+        )
+      }
+    </TitleActions>
   );
 }
 

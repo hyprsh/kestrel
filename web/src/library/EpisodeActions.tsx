@@ -1,6 +1,6 @@
-// What the season table can do beyond showing states: Search now for an episode, a season or the ticked episodes (a cell's menu, the
-// row's ⋯ menu or the bar), monitoring from the ⋯ menus and the bar's Monitor and Stop Monitoring, Manual search in a cell's menu or the
-// bar, and Delete files (DeleteFiles.tsx) in the ⋯ menus of an episode, a season and the bar.
+// What a Series' episodes can do beyond showing states: Search now for an episode, a season or the ticked episodes (an episode's sheet,
+// the ⋯ menus or the bar), monitoring from the ⋯ menus and the bar's Monitor and Stop Monitoring, Manual search from the sheet, the
+// menus or the bar, and Delete files (DeleteFiles.tsx) from the ⋯ menus of an episode, a season and the bar.
 import { ActionBar } from "../components/ActionBar";
 import { termText } from "../filter/query";
 import {
@@ -63,11 +63,11 @@ import {
 const episodeName = (e: Episode) => `Season ${e.season} episode ${e.number}`;
 
 export type EpisodeActions = {
-  /** The episodes the table shows: those of the open season. Only they can be ticked. */
+  /** The episodes shown: those of the season picked. Only they can be ticked. */
   shown: Episode[];
   /** The ticked episodes. */
   selection: Selection;
-  /** The Series' Versions in the table's Slot order. */
+  /** The Series' Versions in Slot order. */
   versions: EpisodeVersion[];
   /** Search now in every Slot where one of `eps` is Wanted (or only in the Slot `only` names); `scope` builds each body from that Slot's Wanted ids. */
   search: (
@@ -95,7 +95,7 @@ export type EpisodeActions = {
   deletes: EpisodeDeletes;
   /**
    * The list's keys for actions: x ticks (X a range), s searches and m opens Manual search for the episode under the cursor
-   * (in its first Wanted Slot), Shift+F10 or the menu key opens the menu of a row, Escape clears the ticks.
+   * (in its first Wanted Slot), Escape clears the ticks.
    * True when handled.
    */
   onKey: (e: KeyboardEvent, episode: Episode | null) => boolean;
@@ -188,7 +188,7 @@ export function useEpisodeUpgrade() {
   };
 }
 
-/** The actions of one Series' episode table, with the selection of ticked episodes. Only the episodes of the open season can be ticked: another season's ticks drop, as the Library drops the ticks a filter hides. */
+/** The actions of one Series' episodes, with the selection of ticked episodes. Only the episodes of the season shown can be ticked: another season's ticks drop, as the Library drops the ticks a filter hides. */
 export function useEpisodeActions(
   title: TitleDetail,
   episodes: Episode[],
@@ -259,18 +259,8 @@ export function useEpisodeActions(
       e.target.hasAttribute("data-tick") &&
       (e.key === " " || e.key === "Enter")
     ) {
-      e.stopPropagation(); // a tick box's own key: it ticks, and the table does not also toggle monitoring
+      e.stopPropagation(); // a tick box's own key: it ticks, and the list does not also toggle monitoring
       return true;
-    }
-    if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
-      const row =
-        e.target instanceof Element ? e.target.closest("[data-row]") : null;
-      row
-        ?.querySelector<HTMLElement>(
-          '[aria-haspopup="menu"][aria-label$=" Actions"]',
-        )
-        ?.click();
-      return stop();
     }
     if (e.key === "x" || e.key === "X") {
       if (episode) selection.toggle(episode.id, { range: e.key === "X" });
@@ -345,7 +335,7 @@ export function ManualButton({
   /** The accessible name: the text alone does not say what it searches. */
   name: string;
   onPick: (v: EpisodeVersion) => void;
-  /** Whether the button is a tab stop; the episode table's rows reach theirs by key (m) and keep the Tab order short. */
+  /** Whether the button is a tab stop; the episode rows reach theirs by key (m) and keep the Tab order short. */
   keyboard?: boolean;
   variant?: "secondary" | "tertiary";
   size?: "tiny" | "small";
@@ -506,35 +496,21 @@ function ManualSlotItems({
 }
 
 /**
- * The ⋯ menu of an episode row: Search All Versions (what is Wanted in it, in every Version), Manual Search (<Slot>)… per Version, Stop Monitoring Episode (Monitor Episode
- * while it is not) and the delete items of its files. A Version's own search and files are its cell's menu.
+ * The ⋯ menu of an episode, in its sheet: Search All Versions (what is Wanted in it, in every Version), Manual Search (<Slot>)… per Version, Stop Monitoring Episode (Monitor Episode
+ * while it is not) and the delete items of its files. A Version's own search and files are in the sheet.
  */
 export function EpisodeMenu({
   actions,
   episode,
-  onOpenChange,
-  size = "tiny",
-  tabIndex = -1,
 }: {
   actions: EpisodeActions;
   episode: Episode;
-  onOpenChange?: (open: boolean) => void;
-  /** A phone's sheet has it full size and in the Tab order; a table's row keeps both small. */
-  size?: "tiny" | "medium";
-  tabIndex?: number;
 }) {
   const { versions } = actions;
   const code = episodeCode(episode);
   const wanted = wantedIn([episode], versions);
   return (
-    <DotsMenu
-      aria-label={`${code} Actions`}
-      size={size}
-      tabIndex={tabIndex}
-      onFocus={toRowCell}
-      onOpenChange={onOpenChange}
-      width={240}
-    >
+    <DotsMenu aria-label={`${code} Actions`} size="medium" width={240}>
       <MenuItem
         prefix={<Search aria-hidden className="size-4" />}
         disabled={!wanted}
@@ -618,8 +594,8 @@ function FourKItem({
 }
 
 /**
- * A season row's ⋯ menu, season-wide: Search All Wanted in Season N, Manual Search (<Slot>)… per Version, Select All Episodes (it opens the season, `onSelectAll`), Stop
- * Monitoring Season N (Monitor while it is not) and the delete items of its files. A Version's own actions are its cell's menu.
+ * A season's ⋯ menu, season-wide: Search All Wanted in Season N, Manual Search (<Slot>)… per Version, Select All Episodes (`onSelectAll`), Stop
+ * Monitoring Season N (Monitor while it is not) and the delete items of its files. What one Version alone can do comes in `extra`.
  */
 export function SeasonMenu({
   actions,

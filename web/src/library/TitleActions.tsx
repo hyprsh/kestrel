@@ -1,8 +1,7 @@
-// The Title page's header controls: the Monitored button (MonitorButton.tsx), one primary Search button with its dropdown
-// (Monitor instead on an unmonitored Movie, which moves Search into the menu), and the Title "…" menu. A phone has one full-width
-// Search button, only while there is something to search, and the menu in its header bar. What the rarer
-// items open (the Root folder picker, the removal confirmation, Add Version) shows in a Modal.
-import { useState } from "react";
+// The Title page's controls: one primary Search button, only while there is something to search, and the Title "…" menu with every
+// other search and the rarer items. TitleDetail.tsx places the two. What the rarer items open (the Root folder picker, the removal
+// confirmation, Add Version) shows in a Modal.
+import { useState, type ReactNode } from "react";
 import { useEpisodes, type Profile, type TitleDetail } from "../api/queries";
 import { useRefreshTitle, useSetFrozen } from "../api/titleActions";
 import { useOpenCleanup } from "../cleanup/launch";
@@ -21,14 +20,13 @@ import {
 } from "lucide-react";
 import { termText } from "../filter/query";
 import { usePhone } from "../responsive";
-import { TitleCorner } from "../layout/TitleHeader";
 import { placePath, useOpenPlace } from "../place";
 import { useReport } from "../toasts";
 import { plural } from "../format";
 import { Button } from "../components/Button";
 import { externalIdItems } from "./ExternalIds";
 import { AddVersion, RemoveTitle } from "./ManageVersion";
-import { MonitorButton, isMonitored } from "./MonitorButton";
+import { isMonitored } from "./MonitorButton";
 import { MoveTitle } from "./MoveTitle";
 import {
   cellOf,
@@ -39,30 +37,27 @@ import {
 } from "./slots";
 import type { ManualSearchTarget } from "./TitleDetail";
 import { useSearchWanted } from "./VersionSearch";
-import {
-  DotsMenu,
-  Menu,
-  MenuDivider,
-  MenuItem,
-  SplitButton,
-} from "../components/Menu";
+import { DotsMenu, Menu, MenuDivider, MenuItem } from "../components/Menu";
 
 const NOT_MONITORED_SEARCH = "Not monitored: turn monitoring on to search";
 
 /**
- * The header's right side: ONE primary Search button (Search Wanted, or for a Movie with one Wanted Version Search and its Slot)
- * whose dropdown has Manual search… and the broader search over every Version, and the Title "…" menu with everything rarer.
+ * ONE primary Search button (saying how much it searches, or for a Movie with one Wanted Version its Slot), absent while nothing is
+ * Wanted, and the Title "…" menu, which starts with Manual search for each Version and the search over all of them.
  */
 export function TitleActions({
   title,
   profiles,
   profileName,
   onManualSearch,
+  children,
 }: {
   title: TitleDetail;
   profiles: Profile[];
   profileName: (key: string) => string;
   onManualSearch: (target: ManualSearchTarget) => void;
+  /** Lays out the button (null while there is nothing to search) and the menu. */
+  children: (search: ReactNode, menu: ReactNode) => ReactNode;
 }) {
   const [panel, setPanel] = useState<"add" | "move" | "remove" | null>(null);
   const phone = usePhone();
@@ -109,33 +104,32 @@ export function TitleActions({
   ];
   const free = slotVersions(title).length < resolutionKeys.length;
   const links = externalIdItems(title);
-  // A phone's one main button says how much it will search; the rest of the search menu is in "…".
-  const episodes = useEpisodes(title.id, phone && title.kind === "series").data;
+  // The button says how much it will search.
+  const episodes = useEpisodes(title.id, title.kind === "series").data;
   const wantedEpisodes = (episodes ?? []).filter((e) =>
     wanted.some((v) => cellOf(e, v.slot)?.state === "wanted"),
   ).length;
-  const phoneLabel =
+  // A wide screen's button sits under the poster, which has no room for "Episodes".
+  const fullLabel =
     title.kind === "series" && wantedEpisodes > 0
-      ? `Search ${plural(wantedEpisodes, "Wanted Episode")}`
+      ? phone
+        ? `Search ${plural(wantedEpisodes, "Wanted Episode")}`
+        : `Search ${wantedEpisodes} Wanted`
       : label;
   const dots = (
     <DotsMenu size="medium" aria-label="Title actions">
-      {phone && (
-        <>
-          {searchItems.map((m) => (
-            <MenuItem
-              key={m.title}
-              prefix={<Search aria-hidden className="size-4" />}
-              description={m.description}
-              disabled={"disabled" in m ? m.disabled : false}
-              onSelect={m.onSelect}
-            >
-              {m.title}
-            </MenuItem>
-          ))}
-          <MenuDivider />
-        </>
-      )}
+      {searchItems.map((m) => (
+        <MenuItem
+          key={m.title}
+          prefix={<Search aria-hidden className="size-4" />}
+          description={m.description}
+          disabled={"disabled" in m ? m.disabled : false}
+          onSelect={m.onSelect}
+        >
+          {m.title}
+        </MenuItem>
+      ))}
+      <MenuDivider />
       <MenuItem
         prefix={<Plus aria-hidden className="size-4" />}
         disabled={!free}
@@ -237,41 +231,20 @@ export function TitleActions({
   );
   return (
     <>
-      {phone ? (
-        <>
-          {!why && (
-            <Button
-              size="large"
-              variant="primary"
-              className="w-full"
-              prefix={<Search aria-hidden className="size-4" />}
-              disabled={search.mutation.isPending}
-              onClick={() => search.run()}
-            >
-              {phoneLabel}
-            </Button>
-          )}
-          {/* The menu sits in the header, across from Back. */}
-          <TitleCorner>{dots}</TitleCorner>
-        </>
-      ) : (
-        <div className="flex shrink-0 items-center gap-2">
-          <MonitorButton title={title} />
-          <SplitButton
-            buttonProps={{
-              variant: "default",
-              disabled: !!why || search.mutation.isPending,
-              title: why,
-              onClick: () => search.run(),
-            }}
-            menuButtonLabel="More search options"
-            menuAlignment="bottom-end"
-            menuItems={searchItems}
+      {children(
+        why ? null : (
+          <Button
+            size="large"
+            variant="primary"
+            className="w-full"
+            prefix={<Search aria-hidden className="size-4" />}
+            disabled={search.mutation.isPending}
+            onClick={() => search.run()}
           >
-            {label}
-          </SplitButton>
-          {dots}
-        </div>
+            {fullLabel}
+          </Button>
+        ),
+        dots,
       )}
       {panel === "add" && (
         <AddVersion

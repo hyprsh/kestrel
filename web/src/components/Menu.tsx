@@ -444,9 +444,6 @@ type DotsProps = {
   width?: number;
   position?: Position;
   disabled?: boolean;
-  tabIndex?: number;
-  onFocus?: ButtonProps["onFocus"];
-  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 };
 
@@ -456,81 +453,21 @@ export function DotsMenu({
   width,
   position = "bottom-end",
   disabled,
-  tabIndex,
-  onFocus,
-  onOpenChange,
   children,
   ...rest
 }: DotsProps) {
   return (
-    <Container position={position} onOpenChange={onOpenChange}>
+    <Container position={position}>
       <MenuButton
         svgOnly
         variant="tertiary"
         size={size}
         disabled={disabled}
-        tabIndex={tabIndex}
-        onFocus={onFocus}
         {...rest}
       >
         <Ellipsis aria-hidden />
       </MenuButton>
       <List width={width}>{children}</List>
-    </Container>
-  );
-}
-
-export type SplitItem = {
-  title: string;
-  description?: string;
-  disabled?: boolean;
-  onSelect: () => void;
-};
-
-/** A default action, and a chevron that opens the related ones. */
-export function SplitButton({
-  buttonProps,
-  menuButtonLabel,
-  menuAlignment = "bottom-start",
-  menuItems,
-  children,
-}: {
-  buttonProps: ButtonProps;
-  menuButtonLabel: string;
-  menuAlignment?: "bottom-start" | "bottom-end";
-  menuItems: SplitItem[];
-  children: ReactNode;
-}) {
-  return (
-    <Container position={menuAlignment} className="gap-px">
-      <Button
-        {...buttonProps}
-        variant="primary"
-        className="flex-1 rounded-r-md"
-      >
-        {children}
-      </Button>
-      <MenuButton
-        svgOnly
-        variant="primary"
-        size={buttonProps.size}
-        aria-label={menuButtonLabel}
-        className="rounded-l-md"
-      >
-        <ChevronDown aria-hidden />
-      </MenuButton>
-      <List>
-        {menuItems.map((m) => (
-          <MenuItem
-            key={m.title}
-            description={m.description}
-            disabled={m.disabled}
-            onSelect={m.onSelect}
-          >
-            {m.title}
-          </MenuItem>
-        ))}
-      </List>
     </Container>
   );
 }

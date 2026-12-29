@@ -1,14 +1,13 @@
 import { on } from "../test/v2";
-import { listReleases, searchVersion } from "@contract/acquire.ts";
-import { versionNumber, searchedScope } from "../test/grabs";
-// The Series table: Versions as the column heads and a menu for each Version × season or episode cell; a phone's has no columns.
+import { searchVersion } from "@contract/acquire.ts";
+import { versionNumber } from "../test/grabs";
+// A Series' episodes and Version cards: the episodes first, at every width.
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
 import { server } from "../test/server";
-import { releaseList } from "../test/grabs";
 import { cell, episode, fakeSeries } from "../test/series";
 import { openFromLibrary } from "../test/openFromLibrary";
 
@@ -23,8 +22,6 @@ const renderApp = () =>
 
 beforeEach(() => history.replaceState(null, "", "/"));
 afterEach(() => vi.unstubAllGlobals());
-
-const menuOf = (name: string) => screen.findByRole("menu", { name });
 
 type Posted = { version: number; body: unknown };
 
@@ -61,215 +58,31 @@ function series() {
   return state;
 }
 
-async function openSeries() {
-  renderApp();
-  await openFromLibrary();
-  await screen.findByRole("button", { name: /^Season 1:/ });
-  return within(screen.getByRole("table", { name: "Seasons" }));
-}
-
-describe("the Series table on a wide screen", () => {
-  it("has a column head per Version, and no Add Version while every Slot has one", async () => {
-    series();
-    const table = await openSeries();
+describe("the Series page on a wide screen", () => {
+  it("names the seasons in full, has the episodes above the Version cards, and no Add Version while every Slot has one", async () => {
+    const state = series();
+    state.get().episodes.push(episode(5, 2, 1, "Next"));
+    renderApp();
+    await openFromLibrary(/breaking bad/i);
+    const cards = await screen.findByRole("list", { name: "Versions" });
+    const table = screen.getByRole("table", { name: "Seasons" });
     expect(
-      table
-        .getAllByRole("columnheader")
-        .map((h) => h.getAttribute("aria-label")),
-    ).toEqual(expect.arrayContaining(["HD", "4K"]));
+      table.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
-      table.queryByRole("button", { name: "Add Version" }),
-    ).not.toBeInTheDocument();
-    expect(table.getByText("1 season · 3 episodes")).toBeInTheDocument();
-  });
-
-  it("lists the Version cards above the table, and names the Versions in its head and the dots in a legend", async () => {
-    series();
-    const table = await openSeries();
-    const cards = within(screen.getByRole("list", { name: "Versions" }));
+      await screen.findByRole("button", { name: "Season 1" }),
+    ).toHaveTextContent("Season 1");
+    expect(screen.queryByRole("button", { name: "Add Version" })).toBeNull();
     expect(
-      cards.getAllByRole("listitem").map((c) => c.getAttribute("aria-label")),
-    ).toEqual(["HD", "4K"]);
-    expect(
-      table.getAllByRole("columnheader").map((h) => h.textContent),
-    ).toEqual(expect.arrayContaining(["HD", "4K"]));
-    const legend = within(screen.getByRole("list", { name: "Legend" }));
-    expect(legend.getAllByRole("listitem").map((i) => i.textContent)).toEqual([
-      "Wanted",
-      "Downloading",
-      "Not out yet",
-      "Not monitored",
-    ]);
-  });
-
-  it("shows a check for a Version that has the season and what is Wanted for one that does not, each with its own menu", async () => {
-    series();
-    const table = await openSeries();
-    const season = table.getByRole("button", { name: /^Season 1:/ });
-    expect(season).toBeInTheDocument();
-    expect(
-      table.getByRole("button", { name: "Season 1, HD: 1 downloading" }),
+      screen.getByRole("button", { name: "Back to Library" }),
     ).toBeInTheDocument();
-    await userEvent.click(
-      table.getByRole("button", { name: "Season 1, 4K: 2 Wanted" }),
-    );
-    const menu = await menuOf("Season 1, 4K: 2 Wanted");
     expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((i) => i.textContent),
-    ).toEqual([
-      expect.stringContaining("Search Season 1 for 4K"),
-      expect.stringContaining("Manual Search Season 1 (4K)…"),
-      expect.stringContaining("Show the 2 Wanted Episodes"),
-    ]);
-  });
-
-  it("searches only that Version from a season cell’s menu", async () => {
-    series();
-    const sent = recordSearches();
-    const table = await openSeries();
-    await userEvent.click(
-      table.getByRole("button", { name: "Season 1, 4K: 2 Wanted" }),
-    );
-    await userEvent.click(
-      within(await menuOf("Season 1, 4K: 2 Wanted")).getByRole("menuitem", {
-        name: /Search Season 1 for 4K/,
-      }),
-    );
-    await waitFor(() =>
-      expect(sent).toEqual([{ version: 52, body: { season: 1 } }]),
-    );
-  });
-
-  it("filters the table to the Wanted episodes from “Show the Wanted Episodes”", async () => {
-    series();
-    const table = await openSeries();
-    await userEvent.click(
-      table.getByRole("button", { name: "Season 1, 4K: 2 Wanted" }),
-    );
-    await userEvent.click(
-      within(await menuOf("Season 1, 4K: 2 Wanted")).getByRole("menuitem", {
-        name: /Show the 2 Wanted Episodes/,
-      }),
-    );
-    expect(
-      screen.getByRole("tab", { name: /^Wanted/, selected: true }),
+      screen.getByRole("button", { name: /^Search \d+ Wanted$/ }),
     ).toBeInTheDocument();
-    await waitFor(() => expect(location.search).toContain("show=wanted"));
-  });
-
-  it("has a menu on an episode’s cell scoped to that episode and Version", async () => {
-    series();
-    const sent = recordSearches();
-    const table = await openSeries();
-    const rows = within(
-      table.getByRole("rowgroup", { name: "Season 1 episodes" }),
-    );
-    await userEvent.click(
-      rows.getByRole("button", { name: "S01E02 4K: Wanted" }),
-    );
-    await userEvent.click(
-      within(await menuOf("S01E02 4K: Wanted")).getByRole("menuitem", {
-        name: /Search S01E02 for 4K/,
-      }),
-    );
-    await waitFor(() =>
-      expect(sent).toEqual([
-        { version: 52, body: { season: 1, episode_ids: [3] } },
-      ]),
-    );
-    // A Version that downloads the episode opens Activity; one that has a file shows its details.
-    await userEvent.click(
-      rows.getByRole("button", { name: "S01E03 HD: Downloading" }),
-    );
-    expect(
-      within(await menuOf("S01E03 HD: Downloading")).getByRole("menuitem", {
-        name: "Open in Activity",
-      }),
-    ).toBeInTheDocument();
-  });
-
-  /** A Series with a complete season 1 and a season 2 not out yet, and a record of the Manual searches. */
-  function twoSeasons() {
-    const state = fakeSeries();
-    state.get().episodes = [
-      episode(2, 1, 1, "Pilot", {
-        versions: { hd: cell("filled", 100), uhd: cell("filled", 100) },
-      }),
-      episode(5, 2, 1, "Next", {
-        air_date: null,
-        versions: { hd: cell("unreleased"), uhd: cell("unreleased") },
-      }),
-    ];
-    const manual: Posted[] = [];
-    server.use(
-      on(listReleases, async ({ params, request, response }) => {
-        manual.push({
-          version: versionNumber(params),
-          body: searchedScope(request),
-        });
-        return response(200).json(releaseList());
-      }),
-    );
-    return manual;
-  }
-
-  it("has Manual Search on the cell of a complete season, and picking it opens Manual search for that Version and season", async () => {
-    const manual = twoSeasons();
-    const table = await openSeries();
-    await userEvent.click(
-      table.getByRole("button", { name: "Season 1, HD: 1 of 1" }),
-    );
-    await userEvent.click(
-      within(await menuOf("Season 1, HD: 1 of 1")).getByRole("menuitem", {
-        name: "Manual Search Season 1 (HD)…",
-      }),
-    );
-    await waitFor(() =>
-      expect(manual).toEqual([{ version: 51, body: { season: 1 } }]),
-    );
-  });
-
-  it("has Manual Search, and only that, on the cell of a season not out yet", async () => {
-    const manual = twoSeasons();
-    const table = await openSeries();
-    await userEvent.click(
-      table.getByRole("button", { name: "Season 2, 4K: Not out yet" }),
-    );
-    const menu = await menuOf("Season 2, 4K: Not out yet");
-    expect(within(menu).getAllByRole("menuitem")).toHaveLength(1);
-    await userEvent.click(
-      within(menu).getByRole("menuitem", {
-        name: "Manual Search Season 2 (4K)…",
-      }),
-    );
-    await waitFor(() =>
-      expect(manual).toEqual([{ version: 52, body: { season: 2 } }]),
-    );
-  });
-
-  it("puts the episode’s own ⋯ menu on its row, with Search All Versions and Stop Monitoring Episode", async () => {
-    series();
-    const table = await openSeries();
-    await userEvent.click(
-      within(
-        table.getByRole("rowgroup", { name: "Season 1 episodes" }),
-      ).getByRole("button", { name: "S01E02 Actions" }),
-    );
-    const names = within(await menuOf("S01E02 Actions"))
-      .getAllByRole("menuitem")
-      .map((i) => i.textContent);
-    expect(names.slice(0, 4)).toEqual([
-      expect.stringContaining("Search All Versions"),
-      "Manual Search (HD)…",
-      "Manual Search (4K)…",
-      "Stop Monitoring Episode",
-    ]);
   });
 });
 
-describe("the Series table on a phone", () => {
+describe("the Series page on a phone", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width: 639"),
@@ -279,7 +92,7 @@ describe("the Series table on a phone", () => {
     }));
   });
 
-  it("lists the seasons without Version columns, and the Version cards after them", async () => {
+  it("has the episodes first, and the Version cards after them", async () => {
     series();
     renderApp();
     await openFromLibrary(/breaking bad/i);

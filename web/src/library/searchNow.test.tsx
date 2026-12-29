@@ -10,8 +10,8 @@ import { fakeLibrary, row } from "../test/library";
 import { fakeSeries } from "../test/series";
 import { server } from "../test/server";
 import {
-  chooseSearchItem,
-  openSearchMenu,
+  chooseTitleItem,
+  openTitleMenu,
   openVersionMenu,
 } from "../test/titleHeader";
 import { findToast, toastRegion } from "../test/toasts";
@@ -19,6 +19,8 @@ import { releaseList } from "../test/grabs";
 import { publishSearchFinished } from "../live/searchFinished";
 import { openFromLibrary } from "../test/openFromLibrary";
 
+/** The page's one Search button, which says how much it searches. */
+const SEARCH = /^Search (\d+ )?Wanted( Episodes?)?$/;
 const renderApp = () =>
   render(
     <App
@@ -181,11 +183,9 @@ describe("the Search button on the Title page", () => {
     recordSearches();
     const pane = await openPane(/paddington/i);
 
+    expect(within(pane).queryByRole("button", { name: SEARCH })).toBeNull();
     expect(
-      within(pane).getByRole("button", { name: "Search Wanted" }),
-    ).toBeDisabled();
-    expect(
-      within(await openSearchMenu(pane)).getByRole("menuitem", {
+      within(await openTitleMenu(pane)).getByRole("menuitem", {
         name: /Manual Search…/,
       }),
     ).toBeInTheDocument();
@@ -205,14 +205,12 @@ describe("the Search button on the Title page", () => {
     ).toBeInTheDocument();
   });
 
-  it("searches every Wanted Version of a Series at once, and every Version for Upgrades from the dropdown", async () => {
+  it("searches every Wanted Version of a Series at once, and every Version for Upgrades from the Title menu", async () => {
     fakeSeries();
     const sent = recordSearches();
     const pane = await openPane(/breaking bad/i);
 
-    await userEvent.click(
-      within(pane).getByRole("button", { name: "Search Wanted" }),
-    );
+    await userEvent.click(within(pane).getByRole("button", { name: SEARCH }));
     await waitFor(() =>
       expect([...sent.map((s) => s.version)].sort()).toEqual([51, 52]),
     );
@@ -221,7 +219,7 @@ describe("the Search button on the Title page", () => {
     ).toBe(true);
 
     sent.length = 0;
-    await chooseSearchItem(pane, /Search All Versions/);
+    await chooseTitleItem(pane, /Search All Versions/);
     await waitFor(() =>
       expect([...sent.map((s) => s.version)].sort()).toEqual([51, 52]),
     );
@@ -232,11 +230,12 @@ describe("the Search button on the Title page", () => {
     const sent = recordSearches();
     const pane = await openPane(/breaking bad/i);
 
-    const menu = await openSearchMenu(pane);
+    const menu = await openTitleMenu(pane);
     expect(
       within(menu)
         .getAllByRole("menuitem")
-        .map((i) => i.textContent),
+        .map((i) => i.textContent)
+        .slice(0, 3),
     ).toEqual([
       "Manual Search: HD…Pick a Release yourself",
       "Manual Search: 4K…Pick a Release yourself",

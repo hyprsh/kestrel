@@ -1,5 +1,5 @@
-// Which seasons of a Series' Title page are open, which episode was found and which Slot the page was opened at, kept where
-// the address bar can show them. The Shell provides the state and writes it to the address ("/library?open=5,3&slot=4k", or
+// Which season of a Series' Title page is shown, which episode was found and which Slot the page was opened at, kept where
+// the address bar can show them. The Shell provides the state and writes it to the address ("/library?open=5&slot=4k", or
 // "?season=2&episode=5" for a found episode); without a provider (a test, a page rendered alone) the state is local to the page.
 import {
   createContext,
@@ -14,9 +14,9 @@ export type EpisodeView = {
   titleId: number | null;
   season: number | null;
   episode: number | null;
-  /** The Slot the page was opened at: its row is opened, scrolled to and marked. */
+  /** The Slot the page was opened at: its card is scrolled to and marked. */
   slot?: string | null;
-  /** The seasons open ("?open=5,3"); null: the address names none, so `season` (the old "?season=N") or the page's own choice stands. */
+  /** The season shown ("?open=5"; the first of a list counts); null: the address names none, so `season` (the old "?season=N") or the page's own choice stands. */
   open?: number[] | null;
 };
 
@@ -31,18 +31,17 @@ export const EpisodeViewContext = createContext<{
   setView: (view: EpisodeView) => void;
 } | null>(null);
 
-/** The open seasons, found episode and Slot of one Title, and the means to change them. */
+/** The season shown, found episode and Slot of one Title, and the means to change them. */
 export function useEpisodeView(titleId: number): {
   season: number | null;
   episode: number | null;
   slot: string | null;
   open: number[] | null;
-  /** Names the season and episode found (the season opens too); the open seasons and the Slot stay. */
+  /** Names the season and episode found (its season shows); the season named and the Slot stay. */
   set: (season: number | null, episode: number | null) => void;
-  setOpen: (open: number[]) => void;
-  /** Shows one season and drops a found episode: a phone's season picker. */
+  /** Shows one season and drops a found episode: the season picker. */
   only: (season: number) => void;
-  /** Goes to a found episode: names it and its season, and the seasons to have open. */
+  /** Goes to a found episode: names it and its season, and the season to show. */
   found: (season: number, episode: number, open: number[]) => void;
 } {
   const [local, setLocal] = useState(noEpisodeView);
@@ -53,16 +52,6 @@ export function useEpisodeView(titleId: number): {
   const set = useCallback(
     (season: number | null, episode: number | null) =>
       setView({ ...view, titleId, season, episode }),
-    [setView, view, titleId],
-  );
-  const setOpen = useCallback(
-    (open: number[]) =>
-      setView({
-        ...view,
-        titleId,
-        open,
-        season: view.episode === null ? null : view.season,
-      }),
     [setView, view, titleId],
   );
   const only = useCallback(
@@ -91,7 +80,6 @@ export function useEpisodeView(titleId: number): {
     slot: mine ? (view.slot ?? null) : null,
     open: mine ? (view.open ?? null) : null,
     set,
-    setOpen,
     only,
     found,
   };

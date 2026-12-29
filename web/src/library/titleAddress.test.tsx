@@ -31,7 +31,7 @@ const rows = () => [row(1, "Paddington", "Paddington"), row(2, "Heat", "Heat")];
 const here = () => location.pathname + location.search;
 const page = (name: RegExp) => screen.findByRole("region", { name });
 const list = () => screen.findByRole("listbox", { name: "Library" });
-const crumb = () => screen.getByRole("link", { name: "Library" });
+const back = () => screen.getByRole("button", { name: "Back to Library" });
 
 /** Opens `name` from the command menu, wherever the app is. */
 async function jumpTo(name: string) {
@@ -60,7 +60,7 @@ describe("a Title's page and its address", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Paddington" })).toBeNull();
     expect(here()).toBe("/library/99");
-    await userEvent.click(crumb());
+    await userEvent.click(back());
     await list();
     expect(here()).toBe("/library");
   });
@@ -118,18 +118,18 @@ describe("a Title's page and its address", () => {
     await waitFor(() => expect(here()).toBe("/library"));
   });
 
-  it("goes to the list from the breadcrumb, also when another screen opened the Title", async () => {
+  it("goes to the list with Back to Library, also when another screen opened the Title", async () => {
     fakeLibrary(rows());
     renderApp();
     await screen.findByRole("heading", { level: 1, name: "Home" });
     await jumpTo("Heat");
     await page(/heat/i);
-    await userEvent.click(crumb());
+    await userEvent.click(back());
     await list();
     expect(here()).toBe("/library");
   });
 
-  it("goes to the list from the breadcrumb after a jump from one Title to another", async () => {
+  it("goes to the list with Back to Library after a jump from one Title to another", async () => {
     fakeLibrary(rows());
     renderApp();
     await openFromLibrary(/paddington/i);
@@ -137,7 +137,7 @@ describe("a Title's page and its address", () => {
     await jumpTo("Heat");
     const heat = await page(/heat/i);
     await waitFor(() => expect(heat).toHaveFocus());
-    await userEvent.click(crumb());
+    await userEvent.click(back());
     await list();
     expect(here()).toBe("/library");
   });
