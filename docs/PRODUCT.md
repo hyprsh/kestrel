@@ -23,3 +23,4 @@ Use these on screen, in the docs and in the code. `docs/guide/concepts.md` expla
 - **Wanted**: a released Version with no file.
 - **Root folder**: where a kind's Titles are filed. Not "Folder".
 - **Request**: someone's ask for a Title.
+- **Member**: a person of the household, learned from their media server profile. **Play**: one viewing by a Member.

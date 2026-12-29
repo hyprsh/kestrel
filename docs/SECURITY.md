@@ -15,6 +15,10 @@ Kestrel holds the admin's password, API keys for indexers, download clients and 
 - Adapters strip the key from errors before they are logged or shown.
 - No real names, keys or household details in the repo, tests included.
 
+## Watch history
+
+Kestrel keeps who watched what for every profile on the household's Silo. It is in the database, so also in its backups. It stores profile names, not account names.
+
 ## Outside input
 
 - Release names come from indexers and are untrusted. Every regular expression over them needs a bound. JavaScript cannot interrupt one, so the server reads nothing from a name longer than 512 characters, and runs the parser patterns that can backtrack for seconds on its own matcher, which gives up after 100 ms. New code that runs a regular expression that can backtrack over outside text goes through `server/src/release/index.ts`.
