@@ -73,6 +73,7 @@ describe("the shell on a phone", () => {
       "Requests",
       "Adopt files",
       "Clean up",
+      "Stats",
       "Health",
       "Log",
       "Settings",

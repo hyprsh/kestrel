@@ -14,7 +14,7 @@
 // THE PIECES
 // One file per piece, except where noted: a file that exports two pieces lists both.
 //   DrillLink.tsx         a figure or line that opens the      <DrillLink to="/library?q=is:wanted" label="Open Wanted in the Library"><span>9</span></DrillLink>
-//                         screen behind it (Overview)
+//                         screen behind it (Stats)
 //   FilterButton.tsx      FilterButton,FacetFilterButton and    <FilterButton count={n}>{checkable items}</FilterButton>
 //                         SortButton: the one Filter button      <FacetFilterButton query onQuery qualifiers />
 //                         of a screen bar, and its Sort          <SortButton query onQuery qualifiers />

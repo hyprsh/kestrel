@@ -4,7 +4,7 @@ import { NowBody, NowCard } from "./NowCard";
 
 /**
  * A dashboard card, in the Overview's one card (NowCard): the title, a grey `meta`, something at its far end (a legend, a badge)
- * and the padded body. `label` names the region. The Overview's charts, tables and figures each sit in one.
+ * and the padded body. `label` names the region. The Stats screen's charts, tables and figures each sit in one.
  */
 export function StatCard({
   title,

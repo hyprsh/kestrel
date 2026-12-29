@@ -1,4 +1,4 @@
-// The Overview's statistics, worked out from what Kestrel already keeps: finished Grabs, the searches each indexer
+// The Stats screen's figures, worked out from what Kestrel already keeps: finished Grabs, the searches each indexer
 // answered, when the download client started and finished a Grab, files with their parse and size, Requests, and the
 // Root folders' disks. It writes nothing. A figure it cannot work out is null, never a guess.
 import type { SQLQueryBindings } from "bun:sqlite";
@@ -243,7 +243,7 @@ function quality(store: Store) {
   });
 }
 
-/** The most release groups listed: the Overview shows five and expands in place to the rest. */
+/** The most release groups listed: the Stats screen shows five and expands in place to the rest. */
 const maxGroups = 50;
 
 function requests(store: Store, { from, to }: Window) {

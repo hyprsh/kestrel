@@ -6,6 +6,7 @@ import { useToasts } from "../components/Toast";
 import {
   Activity as ActivityIcon,
   CalendarClock,
+  ChartColumn,
   Eraser,
   FolderInput,
   HeartPulse,
@@ -84,6 +85,7 @@ const lazyScreens = {
     import("../activity/Activity").then((m) => m.Activity),
   ),
   log: lazyScreen(() => import("../log/Log").then((m) => m.Log)),
+  stats: lazyScreen(() => import("../stats/Stats").then((m) => m.Stats)),
   health: lazyScreen(() => import("../health/Health").then((m) => m.Health)),
   requests: lazyScreen(() =>
     import("../requests/Requests").then((m) => m.Requests),
@@ -107,6 +109,7 @@ const Upcoming = lazyScreens.upcoming.Screen;
 const Activity = lazyScreens.activity.Screen;
 const Log = lazyScreens.log.Screen;
 const Health = lazyScreens.health.Screen;
+const Stats = lazyScreens.stats.Screen;
 const Requests = lazyScreens.requests.Screen;
 const SettingsScreen = lazyScreens.settings.Screen;
 const Adoption = lazyScreens.adoption.Screen;
@@ -125,6 +128,7 @@ const screenOfLabel: Record<string, keyof typeof lazyScreens> = {
   "Adopt files": "adoption",
   "Clean up": "cleanup",
   Health: "health",
+  Stats: "stats",
 };
 
 /** Fetches a screen's chunk when its item is pointed at, touched or focused, ahead of the click that opens it. */
@@ -188,6 +192,7 @@ const screens = [
   { key: "upcoming", label: "Upcoming", icon: <CalendarClock /> },
   { key: "activity", label: "Activity", icon: <ActivityIcon /> },
   { key: "log", label: "Log", icon: <ScrollText /> },
+  { key: "stats", label: "Stats", icon: <ChartColumn /> },
   { key: "settings", label: "Settings", icon: <Settings /> },
 ];
 // Reached from Settings and the command menu, not the sidebar.
@@ -729,6 +734,8 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                         onOpenAdoption={() => setScreen("adoption")}
                         onOpenTitle={openTitle}
                       />
+                    ) : screen === "stats" ? (
+                      <Stats />
                     ) : screen === "requests" ? (
                       <Requests
                         query={query}

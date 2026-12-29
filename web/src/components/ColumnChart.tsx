@@ -25,7 +25,7 @@ type Props = {
   onOpen?: (datum: Column, seriesKey?: string) => void;
 };
 
-// The hues of the Overview's legend.
+// The hues of the Stats legend.
 const tones = { success: "bg-green-600", error: "bg-destructive" };
 const colour = (s: Series) => (s.tone ? tones[s.tone] : "bg-primary");
 const amount = (d: Column, s: Series) => Math.max(0, d.values[s.key] || 0);

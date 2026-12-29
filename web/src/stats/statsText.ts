@@ -1,4 +1,4 @@
-// The words and numbers of the Overview's dashboard: sizes, speeds, durations, the range's name and the
+// The words and numbers of the Stats screen: sizes, speeds, durations, the range's name and the
 // one-line "what stands out" under the Grabs chart. Pure, so the tests read them without a screen.
 import { plural } from "../format";
 import { span } from "../time";
@@ -94,7 +94,7 @@ export function standOut(s: Stats): string | null {
 /** What one chart column spans: the Grabs chart has a column per day for 7 days and per week for 30 and 90. */
 export const periodWord = (r: StatsRange) => (r === "7d" ? "day" : "week");
 
-/** What the Overview calls the range: "last 7 days". */
+/** What the Stats screen calls the range: "last 7 days". */
 export const rangeName = (r: StatsRange) => `last ${rangeOf(r).days} days`;
 
 /** "Oct 18" for a day, "Oct 12 – Oct 18" for a week. */

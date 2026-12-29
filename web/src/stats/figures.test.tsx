@@ -3,11 +3,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "bun:test";
 import { PlaceOpener, placeOf } from "../place";
-import { Overview } from "./Overview";
+import { Stats } from "./Stats";
 import { fakeStats } from "../test/stats";
 import { emptyStats } from "../test/statsData";
 
-const renderOverview = (open: (path: string) => void = () => {}) =>
+const renderStats = (open: (path: string) => void = () => {}) =>
   render(
     <QueryClientProvider
       client={
@@ -15,7 +15,7 @@ const renderOverview = (open: (path: string) => void = () => {}) =>
       }
     >
       <PlaceOpener.Provider value={open}>
-        <Overview />
+        <Stats />
       </PlaceOpener.Provider>
     </QueryClientProvider>,
   );
@@ -35,7 +35,7 @@ describe("the figures and cards that open the data behind them", () => {
   it("opens the Library from the Library, Wanted and Long Missing figures", async () => {
     const open = vi.fn();
     fakeStats();
-    renderOverview(open);
+    renderStats(open);
 
     expect(
       await opens(
@@ -53,10 +53,10 @@ describe("the figures and cards that open the data behind them", () => {
     );
   });
 
-  it("opens Activity from the Grabs figure and its failed count over the range of the Overview", async () => {
+  it("opens Activity from the Grabs figure and its failed count over the range of the Stats screen", async () => {
     const open = vi.fn();
     fakeStats();
-    renderOverview(open);
+    renderStats(open);
 
     const tile = await screen.findByRole("group", { name: "Grabs · 30 d" });
     expect(await opens(tile, "Open These Grabs in Activity", open)).toBe(
@@ -69,7 +69,7 @@ describe("the figures and cards that open the data behind them", () => {
 
   it("leaves the Grabs figure alone when nothing finished", async () => {
     fakeStats(() => emptyStats("30d"));
-    renderOverview();
+    renderStats();
 
     const tile = await screen.findByRole("group", { name: "Grabs · 30 d" });
     expect(within(tile).queryByRole("button")).not.toBeInTheDocument();
@@ -78,7 +78,7 @@ describe("the figures and cards that open the data behind them", () => {
   it("opens the Library on a Slot from Library quality", async () => {
     const open = vi.fn();
     fakeStats();
-    renderOverview(open);
+    renderStats(open);
 
     expect(
       await opens(
@@ -92,7 +92,7 @@ describe("the figures and cards that open the data behind them", () => {
   it("opens Requests from the Requests figures and each requester", async () => {
     const open = vi.fn();
     fakeStats();
-    renderOverview(open);
+    renderStats(open);
 
     const card = await screen.findByRole("region", { name: "Requests" });
     expect(await opens(card, "Open every Request", open)).toBe("requests?");

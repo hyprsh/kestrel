@@ -205,6 +205,8 @@ If you already have files in those folders, Kestrel can scan them and take them 
 
 The last step lists what is set up. Choose **Finish Setup**, and you land on Home. If a required step was missed, Finish names it instead. The links in the step, to **Home**, to **Health** and to **Profiles**, finish setup first and then open that place. Media servers are not a step: Kestrel works without Jellyfin or Plex, and you connect them later in Settings > Media servers.
 
+**Stats**, in the sidebar (on a phone under **More**), has the figures and charts for the last 7, 30 or 90 days: what finished downloading, how each indexer did, the download client, quality and storage, and who asked for what.
+
 A phone has a tab bar at the foot: **Home**, **Library**, **Search**, **Activity** and **More**, which holds every other screen, the theme and **Log Out**. The phone's Library is a grid of posters under **All**, **Movies**, **Series** and **Wanted**.
 
 Now look at the **Health** button near the bottom of the sidebar (on a phone, under **More**). Green means the download client, the indexer and the disks are fine. If it is amber or red, open it to see what is wrong.

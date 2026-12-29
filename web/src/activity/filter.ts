@@ -35,7 +35,7 @@ export const activityQualifiers = (
     help: "Grabs for an HD or a 4K Version",
   }),
   { name: "grab", help: "One Grab, by its id, in whatever stage it is in" },
-  // The Overview's drill-downs: the Grabs that finished on a day or in a range, or came from an indexer. They look at
+  // The Stats screen's drill-downs: the Grabs that finished on a day or in a range, or came from an indexer. They look at
   // finished Grabs only, so a filter on them leaves out what is still in progress.
   { name: "day", help: `Grabs that finished on a day. ${dayHelp}` },
   { name: "from", help: `Grabs that finished on or after a day. ${dayHelp}` },

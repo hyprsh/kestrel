@@ -1,6 +1,7 @@
 // The phone's More tab: the screens with no tab of their own, the theme, signing out and the version.
 import {
   CalendarClock,
+  ChartColumn,
   Eraser,
   FolderInput,
   HeartPulse,
@@ -24,6 +25,7 @@ const groups = [
       { key: "requests", label: "Requests", Icon: ListPlus },
       { key: "adoption", label: "Adopt files", Icon: FolderInput },
       { key: "cleanup", label: "Clean up", Icon: Eraser },
+      { key: "stats", label: "Stats", Icon: ChartColumn },
     ],
   },
   {

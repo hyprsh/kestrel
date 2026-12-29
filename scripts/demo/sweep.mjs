@@ -59,6 +59,7 @@ const screens = {
   requests: "/requests",
   activity: "/activity",
   health: "/health",
+  stats: "/stats",
   log: "/log",
   ...Object.fromEntries(
     settings.map((s) => [`settings-${s}`, `/settings/${s}`]),

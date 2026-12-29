@@ -163,7 +163,7 @@ export function currentPlace(): Place {
   return place;
 }
 
-/** The address-bar parameters a screen's view keeps beside the filter: the page, the sort and the Overview's range. */
+/** The address-bar parameters a screen's view keeps beside the filter: the page, the sort and the Stats range. */
 const viewParams = ["page", "sort", "range", "show"];
 
 const placeURL = (path: string) => {
@@ -215,7 +215,7 @@ export function pushPlace(path: string, state: { fromList?: true } = {}): void {
 }
 
 /**
- * One view parameter of the address bar (`page`, `sort`, the Overview's `range` or a Series' `show` filter), kept with `replaceState` so it adds no history entry.
+ * One view parameter of the address bar (`page`, `sort`, the Stats `range` or a Series' `show` filter), kept with `replaceState` so it adds no history entry.
  * `null` removes it. The Shell keeps it while the screen stays the same and drops it on another screen.
  */
 export function useUrlParam(
