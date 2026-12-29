@@ -167,7 +167,7 @@ export function ActionBar({
       <div
         ref={bar}
         data-action-bar
-        // Sticky above the Dock, with the same room below it in the flow, so it doesn't ride up over the last row.
+        // Sticky above the tab bar, with the same room below it in the flow, so it doesn't ride up over the last row.
         className="pointer-events-none sticky bottom-[calc(max(var(--dock-height,0px),env(safe-area-inset-bottom,0px))+8px)] z-1 m-2 mb-[calc(max(var(--dock-height,0px),env(safe-area-inset-bottom,0px))+8px)] flex justify-center"
       >
         <div

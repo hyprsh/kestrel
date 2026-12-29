@@ -1,4 +1,4 @@
-// The count on a Dock button or sidebar item.
+// The count on a tab or sidebar item.
 import { cn } from "@/lib/utils";
 
 export function NavBadge({

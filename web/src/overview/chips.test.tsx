@@ -240,7 +240,7 @@ describe("the Overview on a desktop", () => {
   });
 });
 
-describe("the Overview on a phone", () => {
+describe("Home on a phone", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width: 639"),
@@ -251,20 +251,15 @@ describe("the Overview on a phone", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows the Health button in the phone header, once", async () => {
+  it("has no status chips or Health button on a phone", async () => {
     lowDiskAndBusySearch();
     fakeAttention([]);
     renderApp();
 
-    const main = await screen.findByRole("main");
+    await screen.findByRole("heading", { level: 1, name: "Home" });
     expect(
-      await within(main).findByRole("button", {
-        name: /^Health · All checks OK/,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(main).getAllByRole("button", { name: /^Health/ }),
-    ).toHaveLength(1); // in the header only, not the content
+      screen.queryByRole("button", { name: /^Health/ }),
+    ).not.toBeInTheDocument(); // Health is under More
     expect(
       screen.queryByRole("group", { name: "Status" }),
     ).not.toBeInTheDocument();
@@ -277,16 +272,5 @@ describe("the Overview on a phone", () => {
     expect(
       screen.queryByRole("button", { name: /full$/ }),
     ).not.toBeInTheDocument();
-  });
-
-  it("links the phone Health button to Health", async () => {
-    fakeStatus(status());
-    fakeAttention([row("health-1", "blocking")]);
-    renderApp();
-
-    await userEvent.click(
-      await screen.findByRole("button", { name: /^Health · 1 Blocking/ }),
-    );
-    expect(url()).toBe("/health");
   });
 });

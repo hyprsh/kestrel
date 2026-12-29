@@ -121,7 +121,7 @@ describe("a Title's page and its address", () => {
   it("goes to the list from the breadcrumb, also when another screen opened the Title", async () => {
     fakeLibrary(rows());
     renderApp();
-    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    await screen.findByRole("heading", { level: 1, name: "Home" });
     await jumpTo("Heat");
     await page(/heat/i);
     await userEvent.click(crumb());
@@ -147,8 +147,8 @@ describe("a Title's page and its address", () => {
     renderApp();
     await openFromLibrary(/heat/i);
     await page(/heat/i);
-    await userEvent.click(screen.getByRole("button", { name: "Overview" }));
-    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    await userEvent.click(screen.getByRole("button", { name: "Home" }));
+    await screen.findByRole("heading", { level: 1, name: "Home" });
     await userEvent.keyboard("{Control>}k{/Control}");
     await userEvent.click(
       within(await screen.findByRole("dialog")).getByRole("option", {

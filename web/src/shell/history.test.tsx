@@ -30,7 +30,7 @@ describe("history between screens", () => {
     expect(
       await screen.findByRole(
         "heading",
-        { level: 1, name: "Overview" },
+        { level: 1, name: "Home" },
         { timeout: 8000 },
       ),
     ).toBeInTheDocument();

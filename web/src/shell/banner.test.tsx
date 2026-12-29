@@ -107,7 +107,7 @@ describe("ProjectBanner for a Blocking row", () => {
     ).toBeInTheDocument();
 
     state.rows = [];
-    await user.click(screen.getByRole("button", { name: /^Overview/ }));
+    await user.click(screen.getByRole("button", { name: /^Home/ }));
     // The stream's hint refetches in the app; here the Overview's remount does.
     await waitFor(() =>
       expect(

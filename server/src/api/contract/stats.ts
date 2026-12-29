@@ -100,7 +100,7 @@ export const getStats = route({
   method: "GET",
   path: "/stats",
   operationId: "getStats",
-  summary: "Statistics (the Overview's dashboard)",
+  summary: "Statistics (Home's dashboard)",
   query: s.object({ range: s.optional(range) }),
   response: stats,
 });

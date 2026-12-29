@@ -106,8 +106,8 @@ export function Overview({
   );
   return (
     <>
-      {/* A phone's header is the panel's: the title with what runs and Health. A desktop has the title in the content. */}
-      {phone && <SidePanel title="Overview" />}
+      {/* A phone's header is the panel's: the title with what runs. A desktop has the title in the content. */}
+      {phone && <SidePanel title="Home" />}
       {/* Relative, so the cards' hidden tables for screen readers (sr-only, absolutely placed) stay in this scroll area instead of lengthening the page. */}
       <div className="relative min-h-0 flex-1 overflow-y-auto dock-clear">
         {/* Left aligned beside the sidebar like every screen's content, 24/32 padding, and no wider than the dashboard needs. */}
@@ -115,7 +115,7 @@ export function Overview({
           {!phone && (
             <div className="mb-6 flex items-center gap-3">
               <h1 className="text-xl font-semibold tracking-tight flex-1">
-                Overview
+                Home
               </h1>
               {rangeSelect}
             </div>

@@ -49,14 +49,14 @@ describe("the desktop sidebar", () => {
     ).toBeInTheDocument();
   });
 
-  it("goes to the Overview from the Kestrel mark", async () => {
+  it("goes to Home from the Kestrel mark", async () => {
     renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: "Library" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Kestrel" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Overview" }),
+      await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
   });
 });

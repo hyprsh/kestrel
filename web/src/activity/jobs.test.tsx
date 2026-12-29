@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,7 +52,7 @@ async function openJobs(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
   render(<App client={client} />);
-  await userEvent.click(await screen.findByRole("button", { name: /^Health/ }));
+  await goTo("Health");
   return screen.findByRole("region", { name: /^Background jobs/ });
 }
 
@@ -253,7 +254,7 @@ describe("Background jobs", () => {
     expect(await findToast("Search started")).toBeInTheDocument();
     expect(
       within(await toastRegion()).getByRole("button", {
-        name: "Watch on Overview",
+        name: "Watch on Home",
       }),
     ).toBeInTheDocument();
     await userEvent.click(

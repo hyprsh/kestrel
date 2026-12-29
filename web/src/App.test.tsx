@@ -56,7 +56,7 @@ describe("the empty shell", () => {
   it("shows the icon rail with every top-level screen", async () => {
     renderApp();
     const rail = await screen.findByRole("navigation");
-    for (const name of ["Overview", "Library", "Upcoming", "Log", "Settings"]) {
+    for (const name of ["Home", "Library", "Upcoming", "Log", "Settings"]) {
       expect(within(rail).getByRole("button", { name })).toBeInTheDocument();
     }
     await waitFor(() =>
@@ -74,19 +74,19 @@ describe("the empty shell", () => {
     ).toBeInTheDocument();
   });
 
-  it("goes back to the Overview when the Kestrel logo, which is the Overview button, is clicked", async () => {
+  it("goes back Home when the Kestrel logo, which is the Home button, is clicked", async () => {
     renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: "Library" }),
     );
-    const logo = screen.getByRole("button", { name: "Overview" });
+    const logo = screen.getByRole("button", { name: "Home" });
     expect(logo).not.toHaveAttribute("aria-current");
     await userEvent.click(logo);
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Overview" }),
+      await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
     expect(logo).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByRole("button", { name: "Overview" })).toHaveLength(1); // the rail has no second Overview button
+    expect(screen.getAllByRole("button", { name: "Home" })).toHaveLength(1); // the rail has no second Overview button
     await waitFor(() =>
       expect(screen.getByRole("main")).toHaveTextContent(/downloading/i),
     );

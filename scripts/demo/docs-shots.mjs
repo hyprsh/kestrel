@@ -34,7 +34,7 @@ async function save(target, name, theme, opts = {}) {
   console.log("saved", path);
 }
 
-// A search pass that has just ended shows "Search done" on the Overview for a minute, which shifts the
+// A search pass that has just ended shows "Search done" on Home for a minute, which shifts the
 // Wanted list down; whether it is there depends on timing, so dismiss it for steady shots.
 async function dismissSearchDone(page) {
   const row = page.locator("[data-search-done]");

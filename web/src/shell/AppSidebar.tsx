@@ -145,10 +145,7 @@ export function AppSidebar({
                   onClick={running.onOpen}
                 />
               )}
-              <HealthButton
-                tooltipPosition="right"
-                active={screen === "health"}
-              />
+              <HealthButton active={screen === "health"} />
               <ThemeSwitcher
                 variant="cycle"
                 storageKey={THEME_KEY}

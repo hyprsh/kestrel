@@ -272,7 +272,7 @@ describe("the command menu", () => {
   it("puts the group with the best match first, and ranks inside each group", async () => {
     fakeLibrary([
       row(1, "Logan", "Logan"),
-      row(2, "Overboard Again", "Overboard Again"),
+      row(2, "Homeward Bound", "Homeward Bound"),
     ]);
     renderApp();
     const menu = await openMenu();
@@ -299,13 +299,13 @@ describe("the command menu", () => {
     expect(groups()[0]).toBe("Titles");
 
     await userEvent.clear(input);
-    await userEvent.keyboard("ov");
-    await within(menu).findByRole("option", { name: /overboard/i });
-    expect(groups().slice(0, 2)).toEqual(["Go To", "Titles"]); // Overview is the shorter
+    await userEvent.keyboard("hom");
+    await within(menu).findByRole("option", { name: /homeward/i });
+    expect(groups().slice(0, 2)).toEqual(["Go To", "Titles"]); // Home is the shorter
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("region", { name: /overboard/i }),
+      await screen.findByRole("region", { name: /homeward/i }),
     ).toBeInTheDocument();
   });
 
