@@ -57,7 +57,7 @@ const searches = (i: Indexer) =>
     ? `${i.search_used} searches today`
     : `${i.search_used} of ${i.search_max} searches today`;
 
-/** An indexer that fails, is off or is paused has a tile of its own; the others answer, and share one. */
+/** One indexer's tile; indexerTiles shares one between those that answer, and one between those that are off. */
 function indexerTile(i: Indexer, now: number): TileData {
   const details: string[] = [];
   if (i.search_paused_until)
@@ -101,11 +101,12 @@ function indexerTile(i: Indexer, now: number): TileData {
   };
 }
 
-/** Every indexer on its own, except that the ones answering fine are one tile when there are two or more. */
+/** Every indexer on its own, except that the ones answering fine are one tile when there are two or more, as are the ones that are off. */
 function indexerTiles(list: Indexer[], now: number): TileData[] {
   const own = list.map((i) => indexerTile(i, now));
+  const names = (tiles: TileData[]) => tiles.map((t) => t.name).join(", ");
   const fine = own.filter((t) => t.tone === "ok");
-  if (fine.length < 2) return own;
+  const off = own.filter((t) => t.tone === "idle");
   const answering = list.filter((i) =>
     fine.some((t) => t.instanceId === i.instance_id),
   );
@@ -113,16 +114,29 @@ function indexerTiles(list: Indexer[], now: number): TileData[] {
   const times = answering.flatMap((i) =>
     i.median_ms == null ? [] : [i.median_ms],
   );
-  const group: TileData = {
-    key: "indexers-ok",
-    name: list
-      .filter((i) => fine.some((t) => t.instanceId === i.instance_id))
-      .map((i) => i.name)
-      .join(", "),
-    tone: "ok",
-    detail: `Answering · ${times.length > 0 ? secondsText(Math.min(...times), Math.max(...times)) : `${used} searches today`}`,
-  };
-  return [...own.filter((t) => t.tone !== "ok"), group];
+  // A kind with two or more gives up its own tiles for one, after the rest.
+  const groups: TileData[] = [];
+  const grouped = new Set<TileData>();
+  if (fine.length > 1) {
+    groups.push({
+      key: "indexers-ok",
+      name: names(fine),
+      tone: "ok",
+      detail: `Answering · ${times.length > 0 ? secondsText(Math.min(...times), Math.max(...times)) : `${used} searches today`}`,
+    });
+    for (const t of fine) grouped.add(t);
+  }
+  if (off.length > 1) {
+    groups.push({
+      key: "indexers-off",
+      name: names(off),
+      tone: "idle",
+      word: "disabled",
+      detail: "Disabled",
+    });
+    for (const t of off) grouped.add(t);
+  }
+  return [...own.filter((t) => !grouped.has(t)), ...groups];
 }
 
 function serviceTile(

@@ -66,38 +66,32 @@ export function RunningNow({
   return (
     <div>
       <SectionBlock title="Running now" count={running.length}>
-        {running.length === 0 ? (
-          <p className="text-[13px]/4 text-muted-foreground">
-            Nothing is running right now.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {running.map((r) => (
-              <li
-                key={r.key}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border px-4 py-3"
-              >
-                <Spinner className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
-                  {details(r)}
-                </span>
-                {r.progress && r.progress.total > 0 && (
-                  <>
-                    <Progress
-                      value={r.progress.done}
-                      max={r.progress.total}
-                      type="success"
-                      height={6}
-                      aria-label={`${r.name} progress`}
-                      className="w-48 max-sm:w-auto max-sm:flex-1"
-                    />
-                    <span className="text-xs w-16 text-right text-muted-foreground tabular-nums">{`${r.progress.done} of ${r.progress.total}`}</span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className="flex flex-col gap-2">
+          {running.map((r) => (
+            <li
+              key={r.key}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border px-4 py-3"
+            >
+              <Spinner className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
+                {details(r)}
+              </span>
+              {r.progress && r.progress.total > 0 && (
+                <>
+                  <Progress
+                    value={r.progress.done}
+                    max={r.progress.total}
+                    type="success"
+                    height={6}
+                    aria-label={`${r.name} progress`}
+                    className="w-48 max-sm:w-auto max-sm:flex-1"
+                  />
+                  <span className="text-xs w-16 text-right text-muted-foreground tabular-nums">{`${r.progress.done} of ${r.progress.total}`}</span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
       </SectionBlock>
     </div>
   );

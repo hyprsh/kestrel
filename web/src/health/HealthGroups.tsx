@@ -1,31 +1,19 @@
-// The health tiles under their group titles, on the Health screen: a grid of tiles on a desktop, a list on a phone.
-import { usePhone } from "../responsive";
-import { Tile, TileRow } from "./HealthTile";
+// The health checks under their group titles: three columns of rows on a wide window, one on a narrow one.
+import { TileRow } from "./HealthTile";
 import type { HealthGroup } from "./tiles";
 
 export function HealthGroups({ groups }: { groups: HealthGroup[] }) {
-  const phone = usePhone();
   return (
-    <div className="flex flex-col gap-4 max-sm:gap-0 max-sm:-mx-4">
+    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-3">
       {groups.map((g) => (
-        <div key={g.title}>
-          <h4 className="text-xs mb-1.5 font-semibold text-muted-foreground max-sm:mb-0 max-sm:px-4 max-sm:py-1.5">
+        <div key={g.title} className="min-w-0">
+          <h4 className="text-sm mb-1 px-3 font-medium text-muted-foreground">
             {g.title}
           </h4>
-          <ul
-            className={
-              phone
-                ? "flex flex-col"
-                : "grid grid-cols-2 gap-2.5 lg:grid-cols-3"
-            }
-          >
-            {g.tiles.map((t) =>
-              phone ? (
-                <TileRow key={t.key} tile={t} />
-              ) : (
-                <Tile key={t.key} tile={t} />
-              ),
-            )}
+          <ul className="flex flex-col gap-0.5">
+            {g.tiles.map((t) => (
+              <TileRow key={t.key} tile={t} />
+            ))}
           </ul>
         </div>
       ))}

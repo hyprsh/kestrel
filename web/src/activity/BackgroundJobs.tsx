@@ -2,14 +2,16 @@
 // Health's Background jobs section: Kestrel's fixed set of loops as rows of a table, each with a name and
 // what it does, how often it runs, how its last pass went, its last ten runs as bars and a Run Now where a loop may be
 // run by hand. The runner keeps this in memory only, so after a restart a loop reads "not run since start" and its bars
-// start empty. A loop a setting turns off says which one instead. It stays live through the stream's `jobs` frames. On a
-// phone one line says whether all ran fine in the last day and opens onto the list. No component is a row with
+// start empty. A loop a setting turns off says which one instead. It stays live through the stream's `jobs` frames. One
+// line says whether all ran fine in the last day and opens onto the list. No component is a row with
 // columns and bars (Table is for plain cells), so the rows are laid out here.
+import { Note } from "../components/Note";
 import { StatusDot } from "../components/StatusDot";
 import { useState } from "react";
 import { useActivity } from "../api/activity";
 import { useJobs, useRunJob, type Job } from "../api/jobs";
 import { useSearchStatus } from "../api/search";
+import { usePlaceSection } from "../place";
 import { RunBars } from "../health/RunBars";
 import { took } from "../health/runs";
 import { SectionBlock } from "../layout/SectionBlock";
@@ -230,7 +232,14 @@ export function BackgroundJobs({
   const items = jobs.data?.items ?? [];
   const phone = usePhone();
   const now = useNow();
-  const [open, setOpen] = useState(false);
+  // Folded to one line; it opens when the address comes to ask for the jobs, as the running indicator's link does.
+  const asked = usePlaceSection() === "jobs";
+  const [open, setOpen] = useState(asked);
+  const [wasAsked, setWasAsked] = useState(asked);
+  if (wasAsked !== asked) {
+    setWasAsked(asked);
+    if (asked) setOpen(true);
+  }
   const failed = failedInTheLastDay(items, now);
   const list = (
     <ul
@@ -262,7 +271,10 @@ export function BackgroundJobs({
         count={jobs.data ? items.length : undefined}
       >
         {jobs.isPending && <SkeletonRows count={4} />}
-        {phone ? (
+        {jobs.isError && (
+          <Note variant="error">Background jobs could not be loaded.</Note>
+        )}
+        {jobs.data && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2.5">
               <StatusDot
@@ -285,15 +297,13 @@ export function BackgroundJobs({
               </Button>
             </div>
             {open && list}
+            {open && !phone && (
+              <p className="text-xs text-muted-foreground">
+                Last 10: one bar per run, its height the duration; red runs
+                failed.
+              </p>
+            )}
           </div>
-        ) : (
-          <>
-            {list}
-            <p className="text-xs mt-2 text-muted-foreground">
-              Last 10: one bar per run, its height the duration; red runs
-              failed.
-            </p>
-          </>
         )}
       </SectionBlock>
     </div>
