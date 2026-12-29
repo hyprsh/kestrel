@@ -138,7 +138,7 @@ describe("the Overview while its sections load", () => {
     expect(section.querySelector('[aria-busy="true"]')).not.toBeInTheDocument();
   });
 
-  it("shows no empty line in Coming this week or Recent requests before their data arrives", async () => {
+  it("shows no empty line in Coming this week before its data arrives", async () => {
     server.use(
       on(listUpcoming, async ({ response }) => {
         await delay("infinite");
@@ -149,26 +149,15 @@ describe("the Overview while its sections load", () => {
           undated: [],
         });
       }),
-      on(listRequests, async ({ response }) => {
-        await delay("infinite");
-        return response(200).json({ items: [], next_cursor: null, total: 0 });
-      }),
     );
     renderApp();
 
     const coming = await screen.findByRole("region", {
       name: /coming this week/i,
     });
-    const requests = await screen.findByRole("region", {
-      name: /recent requests/i,
-    });
     expect(coming.querySelector('[aria-busy="true"]')).toBeInTheDocument();
-    expect(requests.querySelector('[aria-busy="true"]')).toBeInTheDocument();
     expect(
       screen.queryByText("Nothing is due in the next 7 days."),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Nobody has asked for anything yet."),
     ).not.toBeInTheDocument();
   });
 });

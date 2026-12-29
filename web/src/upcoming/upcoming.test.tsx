@@ -2001,7 +2001,6 @@ describe("Overview: Coming this week and Recently added", () => {
     const posters = await within(added).findAllByRole("listitem");
     expect(posters[0]).toHaveTextContent("Paddington");
     expect(posters[1]).toHaveTextContent("Bridge Show");
-    expect(posters[1]).toHaveTextContent("4K");
   });
 
   it("moves through both sections with j/k and opens a Title with Enter", async () => {
@@ -2012,16 +2011,9 @@ describe("Overview: Coming this week and Recently added", () => {
     });
     await within(added).findByText("Paddington");
 
-    // The Searching card's Wanted line comes first, then its rows (the fixture's Wanted Titles).
-    expect(document.querySelector('[aria-current="true"]')).toHaveTextContent(
-      "Wanted 2",
-    );
+    // Coming this week is read first, then the posters.
     await userEvent.keyboard("j");
-    // Recently added is in the main column, read before Coming this week in the side column.
     expect(current()).toHaveTextContent("Paddington");
-    await userEvent.keyboard("j");
-    expect(current()).toHaveTextContent("Bridge Show");
-    await userEvent.keyboard("k");
     await userEvent.keyboard("{Enter}");
     expect(
       await screen.findByRole("region", { name: /paddington/i }),

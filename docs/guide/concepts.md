@@ -103,9 +103,9 @@ The Title page shows the **Last search** of a Wanted Version.
 
 ## Long Missing
 
-A Version that has been Wanted for more than 90 days. A Series Version is Long Missing once any of its episodes is. Kestrel counts from the release, so an old Movie that you add today is Long Missing at once. Home's Searching card counts them. A Long Missing Version is searched every 30 days.
+A Version that has been Wanted for more than 90 days. A Series Version is Long Missing once any of its episodes is. Kestrel counts from the release, so an old Movie that you add today is Long Missing at once. The Library's filter `is:long_missing` lists them. A Long Missing Version is searched every 30 days.
 
-Example: a rare 4K Release of an old film that no indexer has. Three months after the release, Home's Searching card counts it as Long Missing and opens the Library on it, so you can decide to drop the 4K Version or look elsewhere.
+Example: a rare 4K Release of an old film that no indexer has. Three months after the release, it is Long Missing and `is:long_missing` in the Library lists it, so you can decide to drop the 4K Version or look elsewhere.
 
 ## Grab
 

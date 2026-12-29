@@ -3,7 +3,7 @@
 import { ShowMore } from "../components/ShowMore";
 
 const LIMIT = 5;
-// The three lists under Happening now are compact: three rows each.
+// Coming this week is compact: three rows.
 const LIST = 3;
 
 /**
@@ -19,7 +19,7 @@ export function firstFive<T>(
   return items.filter((item) => keep(item) || room-- > 0);
 }
 
-/** The rows of Recently added, Recent requests and Coming this week: the first three. */
+/** The rows of Coming this week: the first three. */
 export const firstThree = <T,>(items: T[]): T[] => items.slice(0, LIST);
 
 /** "View all 7" for a section with no screen of its own: it expands the section in place. */

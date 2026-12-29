@@ -196,6 +196,8 @@ export function useAgendaChunks(chunks: readonly AgendaChunk[]) {
   }, [signature]);
 }
 
+export type RecentItem = Reply<typeof listRecentlyAdded>["items"][number];
+
 export function useRecent() {
   return useQuery({
     queryKey: ["titles", "recent"],

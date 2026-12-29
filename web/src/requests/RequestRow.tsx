@@ -1,4 +1,4 @@
-// One Request as the Overview's Recent requests and the Requests screen draw it: the Title,
+// One Request as the Requests screen draws it: the Title,
 // who asked through what and when, the seasons asked for, and where each Slot stands.
 import { Entity } from "../components/Entity";
 import { stackedRow, stackedRight } from "../layout/RowList";

@@ -28,40 +28,6 @@ export function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
-/** The part of a TanStack query that `Loaded` reads. */
-type QueryLike<T> = {
-  isPending: boolean;
-  isError: boolean;
-  data: T | undefined;
-};
-
-/**
- * The one place that decides loading, error, empty or content for a query. While it is pending only
- * `skeleton` shows (pass a busy region, such as `SkeletonRows` or `SkeletonForm`). `empty` shows only
- * once the query has returned and `isEmpty` (by default: an empty array) holds, and `error` shows when
- * it failed (nothing when left out). `children` gets the data.
- */
-export function Loaded<T>({
-  query,
-  skeleton,
-  empty,
-  isEmpty = (d) => Array.isArray(d) && d.length === 0,
-  error,
-  children,
-}: {
-  query: QueryLike<T>;
-  skeleton: ReactNode;
-  empty?: ReactNode;
-  isEmpty?: (data: T) => boolean;
-  error?: ReactNode;
-  children: (data: T) => ReactNode;
-}) {
-  if (query.isPending) return <>{skeleton}</>;
-  if (query.data === undefined) return query.isError ? <>{error}</> : null;
-  if (empty !== undefined && isEmpty(query.data)) return <>{empty}</>;
-  return <>{children(query.data)}</>;
-}
-
 /** A busy region: its Skeleton shapes are decorative, so one hidden status says that it is loading. */
 export function LoadingRegion({
   children,

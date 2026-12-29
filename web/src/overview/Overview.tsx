@@ -1,16 +1,13 @@
-// Overview, the home screen: "Happening now" (the Needs attention card when anything does, then the Downloading and
-// Searching cards side by side), Recently added, Recent requests and Coming this week, in a column of at most 1120px. Every
-// section is the same card (NowCard). A phone shows only what needs the person, what is downloading and what is coming:
-// the rest is a tap away in the Library and under More. The statistics are on the Stats screen (../stats).
+// Overview, the home screen, in a centred column: the Needs attention card when anything does, then Downloading and
+// Coming this week side by side, and on a desktop Recently added as a row of posters. A phone stacks the first two
+// sections and leaves the posters to the Library. The statistics are on the Stats screen (../stats).
 import { useState } from "react";
-import { useRecentRequests } from "../api/requests";
 import { useRecent, useUpcoming } from "../api/upcoming";
 import { useListNav } from "../keys";
 import { SidePanel } from "../layout/SidePanel";
 import { usePhone } from "../responsive";
-import { Coming, RecentlyAdded } from "./ComingRecent";
+import { Coming, latestTitles, RecentlyAdded } from "./ComingRecent";
 import { HappeningNow, useHappeningNow } from "./HappeningNow";
-import { RecentRequests } from "./RecentRequests";
 import { firstThree } from "./Section";
 import type { OverviewNav } from "./nav";
 
@@ -24,66 +21,48 @@ export function Overview({
   onOpenAdoption?: () => void;
 }) {
   const phone = usePhone();
-  const happening = useHappeningNow(onOpen, onOpenTitle, onOpenAdoption, phone);
+  const happening = useHappeningNow(onOpen, onOpenTitle, onOpenAdoption);
   const recent = useRecent().data?.items ?? [];
-  const recentItems = phone ? [] : firstThree(recent);
-  const asked = useRecentRequests().data?.items ?? [];
-  const requests = phone ? [] : firstThree(asked);
+  const added = phone ? [] : latestTitles(recent);
   const coming = firstThree(useUpcoming(6).data ?? []);
 
   // One selection runs through every row in the order the screen reads: Happening now (its Needs attention rows, then its
-  // groups, then the Downloading card, then the Searching card), then the row under it left to right: Recently added, Recent
-  // requests, Coming this week. Enter does what clicking would.
+  // groups, then the Downloading card), Coming this week, then the Recently added posters. Enter does what clicking would.
   const [sel, setSel] = useState(0);
   const enter: (() => void)[] = [
     ...happening.enter,
-    ...recentItems.map((r) => () => onOpenTitle(r.title_id)),
-    ...requests.map((r) => () => r.title_id != null && onOpenTitle(r.title_id)),
     ...coming.map((c) => () => onOpenTitle(c.title_id)),
+    ...added.map((r) => () => onOpenTitle(r.title_id)),
   ];
   const nav = (base: number): OverviewNav => ({ base, sel, select: setSel });
   useListNav("ov", enter.length, sel, setSel, (i) => enter[i]?.());
-  const happeningEnd = happening.enter.length;
-  const requestsStart = happeningEnd + recentItems.length;
-  const comingCard = (
-    <Coming
-      onOpenTitle={onOpenTitle}
-      nav={nav(requestsStart + requests.length)}
-    />
-  );
+  const comingEnd = happening.enter.length + coming.length;
   return (
     <>
       {/* A phone's header is the panel's: the title with what runs. A desktop has the title in the content. */}
       {phone && <SidePanel title="Home" />}
       <div className="relative min-h-0 flex-1 overflow-y-auto dock-clear">
-        {/* Left aligned like every screen's content, 24/32 padding, and no wider than its three columns need. */}
-        <div className="max-w-[1120px] p-4 sm:px-8 sm:py-6">
+        <div className="mx-auto max-w-6xl p-4 sm:px-8 sm:py-6">
           {!phone && (
             <h1 className="mb-6 text-xl font-semibold tracking-tight">Home</h1>
           )}
-          {/* Happening now and the three lists; the cards drop from three columns to two to one as the column narrows. */}
-          <div className="@container flex flex-col gap-6 max-sm:gap-4">
+          {/* The two cards go one under the other as the column narrows. */}
+          <div className="@container flex flex-col gap-4">
             <HappeningNow
               model={happening}
               onOpen={onOpen}
               onOpenTitle={onOpenTitle}
               onOpenAdoption={onOpenAdoption}
               nav={nav(0)}
+              beside={
+                <Coming
+                  onOpenTitle={onOpenTitle}
+                  nav={nav(happening.enter.length)}
+                />
+              }
             />
-            {phone ? (
-              comingCard
-            ) : (
-              <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
-                <RecentlyAdded
-                  onOpenTitle={onOpenTitle}
-                  nav={nav(happeningEnd)}
-                />
-                <RecentRequests
-                  onOpenTitle={onOpenTitle}
-                  nav={nav(requestsStart)}
-                />
-                {comingCard}
-              </div>
+            {!phone && (
+              <RecentlyAdded onOpenTitle={onOpenTitle} nav={nav(comingEnd)} />
             )}
           </div>
         </div>
