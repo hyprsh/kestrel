@@ -20,6 +20,11 @@ import {
 import { reverseProxy } from "@contract/settings.ts";
 import { getSystem } from "@contract/system.ts";
 import { on } from "./v2";
+import {
+  listYoutubeChannels,
+  listYoutubeDownloads,
+  listYoutubeFolders,
+} from "@contract/youtube.ts";
 import type { PluginManifest } from "../api/queries";
 import { getAdoption } from "@contract/adoption.ts";
 import { getAttention, getSystemStatus } from "@contract/health.ts";
@@ -200,6 +205,13 @@ export const handlers = [
   on(listTitles, ({ response }) =>
     response(200).json({ items: [], next_cursor: null }),
   ),
+  on(listYoutubeChannels, ({ response }) =>
+    response(200).json({ channels: [] }),
+  ),
+  on(listYoutubeDownloads, ({ response }) =>
+    response(200).json({ downloads: [] }),
+  ),
+  on(listYoutubeFolders, ({ response }) => response(200).json({ folders: [] })),
   on(listOffers, ({ response }) => response(200).json({ items: [] })),
   on(listQueue, ({ response }) =>
     response(200).json({ items: [], stalled: [] }),

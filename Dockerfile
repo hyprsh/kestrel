@@ -25,9 +25,22 @@ RUN --mount=type=secret,id=TMDB_API_KEY --mount=type=secret,id=TVDB_API_KEY \
     --define KESTREL_EMBEDDED_TMDB_KEY="\"$(cat /run/secrets/TMDB_API_KEY 2>/dev/null)\"" \
     --define KESTREL_EMBEDDED_TVDB_KEY="\"$(cat /run/secrets/TVDB_API_KEY 2>/dev/null)\""
 
-# 2. The image: Alpine with ffmpeg (for ffprobe), tzdata, su-exec and the C++ libraries the executable needs.
+# 2. yt-dlp's own build for musl, checked against the release's sums. Kestrel keeps a copy of it up to date by itself.
+FROM alpine:3.24 AS ytdlp
+ARG YTDLP_VERSION=2026.12.12
+ARG TARGETARCH
+RUN set -e; \
+    case "$TARGETARCH" in arm64) file=yt-dlp_musllinux_aarch64 ;; *) file=yt-dlp_musllinux ;; esac; \
+    url="https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION"; \
+    wget -q "$url/$file" "$url/SHA2-256SUMS"; \
+    grep " $file\$" SHA2-256SUMS | sha256sum -c -; \
+    install -m 755 "$file" /yt-dlp
+
+# 3. The image: Alpine with ffmpeg (for ffprobe and yt-dlp), QuickJS (which yt-dlp reads YouTube with), tzdata, su-exec
+# and the C++ libraries the executable needs.
 FROM alpine:3.24
-RUN apk add --no-cache ffmpeg tzdata su-exec libstdc++ libgcc
+RUN apk add --no-cache ffmpeg quickjs tini tzdata su-exec libstdc++ libgcc
+COPY --from=ytdlp /yt-dlp /usr/local/bin/yt-dlp
 COPY --from=build /src/server/dist/kestrel /usr/local/bin/kestrel
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --from=build /src/server/THIRD_PARTY_NOTICES.md /usr/share/doc/kestrel/THIRD_PARTY_NOTICES.md
@@ -43,5 +56,6 @@ EXPOSE 7676
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD wget -q -O /dev/null "http://127.0.0.1:${KESTREL_PORT}${KESTREL_BASE_URL}/ping" || exit 1
 
-ENTRYPOINT ["entrypoint.sh"]
+# Kestrel is not an init: tini reaps what a stopped yt-dlp leaves behind.
+ENTRYPOINT ["/sbin/tini", "--", "entrypoint.sh"]
 CMD ["kestrel"]

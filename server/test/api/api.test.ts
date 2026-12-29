@@ -326,6 +326,15 @@ describe("the contract", () => {
       "/trash/update",
       "/upcoming",
       "/wanted/search",
+      "/youtube/channels",
+      "/youtube/channels/{id}",
+      "/youtube/downloads",
+      "/youtube/downloads/{id}",
+      "/youtube/folders",
+      "/youtube/match",
+      "/youtube/search",
+      "/youtube/videos/{id}",
+      "/youtube/videos/{id}/thumbnail",
     ]);
     expect(body.paths["/echo/{id}"].post.parameters).toContainEqual({
       name: "id",

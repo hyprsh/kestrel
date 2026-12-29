@@ -93,7 +93,13 @@ export function libraryQualifiers(profiles: readonly ProfileChoice[]): Facet[] {
     {
       ...kindQualifier(true),
       label: "Kind",
-      options: { movie: { label: "Movies" }, series: { label: "Series" } },
+      help: "Movies, Series or YouTube channels",
+      values: ["movie", "series", "youtube"],
+      options: {
+        movie: { label: "Movies" },
+        series: { label: "Series" },
+        youtube: { label: "YouTube" },
+      },
     },
     {
       name: "is",
@@ -200,10 +206,14 @@ export const segments = [
   { value: "all", label: "All" },
   { value: "movie", label: "Movies" },
   { value: "series", label: "Series" },
+  { value: "youtube", label: "YouTube" },
   { value: "wanted", label: "Wanted" },
 ] as const;
 
 export type Segment = (typeof segments)[number]["value"];
+
+/** The segments that are a `kind:` term. */
+const kinds = ["movie", "series", "youtube"] as const;
 
 /** The segment a query is on, "" for a filter none of them stands for. */
 export function segmentOf(q: Query): Segment | "" {
@@ -215,14 +225,14 @@ export function segmentOf(q: Query): Segment | "" {
   const [t] = kind;
   if (kind.length > 1 || t.excluded || t.values.length !== 1) return "";
   if (q.terms.some((x) => x.name === "is")) return "";
-  return t.values[0] === "movie" || t.values[0] === "series" ? t.values[0] : "";
+  return kinds.find((k) => k === t.values[0]) ?? "";
 }
 
 /** The term a segment writes, "" for All. */
 export const segmentTerm = (segment: Segment | "") =>
   segment === "wanted"
     ? "is:wanted"
-    : segment === "movie" || segment === "series"
+    : kinds.some((k) => k === segment)
       ? `kind:${segment}`
       : "";
 

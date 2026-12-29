@@ -11,7 +11,7 @@ bun run check      # types and lint
 bun run build      # dist/kestrel, one executable
 ```
 
-Import needs `ffprobe` on the `PATH`.
+Import needs `ffprobe` on the `PATH`, and YouTube needs `yt-dlp`, `ffmpeg` and QuickJS's `qjs`.
 
 It serves the web app from `../web/dist`, so run `bun run build` in `web/` first. `bun run build` here puts that build into
 the executable.

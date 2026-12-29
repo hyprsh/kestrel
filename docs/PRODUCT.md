@@ -10,7 +10,7 @@ For one household's media library. One app that finds, downloads and files movie
 4. Kestrel files and fills. Who may watch which copy is the media server's choice.
 5. Moving in from Radarr and Sonarr must not mean downloading the library again.
 
-Usenet only for now, with SABnzbd.
+Usenet only for now, with SABnzbd. Besides Titles, Kestrel fetches a YouTube link when asked, with yt-dlp; it follows no channel and uses no YouTube account.
 
 ## Words
 
@@ -21,6 +21,7 @@ Use these on screen, in the docs and in the code. `docs/guide/concepts.md` expla
 - **Profile**: the quality and language a Version aims for. Say "4K", not "UHD".
 - **Release**: what an indexer offers. A **Grab** hands one to the download client; an **Import** files what came down.
 - **Wanted**: a released Version with no file.
+- **Channel**: a YouTube channel in the Library, its playlists as seasons. Not a Title.
 - **Root folder**: where a kind's Titles are filed. Not "Folder".
 - **Request**: someone's ask for a Title.
 - **Member**: a person of the household, learned from their media server profile. **Play**: one viewing by a Member.

@@ -49,6 +49,10 @@ export const eventKinds = [
   "request",
   "request_ended",
   "watch_ahead",
+  "youtube_downloaded",
+  "youtube_failed",
+  "youtube_deleted",
+  "youtube_matched",
 ] as const;
 export type EventKind = (typeof eventKinds)[number];
 

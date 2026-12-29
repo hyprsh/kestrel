@@ -46,6 +46,9 @@ import { updatesHandlers } from "./updates/routes.ts";
 import { diskSpace } from "./health/disk.ts";
 import * as s from "./api/contract/schema.ts";
 import { webApp } from "./web.ts";
+import { youtubeHandlers } from "./youtube/routes.ts";
+import { createYoutube } from "./youtube/youtube.ts";
+import { createYtDlp, type YtDlp, ytDlpCopy } from "./youtube/ytdlp.ts";
 import { createIndexers } from "./indexers/indexers.ts";
 import { downloadHandlers } from "./downloads/routes.ts";
 import { profileHandlers } from "./profiles/api.ts";
@@ -103,6 +106,8 @@ export interface AppOptions {
   stream?: StreamOptions;
   /** What reads a video file. Default: ffprobe on the PATH. */
   prober?: Prober;
+  /** What fetches from YouTube. Default: yt-dlp, the copy in the config dir or the one on the PATH. */
+  ytdlp?: YtDlp;
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource;
   /** The web app's build. `main` passes it; without one only the API is served. */
@@ -156,6 +161,7 @@ export function createApp({
   github,
   prober = ffprobe,
   web,
+  ytdlp,
 }: AppOptions) {
   const history = createHistory(store);
   const jobs = createRunner(store);
@@ -277,6 +283,16 @@ export function createApp({
     folderChanged: media.changed,
   });
   const rescorer = createRescorer(imports);
+  const ytdlpCopy = ytDlpCopy(config.configDir ?? dataDir);
+  const youtube = createYoutube({
+    store,
+    history,
+    ytdlp: ytdlp ?? createYtDlp(ytdlpCopy.path),
+    roots: () => rootFolders(documents, dataDir),
+    folderChanged: media.changed,
+    changed: () => stream.changed("youtube"),
+    kick: () => jobs.kick("youtube"),
+  });
 
   // A download client may never delete in or above where the Library lives.
   const downloads = createDownloads({ instances, keep: roots });
@@ -503,6 +519,18 @@ export function createApp({
   });
   jobs.add(releases.loop);
   jobs.add({
+    name: "youtube",
+    run: (pass) => youtube.run(pass.signal),
+    everyMs: 60_000,
+  });
+  // Only main asks the outside: without GitHub, yt-dlp is not updated either.
+  if (github)
+    jobs.add({
+      name: "youtube-update",
+      run: async (pass) => void (await ytdlpCopy.update(pass.signal)),
+      everyMs: 24 * 3_600_000,
+    });
+  jobs.add({
     name: "plays",
     run: async (pass) => {
       if (await readPlays(pass.signal)) jobs.kick("watch-ahead");
@@ -637,6 +665,7 @@ export function createApp({
     }),
     ...requestHandlers({ requests, silo, configFile }),
     ...reportHandlers(reports),
+    ...youtubeHandlers(youtube),
     ...importsHandlers({ library, organiser, cleanup, feed }),
     ...adoptionHandlers({
       adoption,

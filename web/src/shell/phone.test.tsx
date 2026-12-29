@@ -190,7 +190,7 @@ describe("the shell on a phone", () => {
       within(header)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["All", "Movies", "Series", "Wanted"]);
+    ).toEqual(["All", "Movies", "Series", "YouTube", "Wanted"]);
     // Titles are added from the Search tab.
     expect(screen.queryByRole("button", { name: "Add Title" })).toBeNull();
     expect(screen.getAllByRole("banner")).toHaveLength(1);

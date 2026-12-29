@@ -10,6 +10,10 @@ A movie or a series that Kestrel tracks. It comes in two kinds: a **Movie** is o
 
 Example: _Paddington_ (2014) is a Movie, and _Breaking Bad_ is a Series. Kestrel looks up Movies at TMDB and Series at TheTVDB, so a Title's posters, seasons and air dates come from there.
 
+## Channel
+
+A YouTube channel you asked something from. It is not a Title: it has no Versions or Profiles, and nothing is searched for it. Its videos are filed like a series, with a season for each playlist. See [YouTube](configuration.md#youtube).
+
 ## Version
 
 One copy of a Title, kept as its own file, in HD or in 4K. A Title has at most one of each, and at least one overall. Settings calls 4K **UHD**. Each Version is filled and upgraded on its own: a new Release only ever replaces the file of the Version it matches.
