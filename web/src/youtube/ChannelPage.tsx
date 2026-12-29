@@ -124,9 +124,8 @@ function Body({
       label="Age rating"
       value={channel.chosen_rating ?? "auto"}
       hint={
-        channel.chosen_rating !== null &&
-        channel.rating !== channel.chosen_rating &&
-        `Its NFO says ${channel.rating || "no rating"}.`
+        channel.rating_by_hand &&
+        `Its NFO says ${channel.rating}, written by hand.`
       }
       disabled={setRating.isPending}
       error={setRating.error?.message}

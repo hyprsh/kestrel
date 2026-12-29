@@ -215,6 +215,9 @@ export function createYoutube(deps: YoutubeDeps) {
       .all(c.id);
 
   function summary(c: ChannelRow) {
+    const rating = ratingOf(
+      read(join(folderOf(c), "tvshow.nfo"))?.toString() ?? "",
+    );
     const counts = db
       .query<{ videos: number; size: number; cover: number | null }, [number]>(
         "SELECT count(*) AS videos, coalesce(sum(size), 0) AS size, max(id) AS cover FROM youtube_videos WHERE channel_id = ?",
@@ -224,8 +227,9 @@ export function createYoutube(deps: YoutubeDeps) {
       ...c,
       ...counts,
       has_poster: !!pictureOf(c, "poster"),
-      rating: ratingOf(read(join(folderOf(c), "tvshow.nfo"))?.toString() ?? ""),
+      rating,
       chosen_rating: c.rating,
+      rating_by_hand: !!rating && rating !== c.written_rating,
     };
   }
 

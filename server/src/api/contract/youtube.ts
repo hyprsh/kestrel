@@ -28,6 +28,8 @@ export const youtubeChannel = s.object({
   rating: s.string(),
   /** The one chosen, "" for none; null when Kestrel takes it from YouTube's "made for kids". */
   chosen_rating: s.nullable(s.string()),
+  /** Whether the NFO's rating was written there by hand, which Kestrel leaves alone. */
+  rating_by_hand: s.boolean(),
   videos: s.int(),
   size: s.int(),
   /** The video whose thumbnail stands for the channel, or null when it has no video. */

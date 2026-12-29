@@ -14,6 +14,7 @@ const channelView = (
   c: Omit<ChannelRow, "rating"> & {
     rating: string;
     chosen_rating: string | null;
+    rating_by_hand: boolean;
     videos: number;
     size: number;
     cover: number | null;
@@ -29,6 +30,7 @@ const channelView = (
   has_poster: c.has_poster,
   rating: c.rating,
   chosen_rating: c.chosen_rating,
+  rating_by_hand: c.rating_by_hand,
   videos: c.videos,
   size: c.size,
   cover_video_id: c.cover,

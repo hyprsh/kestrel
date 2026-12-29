@@ -25,6 +25,7 @@ const channel = {
   has_poster: true,
   rating: "TV-Y",
   chosen_rating: null,
+  rating_by_hand: false,
   videos: 1,
   size: 5_000_000,
   cover_video_id: 3,

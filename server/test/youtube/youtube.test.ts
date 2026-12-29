@@ -556,6 +556,10 @@ describe("downloads", () => {
       await server.app.jobs.pass("youtube-details");
       expect(nfo()).toContain(written);
     }
+    expect(await theShow()).toMatchObject({
+      rating: "FSK 12",
+      rating_by_hand: true,
+    });
   });
 
   test("an unknown or unidentified video ends a show's own kids rating", async () => {
