@@ -71,7 +71,8 @@ export function VersionTable({
       cardsRef.current
         ?.querySelector(`#version-${CSS.escape(marked)}`)
         ?.scrollIntoView?.({ block: "nearest" });
-  }, [marked, title.id]);
+    // Again once the episodes are in: on a phone they come first and push the cards down.
+  }, [marked, title.id, episodeCount]);
 
   const cardsSection = (
     <section

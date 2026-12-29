@@ -31,9 +31,9 @@ const file = episodeFile({
 });
 
 /** A season whose second and third episodes are missing in 4K, the third downloading in HD. */
-async function open() {
+async function open(episodes?: ReturnType<typeof episode>[]) {
   const state = fakeSeries();
-  state.get().episodes = [
+  state.get().episodes = episodes ?? [
     episode(2, 1, 1, "Pilot", {
       versions: { hd: cell("filled", 100, file), uhd: cell("filled", 100) },
     }),
@@ -97,9 +97,11 @@ describe("the Title page on a phone", () => {
       list.getByRole("button", { name: /Pilot.*Have in HD and 4K/ }),
     ).toBeInTheDocument();
     expect(
-      list.getByRole("button", { name: /Gray.*HD downloading · 4K wanted/ }),
+      list.getByRole("button", { name: /Gray.*HD Downloading · 4K Wanted/ }),
     ).toBeInTheDocument();
-    await userEvent.click(list.getByRole("button", { name: /Cat.*4K wanted/ }));
+    await userEvent.click(
+      list.getByRole("button", { name: /Cat.*Have in HD · 4K Wanted/ }),
+    );
     const sheet = within(
       await screen.findByRole("dialog", { name: "S01E02 · Cat" }),
     );
@@ -119,6 +121,81 @@ describe("the Title page on a phone", () => {
     await userEvent.click(sheet.getByRole("button", { name: /^HD · Have/ }));
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     expect(within(pop).getByText(/S01E01\.mkv$/)).toBeInTheDocument();
+  });
+
+  it("closes the sheet for a deletion and does not bring it back", async () => {
+    const { list } = await open();
+    await userEvent.click(list.getByRole("button", { name: /Pilot/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "S01E01 Actions" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /^Delete HD Files/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Cancel" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("says when an episode airs, a 4K that is off and the original name", async () => {
+    const { list } = await open([
+      episode(5, 1, 4, "Vatos", {
+        primary_name: "Vatos (translated)",
+        uhd: false,
+        versions: { hd: cell("filled", 100), uhd: cell("unmonitored") },
+      }),
+      episode(6, 1, 5, "Later", {
+        air_date: "2999-01-05",
+        versions: { hd: cell("unreleased"), uhd: cell("unreleased") },
+      }),
+    ]);
+    expect(
+      list.getByRole("button", {
+        name: /Vatos.*Have in HD · Not wanted in 4K/,
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(list.getByRole("button", { name: /Vatos/ }));
+    const off = await screen.findByRole("dialog");
+    expect(within(off).getByText("Vatos")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(off).toContainElement(document.activeElement as HTMLElement),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(
+      list.getByRole("button", { name: /Later.*Airs Jan 5, 2999/ }),
+    );
+    const later = within(await screen.findByRole("dialog"));
+    expect(later.getAllByText(/Jan 5, 2999/)).toHaveLength(1);
+  });
+
+  it("offers each thing once in the sheet of an episode that is not monitored", async () => {
+    const { list } = await open([
+      episode(5, 1, 4, "Off", {
+        monitored: false,
+        versions: { hd: cell("unmonitored"), uhd: cell("unmonitored") },
+      }),
+    ]);
+    await userEvent.click(list.getByRole("button", { name: /Off/ }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(
+      sheet.getAllByRole("button", { name: /^Monitor S01E04/ }),
+    ).toHaveLength(1);
+  });
+
+  it("moves between episodes with the arrow keys", async () => {
+    const { list } = await open();
+    list.getByRole("button", { name: /Pilot/ }).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toContain("Cat"),
+    );
+  });
+
+  it("says each Version’s share of the season on its row", async () => {
+    await open();
+    expect(screen.getByText("HD 2 of 3 · 4K 1 of 3")).toBeInTheDocument();
   });
 
   it("filters the episodes from one button", async () => {

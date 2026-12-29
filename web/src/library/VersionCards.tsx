@@ -221,7 +221,7 @@ export function VersionCard({
       aria-label={name}
       id={`version-${v.slot}`}
       data-current={marked ? "" : undefined}
-      className={`flex min-w-0 flex-col gap-2.5 rounded-lg p-3.5 ring-1 ring-foreground/10 ${marked ? "ring-2 ring-blue-600" : ""}`}
+      className={`flex min-w-0 scroll-mb-24 flex-col gap-2.5 rounded-lg p-3.5 ring-1 ring-foreground/10 ${marked ? "ring-2 ring-blue-600" : ""}`}
     >
       <span className="flex min-w-0 items-baseline gap-1.5">
         <span className="text-sm font-semibold truncate">{name}</span>

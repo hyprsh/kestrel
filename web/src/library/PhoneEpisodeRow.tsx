@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // An episode on a phone: its name over its state in words, a button that opens a sheet with each Version's actions.
 import { ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Episode } from "../api/queries";
 import type { QueueItem } from "../api/queue";
 import { Drawer, DrawerTitle } from "../components/Drawer";
@@ -20,19 +20,29 @@ import { cellOf, type SlotInfo } from "./slots";
 
 type State = { name: string; say: string; kind: string };
 
-/** An episode's Versions in one line: "Have in HD and 4K", "HD downloading 40% · 4K wanted", "Airs Jan 20". */
+/** An episode's Versions in one line: "Have in HD and 4K", "Have in HD · 4K Wanted", "Airs Jan 20". */
 function stateLine(episode: Episode, states: State[]): string {
   if (states.length === 0) return "";
-  if (states.every((s) => s.kind === "out"))
-    return episode.air_date ? airedText(episode.air_date) : "Not out yet";
-  const one = states.every((s) => s.say === states[0].say);
-  if (one)
+  if (states.every((s) => s.kind === "out")) {
+    const on = episode.air_date;
+    return on && on > new Date().toISOString().slice(0, 10)
+      ? `Airs ${airedText(on)}`
+      : "Not out yet";
+  }
+  const names = (of: State[]) => of.map((s) => s.name).join(" and ");
+  if (states.every((s) => s.say === states[0].say))
     return states.length > 1
-      ? `${states[0].say} in ${states.map((s) => s.name).join(" and ")}`
+      ? `${states[0].say} in ${names(states)}`
       : states[0].say;
-  return states
-    .filter((s) => s.kind !== "done")
-    .map((s) => `${s.name} ${s.say.charAt(0).toLowerCase()}${s.say.slice(1)}`)
+  const have = states.filter((s) => s.kind === "done");
+  return [
+    have.length > 0 ? `Have in ${names(have)}` : null,
+    ...states
+      .filter((s) => s.kind !== "done")
+      // "Not wanted in 4K" already names its Version.
+      .map((s) => (s.say.endsWith(s.name) ? s.say : `${s.name} ${s.say}`)),
+  ]
+    .filter(Boolean)
     .join(" · ");
 }
 
@@ -58,6 +68,12 @@ export function PhoneEpisodeRow({
   const code = episodeCode(episode);
   const at = episodeRow(episode.id);
   const primary = episode.primary_name || episode.name || "TBA";
+  const original = episode.name && episode.name !== primary;
+  // The delete confirmation shows under the row: the sheet gets out of its way, for good.
+  const deleting = actions.deletes.pending?.at === at;
+  useEffect(() => {
+    if (deleting) setSheet(false);
+  }, [deleting]);
   const ticking = actions.selection.active;
   const ticked = actions.selection.has(episode.id);
   const versions = slots.flatMap((s) => {
@@ -66,6 +82,21 @@ export function PhoneEpisodeRow({
     const cell = cellOf(episode, s.key);
     return version && view && cell ? [{ s, version, view, cell }] : [];
   });
+  // What both Versions offer alike (Monitor, Open in Activity) is listed once.
+  const offered = new Set<string>();
+  const choices = versions.map(({ s, version, view, cell }) => ({
+    s,
+    version,
+    view,
+    cell,
+    list: cell.file
+      ? []
+      : items.episode(version, episode, view).filter((m) => {
+          if (offered.has(m.label)) return false;
+          offered.add(m.label);
+          return true;
+        }),
+  }));
   const line = stateLine(
     episode,
     versions.map(({ s, view }) => ({
@@ -127,9 +158,8 @@ export function PhoneEpisodeRow({
         </span>
       </div>
       <RowDeleteConfirm deletes={actions.deletes} at={at} />
-      {/* The delete confirmation shows under the row, so the sheet steps aside for it. */}
       <Drawer
-        show={sheet && actions.deletes.pending?.at !== at}
+        show={sheet}
         onDismiss={() => setSheet(false)}
         aria-label={`${code} · ${primary}`}
       >
@@ -138,14 +168,29 @@ export function PhoneEpisodeRow({
             <DrawerTitle className="min-w-0 flex-1 text-base font-semibold tracking-tight">
               {`${code} · ${primary}`}
             </DrawerTitle>
-            <EpisodeMenu actions={actions} episode={episode} />
+            <EpisodeMenu
+              actions={actions}
+              episode={episode}
+              size="medium"
+              tabIndex={0}
+            />
           </div>
+          {original && (
+            <p className="px-3 text-[13px]/4 text-muted-foreground">
+              {episode.name}
+            </p>
+          )}
           <p className="px-3 pb-2 text-[13px]/4 text-muted-foreground">
-            {[episode.air_date && airedText(episode.air_date), line]
+            {[
+              !line.startsWith("Airs") &&
+                episode.air_date &&
+                airedText(episode.air_date),
+              line,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>
-          {versions.map(({ s, version, view, cell }) => {
+          {choices.map(({ s, version, view, cell, list }) => {
             const file = cell.file;
             return (
               <div key={s.key} className="flex flex-col">
@@ -155,47 +200,53 @@ export function PhoneEpisodeRow({
                     heading={`${code} · ${s.name}`}
                     cell={cell}
                     file={file}
-                    onUpgrade={() => actions.upgrade(version, episode)}
-                    onManual={() =>
+                    onUpgrade={() => {
+                      setSheet(false);
+                      actions.upgrade(version, episode);
+                    }}
+                    onManual={() => {
+                      setSheet(false);
                       actions.manual(
                         version,
                         { season: episode.season, episode_ids: [episode.id] },
                         code,
-                      )
-                    }
+                      );
+                    }}
                     trigger={
-                      <Entity as="button">
-                        <Entity.Content
-                          title={`${s.name} · ${view.say}`}
-                          description="File details and Upgrade"
-                        />
-                      </Entity>
+                      <button
+                        type="button"
+                        className="flex cursor-pointer flex-col rounded-lg px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-(--ring)"
+                      >
+                        <span className="text-sm font-medium">{`${s.name} · ${view.say}`}</span>
+                        <span className="text-[13px]/4 text-muted-foreground">
+                          File details and Upgrade
+                        </span>
+                      </button>
                     }
                   />
                 )}
-                {!file &&
-                  items.episode(version, episode, view).map((m) => (
-                    <Entity
-                      key={m.label}
-                      as="button"
-                      disabled={m.disabled}
-                      left={
-                        <m.icon
-                          aria-hidden
-                          className="size-4 text-muted-foreground"
-                        />
-                      }
-                      onClick={() => {
-                        setSheet(false);
-                        m.onSelect();
-                      }}
-                    >
-                      <Entity.Content
-                        title={m.label}
-                        description={m.disabled && m.reason ? m.reason : m.sub}
+                {list.map((m) => (
+                  <Entity
+                    key={m.label}
+                    as="button"
+                    disabled={m.disabled}
+                    left={
+                      <m.icon
+                        aria-hidden
+                        className="size-4 text-muted-foreground"
                       />
-                    </Entity>
-                  ))}
+                    }
+                    onClick={() => {
+                      setSheet(false);
+                      m.onSelect();
+                    }}
+                  >
+                    <Entity.Content
+                      title={m.label}
+                      description={m.disabled && m.reason ? m.reason : m.sub}
+                    />
+                  </Entity>
+                ))}
               </div>
             );
           })}

@@ -403,7 +403,7 @@ export function Library({
     />
   );
   const nothing = titles.isPending ? (
-    <TitlePending />
+    <TitlePending underBar={phone && titleOpen} />
   ) : (
     <div className="flex flex-1 items-center justify-center p-6 text-center">
       {titles.isError ? (
@@ -520,7 +520,7 @@ export function Library({
   if (phone && titleOpen)
     return (
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* Back floats over the Title page's artwork and stays while the page scrolls; a manual search has its own header. */}
+        {/* The header bar with Back stays while the Title page scrolls; a manual search has its own. */}
         {!searching && (
           <TitleBack key={`back-${current?.id}`} onClick={onCloseTitle} />
         )}

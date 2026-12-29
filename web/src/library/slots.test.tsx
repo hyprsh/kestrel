@@ -286,7 +286,7 @@ describe("on a phone", () => {
       await screen.findByRole("button", { name: /^Monitoring: / }),
     ).toHaveTextContent("All episodes");
     await userEvent.click(
-      within(grid).getByRole("button", { name: /Pilot.*4K wanted/ }),
+      within(grid).getByRole("button", { name: /Pilot.*4K Wanted/ }),
     );
     const sheet = await screen.findByRole("dialog", {
       name: "S01E01 \u00b7 Pilot",

@@ -144,13 +144,13 @@ export function SeasonRows({
             data-monitored={monitored ? "on" : "off"}
             data-season={n}
             data-open={isOpen ? "" : undefined}
-            className="border-t border-border"
+            className={phone ? undefined : "border-t border-border"}
           >
             {/* A click anywhere in the row opens or closes the season, except on its buttons and in the menus they open (portals, outside the row). */}
             <div
               role="row"
               style={phone ? undefined : grid.style}
-              className={`${phone ? "flex min-h-14 items-center justify-between gap-2 px-1.5 py-2" : `${grid.className} min-h-16 cursor-pointer hover:bg-foreground/5`} ${isOpen ? "bg-foreground/5" : ""}`}
+              className={`${phone ? "flex min-h-14 items-center justify-between gap-2 px-1.5 py-2" : `${grid.className} min-h-16 cursor-pointer hover:bg-foreground/5`} ${isOpen ? "bg-foreground/5" : ""} ${phone ? "rounded-t-lg" : ""}`}
               onClick={(e) => {
                 // A phone's one season is always open.
                 if (phone) return;
@@ -207,6 +207,17 @@ export function SeasonRows({
                     >
                       {meta}
                     </span>
+                    {phone && monitored && (
+                      <span className="text-xs text-muted-foreground">
+                        {tallies
+                          .flatMap((t, i) =>
+                            t.counted > 0
+                              ? [`${slots[i].name} ${t.filled} of ${t.counted}`]
+                              : [],
+                          )
+                          .join(" · ")}
+                      </span>
+                    )}
                   </span>
                 </Name>
               </span>

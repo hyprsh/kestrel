@@ -288,7 +288,7 @@ describe("the Library on a phone", () => {
     fakeLibrary(rows());
     history.replaceState(null, "", "/library/2");
     renderApp();
-    // The heading is there while the Title loads, and is drawn again over the artwork.
+    // The heading is there while the Title loads, and is drawn again with the page.
     await waitFor(() =>
       expect(
         screen.getByRole("heading", { level: 1, name: "Heat" }),

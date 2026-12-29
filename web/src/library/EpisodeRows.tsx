@@ -86,9 +86,11 @@ export function EpisodeRows({
   const [focusNext, setFocusNext] = useState(false);
   useEffect(() => {
     if (!focusNext) return;
-    grid.current?.querySelector<HTMLElement>(`[data-row="${row}"]`)?.focus();
+    const el = grid.current?.querySelector<HTMLElement>(`[data-row="${row}"]`);
+    // A phone's row is focused through its button.
+    (phone ? el?.querySelector<HTMLElement>("button[data-cell]") : el)?.focus();
     setFocusNext(false);
-  }, [focusNext, row]);
+  }, [focusNext, row, phone]);
 
   // The found episode scrolls into view (a Title page scrolls as a whole), and the cursor goes to it.
   const foundAt =

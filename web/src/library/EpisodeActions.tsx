@@ -513,10 +513,15 @@ export function EpisodeMenu({
   actions,
   episode,
   onOpenChange,
+  size = "tiny",
+  tabIndex = -1,
 }: {
   actions: EpisodeActions;
   episode: Episode;
   onOpenChange?: (open: boolean) => void;
+  /** A phone's sheet has it full size and in the Tab order; a table's row keeps both small. */
+  size?: "tiny" | "medium";
+  tabIndex?: number;
 }) {
   const { versions } = actions;
   const code = episodeCode(episode);
@@ -524,8 +529,8 @@ export function EpisodeMenu({
   return (
     <DotsMenu
       aria-label={`${code} Actions`}
-      size="tiny"
-      tabIndex={-1}
+      size={size}
+      tabIndex={tabIndex}
       onFocus={toRowCell}
       onOpenChange={onOpenChange}
       width={240}

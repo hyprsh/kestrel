@@ -75,7 +75,7 @@ export const TitleDetail = forwardRef<
 function TitleSkeleton() {
   const phone = usePhone();
   return (
-    <div className="@container" aria-hidden>
+    <div className="@container flex flex-col" aria-hidden>
       {phone ? (
         <div className="flex items-center gap-4">
           <Skeleton width={96} height={144} />
@@ -95,7 +95,7 @@ function TitleSkeleton() {
           </div>
         </div>
       )}
-      <div className="mt-6">
+      <div className="mt-6 max-sm:order-last">
         <Skeleton width={72} height={20} />
         {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
         <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
@@ -136,11 +136,11 @@ function TitleSkeleton() {
 }
 
 /** The Title pane while the Library list, which names the Title, is still on its way. */
-export function TitlePending() {
+export function TitlePending({ underBar = false }: { underBar?: boolean }) {
   return (
     <section
       aria-busy="true"
-      className="min-w-0 flex-1 overflow-auto dock-clear p-4 sm:px-8 sm:py-6"
+      className={`min-w-0 flex-1 overflow-auto dock-clear p-4 sm:px-8 sm:py-6 ${underBar ? "pt-[calc(env(safe-area-inset-top)+4.25rem)]" : ""}`}
     >
       <p role="status" className="sr-only">
         Loading
@@ -251,7 +251,7 @@ function Body({
       id={title.id}
       hasPoster={title.has_poster}
       alt={`${title.title} poster`}
-      size="title"
+      size={phone ? "fill" : "title"}
     />
   );
   return (
