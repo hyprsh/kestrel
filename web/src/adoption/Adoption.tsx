@@ -557,7 +557,7 @@ function Plan({
         }}
         secondaryActions={[
           {
-            label: "Don't Adopt Selected",
+            label: "Mark to Leave",
             disabled: bulk.isPending,
             onSelect: () => run("untick"),
           },
@@ -579,7 +579,7 @@ function Plan({
             onClick={() => run("tick")}
             disabled={bulk.isPending}
           >
-            Adopt Selected
+            Mark to Adopt
           </Button>
         }
       />
@@ -749,6 +749,9 @@ function MatchedRow({
   );
 }
 
+/** A Title's name can be longer than a phone is wide, so these buttons wrap it. */
+const wrapping = "h-auto min-h-8 max-w-full py-1 text-left whitespace-normal";
+
 function NeedsChoice({ row }: { row: AdoptionRow }) {
   const patch = usePatchRow();
   const [q, setQ] = useState("");
@@ -781,6 +784,7 @@ function NeedsChoice({ row }: { row: AdoptionRow }) {
               key={c.tmdb_id}
               variant={c.suggested ? "primary" : undefined}
               size="small"
+              className={wrapping}
               onClick={() => choose(c.tmdb_id)}
               disabled={patch.isPending}
             >
@@ -814,6 +818,7 @@ function NeedsChoice({ row }: { row: AdoptionRow }) {
             <li key={r.tmdb_id}>
               <Button
                 size="small"
+                className={wrapping}
                 onClick={() => choose(r.tmdb_id)}
                 disabled={patch.isPending}
               >
