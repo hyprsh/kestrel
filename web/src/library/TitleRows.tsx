@@ -46,12 +46,17 @@ export function useWindowedRows(
   estimate: number = phone ? ROW_ESTIMATE.phone : ROW_ESTIMATE.desktop,
   /** A list that keeps its own place does not scroll to the cursor it opens with. */
   keepsPlace = false,
+  /**
+   * For a grid, whose rows hold several options: the cursor's own number, so a move inside a row is followed and a change
+   * of the number of cards in a row is not; and how many rows to draw around the view.
+   */
+  grid?: { cursor: number; overscan: number },
 ) {
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => listRef.current,
     estimateSize: () => estimate,
-    overscan: OVERSCAN,
+    overscan: grid?.overscan ?? OVERSCAN,
     scrollMargin: topOffset,
     initialOffset,
     // The scroller is measured only after the first commit. Until then the list is taken to be as tall as the window, so
@@ -62,12 +67,13 @@ export function useWindowedRows(
     },
   });
   // A list that keeps its own place (scrollMemory) does not scroll to the cursor it opens with.
-  const opened = useRef<number | null>(keepsPlace ? index : null);
+  const cursor = grid?.cursor ?? index;
+  const opened = useRef<number | null>(keepsPlace ? cursor : null);
   const mounted = useRef(false);
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
-    if (opened.current === index) return;
+    if (opened.current === cursor) return;
     opened.current = null;
     if (index < 0 || index >= count) return;
     // A desktop's first row is under whatever leads the list: to it is to the very top, where a new list already is.
@@ -75,7 +81,7 @@ export function useWindowedRows(
       if (!first) virtualizer.scrollToOffset(0);
     } else virtualizer.scrollToIndex(index, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index]);
+  }, [cursor]);
   const all = virtualizer.getVirtualItems(); // sets `scrollRect` from `initialRect` before it is measured
   const measured = (virtualizer.scrollRect?.height ?? 0) > 0;
   const items = measured ? all : null;

@@ -110,6 +110,14 @@ describe("Library rows: Version chips", () => {
     expect(
       within(heat).getByRole("button", { name: "HD: Wanted" }),
     ).toHaveTextContent("HD");
+    const zodiac = within(list).getByRole("option", { name: /zodiac/i });
+    expect(
+      within(zodiac)
+        .getByRole("button", { name: /^HD:/ })
+        .compareDocumentPosition(
+          within(zodiac).getByRole("button", { name: /^4K:/ }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("drops the Version name when no Title has a 4K one, and says the state alone", async () => {

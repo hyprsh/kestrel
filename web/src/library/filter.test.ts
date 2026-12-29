@@ -7,6 +7,8 @@ import {
   stateTabs,
   tabCounts,
   tabOf,
+  viewOf,
+  withView,
   withTab,
 } from "./filter";
 
@@ -259,5 +261,30 @@ describe("the Library sort", () => {
     expect(sorted("sort:year-asc")).toEqual([3, 2, 4, 1]);
     expect(sorted("sort:size-desc")).toEqual([2, 1, 3, 4]);
     expect(sorted("sort:size-asc")).toEqual([4, 3, 1, 2]);
+  });
+});
+
+describe("the desktop's tabs", () => {
+  const q = (text: string) => parseQuery(text, libraryQualifiers(profiles));
+  const view = (text: string, to: Parameters<typeof withView>[1]) =>
+    withView(text, to, libraryQualifiers(profiles));
+
+  it("read the tab off the one kind: or is:wanted term, and none off anything else", () => {
+    expect(viewOf(q("pad resolution:uhd"))).toBe("all");
+    expect(viewOf(q("kind:movie"))).toBe("movie");
+    expect(viewOf(q("pad kind:series"))).toBe("series");
+    expect(viewOf(q("is:wanted"))).toBe("wanted");
+    expect(viewOf(q("is:downloading"))).toBe("");
+    expect(viewOf(q("-kind:movie"))).toBe("");
+    expect(viewOf(q("kind:movie is:wanted"))).toBe("");
+  });
+
+  it("swap the kind: and is: terms for the tab's own, keeping the rest", () => {
+    expect(view("pad", "series")).toBe("pad kind:series");
+    expect(view("pad kind:series", "wanted")).toBe("pad is:wanted");
+    expect(view("is:long_missing resolution:uhd", "movie")).toBe(
+      "resolution:uhd kind:movie",
+    );
+    expect(view("kind:movie is:wanted", "all")).toBe("");
   });
 });

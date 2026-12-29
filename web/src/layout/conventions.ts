@@ -43,7 +43,6 @@
 //   StatCard.tsx          StatCard, StatStrip, StatTile: a       <StatCard title meta aside>{chart}</StatCard>  <StatStrip label><StatTile label>{figure}</StatTile></StatStrip>
 //                         dashboard card in the NowCard, and the
 //                         headline figures as one card of cells
-//                         status line at its foot
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
 // THE SCREEN HEADER (SidePanel; the full-width top bar is gone)

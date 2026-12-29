@@ -62,7 +62,7 @@ import {
   type ManualSearchTarget,
 } from "./TitleDetail";
 import { TitleRows } from "./TitleRows";
-import { PosterGrid } from "./PosterGrid";
+import { gridLayout, PosterGrid } from "./PosterGrid";
 import { useEpisodeResults, type EpisodeHit } from "./useEpisodeResults";
 import { Button } from "../components/Button";
 import { Skeleton } from "../components/Skeleton";
@@ -121,7 +121,7 @@ export function Library({
   const profiles = useProfiles().data;
   const listRef = useRef<HTMLDivElement>(null);
   // How many posters a row of the desktop's grid holds, which the grid keeps up to date.
-  const columns = useRef(1);
+  const layout = useRef(gridLayout());
   const paneRef = useRef<HTMLElement>(null);
 
   const all = useMemo(() => titles.data ?? [], [titles.data]);
@@ -205,7 +205,7 @@ export function Library({
       const to = title + (key === "ArrowLeft" ? -1 : 1);
       return hits.length + Math.min(Math.max(to, 0), rows.length - 1);
     }
-    const cols = columns.current;
+    const cols = layout.current.columns;
     if (key === "ArrowDown") {
       if (title < 0) return Math.min(at + 1, count - 1);
       // The last row may be short: from the one above, go to its end.
@@ -229,7 +229,7 @@ export function Library({
   // A manual search replaces the Title pane; it has its own address (the Shell keeps it), and picking another Title in the list closes it.
   const searching = search !== null && search.titleId === current?.id;
   // The listbox (EntityList takes no ref), inside the scroller that holds the ref.
-  // Without preventScroll the browser scrolls the whole list into view, past the column names above it.
+  // Without preventScroll the browser scrolls the whole list into view, past whatever leads it.
   const focusList = () =>
     listRef.current
       ?.querySelector<HTMLElement>("[role=listbox]")
@@ -450,7 +450,7 @@ export function Library({
     navOffset: hits.length,
     activeId: hit ? hitDomId(hit) : undefined,
     onOpenSlot: openSlot,
-    // An empty list says why under its columns.
+    // An empty list says why.
     foot:
       !phone && rows.length === 0 && hits.length === 0 && !titles.isPending
         ? nothing
@@ -486,7 +486,7 @@ export function Library({
       }
     />
   ) : (
-    <PosterGrid {...listProps} scroll={listScroll} columns={columns} />
+    <PosterGrid {...listProps} scroll={listScroll} layout={layout} />
   );
   const startSearchFor = (titleId: number, s: ManualSearchTarget) =>
     onSearch({ titleId, versionId: s.versionId, scope: s.scope?.code ?? null });
@@ -617,7 +617,7 @@ export function Library({
         }
       />
       <div className="flex shrink-0 flex-col gap-2.5 p-4">
-        {/* The filter drops under the statuses where the two do not fit side by side. */}
+        {/* The filter drops under the tabs where the two do not fit side by side. */}
         <div className="flex flex-wrap items-center gap-2">
           <Tabs
             value={viewOf(parsed)}

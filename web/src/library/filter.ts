@@ -152,7 +152,7 @@ export function libraryQualifiers(profiles: readonly ProfileChoice[]): Facet[] {
   ];
 }
 
-/** The state tabs above the list, in order: each is an `is:` value, All is none. */
+/** The states the Filter menu offers (and a phone's rows), in order: each is an `is:` value, All is none. */
 export const stateTabs = [
   { value: "all", label: "All" },
   { value: "wanted", label: "Wanted" },

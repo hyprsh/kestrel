@@ -24,12 +24,17 @@ const GAP = 12;
 const PAD = 16;
 /** Without a measured width (before the first layout), as on a laptop. */
 const COLUMNS = 6;
+/** A row is its poster, half as tall again as the card is wide, and this: the two lines of text and the spacing. */
+const UNDER = 54;
 
 /** How many cards a row holds in a grid this wide. */
 const fit = (width: number) =>
   width > 0
     ? Math.max(1, Math.floor((width - 2 * PAD + GAP) / (CARD + GAP)))
     : COLUMNS;
+
+export type GridLayout = { width: number; columns: number };
+export const gridLayout = (): GridLayout => ({ width: 0, columns: COLUMNS });
 
 export function PosterGrid({
   rows,
@@ -45,7 +50,7 @@ export function PosterGrid({
   activeId,
   foot,
   scroll,
-  columns,
+  layout,
 }: {
   rows: TitleRow[];
   /** The cursor's Title. */
@@ -67,19 +72,19 @@ export function PosterGrid({
   foot?: ReactNode;
   /** The scroll position, kept by the screen: the grid is gone while a Title's page is open. */
   scroll?: { current: number };
-  /** Kept at the number of cards in a row, for the arrow keys. */
-  columns: { current: number };
+  /**
+   * Kept at the grid's width and the number of cards in a row: the arrow keys go by the row, and a grid drawn again (back
+   * from a Title's page) starts at the right width, so its scroll position means what it meant.
+   */
+  layout: { current: GridLayout };
 }) {
-  const [cols, setCols] = useState(COLUMNS);
-  const [width, setWidth] = useState(0);
-  columns.current = cols;
+  const [width, setWidth] = useState(layout.current.width);
+  const cols = fit(width);
+  layout.current = { width, columns: cols };
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
-    const measure = () => {
-      setCols(fit(el.clientWidth));
-      setWidth(el.clientWidth);
-    };
+    const measure = () => setWidth(el.clientWidth);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(measure);
@@ -99,9 +104,13 @@ export function PosterGrid({
     false,
     topOffset,
     scroll?.current,
-    // The poster is half as tall again as it is wide, over two lines of text.
-    Math.round(card * 1.5) + 60,
+    Math.round(card * 1.5) + UNDER,
+    false,
+    // A row is several cards: fewer of them around the view than a list draws rows.
+    { cursor: index, overscan: 2 },
   );
+  // Heights measured at another width are wrong for every row, drawn or not.
+  useLayoutEffect(() => virtualizer.measure(), [width]);
   useLayoutEffect(() => {
     const scroller = listRef.current;
     const list = scroller?.querySelector<HTMLElement>("[role=listbox]");
