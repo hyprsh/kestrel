@@ -15,10 +15,12 @@ CREATE TABLE member_identities (
     UNIQUE (source, account_key, profile_key)
 ) STRICT;
 
--- One row per viewing. It names no Title: the ids outlast one. They are NULL where the server had none to give.
+-- One row per viewing. It names no Title: the ids outlast one. They are NULL where the server had none to give when the
+-- play was read, and such a play says nothing about what has not been watched.
 CREATE TABLE plays (
     id               INTEGER PRIMARY KEY,
     source           TEXT    NOT NULL,
+    instance_id      INTEGER NOT NULL, -- the instance that last listed it; a play outlives it
     ref              TEXT    NOT NULL, -- the server's id for the viewing
     identity_id      INTEGER NOT NULL REFERENCES member_identities (id),
     kind             TEXT    NOT NULL CHECK (kind IN ('movie', 'episode')),
@@ -50,6 +52,7 @@ CREATE TABLE play_items (
     show_key    TEXT,
     tmdb_id     INTEGER,
     tvdb_id     INTEGER,
+    resolved_at INTEGER NOT NULL,
     PRIMARY KEY (instance_id, item_key)
 ) STRICT;
 

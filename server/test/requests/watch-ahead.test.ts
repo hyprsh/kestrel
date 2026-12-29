@@ -132,7 +132,8 @@ describe("play history", () => {
     // Read again: from the newest play on, and nothing is counted or asked twice.
     asked.length = 0;
     expect(await read()).toBe(0);
-    expect(since).toEqual([0, 300]);
+    // It goes back a minute over the last read, to the start here.
+    expect(since).toEqual([0, 0]);
     expect(asked).toEqual(["gone"]);
   });
 
@@ -163,7 +164,7 @@ describe("watch-ahead", () => {
       play("a", { endedAt: 5001 }),
       play("b", { endedAt: 5002, profile: "p2" }),
     ];
-    const { store, read } = setup(plays);
+    const { store, instances, read } = setup(plays);
     store.db.run(
       "INSERT INTO titles (id, kind, tvdb_id, title, original_title, primary_title, root_folder, added_at, refreshed_at) VALUES (1, 'series', 81189, 't', 't', 't', '/tv', 0, 0)",
     );
@@ -171,12 +172,17 @@ describe("watch-ahead", () => {
       store.db.run(
         `INSERT INTO seasons (title_id, number, monitored) VALUES (1, ${season}, ${season === 1 ? 1 : 0})`,
       );
+    let named = "other";
+    instances.create({ pluginId: "fake", name: "other", config: {} });
+    store.db.run(
+      "UPDATE plugin_instances SET enabled = 0 WHERE name = 'other'",
+    );
     const held = [1];
     const kicks: true[] = [];
     const pass = createWatchAhead({
       store,
       history: createHistory(store),
-      instance: () => "home",
+      instance: () => named,
       kickSearch: () => kicks.push(true),
       requests: {
         watchAheads: () => [
@@ -194,6 +200,9 @@ describe("watch-ahead", () => {
     expect(held).toEqual([1]);
     plays.push(play("c", { endedAt: 6000, itemKey: "ep-2", episode: 2 }));
     await read();
+    pass(); // Set to the other server, which these plays are not from
+    expect(held).toEqual([1]);
+    named = "home";
     pass();
     pass();
     expect(held).toEqual([1, 2]);

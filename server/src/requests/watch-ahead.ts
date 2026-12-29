@@ -27,16 +27,17 @@ export function createWatchAhead({
   /** Adds seasons for as long as the newest one has been played enough and TheTVDB lists a later one. */
   function advance(
     { id, titleId, seasons }: ReturnType<Requests["watchAheads"]>[number],
-    since: number,
+    name: string,
   ): number {
     let newest = Math.max(0, ...seasons); // Specials never count
     let added = 0;
     while (newest > 0) {
       const played = db
-        .query<{ n: number }, [number, number, number]>(
-          "SELECT count(DISTINCT p.episode) AS n FROM plays p JOIN titles t ON t.tvdb_id = p.tvdb_id WHERE t.id = ? AND p.kind = 'episode' AND p.season = ? AND p.completed = 1 AND p.ended_at >= ?",
+        .query<{ n: number }, [number, number, string]>(
+          // Plays from before the first Watch-ahead Request there ever was do not count.
+          "SELECT count(DISTINCT p.episode) AS n FROM plays p JOIN titles t ON t.tvdb_id = p.tvdb_id WHERE t.id = ? AND p.kind = 'episode' AND p.season = ? AND p.completed = 1 AND p.ended_at >= (SELECT min(created_at) FROM requests WHERE watch_ahead = 1) AND p.instance_id = (SELECT id FROM plugin_instances WHERE name = ?)",
         )
-        .get(titleId, newest, since)!.n;
+        .get(titleId, newest, name)!.n;
       if (played < watched) break;
       const next = db
         .query<{ number: number }, [number, number]>(
@@ -60,11 +61,12 @@ export function createWatchAhead({
   }
 
   return function pass(): void {
-    const asks = instance() ? requests.watchAheads() : [];
-    if (!asks.length) return;
-    // Plays from before the oldest Watch-ahead Request do not count for it.
-    const since = Math.min(...asks.map((a) => a.createdAt));
-    const added = asks.reduce((sum, ask) => sum + advance(ask, since), 0);
+    const name = instance();
+    const asks = name ? requests.watchAheads() : [];
+    if (!name || !asks.length) return;
+    if (!db.query("SELECT 1 FROM plugin_instances WHERE name = ?").get(name))
+      throw new Error(`there is no plugin instance named "${name}"`);
+    const added = asks.reduce((sum, ask) => sum + advance(ask, name), 0);
     if (added) kickSearch();
   };
 }

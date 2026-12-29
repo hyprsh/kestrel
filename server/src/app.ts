@@ -396,7 +396,11 @@ export function createApp({
   });
   const reports = createReports({ store, library, acquire });
   const silo = createSiloSettings(documents, instances, history);
-  const readPlays = createPlays({ store, instances });
+  const readPlays = createPlays({
+    store,
+    instances,
+    also: () => silo.get().instance,
+  });
   const watchAhead = createWatchAhead({
     store,
     history,

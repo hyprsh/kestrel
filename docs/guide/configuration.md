@@ -373,7 +373,7 @@ The plugin's Kestrel connection takes Kestrel's address and an API key. Each of 
 
 ## Watch history from Silo
 
-Kestrel reads the playback history of every Silo media-server instance that is on, every 15 minutes, with its admin API key: all of it the first time, then what is new. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. Nothing shows these plays yet: [Watch-ahead](#watch-ahead-for-silo) counts them, and a screen for freeing up disk space will.
+Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. Nothing shows these plays yet: [Watch-ahead](#watch-ahead-for-silo) counts them, and a screen for freeing up disk space will.
 
 ## Watch-ahead for Silo
 

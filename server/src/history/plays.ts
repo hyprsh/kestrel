@@ -10,18 +10,26 @@ import {
   type PlayHistory,
 } from "../plugins/media-server.ts";
 
+/** How long an item's ids are trusted before they are asked for again: a server can gain or correct a match. */
+const itemFreshMs = 24 * 60 * 60 * 1000;
+/** A server stamps a play before it stores it, so each read goes back this far over the last one. */
+const overlapMs = 60_000;
+
 export interface PlaysDeps {
   store: Store;
   instances: ReturnType<typeof createInstances>;
+  /** An instance read even while it is switched off: the one Watch-ahead goes by. */
+  also?: () => string | null;
   now?: () => number;
 }
 
 export function createPlays({
   store: { db },
   instances,
+  also = () => null,
   now = Date.now,
 }: PlaysDeps) {
-  /** An item's ids, asked once and remembered. What the server has no ids for is asked again on a later read. */
+  /** An item's ids, remembered for a day. An item without any is not remembered. */
   function itemsOf(
     instanceId: number,
     lookup: ReturnType<PlayHistory["catalog"]>,
@@ -31,17 +39,24 @@ export function createPlays({
       const seen = asked.get(key);
       if (seen !== undefined) return seen;
       let entry = db
-        .query<CatalogEntry, [number, string]>(
-          "SELECT show_key AS showKey, tmdb_id AS tmdbId, tvdb_id AS tvdbId FROM play_items WHERE instance_id = ? AND item_key = ?",
+        .query<CatalogEntry, [number, string, number]>(
+          "SELECT show_key AS showKey, tmdb_id AS tmdbId, tvdb_id AS tvdbId FROM play_items WHERE instance_id = ? AND item_key = ? AND resolved_at > ?",
         )
-        .get(instanceId, key);
+        .get(instanceId, key, now() - itemFreshMs);
       if (!entry) {
         entry = await lookup(key);
         // Written at once, so a backfill that fails part way does not ask again.
         if (entry && (entry.showKey || entry.tmdbId || entry.tvdbId))
           db.query(
-            "INSERT OR REPLACE INTO play_items (instance_id, item_key, show_key, tmdb_id, tvdb_id) VALUES (?, ?, ?, ?, ?)",
-          ).run(instanceId, key, entry.showKey, entry.tmdbId, entry.tvdbId);
+            "INSERT OR REPLACE INTO play_items (instance_id, item_key, show_key, tmdb_id, tvdb_id, resolved_at) VALUES (?, ?, ?, ?, ?, ?)",
+          ).run(
+            instanceId,
+            key,
+            entry.showKey,
+            entry.tmdbId,
+            entry.tvdbId,
+            now(),
+          );
       }
       asked.set(key, entry);
       return entry;
@@ -95,7 +110,7 @@ export function createPlays({
       .get(instanceId);
     const { items, through } = await server.plays(
       connection,
-      since?.through ?? 0,
+      since ? Math.max(0, since.through - overlapMs) : 0,
       signal,
     );
     const item = itemsOf(instanceId, server.catalog(connection, signal));
@@ -114,9 +129,10 @@ export function createPlays({
       for (const [play, ids] of found)
         db.query(
           // A viewing named again only gains: the server drops what it knew of a file that is gone.
-          `INSERT INTO plays (source, ref, identity_id, kind, item_key, tmdb_id, tvdb_id, season, episode, ended_at, completed, played_seconds, duration_seconds, file_key, resolution)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO plays (source, instance_id, ref, identity_id, kind, item_key, tmdb_id, tvdb_id, season, episode, ended_at, completed, played_seconds, duration_seconds, file_key, resolution)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (source, ref) DO UPDATE SET
+             instance_id = excluded.instance_id,
              ended_at = excluded.ended_at,
              completed = max(completed, excluded.completed),
              tmdb_id = coalesce(excluded.tmdb_id, tmdb_id),
@@ -127,6 +143,7 @@ export function createPlays({
              resolution = coalesce(excluded.resolution, resolution)`,
         ).run(
           source,
+          instanceId,
           play.ref,
           identityOf(source, play),
           play.kind,
@@ -154,7 +171,10 @@ export function createPlays({
   return async function read(signal?: AbortSignal): Promise<number> {
     let added = 0;
     let failed: unknown;
-    for (const instance of instances.enabled("media_server.v1")) {
+    const named = also();
+    for (const instance of instances.list()) {
+      if (instance.contract !== "media_server.v1") continue;
+      if (!instance.enabled && instance.name !== named) continue;
       const { plugin } = instances.resolve(
         instance.pluginId,
         instance.id,

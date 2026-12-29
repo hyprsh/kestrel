@@ -136,6 +136,10 @@ Two ways to narrow a list that look alike and do different things.
 
 Example: in the Log, choose the **Errors** View for failures only, then tick **Version > 4K** in the Filter menu to see the failures of 4K Versions. Choosing **Grabs** next starts over from that View, and keeps only the sort.
 
+## Member and Play
+
+A **Member** is a person of the household, learned from their Silo profile. A **Play** is one viewing of a movie or an episode by a Member. Kestrel [records them from Silo](configuration.md#watch-history-from-silo).
+
 ## Requests
 
 An ask from someone other than the admin, such as a person who shares your Plex server or a Silo user, for a Title in HD, 4K or both, sent by Silo or by a script with the API key. A Request adds the Title or its missing Versions, and never changes existing ones. It carries who asked. You adding a Title yourself is not a Request. [Configuration](configuration.md#silo-requests) explains the Silo side.
