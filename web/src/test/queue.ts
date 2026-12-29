@@ -142,3 +142,35 @@ export function fakeQueue(items: QueueItem[]) {
   );
   return state;
 }
+
+/** A Grab in the queue for a Title's Version, `pct` per cent downloaded. */
+export const grab = (
+  titleId: number,
+  slot: "hd" | "uhd",
+  pct: number,
+): QueueItem => ({
+  grab_id: titleId * 100,
+  bytes_per_second: 0,
+  title_id: titleId,
+  has_poster: false,
+  version_id: titleId * 10,
+  title: "",
+  year: null,
+  kind: "movie",
+  slot,
+  episodes: [],
+  episode_ids: [],
+  release_name: "Some.Film.2014.1080p-GRP",
+  indexer: "Fake",
+  size: 100,
+  score: 0,
+  phase: "downloading",
+  phase_since: "2026-10-17T12:00:00Z",
+  grabbed_at: "2026-10-17T12:00:00Z",
+  bytes_total: 100,
+  bytes_left: 100 - pct,
+  eta: null,
+  is_upgrade: false,
+  score_delta: null,
+  stuck: null,
+});

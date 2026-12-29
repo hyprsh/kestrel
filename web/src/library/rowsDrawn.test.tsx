@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { createRef } from "react";
-import { TitleGrid } from "./TitleGrid";
+import { gridLayout, TitleGrid } from "./TitleGrid";
 import { TitleRows } from "./TitleRows";
 import type { TitleRow } from "../api/queries";
 
@@ -86,13 +86,13 @@ describe("the Library list of thousands of Titles", () => {
 
 describe("the phone's grid of thousands of Titles", () => {
   it("draws the posters in view once scrolled far down", async () => {
-    // The posters' box sits under the rows skipped above it, as far as the scroller has moved.
+    // As in a browser, the listbox moves up with the scroll; the rows skipped are inside it.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
       function (this: HTMLElement) {
-        const scroller = this.closest("[role=listbox]")?.parentElement;
-        const top = this.hasAttribute("data-posters")
-          ? (parseFloat(this.style.marginTop) || 0) - scroller!.scrollTop
-          : 0;
+        const top =
+          this.getAttribute("role") === "listbox"
+            ? -this.parentElement!.scrollTop
+            : 0;
         const height = this.hasAttribute("data-index") ? 100 : 600;
         return new DOMRect(0, top, 400, height);
       },
@@ -106,6 +106,8 @@ describe("the phone's grid of thousands of Titles", () => {
           index={0}
           listRef={listRef}
           scrollMemory={{ current: 0 }}
+          layout={{ current: gridLayout() }}
+          phone
         />
       </QueryClientProvider>,
     );

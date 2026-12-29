@@ -1,4 +1,4 @@
-import { rawQueueItem, type QueueItem } from "../test/queue";
+import { grab, rawQueueItem } from "../test/queue";
 import { on } from "../test/v2";
 import { searchAllWanted, listQueue } from "@contract/acquire.ts";
 import { QueryClient } from "@tanstack/react-query";
@@ -52,34 +52,6 @@ const names = (list: HTMLElement) =>
 
 const filter = () =>
   screen.getByRole("combobox", { name: "Filter the Library" });
-
-/** A Grab in the queue for a Title's Version, `pct` per cent downloaded. */
-const grab = (titleId: number, slot: "hd" | "uhd", pct: number): QueueItem => ({
-  grab_id: titleId * 100,
-  bytes_per_second: 0,
-  title_id: titleId,
-  has_poster: false,
-  version_id: titleId * 10,
-  title: "",
-  year: null,
-  kind: "movie",
-  slot,
-  episodes: [],
-  episode_ids: [],
-  release_name: "Some.Film.2014.1080p-GRP",
-  indexer: "Fake",
-  size: 100,
-  score: 0,
-  phase: "downloading",
-  phase_since: "2026-10-17T12:00:00Z",
-  grabbed_at: "2026-10-17T12:00:00Z",
-  bytes_total: 100,
-  bytes_left: 100 - pct,
-  eta: null,
-  is_upgrade: false,
-  score_delta: null,
-  stuck: null,
-});
 
 /** A Status row of the Filter menu, which is opened first when it is closed. */
 async function status(name: string) {
@@ -169,9 +141,6 @@ describe("the Library filter, typed", () => {
     expect(names(list)).toEqual(["Recent Film"]);
     const recent = within(list).getByRole("option", { name: /recent film/i });
     expect(recent).toHaveTextContent("Downloading · 40%");
-    expect(
-      within(recent).getByRole("button", { name: "HD: Downloading 40%" }),
-    ).toBeInTheDocument();
   });
 
   it("sorts by Wanted since, the longest Wanted first and Titles that are not Wanted last", async () => {

@@ -23,7 +23,6 @@ import { useKey, useListNav } from "../keys";
 import { FacetFilterButton, SortButton } from "../layout/FilterButton";
 import { PageHeader } from "../layout/PageHeader";
 import { FilterChips, SidePanel } from "../layout/SidePanel";
-import { TableFrame } from "../layout/TableFrame";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ManualSearchAt } from "../place";
 import { usePhone } from "../responsive";
@@ -49,8 +48,6 @@ import {
   segmentTerm,
   type Segment,
   withSegment,
-  stateTabs,
-  type StateTab,
   tabCounts,
   tabOf,
   withTab,
@@ -64,9 +61,8 @@ import {
   TitlePending,
   type ManualSearchTarget,
 } from "./TitleDetail";
-import { TitleGrid } from "./TitleGrid";
+import { gridLayout, TitleGrid } from "./TitleGrid";
 import { TitleRows } from "./TitleRows";
-import { TitleTable } from "./TitleTable";
 import { useEpisodeResults, type EpisodeHit } from "./useEpisodeResults";
 import { Button } from "../components/Button";
 import { Skeleton } from "../components/Skeleton";
@@ -80,9 +76,9 @@ const noHits: EpisodeHit[] = [];
 
 /**
  * The Library. Two screens: the list, and a Title's page (`titleOpen`, kept by the Shell in the address bar so Back
- * returns to the list). On a desktop the list is a table under the statuses, the filter and the Filter and Sort buttons;
- * on a phone the SidePanel is its header, with segments over a grid of posters (./TitleGrid.tsx), which gives way to
- * rows with tick boxes once Select Titles in the "…" menu asks for them.
+ * returns to the list). On a desktop the list is a grid of posters (./TitleGrid.tsx) under the tabs, the filter and the
+ * Filter and Sort buttons; on a phone the SidePanel is its header, with the same tabs over a grid of three posters to a
+ * row, which gives way to rows with tick boxes once Select Titles in the "…" menu asks for them.
  *
  * Everything is reachable from the keyboard: j/k and the arrows move, Enter opens the Title, Escape steps back, `/`
  * filters (with qualifiers such as is:wanted, see ./filter.ts, kept in the address bar), x ticks the Title under the
@@ -124,6 +120,8 @@ export function Library({
   const openCleanup = useOpenCleanup();
   const profiles = useProfiles().data;
   const listRef = useRef<HTMLDivElement>(null);
+  // How many posters a row of the desktop's grid holds, which the grid keeps up to date.
+  const layout = useRef(gridLayout());
   const paneRef = useRef<HTMLElement>(null);
 
   const all = useMemo(() => titles.data ?? [], [titles.data]);
@@ -197,6 +195,30 @@ export function Library({
       onSelect(rows[i - hits.length].id);
     }
   };
+  // The desktop's grid moves by poster sideways and by row up and down; the results above it are a list.
+  const arrow = (at: number, key: string): number | null => {
+    if (phone) return null;
+    const count = hits.length + rows.length;
+    const title = at - hits.length;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      if (title < 0) return null;
+      const to = title + (key === "ArrowLeft" ? -1 : 1);
+      return hits.length + Math.min(Math.max(to, 0), rows.length - 1);
+    }
+    const cols = layout.current.columns;
+    if (key === "ArrowDown") {
+      if (title < 0) return Math.min(at + 1, count - 1);
+      // The last row may be short: from the one above, go to its end.
+      if (title + cols < rows.length) return at + cols;
+      return Math.floor(title / cols) < Math.floor((rows.length - 1) / cols)
+        ? count - 1
+        : at;
+    }
+    if (key !== "ArrowUp") return null;
+    if (title < 0) return Math.max(at - 1, 0);
+    if (title >= cols) return at - cols;
+    return hits.length > 0 ? hits.length - 1 : at;
+  };
   // A new first result (a new filter, or its episodes arriving) takes the cursor.
   const firstHit = hits[0]?.key ?? null;
   useEffect(() => {
@@ -207,7 +229,7 @@ export function Library({
   // A manual search replaces the Title pane; it has its own address (the Shell keeps it), and picking another Title in the list closes it.
   const searching = search !== null && search.titleId === current?.id;
   // The listbox (EntityList takes no ref), inside the scroller that holds the ref.
-  // Without preventScroll the browser scrolls the whole list into view, past the column names above it.
+  // Without preventScroll the browser scrolls the whole list into view, past whatever leads it.
   const focusList = () =>
     listRef.current
       ?.querySelector<HTMLElement>("[role=listbox]")
@@ -243,6 +265,7 @@ export function Library({
       } else if (current) onOpenTitle(current.id);
     },
     keys,
+    arrow,
   );
   useKey("x", () => current && !hit && selection.toggle(current.id), keys);
   // `s` and `m` on a result: Search now, and Manual search (in the Slot that is Wanted, else the first).
@@ -317,6 +340,7 @@ export function Library({
       onKeyDown={(e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
+          // From the field the arrows go one Title at a time: left and right are the caret's.
           const next = Math.min(
             Math.max(cursor + (e.key === "ArrowDown" ? 1 : -1), 0),
             hits.length + rows.length - 1,
@@ -395,7 +419,6 @@ export function Library({
       current={hit}
       actionsOf={actionsOf}
       phone={phone}
-      table={!phone}
       onPick={(h) => {
         showHit(h);
         onOpenTitle(h.title.id);
@@ -438,11 +461,12 @@ export function Library({
     selection,
     listRef,
     onPick: pick,
-    lead: hitRows,
+    // None without results: an empty list of them would still draw its border.
+    lead: hits.length > 0 ? hitRows : undefined,
     navOffset: hits.length,
     activeId: hit ? hitDomId(hit) : undefined,
     onOpenSlot: openSlot,
-    // An empty list says why under its columns.
+    // An empty list says why.
     foot:
       !phone && rows.length === 0 && hits.length === 0 && !titles.isPending
         ? nothing
@@ -451,17 +475,13 @@ export function Library({
     profileName: (key: string) =>
       profiles?.find((p) => p.key === key)?.name ?? key,
   };
-  // A phone shows posters; ticking needs rows with boxes, so it takes the list's.
+  // Posters on both; ticking on a phone needs rows with boxes, so it takes the list's.
   const items = !phone ? (
-    <TitleTable {...listProps} scroll={listScroll} />
+    <TitleGrid {...listProps} scrollMemory={listScroll} layout={layout} />
   ) : selection.active ? (
     <TitleRows {...listProps} ticks phone scrollMemory={listScroll} />
   ) : (
-    <TitleGrid
-      {...listProps}
-      lead={hits.length > 0 ? hitRows : undefined}
-      scrollMemory={listScroll}
-    />
+    <TitleGrid {...listProps} phone scrollMemory={listScroll} layout={layout} />
   );
   const startSearchFor = (titleId: number, s: ManualSearchTarget) =>
     onSearch({ titleId, versionId: s.versionId, scope: s.scope?.code ?? null });
@@ -620,30 +640,23 @@ export function Library({
         }
       />
       <div className="flex shrink-0 flex-col gap-2.5 p-4">
-        {/* The filter drops under the statuses where the two do not fit side by side. */}
+        {/* The filter drops under the tabs where the two do not fit side by side. */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* The same statuses as the Filter menu's, a click away where there is room. */}
-          <div className="max-xl:hidden">
-            <Tabs
-              value={tabOf(parsed)}
-              onValueChange={(tab) =>
-                onQuery(withTab(query, tab as StateTab, qualifiers))
-              }
-            >
-              <TabsList aria-label="Status">
-                {stateTabs.map((t) => (
-                  <TabsTrigger key={t.value} value={t.value}>
-                    {t.label}
-                    {counts && (
-                      <span className="text-muted-foreground tabular-nums">
-                        {counts[t.value]}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
+          <Tabs
+            value={segment}
+            onValueChange={(v) => {
+              toTop();
+              onQuery(withSegment(query, v as Segment, qualifiers));
+            }}
+          >
+            <TabsList aria-label="Show">
+              {segments.map((t) => (
+                <TabsTrigger key={t.value} value={t.value}>
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <div className="ml-auto flex min-w-0 items-center gap-2">
             <div className="w-80 min-w-0 shrink">{field}</div>
             {filterControls}
@@ -651,16 +664,11 @@ export function Library({
         </div>
         {chips}
       </div>
-      <TableFrame
-        footer={
-          <>
-            {hints}
-            {count}
-          </>
-        }
-      >
-        {items}
-      </TableFrame>
+      {items}
+      <footer className="flex shrink-0 items-center justify-between gap-3 px-4 py-2">
+        {hints}
+        {count}
+      </footer>
     </div>
   );
 }
