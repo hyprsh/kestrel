@@ -24,10 +24,10 @@ export const youtubeChannel = s.object({
   /** What YouTube says about the channel; "" until it has been asked. */
   description: s.string(),
   has_poster: s.boolean(),
-  /** The age rating its NFO gets, "" for none. */
+  /** The age rating its NFO has, "" for none. */
   rating: s.string(),
-  /** Whether it was chosen; otherwise Kestrel takes it from YouTube's "made for kids". */
-  rating_chosen: s.boolean(),
+  /** The one chosen, "" for none; null when Kestrel takes it from YouTube's "made for kids". */
+  chosen_rating: s.nullable(s.string()),
   videos: s.int(),
   size: s.int(),
   /** The video whose thumbnail stands for the channel, or null when it has no video. */

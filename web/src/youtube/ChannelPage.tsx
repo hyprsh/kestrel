@@ -122,15 +122,21 @@ function Body({
       className="w-56 max-w-full"
       size="small"
       label="Age rating"
-      value={channel.rating_chosen ? channel.rating : "auto"}
+      value={channel.chosen_rating ?? "auto"}
+      hint={
+        channel.chosen_rating !== null &&
+        channel.rating !== channel.chosen_rating &&
+        `Its NFO says ${channel.rating || "no rating"}.`
+      }
       disabled={setRating.isPending}
       error={setRating.error?.message}
       options={[
         {
           value: "auto",
-          label: channel.rating_chosen
-            ? "Automatic"
-            : `Automatic (${channel.rating || "none"})`,
+          label:
+            channel.chosen_rating !== null
+              ? "Automatic"
+              : `Automatic (${channel.rating || "none"})`,
         },
         { value: "", label: "No rating" },
         ...ratings.map((r) => ({ value: r, label: r })),

@@ -24,7 +24,7 @@ const channel = {
   description: "Songs and stories",
   has_poster: true,
   rating: "TV-Y",
-  rating_chosen: false,
+  chosen_rating: null,
   videos: 1,
   size: 5_000_000,
   cover_video_id: 3,

@@ -444,7 +444,7 @@ describe("downloads", () => {
 
     expect(await lookUp(list)).toBe("Stories");
     expect(await lookUp("https://www.youtube.com/@TestKids")).toBe("Test Kids");
-    // Choosing the channel again wins over what was remembered.
+    // Choosing the channel again is remembered only where it files something; all of these are filed already.
     await call("POST", "/youtube/downloads", { url: list, show: "Test Kids" });
     await pass();
     expect(await lookUp(list)).toBe("Stories");
@@ -501,7 +501,7 @@ describe("downloads", () => {
     expect(nfo()).toContain("<mpaa>TV-Y</mpaa>");
     expect(await theShow()).toMatchObject({
       rating: "TV-Y",
-      rating_chosen: false,
+      chosen_rating: null,
     });
     await fetchLink("https://www.youtube.com/playlist?list=PLstories");
     expect(nfo()).not.toContain("<mpaa>");
@@ -519,11 +519,11 @@ describe("downloads", () => {
     expect(nfo()).toContain("<mpaa>TV-PG</mpaa>");
     await choose("");
     expect(nfo()).not.toContain("<mpaa>");
-    expect(await theShow()).toMatchObject({ rating: "", rating_chosen: true });
+    expect(await theShow()).toMatchObject({ rating: "", chosen_rating: "" });
     await choose("TV-14");
     await choose(null);
     expect(nfo()).not.toContain("<mpaa>");
-    expect(await theShow()).toMatchObject({ rating_chosen: false });
+    expect(await theShow()).toMatchObject({ chosen_rating: null });
   });
 
   test("a matched folder is rated too, and a rating written by hand stays", async () => {
@@ -541,6 +541,53 @@ describe("downloads", () => {
     writeFileSync(path, nfo().replace("TV-Y", "FSK 6"));
     await server.app.jobs.pass("youtube-details");
     expect(nfo()).toContain("<mpaa>FSK 6</mpaa>");
+  });
+
+  test("a rating written by hand stays, whatever it looks like", async () => {
+    forKids.add(ids.two);
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    const path = join(shows, "Test Kids (YouTube)", "tvshow.nfo");
+    for (const written of [
+      "<mpaa>TV-Y</mpaa>",
+      '<mpaa lang="de">FSK 12</mpaa>',
+      "<mpaa></mpaa><certification><![CDATA[FSK 12]]></certification>",
+    ]) {
+      writeFileSync(path, `<tvshow>\n  ${written}\n</tvshow>\n`);
+      await server.app.jobs.pass("youtube-details");
+      expect(nfo()).toContain(written);
+    }
+  });
+
+  test("an unknown or unidentified video ends a show's own kids rating", async () => {
+    forKids.add(ids.one);
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    expect(nfo()).toContain("<mpaa>TV-Y</mpaa>");
+    const folder = join(shows, "Extra");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "home film.mp4"), "1");
+    await call("POST", "/youtube/match", {
+      path: folder,
+      url: "https://www.youtube.com/@TestKids",
+    });
+    expect(nfo()).not.toContain("<mpaa>");
+  });
+
+  test("a second copy in another show counts for that show's rating", async () => {
+    forKids.add(ids.one).add(ids.three);
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    const folder = join(shows, "Stories");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, `a [${ids.one}].mp4`), "1");
+    writeFileSync(join(folder, `b [${ids.three}].mp4`), "3");
+    await call("POST", "/youtube/match", {
+      path: folder,
+      url: "https://www.youtube.com/@TestKids",
+      show: "Stories",
+    });
+    await server.app.jobs.pass("youtube-details");
+    expect(
+      readFileSync(join(shows, "Stories (YouTube)", "tvshow.nfo"), "utf8"),
+    ).toContain("<mpaa>TV-Y</mpaa>");
   });
 
   test("only a folder of a series Root folder can be matched", async () => {

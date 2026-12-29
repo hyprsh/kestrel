@@ -13,7 +13,7 @@ const downloadView = (d: DownloadRow) => ({
 const channelView = (
   c: Omit<ChannelRow, "rating"> & {
     rating: string;
-    rating_chosen: boolean;
+    chosen_rating: string | null;
     videos: number;
     size: number;
     cover: number | null;
@@ -28,7 +28,7 @@ const channelView = (
   description: c.description,
   has_poster: c.has_poster,
   rating: c.rating,
-  rating_chosen: c.rating_chosen,
+  chosen_rating: c.chosen_rating,
   videos: c.videos,
   size: c.size,
   cover_video_id: c.cover,

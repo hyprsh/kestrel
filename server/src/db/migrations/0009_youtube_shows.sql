@@ -9,5 +9,9 @@ CREATE TABLE youtube_playlist_shows (
 
 -- A show's age rating: NULL is Kestrel's to decide, from whether YouTube marks every video "made for kids".
 ALTER TABLE youtube_channels ADD COLUMN rating TEXT;
--- 1 made for kids, 0 not, -1 YouTube did not say; NULL not asked yet.
+-- 1 made for kids, 0 not, NULL not asked yet; -1 to -3 count the times YouTube did not say.
 ALTER TABLE youtube_videos ADD COLUMN kids INTEGER;
+-- The rating Kestrel last wrote into the NFO: another one there was written by hand and stays.
+ALTER TABLE youtube_channels ADD COLUMN written_rating TEXT NOT NULL DEFAULT '';
+-- The video a second copy of one is, which keeps its own name and has no youtube_id.
+ALTER TABLE youtube_videos ADD COLUMN copy_of TEXT;

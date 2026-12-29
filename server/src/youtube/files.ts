@@ -146,8 +146,16 @@ export const episodeNfo = (
   );
 
 /** The age rating an NFO gives, "" without one. */
-export const ratingOf = (text: string) =>
-  /<(mpaa|certification)>([^<]*)<\/\1>/.exec(text)?.[2]?.trim() ?? "";
+export function ratingOf(text: string): string {
+  const tags = text.matchAll(
+    /<(mpaa|certification)\b[^>]*?(?:\/>|>([\s\S]*?)<\/\1>)/g,
+  );
+  for (const tag of tags) {
+    const value = (tag[2] ?? "").replace(/<!\[CDATA\[|\]\]>/g, "").trim();
+    if (value) return value;
+  }
+  return "";
+}
 
 /** A show's NFO with this age rating and no other, or with none for "". */
 export function withRating(text: string, rating: string): string {
