@@ -44,12 +44,11 @@ async function frame(client: QueryClient, snapshot: Partial<ActivitySnapshot>) {
   });
 }
 
-// What runs shows in the rail on a desktop.
-// The Views of a side panel are a navigation too; the rail is the one without a name.
+// What runs shows in the top bar on a desktop.
 const topBar = () =>
   within(screen.getByRole("navigation", { name: "Screens" }));
 
-describe("the rail", () => {
+describe("the top bar", () => {
   beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
   afterEach(() => vi.useRealTimers());
 

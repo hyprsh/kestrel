@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "bun:test";
 import { App } from "../App";
@@ -87,5 +87,17 @@ describe("the desktop's top bar", () => {
     // chrome-ok: the dark class on <html> is the theme behaviour
     expect(document.documentElement).toHaveClass("dark");
     expect(localStorage.getItem("kestrel.theme")).toBe("dark");
+  });
+
+  it("closes More when Ctrl+K opens the command menu", async () => {
+    renderApp();
+    const nav = await bar();
+    await userEvent.click(within(nav).getByRole("button", { name: /^More/ }));
+    await screen.findByRole("menu");
+
+    await userEvent.keyboard("{Control>}k{/Control}");
+
+    await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 });

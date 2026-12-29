@@ -1,5 +1,6 @@
 // The shell: the top bar, and under it each screen under its header (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
+import { cn } from "@/lib/utils";
 import { useRunningNow, type Running } from "../activity/running";
 import { StatusDot } from "../components/StatusDot";
 import { useToasts } from "../components/Toast";
@@ -135,7 +136,9 @@ function prefetchOnIntent() {
       "button, a, [role=menuitem]",
     );
     if (!el) return;
-    const label = (el.getAttribute("aria-label") ?? el.textContent ?? "")
+    // A menu item may carry a description under its label.
+    const text = (el.querySelector("[data-label]") ?? el).textContent;
+    const label = (el.getAttribute("aria-label") ?? text ?? "")
       .split(",")[0]
       .trim();
     const key = screenOfLabel[label];
@@ -629,8 +632,14 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         >
           <SidePanelPhoneContext.Provider value={phoneExtras}>
             {/* The same elements at every width, so turning a phone keeps what a screen holds. */}
-            {/* The same elements at every width, so turning a phone keeps what a screen holds. */}
-            <div className="flex h-full min-h-0 flex-col overflow-hidden">
+            <div
+              className={cn(
+                "flex h-full min-h-0 flex-col overflow-hidden",
+                // A phone held sideways: keep the bar and the screen clear of the camera cutout.
+                !phone &&
+                  "pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)]",
+              )}
+            >
               {!phone && (
                 <TopBar
                   screen={screen}

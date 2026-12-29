@@ -1,6 +1,6 @@
 import { goTo } from "../test/goTo";
-// The desktop shell: no top bar; the Library's SidePanel holds its name, filter, Filter, Sort and actions, the screens
-// without a panel keep a heading line, and the rail's search button opens the command menu either way.
+// The desktop shell: the Library's SidePanel holds its name, filter, Filter, Sort and actions, the screens
+// without a panel keep a heading line, and the top bar's search button opens the command menu either way.
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

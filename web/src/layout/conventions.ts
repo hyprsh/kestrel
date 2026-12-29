@@ -44,8 +44,8 @@
 //                         Back and a "…" menu
 //   WidePage.tsx          wide, long page of cards (setup)       <WidePage>{cards}</WidePage>
 //
-// THE SCREEN HEADER (SidePanel; the full-width top bar is gone)
-// A desktop screen is a column inside the shell's inset: a SidePanel first, the content under it. On a desktop the panel
+// THE SCREEN HEADER (SidePanel)
+// A desktop screen is a column under the shell's top bar: a SidePanel first, the content under it. On a desktop the panel
 // is a PageHeader (the title as h1, the footer's status, the actions) and, under it, one row with the Views, the filter
 // and Filter and Sort, then the chips. With `column` (Settings, for its list of sections) it is a 280px column beside
 // the content instead. Its rules:

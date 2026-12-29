@@ -58,7 +58,7 @@ export function TopBar({
   const inMore = !tabs.some((t) => t.key === screen);
   return (
     // chrome-ok: the bar's own surface: its edge, and which place is shown
-    <header className="shrink-0 border-b pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)]">
+    <header className="shrink-0 border-b">
       <nav aria-label="Screens" className="flex h-14 items-center gap-1 px-4">
         {/* The mark leads home, as the Home tab does. */}
         <Button
@@ -79,7 +79,7 @@ export function TopBar({
               variant="tertiary"
               aria-current={screen === key ? "page" : undefined}
               aria-label={
-                home && badgeLabel ? `${label}, ${badgeLabel}` : undefined
+                home && badgeLabel ? `${label}, ${badgeLabel}` : label
               }
               // chrome-ok: the bar's own surface: its edge, and which place is shown
               className="relative text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground"

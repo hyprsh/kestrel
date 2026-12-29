@@ -46,7 +46,7 @@ const rows = () => [
 ];
 
 describe("the shell on a phone", () => {
-  it("has a tab bar of Home, Library, Search, Activity and More in place of the sidebar", async () => {
+  it("has a tab bar of Home, Library, Search, Activity and More in place of the top bar", async () => {
     renderApp();
     const tabs = await screen.findByRole("navigation", { name: "Screens" });
     expect(
@@ -59,7 +59,7 @@ describe("the shell on a phone", () => {
       "page",
     );
     expect(
-      screen.queryByRole("button", { name: "Collapse sidebar" }),
+      screen.queryByRole("button", { name: "Kestrel" }),
     ).not.toBeInTheDocument();
   });
 
