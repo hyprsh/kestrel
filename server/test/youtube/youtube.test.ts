@@ -118,6 +118,8 @@ describe("downloads", () => {
   let call: Awaited<ReturnType<ReturnType<typeof startApp>["admin"]>>;
   let shows: string;
   const forKids = new Set<string>();
+  const unaskable = new Set<string>();
+  const asked = new Set<string>();
 
   async function start(ytdlp: YtDlp) {
     const dir = tempDir();
@@ -128,6 +130,9 @@ describe("downloads", () => {
       ytdlp,
       pictureFetch: (async (url: string) => {
         const watched = /watch\?v=(.+)$/.exec(url)?.[1];
+        if (watched) asked.add(watched);
+        if (watched && unaskable.has(watched))
+          return new Response("", { status: 429 });
         if (watched)
           return new Response(
             `{"playbackMode":"PLAYBACK_MODE_${forKids.has(watched) ? "PAUSED_ONLY" : "ALLOW"}"}`,
@@ -152,6 +157,8 @@ describe("downloads", () => {
 
   beforeEach(() => {
     forKids.clear();
+    unaskable.clear();
+    asked.clear();
     return start(fake());
   });
   afterEach(() => server.stop());
@@ -675,6 +682,28 @@ describe("downloads", () => {
     expect(res.status).toBe(409);
   });
 
+  test("three videos that cannot be asked about do not hold up the rest", async () => {
+    const all = [ids.one, ids.two, ids.three, "ccccccccccc"];
+    for (const id of all) forKids.add(id);
+    for (const id of all.slice(0, 3)) unaskable.add(id);
+    titles.ccccccccccc = "Fourth";
+    await server.stop();
+    await start(fake([...all].reverse()));
+    const folder = join(shows, "Songs");
+    mkdirSync(folder, { recursive: true });
+    for (const id of all) writeFileSync(join(folder, `x [${id}].mp4`), "1");
+    await call("POST", "/youtube/match", {
+      path: folder,
+      url: "https://www.youtube.com/@TestKids",
+    });
+    await server.app.jobs.pass("youtube-details");
+    await server.app.jobs.pass("youtube-details");
+    expect(asked.has("ccccccccccc")).toBe(true);
+    unaskable.clear();
+    await server.app.jobs.pass("youtube-details");
+    expect(nfo()).toContain("<mpaa>TV-Y</mpaa>");
+  });
+
   test("only a folder of a series Root folder can be matched", async () => {
     const response = await call("POST", "/youtube/match", {
       path: "/etc",
@@ -939,5 +968,20 @@ test("made for kids is read off the watch page, and unknown without it", async (
   expect(await madeForKids("a", get(mode("PLAYBACK_MODE_ALLOW")))).toBe(0);
   expect(await madeForKids("a", get("<html>"))).toBe(-1);
   expect(await madeForKids("a", get("", 404))).toBe(-1);
+
+  const sent = (to: string) => {
+    let asked = 0;
+    return (async () =>
+      asked++
+        ? new Response(mode("PLAYBACK_MODE_PAUSED_ONLY"))
+        : new Response(null, {
+            status: 302,
+            headers: { location: to },
+          })) as unknown as typeof fetch;
+  };
+  expect(await madeForKids("a", sent("/shorts/a"))).toBe(1);
+  await expect(
+    madeForKids("a", sent("https://www.google.com/sorry/index?q=1")),
+  ).rejects.toThrow("https://www.google.com/sorry/index");
   await expect(madeForKids("a", get("", 429))).rejects.toThrow("429");
 });
