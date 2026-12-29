@@ -207,7 +207,7 @@ The last step lists what is set up. Choose **Finish Setup**, and you land on Hom
 
 **Stats**, in the sidebar (on a phone under **More**), has the figures and charts for the last 7, 30 or 90 days: what finished downloading, how each indexer did, the download client, quality and storage, and who asked for what.
 
-A phone has a tab bar at the foot: **Home**, **Library**, **Search**, **Activity** and **More**, which holds every other screen, the theme and **Log Out**. The phone's Library is a grid of posters under **All**, **Movies**, **Series** and **Wanted**.
+A phone has a tab bar at the foot: **Home**, **Library**, **Search**, **Activity** and **More**, which holds every other screen, the theme and **Log Out**. A phone's Home shows only what needs you, what is downloading and what is coming this week. The phone's Library is a grid of posters under **All**, **Movies**, **Series** and **Wanted**.
 
 Now look at the **Health** button near the bottom of the sidebar (on a phone, under **More**). Green means the download client, the indexer and the disks are fine. If it is amber or red, open it to see what is wrong.
 

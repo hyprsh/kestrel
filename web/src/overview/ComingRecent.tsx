@@ -1,4 +1,3 @@
-// On a phone "Recently added" is instead a row of every latest Import as posters.
 // "Recently added" (the latest Imports) and "Coming this week" (the next 7 days of Upcoming): compact cards like "Recent
 // requests", three rows at most, each with a link in the header to its screen. Their rows are part of the Overview's one j/k
 // selection (see OverviewNav).
@@ -15,7 +14,6 @@ import {
   NowSkeletonRows,
   NowTitle,
 } from "../layout/NowCard";
-import { PosterRow } from "../layout/PosterRow";
 import { SlotPills, SlotTag } from "../library/SlotPills";
 import { useSlotNames } from "../library/slots";
 import { useOpenPlace } from "../place";
@@ -89,7 +87,7 @@ function TitleRows({
   );
 }
 
-/** Its rows come last in the j/k selection, after "Recent requests"; before it on a phone. */
+/** Its rows come last in the j/k selection. */
 export function Coming({
   onOpenTitle,
   nav,
@@ -147,18 +145,15 @@ export function Coming({
 export function RecentlyAdded({
   onOpenTitle,
   nav,
-  phone,
 }: {
   onOpenTitle: (id: number) => void;
   nav: OverviewNav;
-  /** A phone shows the latest Imports as a row of posters. */
-  phone?: boolean;
 }) {
   const recent = useRecent();
   const now = useNow();
   const openPlace = useOpenPlace();
   const all = recent.data?.items ?? [];
-  const items = (phone ? all : firstThree(all)).map((item) => ({
+  const items = firstThree(all).map((item) => ({
     key: `${item.title_id}-${item.resolution}-${item.imported_at}`,
     titleId: item.title_id,
     hasPoster: item.has_poster,
@@ -166,17 +161,6 @@ export function RecentlyAdded({
     line: ago(item.imported_at, now),
     right: <SlotTag slot={item.resolution} state="filled" />,
   }));
-  if (phone && items.length > 0)
-    return (
-      <PosterRow
-        title="Recently added"
-        link={{ label: "Library", onOpen: () => openPlace("/library") }}
-        count={recent.data?.total}
-        items={items.map(({ right, ...item }) => ({ ...item, tag: right }))}
-        nav={nav}
-        onOpenTitle={onOpenTitle}
-      />
-    );
   return (
     <NowCard
       title="Recently added"

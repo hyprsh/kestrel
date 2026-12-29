@@ -17,6 +17,7 @@ import { SlotTag } from "../library/SlotPills";
 import { TitlePoster } from "../poster";
 import { cx } from "../ui";
 import { useOpenPlace } from "../place";
+import { usePhone } from "../responsive";
 import { span } from "../time";
 import type { OverviewNav } from "./nav";
 import { speedText } from "../stats/statsText";
@@ -72,6 +73,7 @@ export function DownloadingCard({
   onOpenTitle: (id: number) => void;
 }) {
   const openPlace = useOpenPlace();
+  const phone = usePhone();
   const speed = totalSpeed(all);
   return (
     <NowCard
@@ -113,7 +115,8 @@ export function DownloadingCard({
                       <SlotTag
                         slot={g.slot}
                         state={g.is_upgrade ? "filled" : "downloading"}
-                        text={pct !== null ? `${pct}%` : undefined}
+                        // A phone's line says the percent already, and the Title needs the room.
+                        text={!phone && pct !== null ? `${pct}%` : undefined}
                       />
                     )}
                     <DotsMenu
