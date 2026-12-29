@@ -13,6 +13,7 @@ import {
   episode,
   episodeFile,
   fakeSeries,
+  openEpisode,
   seriesRow,
 } from "../test/series";
 import { server } from "../test/server";
@@ -64,18 +65,13 @@ async function show() {
   await screen.findByRole("rowgroup", { name: /episodes$/ });
   return screen.getByRole("table", { name: "Seasons" });
 }
-const seasonRowOf = (table: HTMLElement, n: number) =>
-  within(table)
-    .getByRole("button", { name: new RegExp(`^Season ${n}:`) })
-    .closest<HTMLElement>("[role=row]")!;
-
 describe("a Series with an HD and a 4K Version", () => {
   it.each([
-    ["HD only", ["hd"], ["HD"]],
-    ["HD and 4K", ["hd", "uhd"], ["HD", "4K"]],
-  ] as [string, Resolution[], string[]][])(
-    "has a column head and an episode cell for each Version: %s",
-    async (_, has, names) => {
+    ["HD only", ["hd"], "Have"],
+    ["HD and 4K", ["hd", "uhd"], "Have in HD · 4K Wanted"],
+  ] as [string, Resolution[], string][])(
+    "says each Version’s state of an episode: %s",
+    async (_, has, says) => {
       const state = await openSeriesWith(has);
       state.get().episodes = [
         episode(
@@ -87,26 +83,15 @@ describe("a Series with an HD and a 4K Version", () => {
         ),
       ];
       const table = await show();
-
-      for (const n of names)
-        expect(
-          within(table).getByRole("columnheader", { name: n }),
-        ).toBeInTheDocument();
       expect(
-        within(table).getAllByRole("columnheader", { name: /^(HD|4K)$/ }),
-      ).toHaveLength(names.length);
-      const pilot = within(table).getByRole("row", { name: /Pilot/ });
-      expect(
-        within(pilot).getByRole("button", { name: "S01E01 HD: Have" }),
+        within(table).getByRole("button", {
+          name: new RegExp(`Pilot.*${says}`),
+        }),
       ).toBeInTheDocument();
-      if (names.length > 1)
-        expect(
-          within(pilot).getByRole("button", { name: "S01E01 4K: Wanted" }),
-        ).toBeInTheDocument();
     },
   );
 
-  it("opens a menu of one Version from its cell: a file for a filled one, Search for just that Version for a Wanted one", async () => {
+  it("offers each Version in the sheet: the file of a filled one, Search for just that Version for a Wanted one", async () => {
     const state = await openSeriesWith();
     const file = episodeFile({
       id: 72,
@@ -128,26 +113,20 @@ describe("a Series with an HD and a 4K Version", () => {
         return response(202).json({ search_id: "search-1" });
       }),
     );
-    const table = await show();
-    const pilot = within(within(table).getByRole("row", { name: /Pilot/ }));
+    await show();
 
+    const sheet = await openEpisode("S01E01");
     await userEvent.click(
-      pilot.getByRole("button", { name: "S01E01 HD: Have" }),
+      sheet.getByRole("button", { name: (n) => n.startsWith("HD · Have") }),
     );
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     expect(within(pop).getByText(/\[HD\]\.mkv$/)).toBeInTheDocument();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
     await userEvent.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
 
     await userEvent.click(
-      pilot.getByRole("button", { name: "S01E01 4K: Wanted" }),
-    );
-    const menu = await screen.findByRole("menu");
-    await userEvent.click(
-      within(menu).getByRole("menuitem", { name: /^Search S01E01 for 4K/ }),
+      sheet.getByRole("button", {
+        name: (n) => n.startsWith("Search S01E01 for 4K"),
+      }),
     );
     expect(
       await screen.findByText("Search started for S01E01 in 4K"),
@@ -157,39 +136,16 @@ describe("a Series with an HD and a 4K Version", () => {
     ]);
   });
 
-  it("draws a cell per Version in a season row: a check when it has the season, else what is Wanted", async () => {
-    const state = await openSeriesWith();
-    state.get().episodes = [
-      episode(2, 1, 1, "Pilot", cells(cell("filled"), cell("filled"))),
-      episode(3, 1, 2, "Some", cells(cell("filled"), cell("wanted"))),
-    ];
-    const table = await show();
-    const row = within(seasonRowOf(table, 1));
-    expect(
-      row.getByRole("button", { name: "Season 1, HD: 2 of 2" }),
-    ).toBeInTheDocument();
-    expect(
-      row.getByRole("button", { name: "Season 1, 4K: 1 Wanted" }),
-    ).toHaveTextContent("1");
-  });
-
   it("opens Activity for a downloading Version", async () => {
     const state = await openSeriesWith();
     state.get().episodes = [
       episode(2, 1, 1, "Pilot", cells(cell("downloading"), cell("unreleased"))),
     ];
-    const table = await show();
-    const pilot = within(within(table).getByRole("row", { name: /Pilot/ }));
-
+    await show();
+    const sheet = await openEpisode("S01E01");
     expect(
-      pilot.getByRole("button", { name: "S01E01 4K: Not out yet" }),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      pilot.getByRole("button", { name: /^S01E01 HD: Downloading/ }),
-    );
-    expect(
-      within(await screen.findByRole("menu")).getByRole("menuitem", {
-        name: /Open in Activity/,
+      sheet.getByRole("button", {
+        name: (n) => n.startsWith("Open in Activity"),
       }),
     ).toBeInTheDocument();
   });
@@ -233,7 +189,7 @@ describe("a Movie with an HD and a 4K Version", () => {
 });
 
 describe("a Version that holds no file", () => {
-  it("offers Monitor from the cell of an episode that is not monitored", async () => {
+  it("offers Monitor in the sheet of an episode that is not monitored", async () => {
     const state = await openSeriesWith(["hd"]);
     state.get().episodes = [
       episode(2, 1, 1, "Pilot", {
@@ -241,12 +197,12 @@ describe("a Version that holds no file", () => {
         ...cells(cell("unmonitored")),
       }),
     ];
-    const table = await show();
+    await show();
+    const sheet = await openEpisode("S01E01");
     await userEvent.click(
-      within(table).getByRole("button", { name: "S01E01 HD: Not monitored" }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: /^Monitor S01E01/ }),
+      sheet.getByRole("button", {
+        name: (n) => n.startsWith("Monitor S01E01"),
+      }),
     );
     await waitFor(() =>
       expect(state.get().sent).toEqual([

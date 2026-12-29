@@ -1,11 +1,12 @@
 // chrome: domain-visual
-// An episode on a phone: its name over its state in words, a button that opens a sheet with each Version's actions.
+// An episode: its name over its state in words, a button that opens a sheet with each Version's actions.
 import { ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Episode } from "../api/queries";
 import type { QueueItem } from "../api/queue";
 import { Drawer, DrawerTitle } from "../components/Drawer";
 import { Entity } from "../components/Entity";
+import { usePhone } from "../responsive";
 import { RowDeleteConfirm } from "./DeleteFiles";
 import {
   EpisodeMenu,
@@ -46,7 +47,7 @@ function stateLine(episode: Episode, states: State[]): string {
     .join(" · ");
 }
 
-export function PhoneEpisodeRow({
+export function EpisodeRow({
   episode,
   slots,
   index,
@@ -63,6 +64,7 @@ export function PhoneEpisodeRow({
   actions: EpisodeActions;
   onFocus: () => void;
 }) {
+  const phone = usePhone();
   const [sheet, setSheet] = useState(false);
   const items = useCellItems(actions);
   const code = episodeCode(episode);
@@ -71,8 +73,13 @@ export function PhoneEpisodeRow({
   const original = episode.name && episode.name !== primary;
   // The delete confirmation shows under the row: the sheet gets out of its way, for good.
   const deleting = actions.deletes.pending?.at === at;
+  // It takes the focus, and the row has it back once it is gone.
+  const button = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
   useEffect(() => {
     if (deleting) setSheet(false);
+    else if (asked.current) button.current?.focus();
+    asked.current = deleting;
   }, [deleting]);
   const ticking = actions.selection.active;
   const ticked = actions.selection.has(episode.id);
@@ -115,7 +122,7 @@ export function PhoneEpisodeRow({
         data-monitored={episode.monitored ? "on" : "off"}
         data-selected={ticked ? "" : undefined}
         aria-current={found ? "true" : undefined}
-        className={`flex min-h-14 items-center gap-2 border-t border-border px-3 ${
+        className={`group/row flex min-h-14 items-center gap-2 border-t border-border px-3 ${
           found
             ? "bg-blue-500/10 ring-2 ring-blue-600 ring-inset"
             : ticked
@@ -123,16 +130,22 @@ export function PhoneEpisodeRow({
               : ""
         }`}
       >
-        {ticking && (
-          <EpisodeTick
-            actions={actions}
-            episode={episode}
-            tabIndex={0}
-            onFocus={onFocus}
-          />
+        {/* A wide screen has the box on the pointed-at or focused row too; a phone only while ticking. */}
+        {(ticking || !phone) && (
+          <span
+            className={`flex ${ticking ? "" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100"}`}
+          >
+            <EpisodeTick
+              actions={actions}
+              episode={episode}
+              tabIndex={0}
+              onFocus={onFocus}
+            />
+          </span>
         )}
         <span role="cell" className="flex min-w-0 flex-1">
           <button
+            ref={button}
             type="button"
             aria-haspopup={ticking ? undefined : "dialog"}
             data-cell=""
@@ -162,18 +175,14 @@ export function PhoneEpisodeRow({
         show={sheet}
         onDismiss={() => setSheet(false)}
         aria-label={`${code} · ${primary}`}
+        returnFocus={!deleting}
       >
         <div className="flex flex-col gap-1 px-2 pt-1 pb-6">
           <div className="flex items-center gap-2 px-3 pt-1">
             <DrawerTitle className="min-w-0 flex-1 text-base font-semibold tracking-tight">
               {`${code} · ${primary}`}
             </DrawerTitle>
-            <EpisodeMenu
-              actions={actions}
-              episode={episode}
-              size="medium"
-              tabIndex={0}
-            />
+            <EpisodeMenu actions={actions} episode={episode} />
           </div>
           {original && (
             <p className="px-3 text-[13px]/4 text-muted-foreground">

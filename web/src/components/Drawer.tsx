@@ -1,4 +1,4 @@
-// A bottom sheet for a phone, on Base UI's Drawer: a tap outside, Escape or a swipe down dismisses it.
+// A sheet on Base UI's Drawer, at the bottom of a phone and centred on a wider screen: a tap outside, Escape or a swipe down dismisses it.
 import { Drawer as Base } from "@base-ui/react/drawer";
 import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,8 @@ type Props = {
   onDismiss: () => void;
   className?: string;
   "aria-label"?: string;
+  /** False when what closes it moves the focus itself. */
+  returnFocus?: boolean;
   children: ReactNode;
 };
 
@@ -16,6 +18,7 @@ export function Drawer({
   show,
   onDismiss,
   className,
+  returnFocus = true,
   children,
   ...rest
 }: Props) {
@@ -24,14 +27,15 @@ export function Drawer({
     <Base.Root open={show} onOpenChange={(next) => !next && onDismiss()}>
       <Base.Portal>
         <Base.Backdrop className={backdrop} />
-        <Base.Viewport className="fixed inset-0 z-(--z-modal) flex items-end">
+        <Base.Viewport className="fixed inset-0 z-(--z-modal) flex items-end sm:items-center sm:justify-center">
           <Base.Popup
             ref={popup}
             initialFocus={popup}
+            finalFocus={returnFocus}
             aria-modal="true"
             onKeyDown={keepKeys}
             className={cn(
-              "max-h-[90dvh] w-full overflow-y-auto rounded-t-4xl border-t bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-xl outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] data-open:animate-in data-open:slide-in-from-bottom-10",
+              "max-h-[90dvh] w-full overflow-y-auto rounded-t-4xl border-t bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-xl outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] data-open:animate-in data-open:slide-in-from-bottom-10 sm:max-w-md sm:rounded-4xl sm:border",
               className,
             )}
             {...rest}

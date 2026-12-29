@@ -30,23 +30,6 @@ export async function chooseTitleItem(
   await userEvent.click(within(menu).getByRole("menuitem", { name }));
 }
 
-/** Opens the dropdown of the header's Search button and returns its menu. */
-export async function openSearchMenu(pane: HTMLElement) {
-  await userEvent.click(
-    await within(pane).findByRole("button", { name: "More search options" }),
-  );
-  return screen.findByRole("menu", { name: "More search options" });
-}
-
-/** Picks an item of the Search button's dropdown. */
-export async function chooseSearchItem(
-  pane: HTMLElement,
-  name: string | RegExp,
-) {
-  const menu = await openSearchMenu(pane);
-  await userEvent.click(within(menu).getByRole("menuitem", { name }));
-}
-
 /** Opens a Version row's "⋯" menu: `slot` is its name ("HD", "4K"). */
 export async function openVersionMenu(pane: HTMLElement, slot: string) {
   await userEvent.click(

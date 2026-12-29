@@ -12,6 +12,7 @@ import {
   episode,
   episodeFile,
   fakeSeries,
+  openEpisode,
   pickSeason,
 } from "../test/series";
 import { openFromLibrary } from "../test/openFromLibrary";
@@ -85,38 +86,24 @@ const rowOf = (grid: HTMLElement, episode: string) =>
     .closest<HTMLElement>("[role=row]")!;
 
 describe("episode titles", () => {
-  it("shows the Primary-Language title with the original beneath only when they differ", async () => {
+  it("shows the Primary-Language title in the row, with the original in its sheet only when they differ", async () => {
     const { grid } = await openSeries();
-    const pilot = rowOf(grid, "Season 1 episode 1");
-    expect(within(pilot).getByText("Der Einstieg")).toBeInTheDocument();
-    expect(within(pilot).getByText("Pilot")).toBeInTheDocument();
-
-    const second = rowOf(grid, "Season 1 episode 2");
-    expect(within(second).getAllByText("Cat's in the Bag...")).toHaveLength(1);
-  });
-
-  it("shows a Placeholder Episode as TBA once, with no original title", async () => {
-    const { grid } = await openSeries();
-    const placeholder = rowOf(grid, "Season 1 episode 3");
-    expect(within(placeholder).getAllByText("TBA")).toHaveLength(1);
-    expect(within(placeholder).getByText("TBA")).toHaveAttribute(
-      "title",
-      "Not listed on TheTVDB yet",
-    );
-    expect(within(placeholder).getByText("—")).toBeInTheDocument();
-  });
-
-  it("shows a listed episode without a title as TBA with no tooltip", async () => {
-    await openSeries();
-    await pickSeason("Season 2");
     expect(
-      within(
-        rowOf(
-          screen.getByRole("rowgroup", { name: "Season 2 episodes" }),
-          "Season 2 episode 1",
-        ),
-      ).getByText("TBA"),
-    ).not.toHaveAttribute("title");
+      within(rowOf(grid, "Season 1 episode 1")).getByText("1. Der Einstieg"),
+    ).toBeInTheDocument();
+    const sheet = await openEpisode("S01E01");
+    expect(sheet.getByText("Pilot")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    const second = await openEpisode("S01E02");
+    expect(second.queryAllByText("Cat's in the Bag...")).toHaveLength(0);
+  });
+
+  it("shows an episode without a title as TBA", async () => {
+    const { grid } = await openSeries();
+    expect(
+      within(rowOf(grid, "Season 1 episode 3")).getByText("3. TBA"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -152,44 +139,20 @@ describe("the episodes loading Skeleton", () => {
   });
 });
 
-/** One Version's cell of an episode (S01E01): a button whose menu or popover is that Version; `state` is "Have" or "Wanted". */
-const cellOf = (
-  grid: HTMLElement,
-  code: string,
-  slot: string,
-  state = "Have",
-) => within(grid).getByRole("button", { name: `${code} ${slot}: ${state}` });
+/** Opens the file of an episode's Version, from its sheet, and returns the button that did. */
+async function openFile(code: string, slot: string) {
+  const sheet = await openEpisode(code);
+  const button = sheet.getByRole("button", {
+    name: (name) => name.startsWith(`${slot} · Have`),
+  });
+  await userEvent.click(button);
+  return button;
+}
 
 describe("the file of an episode Version, in the opened season", () => {
-  it("names the Version and its state in its cell: a check button for a file, the state for a Wanted one", async () => {
-    const { grid } = await openSeries();
-    const row = rowOf(grid, "Season 1 episode 1");
-    expect(
-      within(row).getByRole("button", { name: "S01E01 HD: Have" }),
-    ).toHaveAttribute("title", "HD: Have");
-    expect(
-      within(row).getByRole("button", { name: "S01E01 4K: Wanted" }),
-    ).toBeInTheDocument();
-    const placeholder = rowOf(grid, "Season 1 episode 3");
-    expect(
-      within(placeholder).getByRole("button", { name: "S01E03 HD: Wanted" }),
-    ).toBeInTheDocument();
-  });
-
-  it("opens the menu of a Wanted cell with Search and Manual Search for just that Version", async () => {
-    const { user, grid } = await openSeries();
-    await user.click(cellOf(grid, "S01E03", "4K", "Wanted"));
-    expect(
-      await screen.findByRole("menuitem", { name: "Search S01E03 for 4K" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("menuitem", { name: "Manual Search S01E03 (4K)…" }),
-    ).toBeInTheDocument();
-  });
-
-  it("opens a popover on click laid out like the mockup, whose Copy Path button copies the path", async () => {
-    const { user, grid } = await openSeries();
-    await user.click(cellOf(grid, "S01E01", "HD"));
+  it("opens a popover from the sheet laid out like the mockup, whose Copy Path button copies the path", async () => {
+    const { user } = await openSeries();
+    await openFile("S01E01", "HD");
 
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     expect(within(pop).getByText("S01E01 · HD")).toBeInTheDocument();
@@ -231,16 +194,18 @@ describe("the file of an episode Version, in the opened season", () => {
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    // Escape closed only the popover: the Series stays open.
     expect(
-      screen.getByRole("rowgroup", { name: "Season 1 episodes" }),
+      screen.queryByRole("dialog", { name: "S01E01 HD file" }),
+    ).not.toBeInTheDocument();
+    // Escape closed only the popover: the sheet and the Series stay open.
+    expect(
+      screen.getByRole("dialog", { name: /^S01E01 ·/ }),
     ).toBeInTheDocument();
   });
 
   it("shows the Score with each matched Custom Format and its signed points", async () => {
-    const { user, grid } = await openSeries();
-    await user.click(cellOf(grid, "S01E01", "HD"));
+    await openSeries();
+    await openFile("S01E01", "HD");
 
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     expect(within(pop).getByText("120")).toBeInTheDocument();
@@ -270,7 +235,6 @@ describe("the file of an episode Version, in the opened season", () => {
         versions: { hd: cell("filled", null, bare), uhd: cell("wanted") },
       }),
     ];
-    const user = userEvent.setup();
     render(
       <App
         client={
@@ -279,11 +243,9 @@ describe("the file of an episode Version, in the opened season", () => {
       />,
     );
     await openFromLibrary();
-    const grid = await screen.findByRole("rowgroup", {
-      name: "Season 1 episodes",
-    });
+    await screen.findByRole("rowgroup", { name: "Season 1 episodes" });
     await pickSeason("Season 1");
-    await user.click(cellOf(grid, "S01E01", "HD"));
+    await openFile("S01E01", "HD");
 
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     expect(within(pop).getByText("Size")).toBeInTheDocument();
@@ -312,7 +274,6 @@ describe("the file of an episode Version, in the opened season", () => {
         versions: { hd: cell("filled", 0, same), uhd: cell("wanted") },
       }),
     ];
-    const user = userEvent.setup();
     render(
       <App
         client={
@@ -321,11 +282,11 @@ describe("the file of an episode Version, in the opened season", () => {
       />,
     );
     await openFromLibrary();
-    const grid = await screen.findByRole("rowgroup", {
+    await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });
     await pickSeason("Season 1");
-    await user.click(cellOf(grid, "S01E01", "HD"));
+    await openFile("S01E01", "HD");
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     expect(within(pop).getAllByText(/Show - S01E01/)).toHaveLength(1);
   });
@@ -344,7 +305,6 @@ describe("the file of an episode Version, in the opened season", () => {
         versions: { hd: cell("filled", 0, plain), uhd: cell("wanted") },
       }),
     ];
-    const user = userEvent.setup();
     render(
       <App
         client={
@@ -353,11 +313,11 @@ describe("the file of an episode Version, in the opened season", () => {
       />,
     );
     await openFromLibrary();
-    const grid = await screen.findByRole("rowgroup", {
+    await screen.findByRole("rowgroup", {
       name: "Season 1 episodes",
     });
     await pickSeason("Season 1");
-    await user.click(cellOf(grid, "S01E01", "HD"));
+    await openFile("S01E01", "HD");
 
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     expect(within(pop).getByText("Score")).toBeInTheDocument();
@@ -371,12 +331,15 @@ describe("the file of an episode Version, in the opened season", () => {
   });
 
   it("opens the popover from the keyboard and tells the user to copy by hand when the clipboard and its fallback fail", async () => {
-    const { user, grid } = await openSeries();
+    const { user } = await openSeries();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
       new Error("denied"),
     );
     document.execCommand = vi.fn(() => false);
-    cellOf(grid, "S01E01", "HD").focus();
+    const sheet = await openEpisode("S01E01");
+    sheet
+      .getByRole("button", { name: (n) => n.startsWith("HD · Have") })
+      .focus();
     await user.keyboard("{Enter}");
 
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
@@ -387,12 +350,12 @@ describe("the file of an episode Version, in the opened season", () => {
   });
 
   it("copies through the textarea fallback when the Clipboard API refuses", async () => {
-    const { user, grid } = await openSeries();
+    const { user } = await openSeries();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
       new Error("denied"),
     );
     document.execCommand = vi.fn(() => true);
-    await user.click(cellOf(grid, "S01E01", "HD"));
+    await openFile("S01E01", "HD");
     const pop = await screen.findByRole("dialog", { name: "S01E01 HD file" });
     await user.click(within(pop).getByRole("button", { name: "Copy Path" }));
     expect(
@@ -402,16 +365,18 @@ describe("the file of an episode Version, in the opened season", () => {
   });
 
   it("closes the popover on a click elsewhere, and a Version popover is only that Version", async () => {
-    const { user, grid } = await openSeries();
-    await user.click(cellOf(grid, "S01E02", "HD"));
+    const { user } = await openSeries();
+    await openFile("S01E02", "HD");
     expect(
       await screen.findByRole("dialog", { name: "S01E02 HD file" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getAllByRole("dialog", { name: / file$/ })).toHaveLength(1);
 
-    await user.click(within(grid).getByText("Der Einstieg"));
+    await user.click(screen.getByRole("heading", { name: /^S01E02 ·/ }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("dialog", { name: / file$/ }),
+      ).not.toBeInTheDocument(),
     );
   });
 });

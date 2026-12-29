@@ -1,9 +1,10 @@
 // chrome: domain-visual
 import { useEffect, useRef } from "react";
 import { Button } from "../components/Button";
+import { usePhone } from "../responsive";
 import { seasonName } from "./episodes";
 
-/** A phone's Series page: one round button per season, in the table's order, which shows that season. */
+/** A Series' page: one round button per season, in the Settings' order, which shows that season. */
 export function SeasonPicker({
   seasons,
   picked,
@@ -14,6 +15,7 @@ export function SeasonPicker({
   onPick: (season: number) => void;
 }) {
   // The picked season's button is brought into the row. Only the row scrolls: scrollIntoView would move the page too.
+  const phone = usePhone();
   const row = useRef<HTMLDivElement>(null);
   const pressed = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -43,7 +45,7 @@ export function SeasonPicker({
           className="h-11 min-w-11 shrink-0 rounded-full"
           ref={n === picked ? pressed : undefined}
         >
-          {n === 0 ? "Specials" : `S${n}`}
+          {n === 0 ? "Specials" : phone ? `S${n}` : `Season ${n}`}
         </Button>
       ))}
     </div>

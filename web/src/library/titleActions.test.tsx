@@ -28,6 +28,8 @@ import {
 import { findToast } from "../test/toasts";
 import { openFromLibrary } from "../test/openFromLibrary";
 
+/** The page's one Search button, which says how much it searches. */
+const SEARCH = /^Search (\d+ )?Wanted( Episodes?)?$/;
 const renderApp = () =>
   render(
     <App
@@ -60,7 +62,7 @@ describe("the Title page header", () => {
       menu.compareDocumentPosition(versions) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      within(pane).getByRole("button", { name: "Search Wanted" }),
+      within(pane).getByRole("button", { name: SEARCH }),
     ).toBeInTheDocument();
     expect(
       within(pane).queryByRole("group", { name: "Title actions" }),
@@ -111,6 +113,8 @@ describe("the Title page header", () => {
       .getAllByRole("menuitem")
       .map((i) => i.textContent);
     expect(names).toEqual([
+      expect.stringContaining("Manual Search…"),
+      expect.stringContaining("Search All Versions"),
       "Add Version…",
       "Metadata",
       "Open in",

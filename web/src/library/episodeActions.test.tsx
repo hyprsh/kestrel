@@ -11,6 +11,8 @@ import {
   episode,
   episodeFile,
   fakeSeries,
+  openEpisode,
+  openEpisodeMenu,
   pickSeason,
 } from "../test/series";
 import { server } from "../test/server";
@@ -75,41 +77,50 @@ async function openSeries() {
   return { state, grid, searched, manual };
 }
 
-/** Picks `item` from the menu `menu`, an opened row's in the list or one outside it. */
-async function choose(grid: HTMLElement | null, menu: string, item: string) {
-  await userEvent.click(
-    (grid ? within(grid) : screen).getByRole("button", { name: menu }),
-  );
+/** Picks `item` from the menu that the button `menu` opens. */
+async function choose(menu: string, item: string) {
+  await userEvent.click(screen.getByRole("button", { name: menu }));
   await userEvent.click(screen.getByRole("menuitem", { name: item }));
 }
 
-/** One Version's cell of an episode (S01E01), a button whose menu or popover is that Version: `state` is "Wanted", "Have". */
-const cellOf = (grid: HTMLElement, code: string, slot: string, state: string) =>
-  within(grid).getByRole("button", { name: `${code} ${slot}: ${state}` });
+/** Picks `item` from an episode's ⋯ menu, in its sheet. */
+async function fromMenu(code: string, item: string) {
+  const menu = await openEpisodeMenu(code);
+  await userEvent.click(menu.getByRole("menuitem", { name: item }));
+  // The sheet stays open under its menu: put it away.
+  if (screen.queryByRole("dialog", { name: new RegExp(`^${code} ·`) }))
+    await userEvent.keyboard("{Escape}");
+}
+
+/** Picks what an episode's sheet offers for one Version, by the start of its name. */
+async function fromSheet(code: string, item: string) {
+  const sheet = await openEpisode(code);
+  await userEvent.click(
+    sheet.getByRole("button", {
+      name: (name) => name.startsWith(item),
+    }),
+  );
+}
+
+/** Opens the file of an episode's Version, from its sheet. */
+async function openFile(code: string, slot: string) {
+  await fromSheet(code, `${slot} · Have`);
+  return within(
+    await screen.findByRole("dialog", { name: `${code} ${slot} file` }),
+  );
+}
 
 const rowOf = (grid: HTMLElement, name: RegExp) =>
   within(grid).getByRole("row", { name });
 
-describe("the ⋯ menu of an episode", () => {
-  afterEach(() => localStorage.clear());
-
-  it("is on every row, and marks its row while it is open", async () => {
-    const { grid } = await openSeries();
-    expect(
-      within(grid).getAllByRole("button", { name: /^S01E0\d Actions$/ }),
-    ).toHaveLength(2);
-    const menu = within(grid).getByRole("button", { name: "S01E02 Actions" });
-    await userEvent.click(menu);
-    expect(menu.closest("[role=row]")).toHaveAttribute("data-menu-open");
-    await userEvent.keyboard("{Escape}");
-    expect(menu.closest("[role=row]")).not.toHaveAttribute("data-menu-open");
-  });
-});
+/** A row focused, as j and k leave it: on its button. */
+const focusRow = (grid: HTMLElement, name: RegExp) =>
+  rowOf(grid, name).querySelector<HTMLElement>("button[data-cell]")?.focus();
 
 describe("the monitoring of an episode", () => {
   it("is flipped from the ⋯ menu: Stop Monitoring Episode, then Monitor Episode", async () => {
     const { grid, state } = await openSeries();
-    await choose(grid, "S01E01 Actions", "Stop Monitoring Episode");
+    await fromMenu("S01E01", "Stop Monitoring Episode");
 
     await waitFor(() =>
       expect(state.get().sent).toEqual([
@@ -130,7 +141,7 @@ describe("the monitoring of an episode", () => {
       "on",
     ); // the others stay
 
-    await choose(grid, "S01E01 Actions", "Monitor Episode");
+    await fromMenu("S01E01", "Monitor Episode");
     await waitFor(() =>
       expect(state.get().sent[1]).toEqual({
         path: "episodes/monitor",
@@ -138,43 +149,14 @@ describe("the monitoring of an episode", () => {
       }),
     );
   });
-
-  it("has its cells reached with the arrow keys, and Enter on the row opens the first one", async () => {
-    const { grid } = await openSeries();
-    const row = within(grid).getByRole("row", { name: /Pilot/ });
-    row.focus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(
-      within(row).getByRole("button", { name: "S01E01 HD: Have" }),
-    ).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(
-      within(row).getByRole("button", { name: "S01E01 4K: Wanted" }),
-    ).toHaveFocus();
-    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-    expect(row).toHaveFocus();
-
-    await userEvent.keyboard("{Enter}");
-    expect(
-      await screen.findByRole("menuitem", {
-        name: "Manual Search S01E01 (HD)…",
-      }),
-    ).toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
-    expect(
-      within(grid).queryAllByRole("checkbox", { checked: true }),
-    ).toHaveLength(0);
-  });
 });
 
 describe("searching from the episode list", () => {
   afterEach(() => localStorage.clear());
 
-  it("has Search All Versions, the monitoring and the delete items in the ⋯ menu of a row", async () => {
-    const { grid } = await openSeries();
-    await userEvent.click(
-      within(grid).getByRole("button", { name: "S01E01 Actions" }),
-    );
+  it("has Search All Versions, the monitoring and the delete items in an episode’s ⋯ menu", async () => {
+    await openSeries();
+    await openEpisodeMenu("S01E01");
     const menu = screen.getByRole("menu", { name: "S01E01 Actions" });
     const items = [
       "Search All Versions",
@@ -194,9 +176,9 @@ describe("searching from the episode list", () => {
   });
 
   it("searches one episode from Search All Versions, in each Slot that wants it", async () => {
-    const { grid, searched } = await openSeries();
+    const { searched } = await openSeries();
 
-    await choose(grid, "S01E01 Actions", "Search All Versions");
+    await fromMenu("S01E01", "Search All Versions");
 
     await waitFor(() =>
       expect(searched).toEqual([
@@ -208,16 +190,10 @@ describe("searching from the episode list", () => {
     ).toBeInTheDocument();
   });
 
-  it("searches one episode in one Version from the menu of its Wanted cell", async () => {
-    const { grid, searched } = await openSeries();
+  it("searches one episode in one Version from its sheet", async () => {
+    const { searched } = await openSeries();
 
-    await userEvent.click(cellOf(grid, "S01E01", "4K", "Wanted"));
-    expect(
-      screen.getByRole("menu", { name: "S01E01 4K: Wanted" }),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Search S01E01 for 4K" }),
-    );
+    await fromSheet("S01E01", "Search S01E01 for 4K");
 
     await waitFor(() =>
       expect(searched).toEqual([
@@ -227,7 +203,7 @@ describe("searching from the episode list", () => {
   });
 
   it("says in a Toast when the search of an episode could not start", async () => {
-    const { grid } = await openSeries();
+    await openSeries();
     server.use(
       on(searchVersion, ({ response }) =>
         response("default").json(
@@ -243,7 +219,7 @@ describe("searching from the episode list", () => {
       ),
     );
 
-    await choose(grid, "S01E01 Actions", "Search All Versions");
+    await fromMenu("S01E01", "Search All Versions");
 
     expect(
       await findToast("Could not search S01E01: the indexer is down"),
@@ -251,26 +227,18 @@ describe("searching from the episode list", () => {
   });
 
   it("cannot search an episode nothing wants, and says why", async () => {
-    const { grid } = await openSeries();
-    await userEvent.click(
-      within(grid).getByRole("button", { name: "S01E02 Actions" }),
-    );
-    const menu = screen.getByRole("menu", { name: "S01E02 Actions" });
+    await openSeries();
+    const menu = await openEpisodeMenu("S01E02");
     expect(
-      within(menu).getByRole("menuitem", { name: "Search All Versions" }),
+      menu.getByRole("menuitem", { name: "Search All Versions" }),
     ).toHaveAttribute("aria-disabled", "true");
-    expect(
-      within(menu).getByText("Nothing here is Wanted"),
-    ).toBeInTheDocument();
+    expect(menu.getByText("Nothing here is Wanted")).toBeInTheDocument();
   });
 
-  it("opens Manual search for one episode from the menu of its Wanted cell", async () => {
-    const { grid, manual } = await openSeries();
+  it("opens Manual search for one episode from its sheet", async () => {
+    const { manual } = await openSeries();
 
-    await userEvent.click(cellOf(grid, "S01E01", "4K", "Wanted"));
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Manual Search S01E01 (4K)…" }),
-    );
+    await fromSheet("S01E01", "Manual Search S01E01 (4K)…");
 
     const pane = await screen.findByRole("region", { name: "Manual search" });
     await waitFor(() =>
@@ -281,14 +249,11 @@ describe("searching from the episode list", () => {
     expect(within(pane).getByText("S01E01")).toBeInTheDocument();
   });
 
-  it("opens Manual search from the cell of an episode not out yet, and from both ⋯ menus of its row", async () => {
-    const { grid, manual } = await openSeries();
+  it("opens Manual search from the sheet of an episode not out yet", async () => {
+    const { manual } = await openSeries();
 
-    // S01E02 has not aired: its cells are buttons all the same.
-    await userEvent.click(cellOf(grid, "S01E02", "HD", "Not out yet"));
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Manual Search S01E02 (HD)…" }),
-    );
+    // S01E02 has not aired: its sheet offers it all the same.
+    await fromSheet("S01E02", "Manual Search S01E02 (HD)…");
     await screen.findByRole("region", { name: "Manual search" });
     await waitFor(() =>
       expect(manual).toEqual([
@@ -297,10 +262,10 @@ describe("searching from the episode list", () => {
     );
   });
 
-  it("opens Manual search for an episode not out yet from the ⋯ menu of its row, in the Version picked", async () => {
-    const { grid, manual } = await openSeries();
+  it("opens Manual search for an episode not out yet from its ⋯ menu, in the Version picked", async () => {
+    const { manual } = await openSeries();
 
-    await choose(grid, "S01E02 Actions", "Manual Search (4K)…");
+    await fromMenu("S01E02", "Manual Search (4K)…");
 
     await screen.findByRole("region", { name: "Manual search" });
     await waitFor(() =>
@@ -310,7 +275,7 @@ describe("searching from the episode list", () => {
     );
   });
 
-  it("opens Manual search from the popover of a cell with a file", async () => {
+  it("opens Manual search from the popover of a file", async () => {
     const state = fakeSeries();
     state.get().episodes = [
       episode(2, 1, 1, "Pilot", {
@@ -329,15 +294,12 @@ describe("searching from the episode list", () => {
     );
     renderApp();
     await openFromLibrary();
-    const grid = await screen.findByRole("rowgroup", {
-      name: "Season 1 episodes",
-    });
+    await screen.findByRole("rowgroup", { name: "Season 1 episodes" });
 
-    await userEvent.click(cellOf(grid, "S01E01", "HD", "Have"));
     await userEvent.click(
-      within(
-        await screen.findByRole("dialog", { name: "S01E01 HD file" }),
-      ).getByRole("button", { name: "Manual Search…" }),
+      (await openFile("S01E01", "HD")).getByRole("button", {
+        name: "Manual Search…",
+      }),
     );
 
     await screen.findByRole("region", { name: "Manual search" });
@@ -348,7 +310,7 @@ describe("searching from the episode list", () => {
     );
   });
 
-  it("runs an automatic Upgrade search from the popover of a cell with a file, in that Slot only", async () => {
+  it("runs an automatic Upgrade search from the popover of a file, in that Slot only", async () => {
     const state = fakeSeries();
     state.get().episodes = [
       episode(2, 1, 1, "Pilot", {
@@ -375,15 +337,12 @@ describe("searching from the episode list", () => {
     );
     renderApp();
     await openFromLibrary();
-    const grid = await screen.findByRole("rowgroup", {
-      name: "Season 1 episodes",
-    });
+    await screen.findByRole("rowgroup", { name: "Season 1 episodes" });
 
-    await userEvent.click(cellOf(grid, "S01E01", "HD", "Have"));
     await userEvent.click(
-      within(
-        await screen.findByRole("dialog", { name: "S01E01 HD file" }),
-      ).getByRole("button", { name: "Upgrade Search" }),
+      (await openFile("S01E01", "HD")).getByRole("button", {
+        name: "Upgrade Search",
+      }),
     );
 
     await waitFor(() =>
@@ -397,7 +356,7 @@ describe("searching from the episode list", () => {
     expect(manual).toEqual([]);
   });
 
-  it("upgrades from the popover of a cell with a file, and says in a Toast it started", async () => {
+  it("upgrades from the popover of a file, and says in a Toast it started", async () => {
     const state = fakeSeries();
     state.get().episodes = [
       episode(2, 1, 1, "Pilot", {
@@ -416,19 +375,13 @@ describe("searching from the episode list", () => {
     );
     renderApp();
     await openFromLibrary();
-    const grid = await screen.findByRole("rowgroup", {
-      name: "Season 1 episodes",
-    });
-    const upgrade = async () => {
-      await userEvent.click(cellOf(grid, "S01E01", "HD", "Have"));
-      await userEvent.click(
-        within(
-          await screen.findByRole("dialog", { name: "S01E01 HD file" }),
-        ).getByRole("button", { name: "Upgrade Search" }),
-      );
-    };
+    await screen.findByRole("rowgroup", { name: "Season 1 episodes" });
 
-    await upgrade();
+    await userEvent.click(
+      (await openFile("S01E01", "HD")).getByRole("button", {
+        name: "Upgrade Search",
+      }),
+    );
     expect(
       await findToast("Upgrade search started for S01E01 in HD"),
     ).toBeInTheDocument();
@@ -437,44 +390,29 @@ describe("searching from the episode list", () => {
     ]);
   });
 
-  it("searches the Wanted episodes of the season from its menu or from the cell of one Version, and opens Manual search from that cell", async () => {
-    const { searched, manual } = await openSeries();
+  it("searches the Wanted episodes of the season from its menu, all Versions or one", async () => {
+    const { searched } = await openSeries();
 
-    await choose(null, "Season 1 Actions", "Search All Wanted in Season 1");
+    await choose("Season 1 Actions", "Search All Wanted in Season 1");
     await waitFor(() =>
       expect(searched).toEqual([{ version: 52, body: { season: 1 } }]),
     );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Season 1, 4K: 1 Wanted" }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Search Season 1 for 4K" }),
-    );
+    await choose("Season 1 Actions", "Search Season 1 for 4K");
     await waitFor(() => expect(searched).toHaveLength(2));
+  });
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Season 1, 4K: 1 Wanted" }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Manual Search Season 1 (4K)…" }),
-    );
-    await waitFor(() =>
-      expect(manual).toEqual([{ version: 52, body: { season: 1 } }]),
-    );
+  it("opens Manual search for a whole season from its ⋯ menu, though nothing in it is Wanted", async () => {
+    const { manual } = await openSeries();
+
+    await choose("Season 1 Actions", "Manual Search (HD)…");
+
+    await screen.findByRole("region", { name: "Manual search" });
     expect(
       within(
         await screen.findByRole("region", { name: "Manual search" }),
       ).getByText("Season 1"),
     ).toBeInTheDocument();
-  });
-
-  it("opens Manual search for a whole season from the ⋯ menu of its row, though nothing in it is Wanted", async () => {
-    const { manual } = await openSeries();
-
-    await choose(null, "Season 1 Actions", "Manual Search (HD)…");
-
-    await screen.findByRole("region", { name: "Manual search" });
     await waitFor(() =>
       expect(manual).toEqual([{ version: 51, body: { season: 1 } }]),
     );
@@ -527,11 +465,7 @@ describe("searching from the episode list", () => {
       ]),
     );
 
-    await choose(
-      null,
-      "More actions for the selected episodes",
-      "Manual Search HD…",
-    );
+    await choose("More actions for the selected episodes", "Manual Search HD…");
     await waitFor(() =>
       expect(manual).toEqual([{ version: 51, body: { season: 1 } }]),
     );
@@ -587,7 +521,7 @@ describe("searching from the episode list", () => {
 
   it("clears the ticks from the bar, and ticks every episode of the season from its menu", async () => {
     const { grid } = await openSeries();
-    await choose(null, "Season 1 Actions", "Select All Episodes");
+    await choose("Season 1 Actions", "Select All Episodes");
     expect(actionBar()).toHaveTextContent("2 selected");
 
     await userEvent.click(
@@ -616,28 +550,9 @@ describe("searching from the episode list", () => {
     ).not.toBeChecked();
   });
 
-  it("opens the menu of a row from the keyboard and Escape closes it", async () => {
-    const { grid } = await openSeries();
-    const row = rowOf(grid, /Pilot/);
-    row.focus();
-    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
-    const menu = screen.getByRole("menu", { name: "S01E01 Actions" });
-    // The menu takes focus a moment after it opens.
-    await waitFor(() =>
-      expect(within(menu).getAllByRole("menuitem")[0]).toHaveFocus(),
-    );
-    await userEvent.keyboard("{Escape}");
-
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    // Escape stayed in the menu: the pane is still open.
-    expect(
-      screen.getByRole("rowgroup", { name: "Season 1 episodes" }),
-    ).toBeInTheDocument();
-  });
-
   it("ticks the focused episode with x and Escape clears the ticks first", async () => {
     const { grid } = await openSeries();
-    rowOf(grid, /Pilot/).focus();
+    focusRow(grid, /Pilot/);
 
     await userEvent.keyboard("x");
     expect(actionBar()).toBeInTheDocument();
@@ -655,7 +570,7 @@ describe("searching from the episode list", () => {
 
   it("searches the episode under the cursor with s", async () => {
     const { grid, searched } = await openSeries();
-    rowOf(grid, /Pilot/).focus();
+    focusRow(grid, /Pilot/);
 
     await userEvent.keyboard("s");
 
@@ -668,7 +583,7 @@ describe("searching from the episode list", () => {
 
   it("opens Manual search for the episode under the cursor with m, in its first Wanted Slot", async () => {
     const { grid, manual } = await openSeries();
-    rowOf(grid, /Pilot/).focus();
+    focusRow(grid, /Pilot/);
 
     await userEvent.keyboard("m");
 
@@ -710,14 +625,11 @@ describe("the Toast at the end of a search started here", () => {
     );
     renderApp();
     await openFromLibrary();
-    const grid = await screen.findByRole("rowgroup", {
-      name: "Season 1 episodes",
-    });
-    await userEvent.click(cellOf(grid, "S01E01", "HD", "Have"));
+    await screen.findByRole("rowgroup", { name: "Season 1 episodes" });
     await userEvent.click(
-      within(
-        await screen.findByRole("dialog", { name: "S01E01 HD file" }),
-      ).getByRole("button", { name: "Upgrade Search" }),
+      (await openFile("S01E01", "HD")).getByRole("button", {
+        name: "Upgrade Search",
+      }),
     );
     await findToast("Upgrade search started for S01E01 in HD");
   }
@@ -792,9 +704,9 @@ describe("the Toast at the end of a search started here", () => {
   });
 
   it("says what a Search Now on a Wanted episode grabbed, or that it found nothing", async () => {
-    const { grid } = await openSeries();
+    await openSeries();
 
-    await choose(grid, "S01E01 Actions", "Search All Versions");
+    await fromMenu("S01E01", "Search All Versions");
     await findToast("Search started for S01E01 in 4K");
     act(() =>
       publishSearchFinished(
@@ -813,7 +725,7 @@ describe("the Toast at the end of a search started here", () => {
       ),
     ).toBeInTheDocument();
 
-    await choose(grid, "S01E01 Actions", "Search All Versions");
+    await fromMenu("S01E01", "Search All Versions");
     act(() =>
       publishSearchFinished(
         finished({

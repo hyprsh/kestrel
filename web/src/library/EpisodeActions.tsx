@@ -95,7 +95,7 @@ export type EpisodeActions = {
   deletes: EpisodeDeletes;
   /**
    * The list's keys for actions: x ticks (X a range), s searches and m opens Manual search for the episode under the cursor
-   * (in its first Wanted Slot), Shift+F10 or the menu key opens the menu of a row, Escape clears the ticks.
+   * (in its first Wanted Slot), Escape clears the ticks.
    * True when handled.
    */
   onKey: (e: KeyboardEvent, episode: Episode | null) => boolean;
@@ -261,16 +261,6 @@ export function useEpisodeActions(
     ) {
       e.stopPropagation(); // a tick box's own key: it ticks, and the table does not also toggle monitoring
       return true;
-    }
-    if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
-      const row =
-        e.target instanceof Element ? e.target.closest("[data-row]") : null;
-      row
-        ?.querySelector<HTMLElement>(
-          '[aria-haspopup="menu"][aria-label$=" Actions"]',
-        )
-        ?.click();
-      return stop();
     }
     if (e.key === "x" || e.key === "X") {
       if (episode) selection.toggle(episode.id, { range: e.key === "X" });
@@ -512,29 +502,15 @@ function ManualSlotItems({
 export function EpisodeMenu({
   actions,
   episode,
-  onOpenChange,
-  size = "tiny",
-  tabIndex = -1,
 }: {
   actions: EpisodeActions;
   episode: Episode;
-  onOpenChange?: (open: boolean) => void;
-  /** A phone's sheet has it full size and in the Tab order; a table's row keeps both small. */
-  size?: "tiny" | "medium";
-  tabIndex?: number;
 }) {
   const { versions } = actions;
   const code = episodeCode(episode);
   const wanted = wantedIn([episode], versions);
   return (
-    <DotsMenu
-      aria-label={`${code} Actions`}
-      size={size}
-      tabIndex={tabIndex}
-      onFocus={toRowCell}
-      onOpenChange={onOpenChange}
-      width={240}
-    >
+    <DotsMenu aria-label={`${code} Actions`} size="medium" width={240}>
       <MenuItem
         prefix={<Search aria-hidden className="size-4" />}
         disabled={!wanted}

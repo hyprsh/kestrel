@@ -529,8 +529,14 @@ export function Library({
         onManualSearch={startSearch}
       />
     ) : titleOpen && titles.isSuccess ? (
-      <div className="flex flex-1 items-center justify-center p-8 text-muted-foreground">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
         This Title is not in the Library.
+        {/* A phone has Back in its header bar. */}
+        {!phone && (
+          <Button variant="secondary" onClick={onCloseTitle}>
+            Back to Library
+          </Button>
+        )}
       </div>
     ) : (
       nothing
@@ -616,17 +622,7 @@ export function Library({
       </div>
     );
 
-  if (titleOpen)
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <PageHeader
-          title={current?.title ?? ""}
-          parent={{ label: "Library", href: "library", onClick: onCloseTitle }}
-          actions={<AddTitle onAdd={onAdd} />}
-        />
-        <div className="flex min-h-0 flex-1">{titlePage}</div>
-      </div>
-    );
+  if (titleOpen) return <div className="flex min-h-0 flex-1">{titlePage}</div>;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

@@ -21,6 +21,7 @@ import {
   cell,
   episodeFile,
   fakeSeries,
+  openEpisodeMenu,
   pickSeason,
   seriesRow,
 } from "../test/series";
@@ -210,29 +211,18 @@ async function openSeries() {
 }
 
 describe("the episode list", () => {
-  it("shows a row per episode of the open season and a cell per Version, its full state in the cell’s name", async () => {
+  it("shows a row per episode of the season shown, saying each Version’s state", async () => {
     const { grid } = await openSeries();
-    const pilot = within(grid).getByRole("row", { name: /Pilot/ });
     expect(
-      within(pilot).getByRole("button", { name: "S01E01 HD: Have" }),
+      within(grid).getByRole("button", {
+        name: /Pilot.*Have in HD · 4K Wanted/,
+      }),
     ).toBeInTheDocument();
     expect(
-      within(pilot).getByRole("button", { name: "S01E01 4K: Wanted" }),
+      within(grid).getByRole("button", {
+        name: /Cat's in the Bag.*Not out yet/,
+      }),
     ).toBeInTheDocument();
-    const cat = within(grid).getByRole("row", { name: /Cat's in the Bag/ });
-    expect(
-      within(cat).getByRole("button", { name: "S01E02 HD: Not out yet" }),
-    ).toBeInTheDocument();
-    // The Versions are the columns of the table's head, not of the list.
-    const table = screen.getByRole("table", { name: "Seasons" });
-    expect(
-      within(table)
-        .getAllByRole("columnheader")
-        .map((h) => h.getAttribute("aria-label")),
-    ).toContain("HD");
-    expect(
-      within(within(cat).getByRole("rowheader")).getByText("—"),
-    ).toBeInTheDocument(); // the second episode has no air date yet
     // Specials are another season, not rows of this list.
     expect(
       within(grid).queryByRole("row", { name: /Good Cop Bad Cop/ }),
@@ -241,19 +231,15 @@ describe("the episode list", () => {
     const special = within(
       screen.getByRole("rowgroup", { name: "Specials episodes" }),
     ).getByRole("row", { name: /Good Cop Bad Cop/ });
-    expect(
-      within(special).getByRole("button", { name: "S00E01 HD: Not monitored" }),
-    ).toBeInTheDocument();
+    expect(special).toHaveTextContent("Not monitored");
     expect(special).toHaveAttribute("data-monitored", "off");
   });
 
   it("has an episode menu that monitors the episode or stops", async () => {
     const { state, grid } = await openSeries();
+    const menu = await openEpisodeMenu("S01E01");
     await userEvent.click(
-      within(grid).getByRole("button", { name: "S01E01 Actions" }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Stop Monitoring Episode" }),
+      menu.getByRole("menuitem", { name: "Stop Monitoring Episode" }),
     );
     await waitFor(() =>
       expect(state.get().sent).toEqual([
@@ -263,121 +249,38 @@ describe("the episode list", () => {
         },
       ]),
     );
-    expect(
-      await within(grid).findByRole("row", { name: /Pilot/ }),
-    ).toHaveAttribute("data-monitored", "off");
-    await userEvent.click(
-      within(grid).getByRole("button", { name: "S01E01 Actions" }),
+    await waitFor(() =>
+      expect(grid.querySelector('[data-episode="2"]')).toHaveAttribute(
+        "data-monitored",
+        "off",
+      ),
     );
-    expect(
-      await screen.findByRole("menuitem", { name: "Monitor Episode" }),
-    ).toBeInTheDocument();
   });
 
-  it("opens the menu of just that Version from its cell: a click, or Enter on the focused cell", async () => {
+  it("is operated from the keyboard: j/k and the arrows move rows, x ticks, Enter opens the episode", async () => {
     const { grid } = await openSeries();
-    const cellOf = (code: string, slot: string) =>
-      within(grid).getByRole("button", {
-        name: new RegExp(`^${code} ${slot}:`),
-      });
-
-    // A click on the row itself opens nothing.
-    await userEvent.click(within(grid).getByText("Pilot"));
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-
-    await userEvent.click(cellOf("S01E01", "4K"));
-    const wanted = await screen.findByRole("menu", {
-      name: "S01E01 4K: Wanted",
-    });
-    expect(
-      within(wanted).getByRole("menuitem", { name: "Search S01E01 for 4K" }),
-    ).toBeInTheDocument();
-    expect(
-      within(wanted).getByRole("menuitem", {
-        name: "Manual Search S01E01 (4K)…",
-      }),
-    ).toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
-    );
-
-    // A filled cell opens the file's details.
-    cellOf("S01E01", "HD").focus();
-    await userEvent.keyboard("{Enter}");
-    expect(
-      await screen.findByRole("dialog", { name: "S01E01 HD file" }),
-    ).toBeInTheDocument();
-  });
-
-  it("is operated from the keyboard: j/k and the arrows move rows, left and right move between cells, Space ticks, Enter opens a cell", async () => {
-    const { grid } = await openSeries();
-    // The controls above the list have their own tab stops: start at the last one before it.
-    await act(async () =>
-      screen.getByRole("button", { name: "Season 1 Actions" }).focus(),
-    );
-    await userEvent.tab(); // the list's one tab stop: its first row
-    const pilot = within(grid).getByRole("row", { name: /Pilot/ });
-    expect(pilot).toHaveFocus();
-
-    await userEvent.keyboard("{ArrowRight}");
-    expect(
-      within(pilot).getByRole("button", { name: /^S01E01 HD:/ }),
-    ).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(
-      within(pilot).getByRole("button", { name: /^S01E01 4K:/ }),
-    ).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(
-      within(pilot).getByRole("button", { name: /^S01E01 4K:/ }),
-    ).toHaveFocus(); // the last cell stays
-    await userEvent.keyboard("{Enter}");
-    expect(
-      await screen.findByRole("menu", { name: "S01E01 4K: Wanted" }),
-    ).toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
-    );
-    await userEvent.keyboard("{ArrowLeft}");
-    expect(
-      within(pilot).getByRole("button", { name: /^S01E01 HD:/ }),
-    ).toHaveFocus();
-    await userEvent.keyboard("{ArrowLeft}");
-    expect(pilot).toHaveFocus();
-
-    await userEvent.keyboard(" ");
+    const row = (name: RegExp) =>
+      within(grid)
+        .getByRole("row", { name })
+        .querySelector<HTMLElement>("button[data-cell]") as HTMLElement;
+    await act(async () => row(/Pilot/).focus());
+    await userEvent.keyboard("x");
     expect(
       within(grid).getByRole("checkbox", { name: "Select Season 1 episode 1" }),
     ).toBeChecked();
     await userEvent.keyboard("{ArrowDown}");
-    expect(
-      within(grid).getByRole("row", { name: /Cat's in the Bag/ }),
-    ).toHaveFocus();
-    await userEvent.keyboard("x");
-    expect(
-      within(grid).getByRole("checkbox", { name: "Select Season 1 episode 2" }),
-    ).toBeChecked();
+    expect(row(/Cat's in the Bag/)).toHaveFocus();
     await userEvent.keyboard("k");
-    expect(pilot).toHaveFocus();
-    // From a cell, j and k still move rows.
-    await userEvent.keyboard("{ArrowRight}j");
-    expect(
-      within(grid).getByRole("row", { name: /Cat's in the Bag/ }),
-    ).toHaveFocus();
-
-    // The keys stayed inside the list: the page still shows this Series.
-    expect(
-      screen.getByRole("heading", { name: "Breaking Bad" }),
-    ).toBeInTheDocument();
-
+    expect(row(/Pilot/)).toHaveFocus();
     await userEvent.keyboard("{End}");
-    expect(
-      within(grid).getByRole("row", { name: /Cat's in the Bag/ }),
-    ).toHaveFocus();
+    expect(row(/Cat's in the Bag/)).toHaveFocus();
     await userEvent.keyboard("{Home}");
-    expect(pilot).toHaveFocus();
+    expect(row(/Pilot/)).toHaveFocus();
+    await userEvent.keyboard("{Escape}"); // the ticks go first
+    await userEvent.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("dialog", { name: "S01E01 · Pilot" }),
+    ).toBeInTheDocument();
   });
 
   it("changes the monitoring mode from the Monitored button of the header", async () => {

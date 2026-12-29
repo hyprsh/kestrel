@@ -17,7 +17,7 @@ import {
 import { fakeLibrary, row } from "../test/library";
 import { fakeSeries } from "../test/series";
 import { server } from "../test/server";
-import { chooseSearchItem } from "../test/titleHeader";
+import { chooseTitleItem } from "../test/titleHeader";
 import { placeOf } from "../place";
 import { openFromLibrary } from "../test/openFromLibrary";
 
@@ -58,7 +58,7 @@ describe("the address of Manual search", () => {
     fakeReleases();
     renderApp();
     await openFromLibrary(/paddington/i);
-    await chooseSearchItem(
+    await chooseTitleItem(
       await screen.findByRole("region", { name: /paddington/i }),
       /manual search/i,
     );
@@ -82,7 +82,7 @@ describe("the address of Manual search", () => {
     fakeReleases();
     renderApp();
     await openFromLibrary(/paddington/i);
-    await chooseSearchItem(
+    await chooseTitleItem(
       await screen.findByRole("region", { name: /paddington/i }),
       /manual search/i,
     );

@@ -189,9 +189,6 @@ describe("the Library filter with an episode code", () => {
           .closest("[role=row]"),
       ).toHaveAttribute("aria-current", "true"),
     );
-    expect(
-      screen.getByRole("button", { name: /^Season 1:/, expanded: true }),
-    ).toBeInTheDocument();
     await waitFor(() =>
       expect(new URLSearchParams(location.search).get("episode")).toBe("1"),
     );

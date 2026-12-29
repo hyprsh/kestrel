@@ -203,7 +203,6 @@ function DisplayDraft({
   const save = useSaveDisplay();
   const flat = {
     season_order: saved.season_order,
-    open_newest: saved.seasons_open === "latest_and_wanted",
     manual_search_sort: saved.manual_search_sort,
     upcoming_display: saved.upcoming_display,
     kind: saved.upcoming_filters.kind,
@@ -215,7 +214,6 @@ function DisplayDraft({
     saved: flat,
     labels: {
       season_order: "Season order",
-      open_newest: "Open the newest season",
       manual_search_sort: "Manual search sort",
       upcoming_display: "Upcoming starts on",
       kind: "Upcoming shows",
@@ -226,8 +224,6 @@ function DisplayDraft({
       const display: DisplayPatch = {};
       if (changed.includes("season_order"))
         display.season_order = d.season_order;
-      if (changed.includes("open_newest"))
-        display.seasons_open = d.open_newest ? "latest_and_wanted" : "none";
       if (changed.includes("manual_search_sort"))
         display.manual_search_sort = d.manual_search_sort;
       if (changed.includes("upcoming_display"))
@@ -259,17 +255,6 @@ function DisplayDraft({
               set({ season_order: e.target.value as Display["season_order"] })
             }
             options={seasonOrders}
-          />
-        </SettingRow>
-        <SettingRow
-          label="Open the newest season"
-          changed={dirty("open_newest")}
-          help="A Series page opens its newest season and every season with something Wanted, instead of starting with every season closed. A link to a season or an episode still opens that one."
-        >
-          <Toggle
-            checked={draft.open_newest}
-            disabled={off("seasons_open")}
-            onChange={(open_newest) => set({ open_newest })}
           />
         </SettingRow>
         <SettingRow

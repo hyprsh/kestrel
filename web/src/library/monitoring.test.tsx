@@ -22,6 +22,8 @@ import { openTitleMenu } from "../test/titleHeader";
 import { openFromLibrary } from "../test/openFromLibrary";
 
 /** The Monitored button of the header, named by the state it shows. */
+/** The page's one Search button, which says how much it searches. */
+const SEARCH = /^Search (\d+ )?Wanted( Episodes?)?$/;
 const MONITORING = /^Monitoring: /;
 
 const renderApp = () =>
@@ -65,7 +67,7 @@ function fakeMovie() {
 }
 
 describe("monitoring a Movie", () => {
-  it("shows a green Monitored button that stops monitoring; an unmonitored Movie keeps its header, with the one monitoring button and Search disabled", async () => {
+  it("shows a green Monitored button that stops monitoring; an unmonitored Movie keeps its header, with the one monitoring button and no Search", async () => {
     const state = fakeMovie();
     renderApp();
     await openFromLibrary("Heat");
@@ -94,16 +96,11 @@ describe("monitoring a Movie", () => {
     });
     expect(off).toHaveAttribute("aria-pressed", "false");
     expect(pane.querySelector("[data-muted]")).not.toBeNull(); // the poster is muted
-    // No second Monitor button: the one monitoring button turns it on. Search stays, disabled with the reason.
+    // No second Monitor button: the one monitoring button turns it on. There is nothing to search.
     expect(
       within(pane).queryByRole("button", { name: "Monitor" }),
     ).not.toBeInTheDocument();
-    const search = within(pane).getByRole("button", { name: "Search Wanted" });
-    expect(search).toBeDisabled();
-    expect(search).toHaveAttribute(
-      "title",
-      "Not monitored: turn monitoring on to search",
-    );
+    expect(within(pane).queryByRole("button", { name: SEARCH })).toBeNull();
     expect(
       within(pane).getByTitle(
         "Kestrel searches nothing. Its HD Version would be Wanted once monitored.",
@@ -210,7 +207,7 @@ describe("monitoring a Series", () => {
     });
     expect(button).toHaveTextContent("Monitored · all episodes");
     expect(
-      within(pane).getByRole("button", { name: "Search Wanted" }),
+      within(pane).getByRole("button", { name: SEARCH }),
     ).toBeInTheDocument();
     expect(
       within(pane).getByTitle(
@@ -359,7 +356,7 @@ describe("the switches of the Monitoring menu", () => {
 });
 
 describe("a Series that is not monitored", () => {
-  it("shows an outline Not monitored button and says why Search Wanted is disabled", async () => {
+  it("shows an outline Not monitored button and offers no Search", async () => {
     const fake = fakeSeries();
     renderApp();
     await openFromLibrary();
@@ -392,12 +389,7 @@ describe("a Series that is not monitored", () => {
       screen.getByRole("menuitemradio", { name: /^All episodes/ }),
     ).not.toBeChecked();
     await userEvent.keyboard("{Escape}");
-    const search = screen.getByRole("button", { name: "Search Wanted" });
-    expect(search).toBeDisabled();
-    expect(search).toHaveAttribute(
-      "title",
-      "Not monitored: turn monitoring on to search",
-    );
+    expect(screen.queryByRole("button", { name: SEARCH })).toBeNull();
   });
 });
 
@@ -423,7 +415,7 @@ describe("a Series in mode Not monitored with a monitored episode", () => {
       name: "Monitoring: monitored",
     });
     expect(button).toHaveTextContent(/^Monitored$/);
-    expect(screen.getByRole("button", { name: "Search Wanted" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: SEARCH })).toBeEnabled();
 
     await userEvent.click(button);
     await userEvent.click(

@@ -37,10 +37,9 @@ export function useEpisodeView(titleId: number): {
   episode: number | null;
   slot: string | null;
   open: number[] | null;
-  /** Names the season and episode found (the season opens too); the open seasons and the Slot stay. */
+  /** Names the season and episode found (its season shows); the season named and the Slot stay. */
   set: (season: number | null, episode: number | null) => void;
-  setOpen: (open: number[]) => void;
-  /** Shows one season and drops a found episode: a phone's season picker. */
+  /** Shows one season and drops a found episode: the season picker. */
   only: (season: number) => void;
   /** Goes to a found episode: names it and its season, and the seasons to have open. */
   found: (season: number, episode: number, open: number[]) => void;
@@ -53,16 +52,6 @@ export function useEpisodeView(titleId: number): {
   const set = useCallback(
     (season: number | null, episode: number | null) =>
       setView({ ...view, titleId, season, episode }),
-    [setView, view, titleId],
-  );
-  const setOpen = useCallback(
-    (open: number[]) =>
-      setView({
-        ...view,
-        titleId,
-        open,
-        season: view.episode === null ? null : view.season,
-      }),
     [setView, view, titleId],
   );
   const only = useCallback(
@@ -91,7 +80,6 @@ export function useEpisodeView(titleId: number): {
     slot: mine ? (view.slot ?? null) : null,
     open: mine ? (view.open ?? null) : null,
     set,
-    setOpen,
     only,
     found,
   };

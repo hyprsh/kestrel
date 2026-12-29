@@ -16,7 +16,7 @@ import { detail, fakeLibrary, row, version } from "../test/library";
 import { on } from "../test/v2";
 import { serveDisplay } from "../test/serveDisplay";
 import { server } from "../test/server";
-import { chooseSearchItem, chooseTitleItem } from "../test/titleHeader";
+import { chooseTitleItem } from "../test/titleHeader";
 import { findToast, toastRegion } from "../test/toasts";
 import { fakeQueue, queueItem } from "../test/queue";
 import {
@@ -155,7 +155,7 @@ async function openManualSearch() {
   renderApp();
   await openFromLibrary(/paddington/i);
   const pane = await screen.findByRole("region", { name: /paddington/i });
-  await chooseSearchItem(pane, /manual search/i);
+  await chooseTitleItem(pane, /manual search/i);
   return screen.findByRole("table", { name: /releases/i });
 }
 
@@ -925,7 +925,7 @@ describe("manual search", () => {
     renderApp();
     await openFromLibrary(/paddington/i);
     const pane = await screen.findByRole("region", { name: /paddington/i });
-    await chooseSearchItem(pane, /manual search/i);
+    await chooseTitleItem(pane, /manual search/i);
 
     const table = await screen.findByRole("table", { name: /releases/i });
     expect(table).toHaveAttribute("aria-busy", "true");
@@ -944,7 +944,7 @@ describe("manual search", () => {
     const release = await openHeldSearch(releases(), async () => {
       renderApp();
       await openFromLibrary(/paddington/i);
-      await chooseSearchItem(
+      await chooseTitleItem(
         await screen.findByRole("region", { name: /paddington/i }),
         /manual search/i,
       );

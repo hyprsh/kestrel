@@ -6,7 +6,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "bun:test";
 import { App } from "../App";
 import { detail, version } from "../test/library";
-import { cell, episode, fakeSeries, seriesRow } from "../test/series";
+import {
+  cell,
+  episode,
+  fakeSeries,
+  openEpisode,
+  openEpisodeMenu,
+  seriesRow,
+} from "../test/series";
 import { server } from "../test/server";
 import { on } from "../test/v2";
 import { openFromLibrary } from "../test/openFromLibrary";
@@ -44,11 +51,16 @@ const menuItem = async (button: HTMLElement, name: string) => {
 };
 
 describe("4K per episode", () => {
-  it("says an episode is not wanted in 4K, and asks for it from its cell", async () => {
+  it("says an episode is not wanted in 4K, and asks for it from its sheet", async () => {
     const { sent, grid } = await openSeries();
-    await menuItem(
-      within(grid).getByRole("button", { name: "S01E01 4K: Not wanted in 4K" }),
-      "Get S01E01 in 4K",
+    expect(
+      within(grid).getByRole("button", { name: /Pilot.*Not wanted in 4K/ }),
+    ).toBeInTheDocument();
+    const sheet = await openEpisode("S01E01");
+    await userEvent.click(
+      sheet.getByRole("button", {
+        name: (name) => name.startsWith("Get S01E01 in 4K"),
+      }),
     );
     await waitFor(() =>
       expect(sent()).toEqual([
@@ -58,10 +70,13 @@ describe("4K per episode", () => {
   });
 
   it("monitors an episode that is asked for in 4K, and can stop again", async () => {
-    const { sent, grid } = await openSeries();
-    const actions = () =>
-      within(grid).getByRole("button", { name: "S01E02 Actions" });
-    await menuItem(actions(), "Get in 4K");
+    const { sent } = await openSeries();
+    const pick = async (name: string) => {
+      const menu = await openEpisodeMenu("S01E02");
+      await userEvent.click(menu.getByRole("menuitem", { name }));
+      await userEvent.keyboard("{Escape}");
+    };
+    await pick("Get in 4K");
     await waitFor(() =>
       expect(sent()).toEqual([
         {
@@ -70,7 +85,7 @@ describe("4K per episode", () => {
         },
       ]),
     );
-    await menuItem(actions(), "Stop Getting in 4K");
+    await pick("Stop Getting in 4K");
     await waitFor(() =>
       expect(sent().at(-1)).toEqual({
         path: "episodes/monitor",
@@ -98,8 +113,9 @@ describe("4K per episode", () => {
 
   it("asks for the ticked episodes", async () => {
     const { sent, grid } = await openSeries();
-    await userEvent.click(within(grid).getByRole("row", { name: /Pilot/ }));
-    await userEvent.keyboard("x");
+    await userEvent.click(
+      within(grid).getByRole("checkbox", { name: "Select Season 1 episode 1" }),
+    );
     await menuItem(
       screen.getByRole("button", {
         name: "More actions for the selected episodes",
@@ -167,7 +183,7 @@ describe("4K per episode", () => {
       }),
     ]);
     expect(
-      screen.getByRole("button", { name: "Season 1, 4K: Not wanted in 4K" }),
+      screen.getByRole("row", { name: /4K not wanted/ }),
     ).toBeInTheDocument();
     expect(
       within(grid).queryByRole("row", { name: /Cat/ }),

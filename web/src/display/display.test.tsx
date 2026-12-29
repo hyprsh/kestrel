@@ -23,7 +23,7 @@ function fakeLongSeries(wantedInOne = false) {
   const filled = { hd: cell("filled", 100), uhd: cell("filled", 100) };
   const has = (season: number) =>
     wantedInOne && season === 1 ? {} : { versions: filled };
-  const state = fakeSeries(false);
+  const state = fakeSeries();
   state.episodes.splice(
     0,
     state.episodes.length,
@@ -43,11 +43,11 @@ async function openGrid() {
   return (await screen.findAllByRole("rowgroup", { name: /episodes$/ }))[0];
 }
 
-/** The seasons in the Seasons at a glance, in order. */
-const tabsOf = async () =>
-  within(screen.getByRole("region", { name: "Seasons" }))
-    .getAllByRole("button", { name: /^(Season \d+|Specials):/ })
-    .map((b) => b.getAttribute("aria-label")?.split(":")[0]);
+/** The seasons offered, in order. */
+const tabsOf = () =>
+  within(screen.getByRole("group", { name: "Season" }))
+    .getAllByRole("button")
+    .map((b) => b.textContent);
 const rowsOf = (grid: HTMLElement) =>
   within(grid)
     .getAllByRole("checkbox", { name: /^Select Season/ })
@@ -56,55 +56,31 @@ const rowsOf = (grid: HTMLElement) =>
 beforeEach(() => localStorage.clear());
 
 describe("season order in the episode table", () => {
-  it("lists Specials, then Season 1, 2 and 3 in the Seasons, opens the newest and the one with something Wanted with that setting, and the oldest episode first", async () => {
-    serveDisplay({ seasons_open: "latest_and_wanted" });
+  it("lists Specials, then Season 1, 2 and 3, shows the newest, and the oldest episode first", async () => {
     fakeLongSeries(true);
     await openGrid();
-    expect(await tabsOf()).toEqual([
-      "Specials",
-      "Season 1",
-      "Season 2",
-      "Season 3",
-    ]);
-    // Season 1 has something Wanted and Season 3 is the newest: those two are open.
-    expect(
-      rowsOf(screen.getByRole("rowgroup", { name: "Season 1 episodes" })),
-    ).toEqual(["Season 1 episode 1", "Season 1 episode 2"]);
+    expect(tabsOf()).toEqual(["Specials", "Season 1", "Season 2", "Season 3"]);
     expect(
       rowsOf(screen.getByRole("rowgroup", { name: "Season 3 episodes" })),
     ).toEqual(["Season 3 episode 1", "Season 3 episode 2"]);
-    expect(
-      screen.queryByRole("rowgroup", { name: "Season 2 episodes" }),
-    ).not.toBeInTheDocument();
   });
 
   it("lists Season 3 first, then 2, 1 and Specials, with the newest episode first, with newest first", async () => {
-    serveDisplay({
-      season_order: "newest_first",
-      seasons_open: "latest_and_wanted",
-    });
+    serveDisplay({ season_order: "newest_first" });
     fakeLongSeries();
     const grid = await openGrid();
-    expect(await tabsOf()).toEqual([
-      "Season 3",
-      "Season 2",
-      "Season 1",
-      "Specials",
-    ]);
+    expect(tabsOf()).toEqual(["Season 3", "Season 2", "Season 1", "Specials"]);
     expect(rowsOf(grid)).toEqual(["Season 3 episode 2", "Season 3 episode 1"]);
   });
 
   it("moves with j and k in the order shown", async () => {
-    serveDisplay({
-      season_order: "newest_first",
-      seasons_open: "latest_and_wanted",
-    });
+    serveDisplay({ season_order: "newest_first" });
     fakeLongSeries();
     const grid = await openGrid();
     const row = (n: number) =>
       within(grid)
-        .getByRole("checkbox", { name: `Select Season 3 episode ${n}` })
-        .closest<HTMLElement>("[role=row]")!;
+        .getByRole("row", { name: new RegExp(`^S03E0${n} `) })
+        .querySelector<HTMLElement>("button[data-cell]")!;
     row(2).focus();
     await userEvent.keyboard("j");
     expect(row(1)).toHaveFocus();
@@ -123,7 +99,7 @@ describe("Settings, Display", () => {
     return screen.findByRole("region", { name: "Display" });
   }
 
-  it("shows the three settings it offers at their defaults", async () => {
+  it("shows the settings it offers at their defaults", async () => {
     serveDisplay();
     const section = await openDisplay();
     expect(
@@ -214,95 +190,22 @@ describe("Settings, Display", () => {
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
-  it("saves Open the newest season and Upcoming starts on with the other Display settings", async () => {
+  it("saves Upcoming starts on, and shows it read-only when declared", async () => {
     const state = serveDisplay();
     const section = await openDisplay();
-    expect(
-      within(section).getByRole("switch", { name: "Open the newest season" }),
-    ).not.toBeChecked();
-    expect(
-      within(section).getByRole("combobox", { name: "Upcoming starts on" }),
-    ).toHaveValue("agenda");
-    await userEvent.click(
-      within(section).getByRole("switch", { name: "Open the newest season" }),
-    );
     await userEvent.selectOptions(
       within(section).getByRole("combobox", { name: "Upcoming starts on" }),
       "month",
     );
     expect(state.patched).toEqual([]); // a draft until saved
-    const bar = actionBar();
-    expect(bar).toHaveTextContent(
-      "2 unsaved changes · Open the newest season, Upcoming starts on",
+    await userEvent.click(
+      within(actionBar()).getByRole("button", { name: "Save" }),
     );
-    await userEvent.click(within(bar).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(state.patched).toEqual([
-        [
-          "display",
-          { seasons_open: "latest_and_wanted", upcoming_display: "month" },
-        ],
+        ["display", { upcoming_display: "month" }],
       ]),
     );
-    await waitFor(() =>
-      expect(
-        within(section).getByRole("switch", { name: "Open the newest season" }),
-      ).toBeChecked(),
-    );
-  });
-
-  it("shows the switch off for any seasons_open but latest_and_wanted, and the new rows read-only when declared", async () => {
-    serveDisplay(
-      { seasons_open: "all", upcoming_display: "month" },
-      { seasons_open: true, upcoming_display: true },
-    );
-    const section = await openDisplay();
-    expect(
-      within(section).getByRole("switch", { name: "Open the newest season" }),
-    ).not.toBeChecked();
-    expect(
-      within(section).getByRole("switch", { name: "Open the newest season" }),
-    ).toBeDisabled();
-    expect(
-      within(section).getByRole("combobox", { name: "Upcoming starts on" }),
-    ).toHaveValue("month");
-    expect(
-      within(section).getByRole("combobox", { name: "Upcoming starts on" }),
-    ).toBeDisabled();
-    expect(
-      within(section).getByText(/The Config File sets/),
-    ).toBeInTheDocument();
-  });
-
-  it("opens a Series with every season closed with Open the newest season off, the default", async () => {
-    serveDisplay();
-    fakeLongSeries(true);
-    renderApp();
-    await openFromLibrary();
-    await screen.findByRole("button", { name: /^Specials:/ });
-    expect(await tabsOf()).toEqual([
-      "Specials",
-      "Season 1",
-      "Season 2",
-      "Season 3",
-    ]);
-    expect(
-      screen.queryByRole("button", {
-        name: /^(Season \d+|Specials):/,
-        expanded: true,
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("rowgroup", { name: /episodes$/ }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("opens the season a link names even with Open the newest season off", async () => {
-    serveDisplay({ seasons_open: "none" });
-    fakeLongSeries();
-    history.replaceState(null, "", "/library?season=2");
-    const grid = await openGrid();
-    expect(rowsOf(grid)).toEqual(["Season 2 episode 1"]);
   });
 
   it("shows what the Config File declares as read-only and leaves the rest editable", async () => {
