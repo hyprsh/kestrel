@@ -88,9 +88,9 @@ const rowOf = (grid: HTMLElement, episode: string) =>
 describe("episode titles", () => {
   it("shows the Primary-Language title in the row, with the original in its sheet only when they differ", async () => {
     const { grid } = await openSeries();
-    expect(
-      within(rowOf(grid, "Season 1 episode 1")).getByText("1. Der Einstieg"),
-    ).toBeInTheDocument();
+    expect(rowOf(grid, "Season 1 episode 1")).toHaveTextContent(
+      "1. Der Einstieg",
+    );
     const sheet = await openEpisode("S01E01");
     expect(sheet.getByText("Pilot")).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
@@ -99,11 +99,12 @@ describe("episode titles", () => {
     expect(second.queryAllByText("Cat's in the Bag...")).toHaveLength(0);
   });
 
-  it("shows an episode without a title as TBA", async () => {
+  it("shows an episode without a title as TBA, saying why of one TheTVDB does not list", async () => {
     const { grid } = await openSeries();
     expect(
-      within(rowOf(grid, "Season 1 episode 3")).getByText("3. TBA"),
-    ).toBeInTheDocument();
+      within(rowOf(grid, "Season 1 episode 3")).getByText("TBA"),
+    ).toHaveAttribute("title", "Not listed on TheTVDB yet");
+    expect(rowOf(grid, "Season 1 episode 3")).toHaveTextContent("3. TBA");
   });
 });
 

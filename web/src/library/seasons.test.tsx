@@ -37,7 +37,7 @@ async function openSeries() {
 }
 
 const filled = { hd: cell("filled", 100), uhd: cell("filled", 100) };
-/** The episode table of the open season, looked up afresh: the accordion draws a season's table when it opens. */
+/** The episodes of the season shown, looked up afresh: another season draws its own. */
 const episodeGrid = () => screen.getByRole("rowgroup", { name: /episodes$/ });
 const params = () => new URLSearchParams(location.search);
 /** What the season shown says of itself, its number first. */

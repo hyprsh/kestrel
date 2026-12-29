@@ -77,7 +77,7 @@ describe("the Series page on a wide screen", () => {
       screen.getByRole("button", { name: "Back to Library" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /^Search \d+ Wanted Episodes$/ }),
+      screen.getByRole("button", { name: /^Search \d+ Wanted$/ }),
     ).toBeInTheDocument();
   });
 });

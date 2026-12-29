@@ -24,6 +24,23 @@ import { slotVersions, useSlotNames } from "./slots";
 import { TitleBadges } from "./TitleBadges";
 import { Skeleton } from "../components/Skeleton";
 
+/** A wide screen's way back, above the page. A phone has its own in the header bar. */
+export function BackToLibrary({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="mx-auto mb-4 w-full max-w-6xl">
+      <Button
+        variant="tertiary"
+        aria-label="Back to Library"
+        className="-ml-3"
+        prefix={<ChevronLeft aria-hidden className="size-4" />}
+        onClick={onClick}
+      >
+        Library
+      </Button>
+    </div>
+  );
+}
+
 /**
  * A Title's page: its poster, name and facts with its search button and menu, then a Movie's Versions, or a Series' season of episodes
  * and its Versions. On a wide screen Back to the Library is above, and the poster has a column of its own with the button under it.
@@ -52,19 +69,7 @@ export const TitleDetail = forwardRef<
       }}
       className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none max-sm:pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-8 sm:py-6"
     >
-      {!phone && (
-        <div className="mx-auto mb-4 w-full max-w-6xl">
-          <Button
-            variant="tertiary"
-            aria-label="Back to Library"
-            className="-ml-3"
-            prefix={<ChevronLeft aria-hidden className="size-4" />}
-            onClick={onEscape}
-          >
-            Library
-          </Button>
-        </div>
-      )}
+      {!phone && <BackToLibrary onClick={onEscape} />}
       {/* A phone's skeleton has no name, so until the page is drawn it is said here. */}
       {phone && !data && <h1 className="sr-only">{row.title}</h1>}
       {isError ? (
@@ -91,9 +96,30 @@ export const TitleDetail = forwardRef<
  */
 function TitleSkeleton() {
   const phone = usePhone();
-  return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col" aria-hidden>
-      {phone ? (
+  const card = (rows: number, className?: string) => (
+    <div className={className}>
+      <Skeleton width={72} height={20} />
+      {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
+      <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
+        <Entity.List>
+          {Array.from({ length: rows }, (_, i) => (
+            <Entity key={i} left={<Skeleton width={16} height={16} />}>
+              <Entity.Content
+                fill
+                title={
+                  <Skeleton width={`${28 + ((i * 9) % 20)}%`} height={16} />
+                }
+                description={<Skeleton width="60%" height={14} />}
+              />
+            </Entity>
+          ))}
+        </Entity.List>
+      </div>
+    </div>
+  );
+  if (phone)
+    return (
+      <div className="flex flex-col" aria-hidden>
         <div className="flex items-center gap-4">
           <Skeleton width={96} height={144} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -101,52 +127,22 @@ function TitleSkeleton() {
             <Skeleton width="40%" height={20} />
           </div>
         </div>
-      ) : (
-        <div className="flex gap-5">
-          <Skeleton width={208} height={312} />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Skeleton width="40%" height={32} />
-            <Skeleton width="25%" height={20} />
-            <Skeleton width="50%" height={24} />
-            <Skeleton height={60} />
-          </div>
-        </div>
-      )}
-      <div className="mt-6 max-sm:order-last">
-        <Skeleton width={72} height={20} />
-        {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
-        <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
-          <Entity.List>
-            {[0, 1].map((i) => (
-              <Entity key={i} left={<Skeleton width={16} height={16} />}>
-                <Entity.Content
-                  fill
-                  title={<Skeleton width={120} height={16} />}
-                  description={<Skeleton width="60%" height={14} />}
-                />
-              </Entity>
-            ))}
-          </Entity.List>
-        </div>
+        {card(2, "order-last mt-6")}
+        {card(4, "mt-6")}
       </div>
-      <div className="mt-6">
-        <Skeleton width={72} height={20} />
-        {/* chrome-ok: the skeleton of the Version and Season cards, framed as they are */}
-        <div className="mt-2 overflow-hidden rounded-md ring-1 ring-foreground/10">
-          <Entity.List>
-            {[0, 1, 2, 3].map((i) => (
-              <Entity key={i} left={<Skeleton width={16} height={16} />}>
-                <Entity.Content
-                  fill
-                  title={
-                    <Skeleton width={`${28 + ((i * 9) % 20)}%`} height={16} />
-                  }
-                  description={<Skeleton height={8} />}
-                />
-              </Entity>
-            ))}
-          </Entity.List>
-        </div>
+    );
+  return (
+    <div
+      className="mx-auto grid w-full max-w-6xl grid-cols-[13rem_minmax(0,1fr)] items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10"
+      aria-hidden
+    >
+      <Skeleton width="100%" height={312} />
+      <div className="flex min-w-0 flex-col gap-2">
+        <Skeleton width="40%" height={32} />
+        <Skeleton width="25%" height={20} />
+        <Skeleton height={60} />
+        {card(4, "mt-4")}
+        {card(2, "mt-4")}
       </div>
     </div>
   );
@@ -329,7 +325,7 @@ function Body({
                 {poster}
               </span>
               {search}
-              <MonitorButton title={title} />
+              <MonitorButton title={title} short />
               {counts.length > 0 && (
                 <div className="self-start text-sm text-muted-foreground">
                   {counts.map((c) => (
@@ -338,7 +334,7 @@ function Body({
                 </div>
               )}
             </div>
-            <div className="@container flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-2">
               <div className="flex items-start justify-between gap-3">
                 {name}
                 {menu}

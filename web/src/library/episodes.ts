@@ -99,7 +99,7 @@ export function bySeason(episodes: Episode[]): Map<number, Episode[]> {
 
 type CellState = NonNullable<ReturnType<typeof cellOf>>["state"];
 
-/** How one Slot stands in a season: a state per episode (the squares of the season grid) and the counts the row says in words. */
+/** How one Slot stands in a season: a state per episode and the counts the season says in words. */
 export type SlotTally = {
   slot: string;
   states: CellState[];
@@ -134,7 +134,7 @@ export function tallyCount(t: SlotTally): string {
   return `${t.filled}/${t.counted}${t.wanted > 0 ? ` · ${t.wanted} Wanted` : ""}`;
 }
 
-/** The filters of the open season's table. */
+/** The filters of a season's episodes. */
 export type EpisodeFilter = "all" | "missing" | "downloading" | "unaired";
 
 const statesOf = (e: Episode, slots: readonly string[]) =>

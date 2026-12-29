@@ -131,6 +131,7 @@ export function EpisodeRows({
           episode={ep}
           slots={slots}
           index={i}
+          tabbable={i === Math.min(row, episodes.length - 1)}
           found={ep.id === found}
           grabs={grabs}
           actions={actions}

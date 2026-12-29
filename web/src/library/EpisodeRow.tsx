@@ -51,6 +51,7 @@ export function EpisodeRow({
   episode,
   slots,
   index,
+  tabbable,
   found,
   grabs,
   actions,
@@ -59,6 +60,8 @@ export function EpisodeRow({
   episode: Episode;
   slots: SlotInfo[];
   index: number;
+  /** Whether this is the row Tab stops on: a wide screen's list has one stop, the cursor's row. */
+  tabbable: boolean;
   found: boolean;
   grabs: Map<string, QueueItem>;
   actions: EpisodeActions;
@@ -130,15 +133,15 @@ export function EpisodeRow({
               : ""
         }`}
       >
-        {/* A wide screen has the box on the pointed-at or focused row too; a phone only while ticking. */}
+        {/* A wide screen has the box on every row too, a mouse's only on the pointed-at or focused one; a phone only while ticking. */}
         {(ticking || !phone) && (
           <span
-            className={`flex ${ticking ? "" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100"}`}
+            className={`flex ${ticking ? "" : "pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:group-focus-within/row:opacity-100"}`}
           >
             <EpisodeTick
               actions={actions}
               episode={episode}
-              tabIndex={0}
+              tabIndex={phone ? 0 : -1}
               onFocus={onFocus}
             />
           </span>
@@ -149,6 +152,7 @@ export function EpisodeRow({
             type="button"
             aria-haspopup={ticking ? undefined : "dialog"}
             data-cell=""
+            tabIndex={phone || tabbable ? 0 : -1}
             onFocus={onFocus}
             onClick={() =>
               ticking ? actions.selection.toggle(episode.id) : setSheet(true)
@@ -159,7 +163,16 @@ export function EpisodeRow({
               <span
                 className={`truncate text-sm ${episode.monitored ? "" : "text-muted-foreground"}`}
               >
-                {episode.number}. {primary}
+                {episode.number}.{" "}
+                <span
+                  title={
+                    episode.placeholder
+                      ? "Not listed on TheTVDB yet"
+                      : undefined
+                  }
+                >
+                  {primary}
+                </span>
               </span>
               <span className="text-xs text-muted-foreground">{line}</span>
             </span>
@@ -171,96 +184,99 @@ export function EpisodeRow({
         </span>
       </div>
       <RowDeleteConfirm deletes={actions.deletes} at={at} />
-      <Drawer
-        show={sheet}
-        onDismiss={() => setSheet(false)}
-        aria-label={`${code} · ${primary}`}
-        returnFocus={!deleting}
-      >
-        <div className="flex flex-col gap-1 px-2 pt-1 pb-6">
-          <div className="flex items-center gap-2 px-3 pt-1">
-            <DrawerTitle className="min-w-0 flex-1 text-base font-semibold tracking-tight">
-              {`${code} · ${primary}`}
-            </DrawerTitle>
-            <EpisodeMenu actions={actions} episode={episode} />
-          </div>
-          {original && (
-            <p className="px-3 text-[13px]/4 text-muted-foreground">
-              {episode.name}
+      {/* The sheet's keys are its own: a letter pressed in it must not tick or search the rows behind. */}
+      <div className="contents" onKeyDown={(e) => e.stopPropagation()}>
+        <Drawer
+          show={sheet}
+          onDismiss={() => setSheet(false)}
+          aria-label={`${code} · ${primary}`}
+          returnFocus={!deleting}
+        >
+          <div className="flex flex-col gap-1 px-2 pt-1 pb-6">
+            <div className="flex items-center gap-2 px-3 pt-1">
+              <DrawerTitle className="min-w-0 flex-1 text-base font-semibold tracking-tight">
+                {`${code} · ${primary}`}
+              </DrawerTitle>
+              <EpisodeMenu actions={actions} episode={episode} />
+            </div>
+            {original && (
+              <p className="px-3 text-[13px]/4 text-muted-foreground">
+                {episode.name}
+              </p>
+            )}
+            <p className="px-3 pb-2 text-[13px]/4 text-muted-foreground">
+              {[
+                !line.startsWith("Airs") &&
+                  episode.air_date &&
+                  airedText(episode.air_date),
+                line,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
-          )}
-          <p className="px-3 pb-2 text-[13px]/4 text-muted-foreground">
-            {[
-              !line.startsWith("Airs") &&
-                episode.air_date &&
-                airedText(episode.air_date),
-              line,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {choices.map(({ s, version, view, cell, list }) => {
-            const file = cell.file;
-            return (
-              <div key={s.key} className="flex flex-col">
-                {file && (
-                  <EpisodeFilePopover
-                    label={`${code} ${s.name}`}
-                    heading={`${code} · ${s.name}`}
-                    cell={cell}
-                    file={file}
-                    onUpgrade={() => {
-                      setSheet(false);
-                      actions.upgrade(version, episode);
-                    }}
-                    onManual={() => {
-                      setSheet(false);
-                      actions.manual(
-                        version,
-                        { season: episode.season, episode_ids: [episode.id] },
-                        code,
-                      );
-                    }}
-                    trigger={
-                      <button
-                        type="button"
-                        className="flex cursor-pointer flex-col rounded-lg px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-(--ring)"
-                      >
-                        <span className="text-sm font-medium">{`${s.name} · ${view.say}`}</span>
-                        <span className="text-[13px]/4 text-muted-foreground">
-                          File details and Upgrade
-                        </span>
-                      </button>
-                    }
-                  />
-                )}
-                {list.map((m) => (
-                  <Entity
-                    key={m.label}
-                    as="button"
-                    disabled={m.disabled}
-                    left={
-                      <m.icon
-                        aria-hidden
-                        className="size-4 text-muted-foreground"
-                      />
-                    }
-                    onClick={() => {
-                      setSheet(false);
-                      m.onSelect();
-                    }}
-                  >
-                    <Entity.Content
-                      title={m.label}
-                      description={m.disabled && m.reason ? m.reason : m.sub}
+            {choices.map(({ s, version, view, cell, list }) => {
+              const file = cell.file;
+              return (
+                <div key={s.key} className="flex flex-col">
+                  {file && (
+                    <EpisodeFilePopover
+                      label={`${code} ${s.name}`}
+                      heading={`${code} · ${s.name}`}
+                      cell={cell}
+                      file={file}
+                      onUpgrade={() => {
+                        setSheet(false);
+                        actions.upgrade(version, episode);
+                      }}
+                      onManual={() => {
+                        setSheet(false);
+                        actions.manual(
+                          version,
+                          { season: episode.season, episode_ids: [episode.id] },
+                          code,
+                        );
+                      }}
+                      trigger={
+                        <button
+                          type="button"
+                          className="flex cursor-pointer flex-col rounded-lg px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-(--ring)"
+                        >
+                          <span className="text-sm font-medium">{`${s.name} · ${view.say}`}</span>
+                          <span className="text-[13px]/4 text-muted-foreground">
+                            File details and Upgrade
+                          </span>
+                        </button>
+                      }
                     />
-                  </Entity>
-                ))}
-              </div>
-            );
-          })}
-        </div>
-      </Drawer>
+                  )}
+                  {list.map((m) => (
+                    <Entity
+                      key={m.label}
+                      as="button"
+                      disabled={m.disabled}
+                      left={
+                        <m.icon
+                          aria-hidden
+                          className="size-4 text-muted-foreground"
+                        />
+                      }
+                      onClick={() => {
+                        setSheet(false);
+                        m.onSelect();
+                      }}
+                    >
+                      <Entity.Content
+                        title={m.label}
+                        description={m.disabled && m.reason ? m.reason : m.sub}
+                      />
+                    </Entity>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </Drawer>
+      </div>
     </>
   );
 }

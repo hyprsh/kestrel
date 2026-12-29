@@ -57,6 +57,7 @@ import { AddTitle, LibraryMenu, StatusSection } from "./LibraryBar";
 import { scopeCode } from "./scopeCode";
 import { grabsByTitle } from "./rowState";
 import {
+  BackToLibrary,
   TitleDetail,
   TitlePending,
   type ManualSearchTarget,
@@ -529,14 +530,8 @@ export function Library({
         onManualSearch={startSearch}
       />
     ) : titleOpen && titles.isSuccess ? (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
+      <div className="flex flex-1 items-center justify-center p-8 text-muted-foreground">
         This Title is not in the Library.
-        {/* A phone has Back in its header bar. */}
-        {!phone && (
-          <Button variant="secondary" onClick={onCloseTitle}>
-            Back to Library
-          </Button>
-        )}
       </div>
     ) : (
       nothing
@@ -622,7 +617,18 @@ export function Library({
       </div>
     );
 
-  if (titleOpen) return <div className="flex min-h-0 flex-1">{titlePage}</div>;
+  if (titleOpen)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* The Title page has its own Back; until there is one (loading, failed, unknown), it is here. */}
+        {!current && (
+          <div className="px-8 pt-6">
+            <BackToLibrary onClick={onCloseTitle} />
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1">{titlePage}</div>
+      </div>
+    );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

@@ -21,6 +21,7 @@ import {
   cell,
   episodeFile,
   fakeSeries,
+  openEpisode,
   openEpisodeMenu,
   pickSeason,
   seriesRow,
@@ -280,6 +281,26 @@ describe("the episode list", () => {
     await userEvent.keyboard("{Enter}");
     expect(
       await screen.findByRole("dialog", { name: "S01E01 · Pilot" }),
+    ).toBeInTheDocument();
+  });
+
+  it("has one Tab stop for the list, the row under the cursor, and keeps the sheet’s keys to itself", async () => {
+    const { grid } = await openSeries();
+    const rows = () =>
+      Array.from(grid.querySelectorAll<HTMLElement>("button[data-cell]"));
+    expect(rows().map((r) => r.tabIndex)).toEqual([0, -1]);
+    await act(async () => rows()[0].focus());
+    await userEvent.keyboard("j");
+    expect(rows().map((r) => r.tabIndex)).toEqual([-1, 0]);
+
+    const sheet = await openEpisode("S01E02");
+    await act(async () =>
+      sheet.getByRole("button", { name: "S01E02 Actions" }).focus(),
+    );
+    await userEvent.keyboard("xk");
+    expect(grid.querySelectorAll("[role=row][data-selected]")).toHaveLength(0);
+    expect(
+      screen.getByRole("dialog", { name: /^S01E02 ·/ }),
     ).toBeInTheDocument();
   });
 

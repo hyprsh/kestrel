@@ -7,8 +7,7 @@ import { Skeleton } from "./components/Skeleton";
 
 /**
  * The poster sizes, smallest first: a command menu row (a 24 by 36 crop), a thumbnail, a list row, a Grab row, the add panel,
- * a command menu Title page (48 by 72, 64 by 96 on a phone), a Title page's pane, a Title page with room, the Title page's header
- * (88 by 132); `fill` takes the width it is given, as a poster does where it fills a cell.
+ * a command menu Title page (48 by 72, 64 by 96 on a phone), a Title page's pane, a Title page with room; `fill` takes the width it is given, as a poster does where it fills a cell.
  */
 const sizes = {
   row: "h-9 w-6 rounded-sm",
@@ -19,7 +18,6 @@ const sizes = {
   xl: "h-36 w-24 rounded-md",
   brief: "h-[72px] w-12 rounded-sm",
   sheet: "h-24 w-16 rounded-sm",
-  title: "h-[132px] w-22 rounded-md",
   "2xl": "h-42 w-28 rounded-md",
   fill: "aspect-[2/3] w-full rounded-md",
 };
@@ -36,7 +34,6 @@ const pixels: Record<Exclude<PosterSize, "fill">, [number, number]> = {
   md: [40, 60],
   lg: [80, 120],
   xl: [96, 144],
-  title: [88, 132],
   "2xl": [112, 168],
 };
 

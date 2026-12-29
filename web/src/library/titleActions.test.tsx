@@ -92,7 +92,7 @@ describe("the Title page header", () => {
       within(pane).getByRole("button", {
         name: /^Monitoring: monitored, all episodes/,
       }),
-    ).toHaveTextContent("Monitored · all episodes");
+    ).toHaveTextContent("All episodes");
     expect(within(pane).getAllByText(/^1 season/).length).toBeGreaterThan(0); // the meta line and the table's head
     expect(within(pane).getByText(/^Ended/)).toBeInTheDocument();
   });

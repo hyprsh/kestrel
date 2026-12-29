@@ -444,9 +444,6 @@ type DotsProps = {
   width?: number;
   position?: Position;
   disabled?: boolean;
-  tabIndex?: number;
-  onFocus?: ButtonProps["onFocus"];
-  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 };
 
@@ -456,21 +453,16 @@ export function DotsMenu({
   width,
   position = "bottom-end",
   disabled,
-  tabIndex,
-  onFocus,
-  onOpenChange,
   children,
   ...rest
 }: DotsProps) {
   return (
-    <Container position={position} onOpenChange={onOpenChange}>
+    <Container position={position}>
       <MenuButton
         svgOnly
         variant="tertiary"
         size={size}
         disabled={disabled}
-        tabIndex={tabIndex}
-        onFocus={onFocus}
         {...rest}
       >
         <Ellipsis aria-hidden />

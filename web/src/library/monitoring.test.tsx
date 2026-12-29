@@ -197,7 +197,7 @@ describe("the header of a Movie that is not monitored", () => {
 });
 
 describe("monitoring a Series", () => {
-  it("has a Monitored · all episodes button next to Search, not on the meta line, with the three modes and two switches in its menu", async () => {
+  it("has a Monitored button next to Search, not on the meta line, with the three modes and two switches in its menu", async () => {
     const fake = fakeSeries();
     renderApp();
     await openFromLibrary("Breaking Bad");
@@ -205,7 +205,7 @@ describe("monitoring a Series", () => {
     const button = await within(pane).findByRole("button", {
       name: MONITORING,
     });
-    expect(button).toHaveTextContent("Monitored · all episodes");
+    expect(button).toHaveTextContent("All episodes");
     expect(
       within(pane).getByRole("button", { name: SEARCH }),
     ).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe("monitoring a Series", () => {
     await waitFor(() =>
       expect(
         within(pane).getByRole("button", { name: MONITORING }),
-      ).toHaveTextContent("Monitored · future episodes"),
+      ).toHaveTextContent("Future episodes"),
     );
   });
 

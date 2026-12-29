@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { termText } from "../filter/query";
+import { usePhone } from "../responsive";
 import { placePath, useOpenPlace } from "../place";
 import { useReport } from "../toasts";
 import { plural } from "../format";
@@ -59,6 +60,7 @@ export function TitleActions({
   children: (search: ReactNode, menu: ReactNode) => ReactNode;
 }) {
   const [panel, setPanel] = useState<"add" | "move" | "remove" | null>(null);
+  const phone = usePhone();
   const openCleanup = useOpenCleanup();
   const openPlace = useOpenPlace();
   const report = useReport();
@@ -107,9 +109,12 @@ export function TitleActions({
   const wantedEpisodes = (episodes ?? []).filter((e) =>
     wanted.some((v) => cellOf(e, v.slot)?.state === "wanted"),
   ).length;
+  // A wide screen's button sits under the poster, which has no room for "Episodes".
   const fullLabel =
     title.kind === "series" && wantedEpisodes > 0
-      ? `Search ${plural(wantedEpisodes, "Wanted Episode")}`
+      ? phone
+        ? `Search ${plural(wantedEpisodes, "Wanted Episode")}`
+        : `Search ${wantedEpisodes} Wanted`
       : label;
   const dots = (
     <DotsMenu size="medium" aria-label="Title actions">

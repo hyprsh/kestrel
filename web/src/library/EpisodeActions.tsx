@@ -63,11 +63,11 @@ import {
 const episodeName = (e: Episode) => `Season ${e.season} episode ${e.number}`;
 
 export type EpisodeActions = {
-  /** The episodes the table shows: those of the open season. Only they can be ticked. */
+  /** The episodes shown: those of the season picked. Only they can be ticked. */
   shown: Episode[];
   /** The ticked episodes. */
   selection: Selection;
-  /** The Series' Versions in the table's Slot order. */
+  /** The Series' Versions in Slot order. */
   versions: EpisodeVersion[];
   /** Search now in every Slot where one of `eps` is Wanted (or only in the Slot `only` names); `scope` builds each body from that Slot's Wanted ids. */
   search: (
@@ -259,7 +259,7 @@ export function useEpisodeActions(
       e.target.hasAttribute("data-tick") &&
       (e.key === " " || e.key === "Enter")
     ) {
-      e.stopPropagation(); // a tick box's own key: it ticks, and the table does not also toggle monitoring
+      e.stopPropagation(); // a tick box's own key: it ticks, and the list does not also toggle monitoring
       return true;
     }
     if (e.key === "x" || e.key === "X") {
@@ -496,8 +496,8 @@ function ManualSlotItems({
 }
 
 /**
- * The ⋯ menu of an episode row: Search All Versions (what is Wanted in it, in every Version), Manual Search (<Slot>)… per Version, Stop Monitoring Episode (Monitor Episode
- * while it is not) and the delete items of its files. A Version's own search and files are its cell's menu.
+ * The ⋯ menu of an episode, in its sheet: Search All Versions (what is Wanted in it, in every Version), Manual Search (<Slot>)… per Version, Stop Monitoring Episode (Monitor Episode
+ * while it is not) and the delete items of its files. A Version's own search and files are in the sheet.
  */
 export function EpisodeMenu({
   actions,
@@ -594,8 +594,8 @@ function FourKItem({
 }
 
 /**
- * A season row's ⋯ menu, season-wide: Search All Wanted in Season N, Manual Search (<Slot>)… per Version, Select All Episodes (it opens the season, `onSelectAll`), Stop
- * Monitoring Season N (Monitor while it is not) and the delete items of its files. A Version's own actions are its cell's menu.
+ * A season's ⋯ menu, season-wide: Search All Wanted in Season N, Manual Search (<Slot>)… per Version, Select All Episodes (`onSelectAll`), Stop
+ * Monitoring Season N (Monitor while it is not) and the delete items of its files. What one Version alone can do comes in `extra`.
  */
 export function SeasonMenu({
   actions,
