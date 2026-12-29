@@ -5,9 +5,8 @@ import { join } from "node:path";
 import {
   classOf,
   durationPlausible,
-  episodeFloorMs,
+  episodePlausible,
   ffprobe,
-  movieFloorMs,
   normalizeLanguage,
   parseProbe,
   resolveLanguages,
@@ -106,19 +105,33 @@ test.each<[string, string[], string[], string[], boolean]>([
   expect(resolveLanguages(parsed, audio)).toEqual({ languages, inconclusive });
 });
 
-test.each<[number, number | null, number, boolean]>([
-  [90, 90, movieFloorMs, true],
-  [45, 90, movieFloorMs, true],
-  [44, 90, movieFloorMs, false],
-  [20, 30, movieFloorMs, true],
-  [45, null, movieFloorMs, true],
-  [39, null, movieFloorMs, false],
-  [23, 45, episodeFloorMs, true],
-  [9, null, episodeFloorMs, false],
+test.each<[number, number | null, boolean]>([
+  [90, 90, true],
+  [45, 90, true],
+  [44, 90, false],
+  [20, 30, true],
+  [45, null, true],
+  [39, null, false],
+])("%i minutes of a %p minute Movie", (minutes, runtime, plausible) => {
+  expect(durationPlausible(minutes * 60_000, runtime)).toBe(plausible);
+});
+
+test.each<[number, number | null, boolean]>([
+  [23, 45, true],
+  // Segments of a half-hour slot.
+  [5, 30, true],
+  [7, 25, true],
+  [9, null, true],
+  [2, 30, false],
+  [2, null, false],
+  [1, 4, false],
+  [2, 4, true],
+  [4, 60, false],
+  [30, 60, true],
 ])(
-  "%i minutes of a %p minute runtime",
-  (minutes, runtime, floor, plausible) => {
-    expect(durationPlausible(minutes * 60_000, runtime, floor)).toBe(plausible);
+  "%i minutes of an episode of a %p minute Series",
+  (minutes, runtime, plausible) => {
+    expect(episodePlausible(minutes * 60_000, runtime)).toBe(plausible);
   },
 );
 

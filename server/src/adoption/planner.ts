@@ -37,9 +37,8 @@ import type { Kind, SearchResult } from "../metadata/types.ts";
 import {
   classOf,
   durationPlausible,
-  episodeFloorMs,
+  episodePlausible,
   type Info,
-  movieFloorMs,
   NotInstalled,
 } from "../probe/probe.ts";
 import type { Profile, Profiles, Resolution } from "../profiles/service.ts";
@@ -389,7 +388,7 @@ export function createPlanner(
       return {
         close,
         plausible: files.every((f) =>
-          durationPlausible(f.info.durationMs, runtime, movieFloorMs),
+          durationPlausible(f.info.durationMs, runtime),
         ),
       };
     } catch {
@@ -837,12 +836,11 @@ export function createPlanner(
     }
 
     // A file far shorter than the runtime is likely a wrong match; what the admin chose stands.
-    const floor = entry.kind === "movie" ? movieFloorMs : episodeFloorMs;
+    const plausible =
+      entry.kind === "movie" ? durationPlausible : episodePlausible;
     if (
       !force &&
-      !files.every((f) =>
-        durationPlausible(f.info.durationMs, facts.runtime, floor),
-      )
+      !files.every((f) => plausible(f.info.durationMs, facts.runtime))
     ) {
       const suggestion = {
         tmdbId,

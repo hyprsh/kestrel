@@ -132,6 +132,7 @@ export function createRss({
             {
               season: e.season,
               episode: e.number,
+              notInPacks: cell.notInPacks,
               held:
                 cell.state === "filled" && cell.file
                   ? heldOf(cell.file, v, "series")

@@ -159,16 +159,28 @@ export function resolveLanguages(
   return { languages: probed, inconclusive: false };
 }
 
-// A file shorter than these is not the whole Movie or episode when the runtime is unknown.
+// A file shorter than these is not the whole Movie or episode.
 export const movieFloorMs = 40 * 60_000;
-export const episodeFloorMs = 10 * 60_000;
+export const episodeFloorMs = 3 * 60_000;
 
-/** At least half the runtime, or the floor when the runtime is unknown. */
+/** At least half the Movie's runtime, or the floor when the runtime is unknown. */
 export const durationPlausible = (
   durationMs: number,
   runtimeMinutes: number | null,
-  floorMs: number,
 ) =>
   runtimeMinutes
     ? durationMs * 2 >= runtimeMinutes * 60_000
-    : durationMs >= floorMs;
+    : durationMs >= movieFloorMs;
+
+/**
+ * A Series' runtime is its broadcast slot, which short segments fill several of. Up to half an hour, only a file as
+ * short as a sample or a trailer is refused; a longer episode is at least half the runtime.
+ */
+export const episodePlausible = (
+  durationMs: number,
+  runtimeMinutes: number | null,
+) =>
+  durationMs >=
+  (runtimeMinutes && runtimeMinutes > 30
+    ? runtimeMinutes * 30_000
+    : Math.min(episodeFloorMs, (runtimeMinutes || Infinity) * 30_000));

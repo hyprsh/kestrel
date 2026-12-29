@@ -200,9 +200,10 @@ export function createSearch({
             return [];
           const held =
             upgrade && cell.file ? heldOf(cell.file, v, "series") : null;
+          const { notInPacks } = cell;
           return held?.done
             ? []
-            : [{ season: e.season, episode: e.number, held }];
+            : [{ season: e.season, episode: e.number, held, notInPacks }];
         });
       }
       if (units.length) versions.push({ resolution: v.resolution, units });
@@ -291,8 +292,13 @@ export function createSearch({
           Object.values(e.candidate.verdicts).some((v) => v.accepted)
         );
       });
+    // A pack already let down some of the season's episodes: they need a Release of their own.
+    const needsSingles = (season: number) =>
+      versions.some((v) =>
+        v.units.some((u) => u.season === season && u.notInPacks),
+      );
     for (const season of seasons)
-      if (!hasPack(season))
+      if (!hasPack(season) || needsSingles(season))
         add(
           await gather(subject, inSeason(scope, season, subject), group, how),
         );
@@ -412,10 +418,13 @@ export function createSearch({
     // Read once, before the first Grab.
     const paused = grabsPaused();
     for (const group of groups()) {
-      let found = fromCache
-        ? (cache.answer(titleId, group)?.filter((e) => !blocked(e.release)) ??
-          null)
-        : null;
+      // The cache may never have been asked for the single episodes a pack turned out to lack.
+      const asksAgain = left.some((v) => v.units.some((u) => u.notInPacks));
+      let found =
+        fromCache && !asksAgain
+          ? (cache.answer(titleId, group)?.filter((e) => !blocked(e.release)) ??
+            null)
+          : null;
       if (!found) {
         out.queried = true;
         const asked = await ask(subject, scope, left, group, how);
