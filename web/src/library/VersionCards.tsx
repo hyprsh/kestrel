@@ -1,5 +1,5 @@
 // chrome: domain-visual
-// A Series' Version cards, above the season table (VersionTable.tsx). A card says the Version with its Profile, one line of state
+// A Series' Version cards, under its episodes (VersionTable.tsx). A card says the Version with its Profile, one line of state
 // ("Downloading S05E09–E10 · 40% · 13 min left", "6 Wanted"), a bar of the Version's episodes with their count,
 // and its actions (VersionActions.tsx). An Original Offer is a tag, and so are the Version's open Reports.
 import { Pill } from "../components/Pill";

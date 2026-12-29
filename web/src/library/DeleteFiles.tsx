@@ -1,5 +1,5 @@
 // Delete files and keep the Version (#130): a Movie's file on the Title page,
-// an episode's, a season's or the ticked episodes' files in the episode table.
+// an episode's, a season's or the ticked episodes' files in a Series' episodes.
 // Every deletion asks first, naming the files, their total size and every
 // episode that loses its file, those sharing a file with the chosen ones too.
 import { Note } from "../components/Note";
@@ -154,7 +154,7 @@ export function DeleteFile({
 }
 
 /**
- * A deletion in the episode table waiting for its confirmation. `at` is the
+ * A deletion of episodes' files waiting for its confirmation. `at` is the
  * row it was asked from (episodeRow, seasonRow), where it shows; null for
  * the ticked episodes, whose confirmation shows in their bar.
  */
@@ -193,7 +193,7 @@ const filesOf = (v: EpisodeVersion, eps: Episode[]) => {
   return [...out.values()];
 };
 
-/** The episode table's deletions: one waits for its confirmation at a time; a Toast reports what came of it. */
+/** The episodes' deletions: one waits for its confirmation at a time; a Toast reports what came of it. */
 export function useEpisodeDeletes(episodes: Episode[]): EpisodeDeletes {
   const del = useDeleteFiles();
   const report = useReport();

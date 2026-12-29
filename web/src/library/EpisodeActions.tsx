@@ -1,6 +1,6 @@
-// What the season table can do beyond showing states: Search now for an episode, a season or the ticked episodes (a cell's menu, the
-// row's ⋯ menu or the bar), monitoring from the ⋯ menus and the bar's Monitor and Stop Monitoring, Manual search in a cell's menu or the
-// bar, and Delete files (DeleteFiles.tsx) in the ⋯ menus of an episode, a season and the bar.
+// What a Series' episodes can do beyond showing states: Search now for an episode, a season or the ticked episodes (an episode's sheet,
+// the ⋯ menus or the bar), monitoring from the ⋯ menus and the bar's Monitor and Stop Monitoring, Manual search from the sheet, the
+// menus or the bar, and Delete files (DeleteFiles.tsx) from the ⋯ menus of an episode, a season and the bar.
 import { ActionBar } from "../components/ActionBar";
 import { termText } from "../filter/query";
 import {
@@ -188,7 +188,7 @@ export function useEpisodeUpgrade() {
   };
 }
 
-/** The actions of one Series' episode table, with the selection of ticked episodes. Only the episodes of the open season can be ticked: another season's ticks drop, as the Library drops the ticks a filter hides. */
+/** The actions of one Series' episodes, with the selection of ticked episodes. Only the episodes of the season shown can be ticked: another season's ticks drop, as the Library drops the ticks a filter hides. */
 export function useEpisodeActions(
   title: TitleDetail,
   episodes: Episode[],
@@ -335,7 +335,7 @@ export function ManualButton({
   /** The accessible name: the text alone does not say what it searches. */
   name: string;
   onPick: (v: EpisodeVersion) => void;
-  /** Whether the button is a tab stop; the episode table's rows reach theirs by key (m) and keep the Tab order short. */
+  /** Whether the button is a tab stop; the episode rows reach theirs by key (m) and keep the Tab order short. */
   keyboard?: boolean;
   variant?: "secondary" | "tertiary";
   size?: "tiny" | "small";
