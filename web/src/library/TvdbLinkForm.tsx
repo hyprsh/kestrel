@@ -4,26 +4,39 @@ import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { Note } from "../components/Note";
 
-/** For a Series Kestrel cannot find on TheTVDB: asks for its id or link there. */
+/**
+ * For a Series Kestrel cannot find on TheTVDB: asks for its id or link there. `current` is the id already set by hand,
+ * which another one replaces.
+ */
 export function TvdbLinkForm({
   tmdbId,
   title,
+  current,
   onLinked,
 }: {
   tmdbId: number;
   title: string;
+  current?: number;
   onLinked?: () => void;
 }) {
   const link = useLinkSeries();
   const [tvdb, setTvdb] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    link.mutate({ tmdbId, tvdb }, { onSuccess: onLinked });
+    // Not mutate()'s onSuccess: it is skipped when the refetched search has already taken this form away.
+    link.mutateAsync({ tmdbId, tvdb }).then(
+      () => onLinked?.(),
+      () => {}, // shown below
+    );
   };
   return (
     <form onSubmit={submit} className="flex max-w-md flex-col gap-2">
       <p className="text-sm text-muted-foreground">
-        Kestrel could not find {title} on TheTVDB. Paste its TheTVDB link or id.
+        {link.data
+          ? `Matched with ${link.data.name} on TheTVDB. Paste another to change it.`
+          : current
+            ? `TheTVDB id ${current} was set by hand for ${title}. Paste another to change it.`
+            : `Kestrel could not find ${title} on TheTVDB. Paste its TheTVDB link or id.`}
       </p>
       <div className="flex gap-2">
         <Input

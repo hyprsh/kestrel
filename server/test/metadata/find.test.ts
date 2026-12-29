@@ -102,6 +102,10 @@ test("looks up an id or a link instead of searching", async () => {
     "https://thetvdb.com/series/breaking-bad",
     "thetvdb.com/?tab=series&id=81189",
     "tt0903747",
+    "imdb:tt0903747",
+    "https://m.imdb.com/title/tt0903747/",
+    "imdb.com/es-es/title/tt0903747",
+    "thetvdb.com/dereferrer/series/81189",
   ])
     expect(await ids(query)).toEqual([["series", 1396]]);
   for (const query of [
@@ -114,6 +118,13 @@ test("looks up an id or a link instead of searching", async () => {
   for (const query of ["tmdb:424242", "thetvdb.com/series/nothing", "tvdb:5"])
     expect(await ids(query)).toEqual([]);
   expect(fake.requests.some((r) => r.includes("search"))).toBeFalse();
+});
+
+test("reads a number after /series/ on TheTVDB as a slug", () => {
+  expect(providerId("https://thetvdb.com/series/1923")).toEqual({
+    source: "tvdb",
+    slug: "1923",
+  });
 });
 
 test("takes a bare number for a title", () => {

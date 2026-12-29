@@ -302,6 +302,8 @@ export const lookupSeriesOverview = route({
   response: s.object({
     status: s.nullable(s.string()),
     network: s.nullable(s.string()),
+    /** The TheTVDB id, when it was set by hand. */
+    by_hand: s.optional(s.int()),
     first_aired: s.nullable(day),
     last_aired: s.nullable(day),
     latest_season: s.nullable(s.int()),

@@ -125,6 +125,12 @@ describe("a TheTVDB id set by hand", () => {
       tmdb_id: orphan,
     });
     expect(added.body).toMatchObject({ tvdb_id: 300001 });
+    const overview = () => call("GET", `/lookup/series/${orphan}/overview`);
+    expect((await overview()).body.by_hand).toBe(300001);
+
+    // A wrong id is put right by setting another; one TheTVDB drops later says so again.
+    await call("PUT", link, { tvdb: "81189" });
+    expect((await overview()).body.by_hand).toBe(81189);
   });
 
   test("is refused when TheTVDB has no such Series", async () => {

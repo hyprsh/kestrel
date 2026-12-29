@@ -46,6 +46,13 @@ export interface LibraryRoutesDeps {
   kickSearch: () => void;
 }
 
+const notOnTvdb = () =>
+  new Problem(
+    404,
+    "not_on_tvdb",
+    "Kestrel could not find this Series on TheTVDB",
+  );
+
 /** A change to episodes: at least one of the two. */
 function episodeChange({
   monitored,
@@ -279,16 +286,20 @@ export function libraryHandlers({
     handle(contract.lookupSeriesOverview, async ({ params }) => {
       const d = await provider(tmdb.series(params.tmdb_id));
       const tvdbId = await provider(tvdbIdOf(tvdb, d));
-      if (!tvdbId)
-        throw new Problem(
-          404,
-          "not_on_tvdb",
-          "Kestrel could not find this Series on TheTVDB",
-        );
-      const series = await provider(tvdb.series(tvdbId));
+      if (!tvdbId) throw notOnTvdb();
+      let series;
+      try {
+        series = await tvdb.series(tvdbId);
+      } catch (error) {
+        // An id TheTVDB has dropped: the same dead end as none, with the same way out.
+        if (error instanceof MetadataError && error.code === "not_found")
+          throw notOnTvdb();
+        return provider(Promise.reject(error));
+      }
       return {
         status: series.status,
         network: d.network,
+        by_hand: links.tvdbOf(params.tmdb_id) ?? undefined,
         ...summariseSeasons(series.episodes, Date.now()),
       };
     }),

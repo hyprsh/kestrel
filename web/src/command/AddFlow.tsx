@@ -159,9 +159,12 @@ export function AddFlow({
   const versions = versionsOf(picked);
   const suggested = pickedFrom(suggestion.data);
   const kindWord = result.kind === "series" ? "Series" : "Movie";
-  // A Series the search could not find on TheTVDB needs its id by hand before its seasons load.
-  const unlinked =
-    result.not_addable_reason === "not_on_tvdb" && !overview.data;
+  // A Series the search could not find on TheTVDB needs its id by hand before its seasons load. The form stays for
+  // changing what was entered, and shows too when TheTVDB turns out not to have the id TMDB gave.
+  const notFound = result.not_addable_reason === "not_on_tvdb";
+  const unlinked = notFound && !overview.data;
+  const askTvdb =
+    notFound || overview.data === null || !!overview.data?.by_hand;
   const ready = seeded && !unlinked && versions.length > 0 && !create.isPending;
 
   const nameOfProfile = (key: string | undefined) =>
@@ -567,9 +570,13 @@ export function AddFlow({
           <Separator />
         </div>
       )}
-      {!level && unlinked && (
+      {!level && askTvdb && (
         <div className="shrink-0 px-4 py-3">
-          <TvdbLinkForm tmdbId={result.tmdb_id} title={result.title} />
+          <TvdbLinkForm
+            tmdbId={result.tmdb_id}
+            title={result.title}
+            current={overview.data?.by_hand}
+          />
         </div>
       )}
       {!level && result.kind === "series" && overview.error && (

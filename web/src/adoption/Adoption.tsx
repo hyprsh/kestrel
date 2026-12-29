@@ -841,7 +841,12 @@ export function NeedsChoice({ row }: { row: AdoptionRow }) {
     setQuery(q.trim());
   };
   const found = (search.data?.items ?? []).filter((r) => r.kind === row.kind);
-  const asked = found.find((r) => r.tmdb_id === unlinked);
+  // The search knows some have no TheTVDB id; for others only choosing them tells.
+  const refused =
+    patch.data?.skip_reason === "not_on_tvdb"
+      ? patch.variables?.patch.tmdb_id
+      : undefined;
+  const asked = unlinked ?? refused;
   return (
     <div>
       <div className="text-sm flex flex-wrap items-center gap-2 break-all">
@@ -922,12 +927,20 @@ export function NeedsChoice({ row }: { row: AdoptionRow }) {
           ))}
         </ul>
       )}
-      {asked?.not_addable_reason === "not_on_tvdb" && (
+      {row.kind === "series" && asked !== undefined && (
         <div className="mt-2">
           <TvdbLinkForm
-            tmdbId={asked.tmdb_id}
-            title={asked.title}
-            onLinked={() => choose(asked.tmdb_id)}
+            key={asked}
+            tmdbId={asked}
+            title={
+              found.find((r) => r.tmdb_id === asked)?.title ??
+              row.candidates.find((c) => c.tmdb_id === asked)?.title ??
+              baseName(row.entry)
+            }
+            onLinked={() => {
+              setUnlinked(undefined);
+              choose(asked);
+            }}
           />
         </div>
       )}

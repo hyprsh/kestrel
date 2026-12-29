@@ -12,17 +12,22 @@ export type ProviderId =
 const link = (host: string, path: string) =>
   new RegExp(`^(?:https?://)?(?:www\\.)?${host}${path}`, "i");
 
-const imdbLink = link("imdb\\.com", "/(?:[a-z]{2}/)?title/(tt\\d+)");
+const imdbLink = link(
+  "(?:m\\.)?imdb\\.com",
+  "/(?:[a-z]{2}(?:-[a-z]{2})?/)?title/(tt\\d+)",
+);
 const tmdbLink = link("themoviedb\\.org", "/(movie|tv)/(\\d+)");
 const tvdbLink = link(
   "thetvdb\\.com",
-  "/(?:(?:dereferrer/)?series/([^/?#\\s]+)|(?:index\\.php)?\\?(?:\\S*&)?id=(\\d+))",
+  "/(?:(?:dereferrer/series/|(?:index\\.php)?\\?(?:\\S*&)?id=)(\\d+)|series/([^/?#\\s]+))",
 );
 const tagged = /^(tmdb|tvdb)(?:\s*[:=-]\s*|\s+)(\d+)$/i;
 
 export function providerId(query: string): ProviderId | null {
   const text = query.trim();
-  const imdb = /^tt\d{7,}$/i.exec(text)?.[0] ?? imdbLink.exec(text)?.[1];
+  const imdb =
+    /^(?:imdb\s*[:=-]?\s*)?(tt\d{7,})$/i.exec(text)?.[1] ??
+    imdbLink.exec(text)?.[1];
   if (imdb) return { source: "imdb", id: imdb.toLowerCase() };
   const tmdb = tmdbLink.exec(text);
   if (tmdb)
@@ -32,12 +37,10 @@ export function providerId(query: string): ProviderId | null {
       kind: tmdb[1]!.toLowerCase() === "tv" ? "series" : "movie",
     };
   const tvdb = tvdbLink.exec(text);
-  if (tvdb) {
-    const name = tvdb[1] ?? tvdb[2]!;
-    return /^\d+$/.test(name)
-      ? { source: "tvdb", id: Number(name) }
-      : { source: "tvdb", slug: name };
-  }
+  if (tvdb)
+    return tvdb[1]
+      ? { source: "tvdb", id: Number(tvdb[1]) }
+      : { source: "tvdb", slug: tvdb[2]! };
   const tag = tagged.exec(text);
   if (!tag) return null;
   const id = Number(tag[2]);
