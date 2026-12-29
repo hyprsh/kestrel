@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   useChannelSearch,
   useFolders,
+  useLinkShow,
   useMatchFolder,
   type Folder,
 } from "../api/youtube";
@@ -10,6 +11,8 @@ import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { Modal, ModalAction } from "../components/Modal";
 import { Note } from "../components/Note";
+import { useDebounced } from "../loading";
+import { ShowField } from "./ShowField";
 
 function MatchDialog({
   folder,
@@ -21,6 +24,15 @@ function MatchDialog({
   const match = useMatchFolder();
   const search = useChannelSearch(folder.name);
   const [url, setUrl] = useState("");
+  const [show, setShow] = useState<string | null>(null);
+  const typed = useDebounced(url.trim(), 500);
+  const suggested = useLinkShow(
+    /youtube\.com\/\S{2,}/.test(typed) ? typed : "",
+  ).data;
+  const pick = (link: string) => {
+    setUrl(link);
+    setShow(null);
+  };
   return (
     <Modal
       open
@@ -38,9 +50,12 @@ function MatchDialog({
           </ModalAction>
           <ModalAction
             loading={match.isPending}
-            disabled={!url.trim()}
+            disabled={!url.trim() || show?.trim() === ""}
             onClick={() =>
-              match.mutate({ path: folder.path, url }, { onSuccess: onClose })
+              match.mutate(
+                { path: folder.path, url, ...(show && { show }) },
+                { onSuccess: onClose },
+              )
             }
           >
             Match
@@ -52,7 +67,7 @@ function MatchDialog({
         label="Channel link"
         placeholder="https://www.youtube.com/@channel"
         value={url}
-        onChange={(e) => setUrl(e.target.value)}
+        onChange={(e) => pick(e.target.value)}
       />
       {search.isPending && (
         <p className="text-muted-foreground">Searching YouTube…</p>
@@ -69,13 +84,21 @@ function MatchDialog({
               variant={url === c.url ? "secondary" : "tertiary"}
               size="small"
               aria-pressed={url === c.url}
-              onClick={() => setUrl(c.url)}
+              onClick={() => pick(c.url)}
             >
               {c.name}
             </Button>
           </li>
         ))}
       </ul>
+      {suggested !== undefined && (
+        <ShowField
+          key={url}
+          suggested={suggested}
+          value={show}
+          onChange={setShow}
+        />
+      )}
       {match.isError && (
         <Note variant="error" size="small">
           {match.error.message}

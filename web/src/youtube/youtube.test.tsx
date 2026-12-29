@@ -3,7 +3,9 @@ import {
   getYoutubeChannel,
   listYoutubeChannels,
   listYoutubeDownloads,
+  lookUpYoutubeLink,
   removeYoutubeVideo,
+  setYoutubeRating,
 } from "@contract/youtube.ts";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
@@ -21,6 +23,9 @@ const channel = {
   folder: "Test Kids",
   description: "Songs and stories",
   has_poster: true,
+  rating: "TV-Y",
+  chosen_rating: null,
+  rating_by_hand: false,
   videos: 1,
   size: 5_000_000,
   cover_video_id: 3,
@@ -143,5 +148,71 @@ describe("YouTube in the Library", () => {
     expect(
       await screen.findByRole("textbox", { name: "YouTube link" }),
     ).toBeInTheDocument();
+  });
+
+  it("sends the show only when another than the suggested one is chosen", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      on(lookUpYoutubeLink, ({ response }) =>
+        response(200).json({ show: "Test Kids" }),
+      ),
+      on(listYoutubeChannels, ({ response }) =>
+        response(200).json({ channels: [] }),
+      ),
+      on(addYoutubeDownload, async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json({
+          id: 1,
+          url: "u",
+          root_folder: "/data/tv",
+          status: "queued",
+          title: "",
+          total: 0,
+          done: 0,
+          error: "",
+          created_at: "2026-03-04T00:00:00Z",
+        });
+      }),
+    );
+    await openYouTube();
+    const link = await screen.findByRole("textbox", { name: "YouTube link" });
+    await userEvent.type(link, "https://youtu.be/aaaaaaaaaa1");
+    const show = await screen.findByRole("combobox", { name: "Show" });
+    expect(show).toHaveValue("Test Kids");
+    await userEvent.selectOptions(show, "New show…");
+    const button = screen.getByRole("button", { name: "Download" });
+    expect(button).toBeDisabled();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Show name" }),
+      "Stories",
+    );
+    await userEvent.click(button);
+    expect(sent).toEqual([
+      { url: "https://youtu.be/aaaaaaaaaa1", show: "Stories" },
+    ]);
+  });
+
+  it("sets a show's age rating on its page", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      on(listYoutubeChannels, ({ response }) =>
+        response(200).json({ channels: [channel] }),
+      ),
+      on(getYoutubeChannel, ({ response }) =>
+        response(200).json({ channel, seasons: [] }),
+      ),
+      on(setYoutubeRating, async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json(channel);
+      }),
+    );
+    await openYouTube();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Test Kids/ }),
+    );
+    const rating = await screen.findByRole("combobox", { name: "Age rating" });
+    expect(rating).toHaveDisplayValue("Automatic (TV-Y)");
+    await userEvent.selectOptions(rating, "TV-PG");
+    expect(sent).toEqual([{ rating: "TV-PG" }]);
   });
 });

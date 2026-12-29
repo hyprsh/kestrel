@@ -21,7 +21,7 @@ Use these on screen, in the docs and in the code. `docs/guide/concepts.md` expla
 - **Profile**: the quality and language a Version aims for. Say "4K", not "UHD".
 - **Release**: what an indexer offers. A **Grab** hands one to the download client; an **Import** files what came down.
 - **Wanted**: a released Version with no file.
-- **Channel**: a YouTube channel in the Library, its playlists as seasons. Not a Title.
+- **Channel**: a YouTube channel in the Library, its playlists as seasons. Not a Title. A show you name instead of a channel is filed the same way.
 - **Root folder**: where a kind's Titles are filed. Not "Folder".
 - **Request**: someone's ask for a Title.
 - **Member**: a person of the household, learned from their media server profile. **Play**: one viewing by a Member.

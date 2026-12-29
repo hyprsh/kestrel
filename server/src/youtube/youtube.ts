@@ -27,12 +27,15 @@ import {
   hasTag,
   marker,
   markShowNfo,
+  ratingOf,
   safeName,
   seasonNfo,
   showName,
   showNfo,
   withMissing,
+  withRating,
 } from "./files.ts";
+import { madeForKids } from "./kids.ts";
 import { type Link, parseLink } from "./links.ts";
 import {
   identify,
@@ -60,6 +63,8 @@ const unreachableYoutube =
 const retryAfterMs = 3_600_000;
 /** Failed tries at a description and pictures before they are left as they are; also what "done" is stored as. */
 const detailTries = 3;
+/** The rating a show gets by itself when every video in it is made for kids. */
+const kidsRating = "TV-Y";
 
 export interface ChannelRow {
   id: number;
@@ -70,6 +75,9 @@ export interface ChannelRow {
   description: string;
   details: number;
   added_at: number;
+  /** The age rating chosen, "" for none; null leaves it to Kestrel. */
+  rating: string | null;
+  written_rating: string;
 }
 
 export interface DownloadRow {
@@ -82,11 +90,14 @@ export interface DownloadRow {
   done: number;
   error: string;
   created_at: number;
+  /** The show asked for, "" for the channel's own or what the playlist was last put into. */
+  show: string;
 }
 
 interface VideoRow {
   id: number;
   youtube_id: string | null;
+  copy_of: string | null;
   channel_id: number;
   season: number;
   number: number;
@@ -111,6 +122,20 @@ export interface YoutubeDeps {
   fetch: typeof fetch;
   now?: () => number;
 }
+
+/** A show that is not a channel: it takes videos of any, and has no pictures or description of its own. */
+export const custom = (c: { youtube_id: string }) =>
+  c.youtube_id.startsWith("show:");
+
+const sameName = (a: string, b: string) =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+/** The show's name as typed: the folder's marker is not part of it. */
+const showAsked = (name: string) =>
+  name
+    .trim()
+    .slice(0, 100)
+    .replace(/\s*\(youtube\)$/i, "");
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -156,7 +181,9 @@ export function createYoutube(deps: YoutubeDeps) {
   };
   const known = (youtubeId: string) =>
     !!db
-      .query("SELECT 1 FROM youtube_videos WHERE youtube_id = ?")
+      .query(
+        "SELECT 1 FROM youtube_videos WHERE youtube_id = ?1 OR copy_of = ?1",
+      )
       .get(youtubeId);
 
   const folderOf = (c: ChannelRow) => join(c.root_folder, c.folder);
@@ -188,13 +215,78 @@ export function createYoutube(deps: YoutubeDeps) {
       .all(c.id);
 
   function summary(c: ChannelRow) {
+    const rating = ratingOf(
+      read(join(folderOf(c), "tvshow.nfo"))?.toString() ?? "",
+    );
     const counts = db
       .query<{ videos: number; size: number; cover: number | null }, [number]>(
         "SELECT count(*) AS videos, coalesce(sum(size), 0) AS size, max(id) AS cover FROM youtube_videos WHERE channel_id = ?",
       )
       .get(c.id)!;
-    return { ...c, ...counts, has_poster: !!pictureOf(c, "poster") };
+    return {
+      ...c,
+      ...counts,
+      has_poster: !!pictureOf(c, "poster"),
+      rating,
+      chosen_rating: c.rating,
+      rating_by_hand: !!rating && rating !== c.written_rating,
+    };
   }
+
+  function automaticRating(c: ChannelRow): string {
+    const { videos, kids } = db
+      .query<{ videos: number; kids: number }, [number]>(
+        "SELECT count(*) AS videos, coalesce(sum(kids = 1), 0) AS kids FROM youtube_videos WHERE channel_id = ?",
+      )
+      .get(c.id)!;
+    return videos > 0 && kids === videos ? kidsRating : "";
+  }
+
+  /**
+   * Writes the show's age rating into its NFO: the one chosen, else Kestrel's own. A rating there that Kestrel did not
+   * write stays, unless one is being chosen now.
+   */
+  function rate(c: ChannelRow, choosing = false): void {
+    const path = join(folderOf(c), "tvshow.nfo");
+    const old = read(path)?.toString();
+    if (old === undefined) return;
+    const has = ratingOf(old);
+    if (!choosing && has && has !== c.written_rating) return;
+    const rating = c.rating ?? automaticRating(c);
+    // Nothing of Kestrel's to take away, and nothing to add.
+    if (!choosing && !rating && !has) return;
+    db.query("UPDATE youtube_channels SET written_rating = ? WHERE id = ?").run(
+      rating,
+      c.id,
+    );
+    c.written_rating = rating;
+    const text = withRating(old, rating);
+    if (text === old) return;
+    writeFileSync(path, text);
+    folderChanged(folderOf(c));
+  }
+
+  /** Whether YouTube marks a video "made for kids"; null when it cannot be asked just now. */
+  async function askKids(
+    youtubeId: string,
+    signal: AbortSignal,
+  ): Promise<1 | 0 | -1 | null> {
+    try {
+      return await madeForKids(youtubeId, deps.fetch, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      console.warn(`YouTube "made for kids": ${message(error)}`);
+      return null;
+    }
+  }
+
+  /** The show a playlist was last put into. */
+  const remembered = (playlist: string) =>
+    db
+      .query<ChannelRow, [string]>(
+        "SELECT c.* FROM youtube_playlist_shows p JOIN youtube_channels c ON c.id = p.channel_id WHERE p.playlist_id = ?",
+      )
+      .get(playlist);
 
   /** Whether another show, or anything Kestrel does not know, has the folder. */
   function taken(root: string, folder: string): boolean {
@@ -216,7 +308,7 @@ export function createYoutube(deps: YoutubeDeps) {
   function freeFolder(root: string, title: string, youtubeId: string): string {
     const name = showName(title);
     return taken(root, name)
-      ? `${safeName(title, 40)} [${youtubeId}]${marker}`
+      ? `${safeName(title, 40)} [${youtubeId.replace(/^show:(.{8}).*/, "$1")}]${marker}`
       : name;
   }
 
@@ -312,6 +404,56 @@ export function createYoutube(deps: YoutubeDeps) {
     return ensureChannel(youtubeId, name, root);
   }
 
+  const showCalled = (name: string) =>
+    db
+      .query<ChannelRow, []>("SELECT * FROM youtube_channels ORDER BY id")
+      .all()
+      .find((c) => sameName(c.title, name));
+
+  /**
+   * The show videos of `channel` go into: the one named, else the one the playlist was last put into, else the
+   * channel's own. A name no show has makes one.
+   */
+  function showFor(
+    name: string,
+    playlist: string,
+    channel: { id: string; name: string },
+    root: string,
+    folder?: string,
+  ): ChannelRow {
+    if (name && !sameName(name, channel.name)) {
+      const own = channelBy(channel.id);
+      if (own && sameName(own.title, name)) return own;
+      return (
+        showCalled(name) ??
+        ensureChannel(`show:${crypto.randomUUID()}`, name, root, folder)
+      );
+    }
+    const before = !name && remembered(playlist);
+    if (before) return before;
+    return ensureChannel(channel.id, channel.name, root, folder);
+  }
+
+  /** What the next request of the playlist is filled in with. */
+  const remember = (playlist: string, show: ChannelRow) =>
+    db
+      .query(
+        "INSERT INTO youtube_playlist_shows (playlist_id, channel_id) VALUES (?, ?) ON CONFLICT (playlist_id) DO UPDATE SET channel_id = excluded.channel_id",
+      )
+      .run(playlist, show.id);
+
+  /** A show without a channel has only its videos for a picture. */
+  function posterFromVideo(c: ChannelRow): void {
+    if (!custom(c) || pictureOf(c, "poster")) return;
+    for (const v of videosOf(c)) {
+      const thumb = `${v.path.slice(0, -extension(v.path).length)}-thumb.jpg`;
+      if (!existsSync(thumb)) continue;
+      copyFileSync(thumb, join(folderOf(c), "poster.jpg"));
+      folderChanged(folderOf(c));
+      return;
+    }
+  }
+
   /** The number of the playlist's season, made when it is new. */
   function ensureSeason(c: ChannelRow, playlist: string, title: string) {
     const found = db
@@ -348,7 +490,10 @@ export function createYoutube(deps: YoutubeDeps) {
   function prepare(c: ChannelRow, season: number): string {
     const dir = join(reachable(c), seasonFolder(season));
     mkdirSync(dir, { recursive: true });
-    writeNew(join(folderOf(c), "tvshow.nfo"), showNfo(c.title, c.youtube_id));
+    writeNew(
+      join(folderOf(c), "tvshow.nfo"),
+      showNfo(c.title, custom(c) ? "" : c.youtube_id),
+    );
     const { title } = db
       .query<{ title: string }, [number, number]>(
         "SELECT title FROM youtube_seasons WHERE channel_id = ? AND number = ?",
@@ -359,7 +504,7 @@ export function createYoutube(deps: YoutubeDeps) {
   }
 
   function insertVideo(
-    row: Omit<VideoRow, "id" | "added_at" | "details">,
+    row: Omit<VideoRow, "id" | "added_at" | "copy_of" | "details">,
     details = 0,
   ): void {
     db.query(
@@ -500,7 +645,11 @@ export function createYoutube(deps: YoutubeDeps) {
     try {
       rmSync(temp, { recursive: true, force: true });
       mkdirSync(temp, { recursive: true });
-      const got = await ytdlp.details(v.youtube_id!, temp, signal);
+      const got = await ytdlp.details(
+        (v.youtube_id ?? v.copy_of)!,
+        temp,
+        signal,
+      );
       signal.throwIfAborted();
       // Deleted while YouTube was asked.
       // Or renamed, which the next pass picks up.
@@ -534,6 +683,25 @@ export function createYoutube(deps: YoutubeDeps) {
     return ytdlp.video(link.id, signal);
   }
 
+  /** What a link names, and the playlist whose season it is; a video in a playlist is its owner's. */
+  async function listingOf(link: Link, signal: AbortSignal) {
+    let listing = await lookUp(link, signal);
+    let playlist = { id: "", title: "" };
+    if (link.kind === "playlist")
+      playlist = { id: link.id, title: listing.title };
+    if (link.kind === "video" && link.list) {
+      try {
+        const list = await ytdlp.playlist(link.list, signal);
+        playlist = { id: link.list, title: list.title };
+        listing = { ...list, videos: listing.videos };
+      } catch {
+        // A private list: the video itself is still there to fetch.
+        signal.throwIfAborted();
+      }
+    }
+    return { listing, playlist };
+  }
+
   async function fetchOne(
     ref: Ref,
     row: DownloadRow,
@@ -551,9 +719,12 @@ export function createYoutube(deps: YoutubeDeps) {
     if (!id) throw new Error("YouTube named no channel for this video");
     // Asked again while this one downloaded.
     if (known(ref.id)) return;
-    const found = ensureChannel(
-      id,
-      owner.channelName || got.channelName,
+    // Asked before the file is in the show: a media server must not see it there under a rating it does not have.
+    const kids = await askKids(ref.id, signal);
+    const found = showFor(
+      row.show,
+      playlist.id,
+      { id, name: owner.channelName || got.channelName },
       row.root_folder,
     );
     // One from before the marker gets it first, so the new video lands beside the others.
@@ -603,6 +774,11 @@ export function createYoutube(deps: YoutubeDeps) {
       },
       detailTries,
     );
+    db.query("UPDATE youtube_videos SET kids = ? WHERE youtube_id = ?").run(
+      kids,
+      ref.id,
+    );
+    rate(channel(c.id));
     folderChanged(folderOf(c));
     history.record({
       kind: "youtube_downloaded",
@@ -626,21 +802,12 @@ export function createYoutube(deps: YoutubeDeps) {
     try {
       const link = parseLink(row.url);
       if (!link) throw new Error("not a YouTube link");
-      let listing = await lookUp(link, signal);
-      let playlist = { id: "", title: "" };
-      if (link.kind === "playlist")
-        playlist = { id: link.id, title: listing.title };
-      if (link.kind === "video" && link.list) {
-        try {
-          const list = await ytdlp.playlist(link.list, signal);
-          playlist = { id: link.list, title: list.title };
-          listing = { ...list, videos: listing.videos };
-        } catch {
-          // A private list: the video itself is still there to fetch.
-          signal.throwIfAborted();
-        }
-      }
-      const there = listing.channelId ? channelBy(listing.channelId) : null;
+      const { listing, playlist } = await listingOf(link, signal);
+      // Where the videos will go, when that show is already there: the download is made on its disk.
+      const there = row.show
+        ? showCalled(row.show)
+        : (remembered(playlist.id) ??
+          (listing.channelId ? channelBy(listing.channelId) : null));
       if (there) {
         reachable(there);
         temp = join(there.root_folder, `.kestrel-youtube-${row.id}`);
@@ -667,6 +834,9 @@ export function createYoutube(deps: YoutubeDeps) {
           failures.push(`${ref.title}: ${message(error)}`);
         }
       }
+      // Also when every video was there already, and so none was filed.
+      const chosen = row.show && playlist.id ? showCalled(row.show) : null;
+      if (chosen) remember(playlist.id, chosen);
       if (failures.length)
         throw new Error(
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
@@ -781,7 +951,8 @@ export function createYoutube(deps: YoutubeDeps) {
   }
 
   return {
-    add(url: string, rootFolder?: string | null): DownloadRow {
+    add(url: string, rootFolder?: string | null, asked = ""): DownloadRow {
+      const show = showAsked(asked);
       if (!parseLink(url))
         throw invalidFields([
           {
@@ -800,16 +971,16 @@ export function createYoutube(deps: YoutubeDeps) {
           },
         ]);
       const waiting = db
-        .query<DownloadRow, [string]>(
-          "SELECT * FROM youtube_downloads WHERE url = ? AND status IN ('queued', 'running')",
+        .query<DownloadRow, [string, string]>(
+          "SELECT * FROM youtube_downloads WHERE url = ? AND show = ? AND status IN ('queued', 'running')",
         )
-        .get(url.trim());
+        .get(url.trim(), show);
       if (waiting) return waiting;
       const { lastInsertRowid } = db
         .query(
-          "INSERT INTO youtube_downloads (url, root_folder, status, created_at) VALUES (?, ?, 'queued', ?)",
+          "INSERT INTO youtube_downloads (url, show, root_folder, status, created_at) VALUES (?, ?, ?, 'queued', ?)",
         )
-        .run(url.trim(), root, now());
+        .run(url.trim(), show, root, now());
       changed();
       deps.kick();
       return download(Number(lastInsertRowid));
@@ -876,6 +1047,18 @@ export function createYoutube(deps: YoutubeDeps) {
       return { channel: summary(c), seasons };
     },
 
+    /** Sets a show's age rating, "" for none; null leaves it to Kestrel again. */
+    setRating(id: number, rating: string | null) {
+      present(channel(id));
+      db.query("UPDATE youtube_channels SET rating = ? WHERE id = ?").run(
+        rating,
+        id,
+      );
+      // Choosing writes over what is there; going back to Kestrel's own leaves a rating written by hand.
+      rate(channel(id), rating !== null);
+      return summary(channel(id));
+    },
+
     removeVideo(id: number): void {
       const v = video(id);
       const c = channel(v.channel_id);
@@ -884,6 +1067,7 @@ export function createYoutube(deps: YoutubeDeps) {
         for (const path of [...sidecars(v.path), v.path])
           rmSync(path, { force: true });
       db.query("DELETE FROM youtube_videos WHERE id = ?").run(id);
+      rate(c);
       folderChanged(folder);
       history.record({
         kind: "youtube_deleted",
@@ -979,9 +1163,43 @@ export function createYoutube(deps: YoutubeDeps) {
       }
       const channels = db
         .query<ChannelRow, [number]>(
-          "SELECT * FROM youtube_channels WHERE details < ? ORDER BY id",
+          "SELECT * FROM youtube_channels WHERE details < ? AND youtube_id NOT LIKE 'show:%' ORDER BY id",
         )
         .all(detailTries);
+      // One YouTube does not say about is asked again, three times in all.
+      const unasked = db
+        .query<{ video: string; kids: number | null }, [number]>(
+          "SELECT coalesce(youtube_id, copy_of) AS video, kids FROM youtube_videos WHERE video IS NOT NULL AND (kids IS NULL OR (kids < 0 AND kids > ?)) ORDER BY id",
+        )
+        .all(-detailTries);
+      let refused = 0;
+      for (const v of unasked) {
+        signal.throwIfAborted();
+        const key = `kids ${v.video}`;
+        if (now() - (failedAt.get(key) ?? -retryAfterMs) < retryAfterMs)
+          continue;
+        const kids = await askKids(v.video, signal);
+        if (kids === null) {
+          // YouTube cannot be asked just now.
+          if (++refused === 3) break;
+          continue;
+        }
+        if (kids < 0) failedAt.set(key, now());
+        db.query(
+          "UPDATE youtube_videos SET kids = ?1 WHERE youtube_id = ?2 OR copy_of = ?2",
+        ).run(kids < 0 ? (v.kids ?? 0) - 1 : kids, v.video);
+      }
+      for (const c of db
+        .query<ChannelRow, []>("SELECT * FROM youtube_channels ORDER BY id")
+        .all()) {
+        try {
+          present(c);
+          rate(c);
+        } catch (error) {
+          if (!(error instanceof Problem))
+            console.warn(`YouTube rating of ${c.title}: ${message(error)}`);
+        }
+      }
       for (const c of channels) {
         signal.throwIfAborted();
         const work = () => describeChannel(c, signal);
@@ -989,7 +1207,7 @@ export function createYoutube(deps: YoutubeDeps) {
       }
       const videos = db
         .query<VideoRow, [number]>(
-          "SELECT * FROM youtube_videos WHERE details < ? AND youtube_id IS NOT NULL ORDER BY id",
+          "SELECT * FROM youtube_videos WHERE details < ? AND coalesce(youtube_id, copy_of) IS NOT NULL ORDER BY id",
         )
         .all(detailTries);
       for (const v of videos) {
@@ -997,6 +1215,47 @@ export function createYoutube(deps: YoutubeDeps) {
         const work = () => describeVideo(v, signal);
         if (!(await attempt("youtube_videos", v.id, work))) return;
       }
+      // A matched folder has its thumbnails only now.
+      for (const c of db
+        .query<ChannelRow, []>("SELECT * FROM youtube_channels ORDER BY id")
+        .all()
+        .filter(custom)) {
+        try {
+          present(c);
+          posterFromVideo(c);
+        } catch (error) {
+          if (!(error instanceof Problem))
+            console.warn(`YouTube poster of ${c.title}: ${message(error)}`);
+        }
+      }
+    },
+
+    /** What a link names, to fill in a request: the show it goes into unless another is chosen. */
+    async lookup(url: string, signal: AbortSignal): Promise<{ show: string }> {
+      const link = parseLink(url);
+      if (!link)
+        throw invalidFields([
+          {
+            field: "url",
+            code: "invalid",
+            message: "Paste a YouTube video, playlist or channel link",
+          },
+        ]);
+      const playlist =
+        link.kind === "playlist"
+          ? link.id
+          : link.kind === "video"
+            ? (link.list ?? "")
+            : "";
+      const before = remembered(playlist);
+      if (before) return { show: before.title };
+      const listing =
+        link.kind === "channel"
+          ? await ytdlp.channel(link.path, 1, signal)
+          : (await listingOf(link, signal)).listing;
+      return {
+        show: channelBy(listing.channelId)?.title ?? listing.channelName,
+      };
     },
 
     /** The path of a channel's poster. */
@@ -1008,11 +1267,12 @@ export function createYoutube(deps: YoutubeDeps) {
     },
 
     /**
-     * Ties a folder to a channel. A file known to be one of its videos takes that video's name and the season of its
+     * Ties a folder to a channel, or to the show named. A file known to be one of its videos takes that video's name and the season of its
      * playlist; the others keep their names as titles in season 1. A channel that already has a folder takes the files
      * into it. No file is deleted, and a failure leaves every file where it was.
      */
-    async match(path: string, url: string, signal: AbortSignal) {
+    async match(path: string, url: string, signal: AbortSignal, asked = "") {
+      const show = showAsked(asked);
       const wanted = () => {
         const folder = folders().find((f) => f.path === path);
         if (!folder) throw notFound("that is not a folder that can be matched");
@@ -1030,7 +1290,8 @@ export function createYoutube(deps: YoutubeDeps) {
         ]);
       const listing = await ytdlp.channel(link.path, matchVideos, signal);
       if (!listing.channelId) throw new Error("YouTube named no channel here");
-      const playlists = new Map<string, { id: string; title: string }>();
+      const playlists = new Map<string, { id: string; title: string }[]>();
+      const sizes = new Map<string, number>();
       const videos = [...listing.videos];
       const lists = await ytdlp.playlistsOf(link.path, signal);
       for (const list of lists.slice(0, matchPlaylists)) {
@@ -1041,8 +1302,9 @@ export function createYoutube(deps: YoutubeDeps) {
           signal.throwIfAborted();
           continue; // one list that cannot be read costs its season, not the match
         }
+        sizes.set(list.id, inList.length);
         for (const v of inList) {
-          if (!playlists.has(v.id)) playlists.set(v.id, list);
+          playlists.set(v.id, [...(playlists.get(v.id) ?? []), list]);
           if (!videos.some((known) => known.id === v.id)) videos.push(v);
         }
       }
@@ -1059,25 +1321,39 @@ export function createYoutube(deps: YoutubeDeps) {
             (order.get(a.id) ?? videos.length) ||
           a.file.localeCompare(b.file),
       );
+      // A video in several playlists goes with the one that holds most of this folder.
+      const holds = new Map<string, number>();
+      for (const f of found)
+        for (const list of playlists.get(f.id) ?? [])
+          holds.set(list.id, (holds.get(list.id) ?? 0) + 1);
+      // Of two that hold as much, the smaller is the more telling one.
+      const nearest = (a: string, b: string) =>
+        holds.get(b)! - holds.get(a)! || sizes.get(a)! - sizes.get(b)!;
+      const listOf = (id: string) =>
+        [...(playlists.get(id) ?? [])].sort((a, b) => nearest(a.id, b.id))[0];
+      // The playlist most of the folder is in: asked for again, it goes where the folder went.
+      const main = [...holds.keys()]
+        .sort(nearest)
+        .find((id) => holds.get(id)! * 2 > found.length);
       const done: Move[] = [];
       const nfos: (() => void)[] = [];
       let matched = 0;
       let channelId = 0;
       try {
         db.transaction(() => {
-          const c =
-            channelBy(listing.channelId) ??
-            ensureChannel(
-              listing.channelId,
-              listing.channelName,
-              folder.root,
-              folder.name,
-            );
+          const c = showFor(
+            show,
+            "",
+            { id: listing.channelId, name: listing.channelName },
+            folder.root,
+            folder.name,
+          );
+          if (show && main) remember(main, c);
           channelId = c.id;
           for (const f of found) {
             // A video already filed stays one: this copy keeps its own name.
             const id = f.id && !known(f.id) ? f.id : "";
-            const list = id ? playlists.get(id) : undefined;
+            const list = f.id ? listOf(f.id) : undefined;
             const season = ensureSeason(
               c,
               list?.id ?? "",
@@ -1118,6 +1394,10 @@ export function createYoutube(deps: YoutubeDeps) {
               size: statSync(video).size,
             });
             if (id) matched++;
+            else if (f.id)
+              db.query(
+                "UPDATE youtube_videos SET copy_of = ?1, kids = (SELECT max(kids) FROM youtube_videos WHERE youtube_id = ?1) WHERE path = ?2",
+              ).run(f.id, video);
           }
         })();
       } catch (error) {
@@ -1127,6 +1407,9 @@ export function createYoutube(deps: YoutubeDeps) {
       for (const write of nfos) write();
       removeEmpty(path);
       const c = mark(channel(channelId));
+      posterFromVideo(c);
+      // Takes Kestrel's own rating away until the new videos are asked about.
+      rate(channel(channelId));
       const unmatched = found.length - matched;
       folderChanged(path);
       folderChanged(folderOf(c));

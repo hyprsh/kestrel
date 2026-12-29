@@ -65,6 +65,7 @@ function nfo(root: string, fields: [string, string | number][], id = "") {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<${root}>\n${lines.join("\n")}\n</${root}>\n`;
 }
 
+/** `id` is the channel's, "" for a show that is not a channel. */
 export const showNfo = (title: string, id: string) =>
   nfo("tvshow", [["title", `${title}${marker}`]], id);
 
@@ -143,3 +144,29 @@ export const episodeNfo = (
     ],
     id,
   );
+
+/** The age rating an NFO gives, "" without one. */
+export function ratingOf(text: string): string {
+  const tags = text.matchAll(
+    /<(mpaa|certification)\b[^>]*?(?:\/>|>([\s\S]*?)<\/\1>)/g,
+  );
+  for (const tag of tags) {
+    const value = (tag[2] ?? "").replace(/<!\[CDATA\[|\]\]>/g, "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
+/** A show's NFO with this age rating and no other, or with none for "". */
+export function withRating(text: string, rating: string): string {
+  const bare = text.replace(
+    /[ \t]*<(mpaa|certification)\b[^>]*?(\/>|>[\s\S]*?<\/\1>)\r?\n?/g,
+    "",
+  );
+  return rating
+    ? bare.replace(
+        /<\/tvshow>/,
+        () => `  <mpaa>${xml(rating)}</mpaa>\n</tvshow>`,
+      )
+    : bare;
+}

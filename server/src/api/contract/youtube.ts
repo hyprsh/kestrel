@@ -24,6 +24,12 @@ export const youtubeChannel = s.object({
   /** What YouTube says about the channel; "" until it has been asked. */
   description: s.string(),
   has_poster: s.boolean(),
+  /** The age rating its NFO has, "" for none. */
+  rating: s.string(),
+  /** The one chosen, "" for none; null when Kestrel takes it from YouTube's "made for kids". */
+  chosen_rating: s.nullable(s.string()),
+  /** Whether the NFO's rating was written there by hand, which Kestrel leaves alone. */
+  rating_by_hand: s.boolean(),
   videos: s.int(),
   size: s.int(),
   /** The video whose thumbnail stands for the channel, or null when it has no video. */
@@ -55,6 +61,11 @@ export const addYoutubeDownload = route({
     url: s.string(),
     /** One of the series Root folders; left out, the first. */
     root_folder: s.optional(s.nullable(s.string())),
+    /**
+     * The name of the show the videos go into, one there is or a new one. Left out, the show the playlist was last
+     * put into, else the channel's.
+     */
+    show: s.optional(s.string()),
   }),
   response: youtubeDownload,
   status: 201,
@@ -103,6 +114,21 @@ export const removeYoutubeChannel = route({
   operationId: "removeYoutubeChannel",
   summary: "Delete a channel's folder, with everything in it",
   params: s.object({ id: s.int() }),
+});
+
+export const setYoutubeRating = route({
+  method: "PUT",
+  path: "/youtube/channels/:id/rating",
+  operationId: "setYoutubeRating",
+  summary: "Choose a show's age rating, or leave it to Kestrel again",
+  params: s.object({ id: s.int() }),
+  body: s.object({
+    /** "" for no rating; null takes it from YouTube's "made for kids". */
+    rating: s.nullable(
+      s.oneOf("", "TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"),
+    ),
+  }),
+  response: youtubeChannel,
 });
 
 export const removeYoutubeVideo = route({
@@ -155,13 +181,27 @@ export const searchYoutubeChannels = route({
   }),
 });
 
+export const lookUpYoutubeLink = route({
+  method: "GET",
+  path: "/youtube/lookup",
+  operationId: "lookUpYoutubeLink",
+  summary: "The show a link's videos go into unless another is chosen",
+  query: s.object({ url: s.string() }),
+  response: s.object({ show: s.string() }),
+});
+
 export const matchYoutubeFolder = route({
   method: "POST",
   path: "/youtube/match",
   operationId: "matchYoutubeFolder",
   summary:
     "Make a folder a channel's: its videos are renamed and moved into the channel layout. Nothing is deleted",
-  body: s.object({ path: s.string(), url: s.string() }),
+  body: s.object({
+    path: s.string(),
+    url: s.string(),
+    /** The name of the show the folder becomes part of; left out, the channel's. */
+    show: s.optional(s.string()),
+  }),
   response: s.object({
     channel: youtubeChannel,
     /** Videos tied to one on YouTube, and videos kept under their own name. */

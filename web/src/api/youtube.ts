@@ -5,18 +5,20 @@ import {
   useQueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import type { Reply } from "@contract/route.ts";
+import type { Body, Reply } from "@contract/route.ts";
 import {
   addYoutubeDownload,
   getYoutubeChannel,
   listYoutubeChannels,
   listYoutubeDownloads,
   listYoutubeFolders,
+  lookUpYoutubeLink,
   matchYoutubeFolder,
   removeYoutubeChannel,
   removeYoutubeDownload,
   removeYoutubeVideo,
   searchYoutubeChannels,
+  setYoutubeRating,
 } from "@contract/youtube.ts";
 import { apiUrl, call } from "./v2";
 
@@ -54,6 +56,21 @@ export const useDownloads = () =>
     queryFn: async () => (await call(listYoutubeDownloads)).downloads,
   });
 
+export type Rating = NonNullable<Body<typeof setYoutubeRating>["rating"]>;
+
+/** A show that is not a YouTube channel: it was named when asking for videos or matching a folder. */
+export const isCustomShow = (c: Channel) => c.youtube_id.startsWith("show:");
+
+/** The show a link's videos would go into; asked only once `url` is set, as it goes out to YouTube. */
+export const useLinkShow = (url: string) =>
+  useQuery({
+    queryKey: ["youtube-lookup", url],
+    enabled: url !== "",
+    retry: false,
+    queryFn: async () =>
+      (await call(lookUpYoutubeLink, { query: { url } })).show,
+  });
+
 export const useFolders = () =>
   useQuery({
     // Not under "youtube": walking the folders again on every step of a download is not worth it.
@@ -83,7 +100,7 @@ function useChange<V, R>(run: (v: V) => Promise<R>) {
 }
 
 export const useAddDownload = () =>
-  useChange((body: { url: string; root_folder?: string }) =>
+  useChange((body: { url: string; root_folder?: string; show?: string }) =>
     call(addYoutubeDownload, { body }),
   );
 export const useRemoveDownload = () =>
@@ -93,6 +110,10 @@ export const useRemoveChannel = () =>
 export const useRemoveVideo = () =>
   useChange((id: number) => call(removeYoutubeVideo, { params: { id } }));
 export const useMatchFolder = () =>
-  useChange((body: { path: string; url: string }) =>
+  useChange((body: { path: string; url: string; show?: string }) =>
     call(matchYoutubeFolder, { body }),
+  );
+export const useSetRating = () =>
+  useChange(({ id, rating }: { id: number; rating: Rating | "" | null }) =>
+    call(setYoutubeRating, { params: { id }, body: { rating } }),
   );

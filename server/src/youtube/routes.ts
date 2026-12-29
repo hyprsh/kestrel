@@ -11,7 +11,10 @@ const downloadView = (d: DownloadRow) => ({
 });
 
 const channelView = (
-  c: ChannelRow & {
+  c: Omit<ChannelRow, "rating"> & {
+    rating: string;
+    chosen_rating: string | null;
+    rating_by_hand: boolean;
     videos: number;
     size: number;
     cover: number | null;
@@ -25,6 +28,9 @@ const channelView = (
   folder: c.folder,
   description: c.description,
   has_poster: c.has_poster,
+  rating: c.rating,
+  chosen_rating: c.chosen_rating,
+  rating_by_hand: c.rating_by_hand,
   videos: c.videos,
   size: c.size,
   cover_video_id: c.cover,
@@ -49,7 +55,8 @@ export function youtubeHandlers(youtube: Youtube): Handler[] {
   return [
     handle(
       contract.addYoutubeDownload,
-      ({ body }) => downloadView(youtube.add(body.url, body.root_folder)),
+      ({ body }) =>
+        downloadView(youtube.add(body.url, body.root_folder, body.show)),
       ["youtube"],
     ),
     handle(contract.listYoutubeDownloads, () => ({
@@ -86,6 +93,12 @@ export function youtubeHandlers(youtube: Youtube): Handler[] {
       ["youtube"],
     ),
     handle(
+      contract.setYoutubeRating,
+      ({ params, body }) =>
+        channelView(youtube.setRating(params.id, body.rating)),
+      ["youtube"],
+    ),
+    handle(
       contract.removeYoutubeVideo,
       ({ params }) => youtube.removeVideo(params.id),
       ["youtube"],
@@ -118,12 +131,20 @@ export function youtubeHandlers(youtube: Youtube): Handler[] {
     handle(contract.searchYoutubeChannels, async ({ query }) => ({
       channels: await upstream(youtube.search(query.q)),
     })),
+    handle(contract.lookUpYoutubeLink, async ({ query }) =>
+      upstream(youtube.lookup(query.url, AbortSignal.timeout(60_000))),
+    ),
     handle(
       contract.matchYoutubeFolder,
       async ({ body, noTimeout }) => {
         noTimeout();
         const done = await upstream(
-          youtube.match(body.path, body.url, AbortSignal.timeout(600_000)),
+          youtube.match(
+            body.path,
+            body.url,
+            AbortSignal.timeout(600_000),
+            body.show,
+          ),
         );
         return { ...done, channel: channelView(done.channel) };
       },
