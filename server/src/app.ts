@@ -16,6 +16,7 @@ import { createRequests } from "./requests/requests.ts";
 import { requestHandlers } from "./requests/routes.ts";
 import { createSiloSettings } from "./requests/settings.ts";
 import { createWatchAhead } from "./requests/watch-ahead.ts";
+import { createPlays } from "./history/plays.ts";
 import { createReports } from "./reports/reports.ts";
 import { reportHandlers } from "./reports/routes.ts";
 import { acquireHandlers, offerView } from "./acquire/routes.ts";
@@ -398,11 +399,15 @@ export function createApp({
   });
   const reports = createReports({ store, library, acquire });
   const silo = createSiloSettings(documents, instances, history);
+  const readPlays = createPlays({
+    store,
+    instances,
+    also: () => silo.get().instance,
+  });
   const watchAhead = createWatchAhead({
     store,
     history,
     requests,
-    instances,
     instance: () => silo.get().instance,
     kickSearch,
   });
@@ -498,8 +503,15 @@ export function createApp({
   });
   jobs.add(releases.loop);
   jobs.add({
+    name: "plays",
+    run: async (pass) => {
+      if (await readPlays(pass.signal)) jobs.kick("watch-ahead");
+    },
+    everyMs: 15 * 60_000,
+  });
+  jobs.add({
     name: "watch-ahead",
-    run: (pass) => watchAhead(pass.signal),
+    run: () => watchAhead(),
     everyMs: 15 * 60_000,
   });
   jobs.add({
