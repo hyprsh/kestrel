@@ -261,7 +261,8 @@ export function createYoutube(deps: YoutubeDeps) {
     if (!choosing && has && has !== c.written_rating) return;
     const rating = c.rating ?? automaticRating(c);
     // Nothing there to take away, and nothing to add.
-    if (!rating && !has) return;
+    // "No rating" chosen is written even so: a media server may still hold the old one.
+    if (!rating && !has && c.rating !== "") return;
     const put = rating || noRating;
     db.query("UPDATE youtube_channels SET written_rating = ? WHERE id = ?").run(
       put,
@@ -344,11 +345,24 @@ export function createYoutube(deps: YoutubeDeps) {
    * Gives a show this folder and its title to the file names and NFOs. All of the renaming happens or none. `c.title` is
    * the title to file it under, saved with the rest.
    */
-  function refile(c: ChannelRow, folder: string) {
+  function refile(c: ChannelRow, folder: string, retitled = false) {
     const old = present(c);
     const dir = join(c.root_folder, folder);
     const done: Move[] = [];
+    // The NFOs written, with what they said before.
+    const written: [string, string][] = [];
+    const rewrite = (path: string, change: (text: string) => string) => {
+      const text = read(path)?.toString();
+      if (text === undefined) return;
+      const next = change(text);
+      if (next === text) return;
+      writeFileSync(path, next);
+      written.push([path, text]);
+    };
     try {
+      // An empty folder in the way is not another show's.
+      if (dir !== old && existsSync(dir) && !readdirSync(dir).length)
+        rmdirSync(dir);
       db.transaction(() => {
         db.query("UPDATE youtube_channels SET title = ? WHERE id = ?").run(
           c.title,
@@ -393,17 +407,24 @@ export function createYoutube(deps: YoutubeDeps) {
               next,
               v.id,
             );
+          if (retitled)
+            rewrite(`${next.slice(0, -extension(next).length)}.nfo`, (text) =>
+              withTag(text, "showtitle", c.title),
+            );
         }
+        rewrite(join(dir, "tvshow.nfo"), (text) =>
+          markShowNfo(
+            retitled ? withTag(text, "title", `${c.title}${marker}`) : text,
+          ),
+        );
       })();
     } catch (error) {
+      for (const [path, text] of written) writeFileSync(path, text);
       undo(done);
-      throw error;
+      if (error instanceof Problem) throw error;
+      throw conflict(`could not rename ${c.title}: ${message(error)}`);
     }
-    const nfo = join(dir, "tvshow.nfo");
-    const text = read(nfo)?.toString();
-    const next = text === undefined ? undefined : markShowNfo(text);
-    const titled = next !== text;
-    if (titled) writeFileSync(nfo, next!);
+    const titled = written.length > 0;
     if (done.length || titled) {
       folderChanged(old);
       folderChanged(dir);
@@ -455,7 +476,12 @@ export function createYoutube(deps: YoutubeDeps) {
     }
     const before = !name && remembered(playlist);
     if (before) return before;
-    return ensureChannel(channel.id, channel.name, root, folder);
+    // A show already called by the channel's name takes its videos, rather than a second one of that name.
+    return (
+      channelBy(channel.id) ??
+      (name ? showCalled(name) : undefined) ??
+      ensureChannel(channel.id, channel.name, root, folder)
+    );
   }
 
   /** What the next request of the playlist is filled in with. */
@@ -1078,7 +1104,7 @@ export function createYoutube(deps: YoutubeDeps) {
     rename(id: number, asked: string) {
       const c = channel(id);
       const title = showAsked(asked);
-      if (!title)
+      if (!safeName(title, 70))
         throw invalidFields([
           { field: "title", code: "required", message: "Name the show" },
         ]);
@@ -1093,22 +1119,19 @@ export function createYoutube(deps: YoutubeDeps) {
         showName(title) === c.folder
           ? c.folder
           : freeFolder(c.root_folder, title, c.youtube_id);
-      const { done } = refile(named, folder);
-      folderChanged(join(named.root_folder, folder));
-      const nfo = join(named.root_folder, folder, "tvshow.nfo");
-      const show = read(nfo)?.toString();
-      if (show !== undefined)
-        writeFileSync(nfo, withTag(show, "title", `${title}${marker}`));
-      for (const v of videosOf(named)) {
-        const path = `${v.path.slice(0, -extension(v.path).length)}.nfo`;
-        const text = read(path)?.toString();
-        if (text !== undefined)
-          writeFileSync(path, withTag(text, "showtitle", title));
-      }
-      db.query("UPDATE youtube_downloads SET show = ? WHERE show = ?").run(
-        title,
-        c.title,
-      );
+      // Refused under the name it still has.
+      present(c);
+      const { done } = refile(named, folder, true);
+      const queued = db
+        .query<DownloadRow, []>("SELECT * FROM youtube_downloads")
+        .all()
+        .filter((d) => sameName(d.show, c.title));
+      for (const d of queued)
+        db.query("UPDATE youtube_downloads SET show = ? WHERE id = ?").run(
+          title,
+          d.id,
+        );
+      deps.describeSoon();
       history.record({
         kind: "youtube_matched",
         message: `Renamed ${c.title} to ${title}`,

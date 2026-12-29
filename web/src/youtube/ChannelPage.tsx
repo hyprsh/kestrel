@@ -91,6 +91,10 @@ function Body({
   const rename = useRenameChannel();
   // The name being typed, null while the dialog is closed.
   const [newName, setNewName] = useState<string | null>(null);
+  const closeRename = () => {
+    rename.reset();
+    setNewName(null);
+  };
   const kind = isCustomShow(channel) ? "Show" : "Channel";
   const [video, setVideo] = useState<{ id: number; title: string } | null>(
     null,
@@ -272,7 +276,7 @@ function Body({
       {newName !== null && (
         <Modal
           open
-          onClose={() => !rename.isPending && setNewName(null)}
+          onClose={() => !rename.isPending && closeRename()}
           title={`Rename ${channel.title}`}
           description="Its folder and files are renamed too. A media server takes it for a new show."
           actions={
@@ -280,7 +284,7 @@ function Body({
               <ModalAction
                 variant="secondary"
                 disabled={rename.isPending}
-                onClick={() => setNewName(null)}
+                onClick={closeRename}
               >
                 Cancel
               </ModalAction>
@@ -290,7 +294,7 @@ function Body({
                 onClick={() =>
                   rename.mutate(
                     { id: channel.id, title: newName },
-                    { onSuccess: () => setNewName(null) },
+                    { onSuccess: closeRename },
                   )
                 }
               >

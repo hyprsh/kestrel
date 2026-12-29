@@ -632,6 +632,33 @@ describe("downloads", () => {
     expect(res.body.seasons[0].videos).toHaveLength(2);
   });
 
+  test("a rename that cannot finish changes nothing", async () => {
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    const { id } = await theShow();
+    const season = join(shows, "Test Kids (YouTube)", "Season 01");
+    const video = readdirSync(season).find((f) => f.endsWith(".mp4"))!;
+    writeFileSync(
+      join(season, video.replace("Test Kids", "Little Ones")),
+      "in the way",
+    );
+    const before = readdirSync(season).sort();
+    const res = await call("PUT", `/youtube/channels/${id}/title`, {
+      title: "Little Ones",
+    });
+    expect(res.status).toBe(409);
+    expect(readdirSync(shows)).toEqual(["Test Kids (YouTube)"]);
+    expect(readdirSync(season).sort()).toEqual(before);
+    expect(nfo()).toContain("<title>Test Kids (YouTube)</title>");
+    expect(await showsNow()).toEqual([["Test Kids", 1]]);
+  });
+
+  test("No rating chosen is written where an older rating was only removed", async () => {
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    expect(nfo()).not.toContain("<mpaa>");
+    await choose("");
+    expect(nfo()).toContain("<mpaa>NR</mpaa>");
+  });
+
   test("a show is not renamed to another show's name", async () => {
     await call("POST", "/youtube/downloads", {
       url: `https://youtu.be/${ids.one}`,
