@@ -73,6 +73,17 @@ test("a Series TheTVDB does not have is skipped", async () => {
     status: "skipped",
     skip_reason: "not_on_tvdb",
   });
+
+  // Setting its TheTVDB id by hand and choosing it again matches the row.
+  await h.call("PUT", "/lookup/series/9001/tvdb", { tvdb: "300001" });
+  const { id } = await h.rowOf("{tmdb-9001}");
+  const chosen = await h.call("PATCH", `/adoption/rows/${id}`, {
+    tmdb_id: 9001,
+  });
+  expect(chosen.body).toMatchObject({
+    status: "matched",
+    match: { tvdb_id: 300001 },
+  });
 });
 
 test("a Version with SD and HD episodes goes under Any, whatever the order", async () => {

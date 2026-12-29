@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
@@ -24,6 +24,7 @@ import {
   scanAdoption,
 } from "@contract/adoption.ts";
 import { previewCleanup } from "@contract/imports.ts";
+import { linkSeries, lookup } from "@contract/library.ts";
 import { on } from "../test/v2";
 import { goTo } from "../test/goTo";
 
@@ -488,6 +489,63 @@ describe("Adoption review", () => {
         "Kestrel could not find it on TheTVDB, so it cannot manage it",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("takes the TheTVDB id of a Series it was skipped for, then settles the row", async () => {
+    const state = fakeAdoption([orphan]);
+    const sent: unknown[] = [];
+    server.use(
+      on(lookup, ({ response }) =>
+        response(200).json({
+          items: [
+            {
+              kind: "series",
+              tmdb_id: 9001,
+              tvdb_id: null,
+              title: "Orphan Show",
+              year: null,
+              poster: null,
+              ratings: [],
+              origin_country: null,
+              network: null,
+              seasons: null,
+              runtime_minutes: null,
+              in_library: null,
+              addable: false,
+              not_addable_reason: "not_on_tvdb",
+            },
+          ],
+          did_you_mean: null,
+        }),
+      ),
+      on(linkSeries, async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json({ tvdb_id: 7, name: "Orphan Show" });
+      }),
+    );
+    const user = await openAdoption();
+    await user.click(
+      await screen.findByRole("button", { name: /scan for unmanaged files/i }),
+    );
+
+    await user.type(
+      await screen.findByRole("textbox", { name: "Search for Orphan Show" }),
+      "tmdb:9001{Enter}",
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Pick Orphan Show" }),
+    );
+    expect(state.patches).toEqual([]);
+    await user.type(
+      screen.getByRole("textbox", {
+        name: "TheTVDB link or id for Orphan Show",
+      }),
+      "7{Enter}",
+    );
+    await waitFor(() =>
+      expect(state.patches).toEqual([{ id: "5", body: { tmdb_id: 9001 } }]),
+    );
+    expect(sent).toEqual([{ tvdb: "7" }]);
   });
 
   it("scans, shows matched, needs-choice and skipped rows, settles a choice and commits the plan it reviewed", async () => {

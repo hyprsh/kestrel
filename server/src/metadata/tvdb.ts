@@ -60,6 +60,8 @@ export interface TvdbProvider {
   /** A Series with all episodes of the official (aired) order. */
   series(id: number, signal?: AbortSignal): Promise<TvdbSeries>;
   seriesByImdb(imdbId: string, signal?: AbortSignal): Promise<number | null>;
+  /** The id of the Series a link to TheTVDB names. */
+  seriesBySlug(slug: string, signal?: AbortSignal): Promise<number | null>;
   searchSeries(query: string, signal?: AbortSignal): Promise<TvdbCandidate[]>;
   /** The ids of the Series changed since a time. */
   updates(since: Date, signal?: AbortSignal): Promise<number[]>;
@@ -297,6 +299,23 @@ export class Tvdb implements TvdbProvider {
       if (id) return id;
     }
     return null;
+  }
+
+  async seriesBySlug(
+    slug: string,
+    signal?: AbortSignal,
+  ): Promise<number | null> {
+    try {
+      const answer = await this.#get(
+        `/series/slug/${encodeURIComponent(slug)}`,
+        signal,
+      );
+      return positive(object(answer.data).id);
+    } catch (error) {
+      if (error instanceof MetadataError && error.code === "not_found")
+        return null;
+      throw error;
+    }
   }
 
   async searchSeries(

@@ -267,6 +267,7 @@ describe("the contract", () => {
       "/late",
       "/lookup",
       "/lookup/series/{tmdb_id}/overview",
+      "/lookup/series/{tmdb_id}/tvdb",
       "/lookup/{kind}/{tmdb_id}",
       "/original-offers",
       "/plugin-instances",

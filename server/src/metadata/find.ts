@@ -1,11 +1,19 @@
+import { MetadataError } from "./error.ts";
 import { fold } from "./fold.ts";
+import { type ProviderId, providerId } from "./ids.ts";
 import type { TmdbProvider } from "./tmdb.ts";
-import type { SearchResult } from "./types.ts";
+import type { TvdbProvider } from "./tvdb.ts";
+import type {
+  Kind,
+  MovieDetails,
+  SearchResult,
+  SeriesDetails,
+} from "./types.ts";
 
 // The add-search is TMDB's: Kestrel only makes it forgiving. It searches what was typed, so a year that is part of a
 // title ("Blade Runner 2049") stays in; when TMDB finds nothing it asks once more with the query folded and any
 // trailing year dropped. It ranks TMDB's results by how well they match what was typed, a trailing year breaking ties,
-// and names the best one when it differs a lot, for a "Did you mean …?".
+// and names the best one when it differs a lot, for a "Did you mean …?". An id or a link (ids.ts) is looked up instead.
 
 /** A release year typed after the title: "dune 2021" or "dune (2021)". */
 const trailingYear = /^(.*\S)\s+\(?((?:18|19|20)\d\d)\)?$/;
@@ -20,13 +28,90 @@ export interface Found {
   didYouMean: string | null;
 }
 
+type Tmdb = Pick<
+  TmdbProvider,
+  | "search"
+  | "movie"
+  | "series"
+  | "findMovieByImdb"
+  | "findSeriesByImdb"
+  | "findSeriesByTvdb"
+>;
+
+/** `value`, or null when the provider does not have what was asked for. */
+async function known<T>(value: Promise<T>): Promise<T | null> {
+  try {
+    return await value;
+  } catch (error) {
+    if (error instanceof MetadataError && error.code === "not_found")
+      return null;
+    throw error;
+  }
+}
+
+// The Movie, the Series or both that an id names: a TMDB id without a kind can be either.
+async function byId(
+  tmdb: Tmdb,
+  tvdb: Pick<TvdbProvider, "seriesBySlug">,
+  id: ProviderId,
+  signal?: AbortSignal,
+): Promise<SearchResult[]> {
+  let movie: number | null = null;
+  let series: number | null = null;
+  if (id.source === "tmdb") {
+    if (id.kind !== "series") movie = id.id;
+    if (id.kind !== "movie") series = id.id;
+  } else if (id.source === "imdb") {
+    [movie, series] = await Promise.all([
+      known(tmdb.findMovieByImdb(id.id, signal)),
+      known(tmdb.findSeriesByImdb(id.id, signal)),
+    ]);
+  } else {
+    const tvdbId =
+      "id" in id ? id.id : await tvdb.seriesBySlug(id.slug, signal);
+    if (tvdbId) series = await known(tmdb.findSeriesByTvdb(tvdbId, signal));
+  }
+  const asResult = async (kind: Kind, tmdbId: number | null) => {
+    if (!tmdbId) return [];
+    const d = await known<MovieDetails | SeriesDetails>(
+      kind === "movie"
+        ? tmdb.movie(tmdbId, signal)
+        : tmdb.series(tmdbId, signal),
+    );
+    if (!d) return [];
+    return [
+      {
+        kind,
+        tmdbId: d.tmdbId,
+        title: d.title,
+        originalTitle: d.originalTitle,
+        year: d.year,
+        posterPath: d.posterPath,
+        overview: d.overview,
+        rating: d.rating,
+        originCountry: "country" in d ? d.country : null,
+      },
+    ];
+  };
+  return (
+    await Promise.all([asResult("movie", movie), asResult("series", series)])
+  ).flat();
+}
+
 /** Runs the add-search, keeping the results `keep` wants, with at most one extra request. */
 export async function find(
-  tmdb: Pick<TmdbProvider, "search">,
+  tmdb: Tmdb,
+  tvdb: Pick<TvdbProvider, "seriesBySlug">,
   query: string,
   keep: (result: SearchResult) => boolean = () => true,
   signal?: AbortSignal,
 ): Promise<Found> {
+  const id = providerId(query);
+  if (id)
+    return {
+      results: (await byId(tmdb, tvdb, id, signal)).filter(keep),
+      didYouMean: null,
+    };
   const match = trailingYear.exec(query);
   const bare = match?.[1] ?? query;
   const year = match ? Number(match[2]) : null;

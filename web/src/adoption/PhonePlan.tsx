@@ -238,7 +238,7 @@ export function PhonePlan({
                   </Entity.Content>
                 </Entity>
               );
-            if (r.status === "needs_choice")
+            if (r.status === "needs_choice" || r.skip_reason === "not_on_tvdb")
               return (
                 <Entity
                   key={r.id}
@@ -256,9 +256,11 @@ export function PhonePlan({
                     fill
                     title={name}
                     description={
-                      r.candidates.length === 0
-                        ? "No match found"
-                        : `${r.candidates.length} possible ${r.candidates.length === 1 ? "match" : "matches"}`
+                      r.status === "skipped"
+                        ? skipText.not_on_tvdb
+                        : r.candidates.length === 0
+                          ? "No match found"
+                          : `${r.candidates.length} possible ${r.candidates.length === 1 ? "match" : "matches"}`
                     }
                   />
                 </Entity>

@@ -280,6 +280,18 @@ export const lookupTitle = route({
   }),
 });
 
+export const linkSeries = route({
+  method: "PUT",
+  path: "/lookup/series/:tmdb_id/tvdb",
+  operationId: "linkSeries",
+  summary:
+    "Set by hand which TheTVDB Series a TMDB Series is, when Kestrel cannot find it",
+  params: s.object({ tmdb_id: s.int({ min: 1 }) }),
+  /** A TheTVDB id, or a link to the Series on thetvdb.com. */
+  body: s.object({ tvdb: s.string() }),
+  response: s.object({ tvdb_id: s.int(), name: s.string() }),
+});
+
 export const lookupSeriesOverview = route({
   method: "GET",
   path: "/lookup/series/:tmdb_id/overview",

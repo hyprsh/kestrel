@@ -128,7 +128,7 @@ async function searchBreaking() {
 }
 
 describe("adding a Series from the command menu", () => {
-  it("greys out a Series that is not on TheTVDB, says why and cannot add it", async () => {
+  it("says a Series is not on TheTVDB, asks for its id and cannot add it without", async () => {
     const f = fakeSeriesLookup();
     renderApp();
     const menu = await searchBreaking();
@@ -136,21 +136,16 @@ describe("adding a Series from the command menu", () => {
     const orphan = await within(menu).findByRole("option", {
       name: /orphan show/i,
     });
-    expect(orphan).toHaveAttribute("aria-disabled", "true");
     expect(orphan).toHaveTextContent("Not Found on TheTVDB");
     await userEvent.click(orphan);
     expect(
-      within(menu).queryByText(/^Add Orphan Show/),
-    ).not.toBeInTheDocument();
-    expect(f.sent).toHaveLength(0);
-
-    // The arrows skip it, so Enter cannot add it either: the highlight stays on the Series that can be added.
-    await userEvent.keyboard("{ArrowDown}");
-    expect(orphan).not.toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{Enter}");
+      await within(menu).findByRole("textbox", {
+        name: "TheTVDB link or id for Orphan Show",
+      }),
+    ).toBeInTheDocument();
     expect(
-      within(menu).queryByText(/^Add Orphan Show/),
-    ).not.toBeInTheDocument();
+      await within(menu).findByRole("option", { name: /^Add Series/ }),
+    ).toHaveAttribute("aria-disabled", "true");
     expect(f.sent).toHaveLength(0);
   });
 

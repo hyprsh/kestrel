@@ -47,6 +47,7 @@ import {
   getTitle,
   listEpisodes,
   listTitles,
+  linkSeries,
   lookup,
   lookupSeriesOverview,
   lookupTitle,
@@ -448,6 +449,16 @@ export function useCreateTitle() {
         qc.invalidateQueries({ queryKey: ["titles"] }),
         qc.invalidateQueries({ queryKey: ["lookup"] }),
       ]),
+  });
+}
+
+/** Sets by hand which TheTVDB Series a result is, which makes it addable. */
+export function useLinkSeries() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tmdbId, tvdb }: { tmdbId: number; tvdb: string }) =>
+      call(linkSeries, { params: { tmdb_id: tmdbId }, body: { tvdb } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["lookup"] }),
   });
 }
 
