@@ -30,6 +30,10 @@ Follow [Coming from an older Kestrel](https://hyprsh.github.io/kestrel/guide/mov
 * New layouts: a tab bar on a phone and a top bar on desktop. Home, Library and Title pages are redesigned, and figures and charts moved to a Stats screen.
 * 4K per episode: a Series can be 4K for some episodes only.
 
+### Bug Fixes
+
+* A season pack no longer replaces an episode's file that has reached its Cutoff.
+
 ### Not carried over yet
 
 * The time of a Version's next search, "Upgrade wanted" markers, one Log entry for a bulk change, and a few smaller details of manual search and Activity ([Plan](https://github.com/hyprsh/kestrel/blob/main/docs/PLAN.md)).
