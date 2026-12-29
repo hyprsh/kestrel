@@ -5,6 +5,9 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   channelPosterUrl,
+  isCustomShow,
+  useSetRating,
+  type Rating,
   thumbnailUrl,
   useChannel,
   useRemoveChannel,
@@ -15,6 +18,7 @@ import { Button } from "../components/Button";
 import { DestructiveActionModal } from "../components/DestructiveActionModal";
 import { DotsMenu, MenuItem } from "../components/Menu";
 import { Note } from "../components/Note";
+import { Select } from "../components/Select";
 import { WideThumbnail } from "../components/PosterTiles";
 import { Skeleton } from "../components/Skeleton";
 import { plural } from "../format";
@@ -68,6 +72,8 @@ export function ChannelPage({
   );
 }
 
+const ratings: Rating[] = ["TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"];
+
 function Body({
   detail: { channel, seasons },
   onClose,
@@ -78,6 +84,8 @@ function Body({
   const phone = usePhone();
   const removeVideo = useRemoveVideo();
   const removeChannel = useRemoveChannel();
+  const setRating = useSetRating();
+  const kind = isCustomShow(channel) ? "Show" : "Channel";
   const [video, setVideo] = useState<{ id: number; title: string } | null>(
     null,
   );
@@ -109,7 +117,34 @@ function Body({
       {channel.description}
     </p>
   );
-  const link = (
+  const rating = (
+    <Select
+      className="w-56 max-w-full"
+      size="small"
+      label="Age rating"
+      value={channel.rating_chosen ? channel.rating : "auto"}
+      disabled={setRating.isPending}
+      error={setRating.error?.message}
+      options={[
+        {
+          value: "auto",
+          label: channel.rating_chosen
+            ? "Automatic"
+            : `Automatic (${channel.rating || "none"})`,
+        },
+        { value: "", label: "No rating" },
+        ...ratings.map((r) => ({ value: r, label: r })),
+      ]}
+      onChange={(e) =>
+        setRating.mutate({
+          id: channel.id,
+          rating:
+            e.target.value === "auto" ? null : (e.target.value as Rating | ""),
+        })
+      }
+    />
+  );
+  const link = !isCustomShow(channel) && (
     <a
       className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
       href={`https://www.youtube.com/channel/${channel.youtube_id}`}
@@ -120,13 +155,13 @@ function Body({
     </a>
   );
   const menu = (
-    <DotsMenu size="medium" aria-label="Channel actions">
+    <DotsMenu size="medium" aria-label={`${kind} actions`}>
       <MenuItem
         type="error"
         prefix={<Trash2 aria-hidden className="size-4" />}
         onSelect={() => setAll(true)}
       >
-        Delete Channel
+        Delete {kind}
       </MenuItem>
     </DotsMenu>
   );
@@ -193,6 +228,7 @@ function Body({
               {name}
               {facts}
               {link}
+              {rating}
             </div>
           </div>
           {/* The menu sits in the header, across from Back. */}
@@ -211,6 +247,7 @@ function Body({
             {facts}
             {about}
             {link}
+            {rating}
             {videos}
           </div>
         </div>
@@ -236,7 +273,7 @@ function Body({
         title={`Delete ${channel.title}?`}
         description={`The folder ${channel.folder} is removed with everything in it.`}
         irreversibleDescription="This cannot be undone."
-        confirmLabel="Delete Channel"
+        confirmLabel={`Delete ${kind}`}
         loading={removeChannel.isPending}
         error={removeChannel.error}
         onCancel={() => {

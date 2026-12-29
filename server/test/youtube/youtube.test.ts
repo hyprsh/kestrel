@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { episodeStem, safeName, withMissing } from "../../src/youtube/files.ts";
+import { madeForKids } from "../../src/youtube/kids.ts";
 import { parseLink } from "../../src/youtube/links.ts";
 import { createYtDlp, type YtDlp, ytDlpCopy } from "../../src/youtube/ytdlp.ts";
 import { startApp, tempDir } from "../support.ts";
@@ -116,6 +117,7 @@ describe("downloads", () => {
   let server: ReturnType<typeof startApp>;
   let call: Awaited<ReturnType<ReturnType<typeof startApp>["admin"]>>;
   let shows: string;
+  const forKids = new Set<string>();
 
   async function start(ytdlp: YtDlp) {
     const dir = tempDir();
@@ -124,10 +126,16 @@ describe("downloads", () => {
     server = startApp({
       dir,
       ytdlp,
-      pictureFetch: (async (url: string) =>
-        new Response(
+      pictureFetch: (async (url: string) => {
+        const watched = /watch\?v=(.+)$/.exec(url)?.[1];
+        if (watched)
+          return new Response(
+            `{"playbackMode":"PLAYBACK_MODE_${forKids.has(watched) ? "PAUSED_ONLY" : "ALLOW"}"}`,
+          );
+        return new Response(
           new Uint8Array([0xff, 0xd8, ...Buffer.from(url.slice(-9))]),
-        )) as typeof fetch,
+        );
+      }) as typeof fetch,
     });
     call = await server.admin();
   }
@@ -142,7 +150,10 @@ describe("downloads", () => {
   const channels = async () =>
     (await call("GET", "/youtube/channels")).body.channels;
 
-  beforeEach(() => start(fake()));
+  beforeEach(() => {
+    forKids.clear();
+    return start(fake());
+  });
   afterEach(() => server.stop());
 
   test("a channel is a show, numbered oldest first", async () => {
@@ -404,6 +415,134 @@ describe("downloads", () => {
     ).toBe("jpeg");
   });
 
+  const showsNow = async () =>
+    (await channels()).map((c: { title: string; videos: number }) => [
+      c.title,
+      c.videos,
+    ]);
+  const lookUp = async (url: string) =>
+    (await call("GET", `/youtube/lookup?url=${encodeURIComponent(url)}`)).body
+      .show;
+
+  test("a playlist goes into the show chosen for it, and is remembered", async () => {
+    const list = "https://www.youtube.com/playlist?list=PLstories";
+    expect(await lookUp(list)).toBe("Test Kids");
+    await call("POST", "/youtube/downloads", { url: list, show: " Stories " });
+    await pass();
+    expect(await showsNow()).toEqual([["Stories", 2]]);
+    const nfo = readFileSync(
+      join(shows, "Stories (YouTube)", "tvshow.nfo"),
+      "utf8",
+    );
+    expect(nfo).toContain("<title>Stories (YouTube)</title>");
+    expect(nfo).not.toContain("uniqueid");
+    // Its own picture, from a video: it has no channel to have one from.
+    await server.app.jobs.pass("youtube-details");
+    expect(existsSync(join(shows, "Stories (YouTube)", "poster.jpg"))).toBe(
+      true,
+    );
+
+    expect(await lookUp(list)).toBe("Stories");
+    expect(await lookUp("https://www.youtube.com/@TestKids")).toBe("Test Kids");
+    // Choosing the channel again wins over what was remembered.
+    await call("POST", "/youtube/downloads", { url: list, show: "Test Kids" });
+    await pass();
+    expect(await lookUp(list)).toBe("Stories");
+  });
+
+  test("a show takes videos of any link by its name, whatever the case", async () => {
+    await call("POST", "/youtube/downloads", {
+      url: `https://youtu.be/${ids.one}`,
+      show: "Stories",
+    });
+    await pass();
+    await call("POST", "/youtube/downloads", {
+      url: `https://youtu.be/${ids.two}`,
+      show: "stories",
+    });
+    await pass();
+    expect(await showsNow()).toEqual([["Stories", 2]]);
+  });
+
+  test("a matched folder can become its own show, and its playlist follows it", async () => {
+    const folder = join(shows, "Stories");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, `${titles[ids.one]} [${ids.one}].mp4`), "1");
+    writeFileSync(join(folder, `${titles[ids.three]} [${ids.three}].mp4`), "3");
+    const res = await call("POST", "/youtube/match", {
+      path: folder,
+      url: "https://www.youtube.com/@TestKids",
+      show: "Stories",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ matched: 2, unmatched: 0 });
+    expect(await showsNow()).toEqual([["Stories", 2]]);
+    expect(readdirSync(shows)).toEqual(["Stories (YouTube)"]);
+    await server.app.jobs.pass("youtube-details");
+    expect(existsSync(join(shows, "Stories (YouTube)", "poster.jpg"))).toBe(
+      true,
+    );
+    // Nothing is downloaded again.
+    const list = "https://www.youtube.com/playlist?list=PLstories";
+    expect(await lookUp(list)).toBe("Stories");
+    expect(await fetchLink(list)).toMatchObject({ status: "done" });
+    expect(await showsNow()).toEqual([["Stories", 2]]);
+  });
+
+  const nfo = () =>
+    readFileSync(join(shows, "Test Kids (YouTube)", "tvshow.nfo"), "utf8");
+  const theShow = async () => (await channels())[0];
+  const choose = async (rating: string | null) =>
+    call("PUT", `/youtube/channels/${(await theShow()).id}/rating`, { rating });
+
+  test("a show of videos made for kids is rated for them, until one that is not joins", async () => {
+    forKids.add(ids.one).add(ids.two);
+    await fetchLink("https://www.youtube.com/@TestKids");
+    expect(nfo()).toContain("<mpaa>TV-Y</mpaa>");
+    expect(await theShow()).toMatchObject({
+      rating: "TV-Y",
+      rating_chosen: false,
+    });
+    await fetchLink("https://www.youtube.com/playlist?list=PLstories");
+    expect(nfo()).not.toContain("<mpaa>");
+    expect(await theShow()).toMatchObject({ rating: "" });
+  });
+
+  test("a chosen rating stays, and can be given back to Kestrel", async () => {
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    expect(nfo()).not.toContain("<mpaa>");
+    expect((await choose("TV-PG")).status).toBe(200);
+    expect(nfo()).toContain("<mpaa>TV-PG</mpaa>");
+    forKids.add(ids.two);
+    await fetchLink(`https://youtu.be/${ids.two}`);
+    await server.app.jobs.pass("youtube-details");
+    expect(nfo()).toContain("<mpaa>TV-PG</mpaa>");
+    await choose("");
+    expect(nfo()).not.toContain("<mpaa>");
+    expect(await theShow()).toMatchObject({ rating: "", rating_chosen: true });
+    await choose("TV-14");
+    await choose(null);
+    expect(nfo()).not.toContain("<mpaa>");
+    expect(await theShow()).toMatchObject({ rating_chosen: false });
+  });
+
+  test("a matched folder is rated too, and a rating written by hand stays", async () => {
+    forKids.add(ids.one);
+    const folder = join(shows, "Songs");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, `x [${ids.one}].mp4`), "1");
+    await call("POST", "/youtube/match", {
+      path: folder,
+      url: "https://www.youtube.com/@TestKids",
+    });
+    await server.app.jobs.pass("youtube-details");
+    expect(nfo()).toContain("<mpaa>TV-Y</mpaa>");
+    const path = join(shows, "Test Kids (YouTube)", "tvshow.nfo");
+    writeFileSync(path, nfo().replace("TV-Y", "FSK 6"));
+    await server.app.jobs.pass("youtube-details");
+    expect(nfo()).toContain("<mpaa>FSK 6</mpaa>");
+  });
+
   test("only a folder of a series Root folder can be matched", async () => {
     const response = await call("POST", "/youtube/match", {
       path: "/etc",
@@ -656,4 +795,17 @@ describe("yt-dlp", () => {
     await expect(copy.update()).rejects.toThrow("did not start");
     expect(copy.path()).toBe(shipped);
   });
+});
+
+test("made for kids is read off the watch page, and unknown without it", async () => {
+  const get = (body: string, status = 200) =>
+    (async () => new Response(body, { status })) as unknown as typeof fetch;
+  const mode = (m: string) => `${"x".repeat(9000)}"playbackMode":"${m}",`;
+  expect(await madeForKids("a", get(mode("PLAYBACK_MODE_PAUSED_ONLY")))).toBe(
+    1,
+  );
+  expect(await madeForKids("a", get(mode("PLAYBACK_MODE_ALLOW")))).toBe(0);
+  expect(await madeForKids("a", get("<html>"))).toBe(-1);
+  expect(await madeForKids("a", get("", 404))).toBe(-1);
+  await expect(madeForKids("a", get("", 429))).rejects.toThrow("429");
 });
