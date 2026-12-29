@@ -166,7 +166,7 @@ export function Requests({
       qualifiers={qualifiers}
     />
   );
-  const total = list.data && (
+  const total = !phone && list.data && (
     <span className="text-xs text-muted-foreground tabular">
       {list.data.pages[0].total} in all
     </span>

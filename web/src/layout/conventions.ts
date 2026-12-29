@@ -56,7 +56,7 @@
 //   - `actions` are a "…" menu (a DotsMenu named "<Screen> actions") and at most one primary button: a svgOnly "+" named
 //     for what it adds, such as "Add Title", or on a desktop the screen's one main action in words (Health's Run Checks
 //     Again). Other text buttons live in the body or the content.
-//   - `filter` is the screen's FilterBar, with its id kept (`/` focuses it) and its `?` help. `controls` is the
+//   - `filter` is the screen's FilterBar, with its id kept (`/` focuses it) and its `?` help (not on a phone). `controls` is the
 //     FilterButton (or FacetFilterButton) and the SortButton, in that order.
 //   - `chips` are FilterChips built from the query by `filterChips`: one removable chip per active term value.
 //   - `views` are named pages or presets of the screen, as NavItems with a trailing count; the current one has
