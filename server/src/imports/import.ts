@@ -27,7 +27,7 @@ import {
 } from "../probe/probe.ts";
 import { parse } from "../release/index.ts";
 import type { ParsedRelease } from "../release/types.ts";
-import type { Profile } from "../scoring/profile.ts";
+import { atCutoff, type Profile } from "../scoring/profile.ts";
 import type { Context } from "./context.ts";
 import {
   codeOfError,
@@ -155,6 +155,13 @@ interface Target {
   /** The Primary and Original Language, whose subtitles are kept. */
   wanted: string[];
   cross: boolean;
+}
+
+/** Whether an episode's file needs no upgrade under the Profile. */
+function reachedCutoff(profile: Profile, file: FileRecord): boolean {
+  if (!file.parsed_release) return false;
+  const { quality } = JSON.parse(file.parsed_release) as ParsedRelease;
+  return atCutoff(profile, "series", quality.quality.name, file.score!);
 }
 
 export function createImporter(context: Context) {
@@ -532,7 +539,8 @@ export function createImporter(context: Context) {
     const path = join(dir, name);
     const done = pack.done.get(path);
     if (done) return wanted.forEach((e) => add(e, "imported", undefined, path));
-    // Only episodes with no file yet, a reported one, or one this beats, take the file.
+    // Only episodes with no file yet, a reported one, or one this beats, take the file. A file at its Cutoff is only
+    // replaced by a Grab made for its episode, not by whatever else a pack brings.
     const take = wanted.filter((episode) => {
       const cell = records.cell(version.id, episode.id);
       const keeps =
@@ -541,7 +549,9 @@ export function createImporter(context: Context) {
         !cell.reported &&
         !replacesOriginal(!!cell.file.original_only, verdict) &&
         cell.file.score !== null &&
-        verdict.score <= cell.file.score;
+        (verdict.score <= cell.file.score ||
+          (!job.episodeIds.includes(episode.id) &&
+            reachedCutoff(profile, cell.file)));
       if (keeps) add(episode, "rejected", "not_upgrade");
       return !keeps;
     });

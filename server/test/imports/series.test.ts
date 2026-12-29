@@ -51,6 +51,39 @@ describe("a Series", () => {
     expect(files(h.tv)).toEqual([file("S01E01"), file("S01E02")]);
   });
 
+  test.each([
+    ["a search", [1, 2], "rejected"],
+    ["a Grab by hand of the episode", [0, 1, 2], "imported"],
+  ] as const)(
+    "a file at its Cutoff is only replaced by a pack grabbed for it: %s",
+    async (_, covered, first) => {
+      const h = harness();
+      const id = h.series();
+      await h.importer.import(
+        h.job(id, episode("S01E01"), { "a.mkv": video() }),
+      );
+      h.byHand(() =>
+        h.profiles.patch("hd-primary", {
+          overlay: {
+            upgradeUntil: -100000,
+            movie: {},
+            series: {},
+            movieSize: { min: 0, max: 0 },
+            episodeSize: { min: 0, max: 0 },
+          },
+        }),
+      );
+      // At the Cutoff, and still below what the pack scores.
+      h.db.run("UPDATE files SET score = -100000");
+      const outcome = await h.importer.import(
+        h.job(id, "Dark.S01.1080p.BluRay.x264-GRP", pack(), {
+          episodeIds: covered.map((i) => h.episodeIds(id)[i]!),
+        }),
+      );
+      expect(outcome.episodes!.find((e) => e.number === 1)!.status).toBe(first);
+    },
+  );
+
   test("a pack with nothing wanted is rejected as no upgrade", async () => {
     const h = harness();
     const id = h.series();
