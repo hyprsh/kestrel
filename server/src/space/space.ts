@@ -48,7 +48,9 @@ export interface SpaceDeps {
   documents: Documents;
   library: Library;
   organiser: Pick<ReturnType<typeof createOrganiser>, "deleteFiles">;
-  imports: Pick<Context, "importing">;
+  imports: Pick<Context, "importing" | "rootUsable">;
+  /** Reads what was played since the last read; it throws when a server cannot be read. */
+  readPlays: (signal?: AbortSignal) => Promise<unknown>;
   instances: ReturnType<typeof createInstances>;
   /** The Silo instance Watch-ahead names: its history is read even while it is switched off. */
   watchAheadInstance: () => string | null;
@@ -131,7 +133,7 @@ export function createSpace(deps: SpaceDeps) {
     if (state() !== "ready" || since === null) return [];
     const lately = now() - latelyDays * day;
     const never = now() - neverDays * day;
-    // Kept, being downloaded, asked for in the last year or on somebody's Watchlist: never suggested.
+    // Kept, being downloaded or asked for in the last year: never suggested.
     const files = db
       .query<FileRow, [number | null, number]>(
         `SELECT t.id AS titleId, t.kind, t.title, t.year, f.id, f.path, f.size, f.imported_at AS importedAt,
@@ -143,8 +145,7 @@ export function createSpace(deps: SpaceDeps) {
          LEFT JOIN episodes e ON e.id = fe.episode_id
          WHERE t.keep = 0 AND (?1 IS NULL OR t.id = ?1)
            AND t.id NOT IN (SELECT title_id FROM grabs WHERE title_id IS NOT NULL AND state IN ('sent', 'downloading', 'completed', 'importing'))
-           AND t.id NOT IN (SELECT title_id FROM requests WHERE title_id IS NOT NULL AND outcome = 'accepted' AND created_at > ?2)
-           AND NOT EXISTS (SELECT 1 FROM watchlist_entries w WHERE w.kind = t.kind AND (w.tmdb_id = t.tmdb_id OR w.tvdb_id = t.tvdb_id))`,
+           AND t.id NOT IN (SELECT title_id FROM requests WHERE title_id IS NOT NULL AND outcome = 'accepted' AND created_at > ?2)`,
       )
       .all(titleId, lately);
 
@@ -181,6 +182,16 @@ export function createSpace(deps: SpaceDeps) {
         .map((r) => r.unit),
     );
 
+    const listed = new Map<string, number[]>();
+    for (const e of db
+      .query<{ unit: string; number: number }, []>(
+        "SELECT title_id || ':' || season AS unit, number FROM episodes",
+      )
+      .all()) {
+      if (!listed.has(e.unit)) listed.set(e.unit, []);
+      listed.get(e.unit)!.push(e.number);
+    }
+
     // One unit per Movie and per season. A file holding episodes of two seasons keeps both.
     const units = new Map<string, FileRow[]>();
     const seasonsOfFile = new Map<number, Set<number | null>>();
@@ -206,17 +217,13 @@ export function createSpace(deps: SpaceDeps) {
       } else {
         if (!season || airing.has(unit)) continue; // Specials are never over
         if (rows.some((r) => seasonsOfFile.get(r.id)!.size > 1)) continue;
-        const played = rows.map((r) =>
-          episodes.get(`${titleId}:${season}:${r.episode}`),
-        );
+        // Every episode, a missing one too: it would be unmonitored without anybody having seen it.
+        const played = listed
+          .get(unit)!
+          .map((n) => episodes.get(`${titleId}:${season}:${n}`));
         if (!played.every((p) => p?.completed)) continue;
         first = Math.min(...played.map((p) => p!.first));
-        // Any play of the season counts as interest, of an episode without a file too.
-        last = Math.max(
-          ...[...episodes.values()]
-            .filter((p) => p.titleId === titleId && p.season === season)
-            .map((p) => p.last),
-        );
+        last = Math.max(...played.map((p) => p!.last));
         rule = "not_played_lately";
       }
       // A file a Grab brought arrived when it was imported. One found on disk was there by its first play at the latest.
@@ -254,9 +261,20 @@ export function createSpace(deps: SpaceDeps) {
         state: state(),
         rules: rules(),
         historySince: historySince(),
+        // Switched-on media servers whose history Kestrel cannot read: what is watched there does not count.
+        unreadServers: instances
+          .list()
+          .filter(
+            (i) =>
+              i.contract === "media_server.v1" &&
+              i.enabled &&
+              !historyServers(instances, null).some((s) => s.id === i.id),
+          )
+          .map((i) => i.name),
         unidentifiedPlays: db
           .query<{ n: number }, []>(
-            "SELECT count(*) AS n FROM plays WHERE tmdb_id IS NULL AND tvdb_id IS NULL",
+            // A Movie is only ever matched by its TMDB id.
+            "SELECT count(*) AS n FROM plays WHERE tmdb_id IS NULL AND (kind = 'movie' OR tvdb_id IS NULL)",
           )
           .get()!.n,
         proposals: propose(),
@@ -287,6 +305,13 @@ export function createSpace(deps: SpaceDeps) {
       let deleted = 0;
       let bytes = 0;
       const failed: { title: string; reason: string }[] = [];
+      // Someone may have pressed play a minute ago: nothing goes without a read of the history first.
+      try {
+        await deps.readPlays();
+      } catch (error) {
+        const reason = `the watch history could not be read (${error instanceof Error ? error.message : error}), so nothing was deleted`;
+        return { deleted, bytes, failed: [{ title: "Watch history", reason }] };
+      }
       for (const item of items) {
         const found = propose(item.titleId).find(
           (p) => p.season === item.season,
@@ -305,6 +330,15 @@ export function createSpace(deps: SpaceDeps) {
           : found.title;
         if (deps.imports.importing(item.titleId)) {
           failed.push({ title: name, reason: "an Import into it is running" });
+          continue;
+        }
+        // An unmounted disk looks like files already gone, and forgetting them would free nothing.
+        const root = library.detail(item.titleId).root_folder;
+        if (!deps.imports.rootUsable(root)) {
+          failed.push({
+            title: name,
+            reason: "its Root folder cannot be reached",
+          });
           continue;
         }
         try {
@@ -328,7 +362,11 @@ export function createSpace(deps: SpaceDeps) {
             );
             left ||= result.notDeleted[0]?.reason ?? "";
           }
-          if (left) failed.push({ title: name, reason: left });
+          if (left)
+            failed.push({
+              title: name,
+              reason: `${left}; it is no longer monitored`,
+            });
           else {
             deleted++;
             bytes += found.size;

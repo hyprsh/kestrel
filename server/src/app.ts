@@ -440,6 +440,7 @@ export function createApp({
     organiser,
     imports,
     instances,
+    readPlays,
     watchAheadInstance: () => silo.get().instance,
   });
   const adoption = createAdoption({

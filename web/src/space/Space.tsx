@@ -35,7 +35,7 @@ const day = (instant: string) =>
 
 const why = (p: Proposal) =>
   p.rule === "never_played"
-    ? `never played since ${day(p.arrived_at)}`
+    ? `never played, here since ${day(p.arrived_at)}`
     : `last played ${day(p.last_played_at!)}`;
 
 export function Space() {
@@ -78,8 +78,8 @@ function Loaded({ data }: { data: Overview }) {
         Movies and seasons nobody has watched for a long time; a season only
         once it has aired and every episode was watched. Deleting is permanent:
         the files go and Kestrel stops monitoring them. Nothing is deleted until
-        you confirm. Titles requested in the last year or on a Watchlist are
-        left out, and so are YouTube channels.
+        you confirm. Titles requested in the last year are left out, and so are
+        YouTube channels.
       </p>
       <div className="flex flex-col items-start gap-2">
         <Toggle
@@ -114,11 +114,18 @@ function Loaded({ data }: { data: Overview }) {
           {done.failed.map((f) => ` ${f.title}: ${f.reason}.`)}
         </Note>
       )}
+      {data.unread_servers.length > 0 && (
+        <Note variant="warning" size="small">
+          What is watched on {data.unread_servers.join(" and ")} does not count:
+          Kestrel reads Silo's history only. Check before you delete.
+        </Note>
+      )}
       {data.unidentified_plays > 0 && data.state === "ready" && (
         <Note variant="warning" size="small">
           Silo could not identify {data.unidentified_plays}{" "}
-          {data.unidentified_plays === 1 ? "play" : "plays"}, so something
-          watched may show here as never played. Check before you delete.
+          {data.unidentified_plays === 1 ? "play" : "plays"}, so something may
+          look unwatched, or watched longer ago than it was. Check before you
+          delete.
         </Note>
       )}
       {data.state === "no_server" ? (
@@ -161,6 +168,11 @@ function Loaded({ data }: { data: Overview }) {
               {data.proposals.length} suggested, {bytesText(total)}
             </span>
           </div>
+          {data.history_since && (
+            <p className="px-3 text-sm text-muted-foreground">
+              The watch history goes back to {day(data.history_since)}.
+            </p>
+          )}
           <Entity.List aria-label="Suggested to delete">
             {data.proposals.map((p) => (
               <Entity
@@ -266,7 +278,7 @@ function Loaded({ data }: { data: Overview }) {
         irreversibleDescription="Deleting these files is permanent and cannot be undone."
         confirmLabel="Delete Files"
         loading={free.isPending}
-        error={free.error instanceof ApiError ? free.error.message : null}
+        error={free.error?.message ?? null}
       />
     </div>
   );

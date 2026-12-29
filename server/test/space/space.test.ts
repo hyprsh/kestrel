@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, linkSync } from "node:fs";
+import { existsSync, linkSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { createInstances } from "../../src/plugins/instances.ts";
 import { createRegistry, type Plugin } from "../../src/plugins/plugin.ts";
@@ -41,6 +41,12 @@ function setup() {
       )
       .run(silo.id, at);
   read(now);
+  let reading = () => {};
+  const failReads = () => {
+    reading = () => {
+      throw new Error("Silo is down");
+    };
+  };
   const space = createSpace({
     store: h.store,
     documents: createDocuments(h.store),
@@ -48,6 +54,7 @@ function setup() {
     organiser: h.organiser,
     imports: h.context,
     instances,
+    readPlays: async () => reading(),
     watchAheadInstance: () => null,
     now: () => now,
   });
@@ -108,7 +115,7 @@ function setup() {
       .overview()
       .proposals.map((p) => [p.titleId, p.season, p.rule])
       .sort();
-  return { ...h, space, played, file, movie, suggested, read };
+  return { ...h, space, played, file, movie, suggested, read, failReads };
 }
 
 describe("free up space", () => {
@@ -144,7 +151,7 @@ describe("free up space", () => {
     expect(h.suggested()).toHaveLength(1);
   });
 
-  test("kept, requested, watchlisted, downloading and stale history leave things alone", () => {
+  test("kept, requested, downloading and stale history leave things alone", () => {
     const h = setup();
     const movies = [1, 2, 3, 4, 5].map((id) => h.movie(id, 800));
     h.played({ tmdb: 99 }, 800);
@@ -155,15 +162,15 @@ describe("free up space", () => {
         "INSERT INTO requests (source, source_request_id, requester_id, requester_name, title_id, outcome, created_at) VALUES ('silo', '1', 'u', 'n', ?, 'accepted', ?)",
       )
       .run(movies[1]!.id, ago(100));
-    h.db.run(
-      "INSERT INTO watchlist_accounts (account_id, uuid, baseline_at) VALUES ('a', 'u', 0); INSERT INTO watchlist_entries (account_id, plex_guid, kind, title, tmdb_id, first_seen_at) VALUES ('a', 'g', 'movie', 't', 3, 0)",
-    );
     h.db
       .query(
         "INSERT INTO grabs (title_id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_job_id, state, created_at, updated_at) VALUES (?, 'g', 'n', 'i', 1, 0, 0, '{}', '{}', 'j', 'downloading', 0, 0)",
       )
       .run(movies[3]!.id);
-    expect(h.suggested()).toEqual([[movies[4]!.id, null, "never_played"]]);
+    expect(h.suggested()).toEqual([
+      [movies[2]!.id, null, "never_played"],
+      [movies[4]!.id, null, "never_played"],
+    ]);
     expect(h.space.overview().kept.map((t) => t.title_id)).toEqual([
       movies[0]!.id,
     ]);
@@ -240,5 +247,32 @@ describe("free up space", () => {
       kind: "delete",
       reason: "deleted to free up space",
     });
+  });
+
+  test("an episode nobody has seen keeps its season, held or not", async () => {
+    const h = setup();
+    const id = (await h.series(2)) as unknown as number;
+    h.file(id, join(h.tv, "Dark", "e1.mkv"), 900, h.episodeIds(id)[0]);
+    h.played({ tvdb: 334824 }, 500, 1);
+    expect(h.suggested()).toEqual([]);
+  });
+
+  test("nothing goes when the history cannot be read or the disk is away", async () => {
+    const h = setup();
+    const movie = h.movie(1, 800);
+    h.played({ tmdb: 99 }, 800);
+    const del = () =>
+      h.byHand(() => h.space.delete([{ titleId: movie.id, season: null }]));
+
+    renameSync(h.root, `${h.root}-away`);
+    expect((await del()).failed).toEqual([
+      { title: "Movie 1", reason: "its Root folder cannot be reached" },
+    ]);
+    renameSync(`${h.root}-away`, h.root);
+
+    h.failReads();
+    expect(await del()).toMatchObject({ deleted: 0 });
+    expect(existsSync(movie.path)).toBe(true);
+    expect(h.all("SELECT monitored FROM titles")).toEqual([{ monitored: 1 }]);
   });
 });

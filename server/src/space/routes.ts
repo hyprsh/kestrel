@@ -8,11 +8,17 @@ const iso = (at: number | null) =>
 export function spaceHandlers(space: Space): Handler[] {
   return [
     handle(contract.getSpace, () => {
-      const { historySince, unidentifiedPlays, proposals, ...rest } =
-        space.overview();
+      const {
+        historySince,
+        unreadServers,
+        unidentifiedPlays,
+        proposals,
+        ...rest
+      } = space.overview();
       return {
         ...rest,
         history_since: iso(historySince),
+        unread_servers: unreadServers,
         unidentified_plays: unidentifiedPlays,
         proposals: proposals.map((p) => ({
           title_id: p.titleId,
@@ -33,10 +39,12 @@ export function spaceHandlers(space: Space): Handler[] {
     ),
     handle(
       contract.freeSpace,
-      ({ body }) =>
-        space.delete(
+      ({ body, noTimeout }) => {
+        noTimeout(); // Many files on a slow disk take longer than a request normally may
+        return space.delete(
           body.items.map((i) => ({ titleId: i.title_id, season: i.season })),
-        ),
+        );
+      },
       ["title"],
     ),
   ];

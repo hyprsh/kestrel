@@ -34,6 +34,8 @@ export const getSpace = route({
     rules,
     /** The oldest play known. */
     history_since: s.nullable(s.instant()),
+    /** Switched-on media servers whose watch history is not read. */
+    unread_servers: s.array(s.string()),
     /** Plays the media server could not tie to a movie or show, so what they watched may look unwatched. */
     unidentified_plays: s.int(),
     /** Largest first. Empty unless `ready`. */

@@ -381,19 +381,21 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 
 There are two rules, each with a switch:
 
-| Rule                    | Lists                                                                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Never played            | A Movie nobody has played since it arrived, at least 180 days ago. The watch history has to reach back that far too.                                                       |
-| Not played for 365 days | A Movie whose last play, finished or not, is that old. A season only once it has aired, every episode Kestrel holds was watched to the end, and its last play is that old. |
+| Rule                    | Lists                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Never played            | A Movie nobody has played since it arrived, at least 180 days ago. The watch history has to reach back that far too.                                                     |
+| Not played for 365 days | A Movie whose last play, finished or not, is that old. A season only once it has aired, every one of its episodes was watched to the end, and its last play is that old. |
 
 Never listed:
 
 - What you **Keep** with the button on its row (undo it under **Kept**, at the foot of the screen).
-- A Title requested in the last 365 days, on a Plex Watchlist or being downloaded.
+- A Title requested in the last 365 days or being downloaded.
 - A season with episodes still to air, and Specials.
 - YouTube channels. They are not Titles, and a video deleted here might not be on YouTube any more.
 
-The list is empty until Kestrel has read Silo's history within the last day. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never played. A file also hardlinked from elsewhere frees nothing.
+**Only Silo's history counts.** What is watched on Plex or Jellyfin does not, and the screen says so while one is switched on.
+
+The list is empty until Kestrel has read Silo's history within the last day, and it reads it again before it deletes. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never played. A file also hardlinked from elsewhere frees nothing.
 
 ## Watch-ahead for Silo
 

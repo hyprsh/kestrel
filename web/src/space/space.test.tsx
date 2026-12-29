@@ -12,6 +12,7 @@ const overview: Space = {
   state: "ready",
   rules: { never_played: true, not_played_lately: true },
   history_since: "2025-01-01T00:00:00Z",
+  unread_servers: [],
   unidentified_plays: 0,
   proposals: [
     {
