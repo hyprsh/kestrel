@@ -64,6 +64,12 @@ const jobs: Record<string, JobWords> = {
     running: "Updating the TRaSH snapshot",
     short: "Updating TRaSH…",
   },
+  plays: {
+    label: "Play history",
+    does: "Records who watched what on Silo",
+    running: "Reading what was watched",
+    short: "Reading history…",
+  },
   "watch-ahead": {
     label: "Watch-ahead",
     does: "Adds the next seasons of series you are watching",

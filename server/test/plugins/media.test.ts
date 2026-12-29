@@ -173,17 +173,28 @@ describe("silo", () => {
     );
   };
 
-  test("pages the history and lists episode plays oldest first", async () => {
+  test("pages the history and lists every play oldest first", async () => {
     serving(history(null));
     const plays = await silo.plays(c, Date.UTC(2026, 0, 1));
-    expect(plays.items.length).toBeGreaterThan(1);
-    expect(plays.items.map((p) => p.viewedAt)).toEqual(
-      plays.items.map((p) => p.viewedAt).toSorted((a, b) => a - b),
+    expect(plays.items.map((p) => p.endedAt)).toEqual(
+      plays.items.map((p) => p.endedAt).toSorted((a, b) => a - b),
     );
-    expect(plays.through).toBeGreaterThanOrEqual(plays.items.at(-1)!.viewedAt);
+    expect(plays.through).toBeGreaterThanOrEqual(plays.items.at(-1)!.endedAt);
+    expect(plays.items.find((p) => p.kind === "movie")).toMatchObject({
+      ref: "s4",
+      account: "u1",
+      profile: "p1",
+      profileName: "Ann",
+      itemKey: "movie-1",
+      season: null,
+      completed: true,
+      playedSeconds: 9000,
+      fileKey: "f9",
+    });
     const reads = calls.filter(
       (call) => call.path === "/api/v2/admin/playback-history",
     );
+    // Unfinished plays are read too.
     expect(
       reads.map((call) => [
         call.query.limit,
@@ -192,8 +203,8 @@ describe("silo", () => {
         !!call.query.cursor,
       ]),
     ).toEqual([
-      ["200", "true", "2026-01-01T00:00:00Z", false],
-      ["200", "true", "2026-01-01T00:00:00Z", true],
+      ["200", undefined, "2026-01-01T00:00:00Z", false],
+      ["200", undefined, "2026-01-01T00:00:00Z", true],
     ]);
     serving(history(null));
     await silo.plays(c, 0);
@@ -202,20 +213,23 @@ describe("silo", () => {
 
   test("looks items up as a profile that sees everything", async () => {
     serving(history({ items: [{ id: "kid", is_child: true }, { id: "all" }] }));
-    await silo.showGuids(c, "show-1");
+    await silo.catalog(c)("show-1");
     expect(calls.at(-1)!.headers.get("X-Profile-Id")).toBe("all");
     serving(history({ items: [{ id: "kid", is_child: true }] }));
-    await expect(silo.showGuids(c, "show-1")).rejects.toMatchObject({
+    await expect(silo.catalog(c)("show-1")).rejects.toMatchObject({
       code: "unavailable",
     });
   });
 
-  test("names a show’s external ids, and says when it is gone", async () => {
+  test("names an item’s ids, and says when it is gone", async () => {
     serving(history(null));
-    const guids = await silo.showGuids(c, "show-1");
-    expect(guids[0]).toStartWith("tvdb://");
-    await expect(silo.showGuids(c, "gone")).rejects.toMatchObject({
-      code: "not_found",
-    });
+    const lookup = silo.catalog(c);
+    expect(await lookup("show-1")).toMatchObject({ showKey: null });
+    expect((await lookup("ep-1"))!.showKey).toBeTruthy();
+    expect(await lookup("gone")).toBeNull();
+    // The profile is asked for once.
+    expect(
+      calls.filter((call) => call.path === "/api/v2/profiles"),
+    ).toHaveLength(1);
   });
 });

@@ -371,9 +371,13 @@ The plugin's Kestrel connection takes Kestrel's address and an API key. Each of 
 
 **Kids and Mobile.** Silo's request routes and per-device caps are the recommended way to serve those audiences.
 
+## Watch history from Silo
+
+Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. Nothing shows these plays yet: [Watch-ahead](#watch-ahead-for-silo) counts them, and a screen for freeing up disk space will.
+
 ## Watch-ahead for Silo
 
-A Series requested in Silo can come one season at a time too. Switch Watch-ahead on in Settings > Media servers > Silo (or declare `silo` in the Config File), and pick the Silo instance whose playback history Kestrel reads, with that media server's admin API key.
+A Series requested in Silo can come one season at a time too. Switch Watch-ahead on in Settings > Media servers > Silo (or declare `silo` in the Config File), and pick your Silo instance, whose [watch history](#watch-history-from-silo) it goes by.
 
 A Silo Series Request that names no seasons then starts with season 1. Kestrel adds the next season once anyone, on any Silo account or profile, has watched 2 episodes of the newest one it holds.
 
