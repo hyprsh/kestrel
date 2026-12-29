@@ -117,7 +117,8 @@ export function VersionActions({
         className={`flex items-center gap-1 ${phone ? "w-full" : "flex-wrap"}`}
       >
         <Button
-          variant={action.variant}
+          // A phone's page has one main button, at its top.
+          variant={phone ? "secondary" : action.variant}
           size={phone ? "medium" : "small"}
           width={phone ? "100%" : undefined}
           // A narrow column wraps a long label ("Open in Activity") onto a second line rather than cutting it.

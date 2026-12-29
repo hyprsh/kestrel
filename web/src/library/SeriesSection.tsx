@@ -19,7 +19,8 @@ import {
 import { useDisplay } from "../display/useDisplay";
 import { LoadingRegion } from "../loading";
 import { useUrlParam } from "../place";
-import { TickedBar, useEpisodeActions } from "./EpisodeActions";
+import { TickedBar, useEpisodeActions, wantedIn } from "./EpisodeActions";
+import { Search } from "lucide-react";
 import { EpisodeRows } from "./EpisodeRows";
 import { useEpisodeView } from "./episodeView";
 import {
@@ -30,6 +31,7 @@ import {
   orderEpisodes,
   orderSeasons,
   type EpisodeFilter,
+  seasonName,
 } from "./episodes";
 import { grabsByEpisode } from "./cellDetail";
 import { SeasonPicker } from "./SeasonPicker";
@@ -40,6 +42,7 @@ import { VersionTable } from "./VersionTable";
 import { cellOf, slotsOf } from "./slots";
 import type { ManualSearchTarget } from "./TitleDetail";
 import { Skeleton } from "../components/Skeleton";
+import { Menu, MenuButton, MenuContainer, MenuItem } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 
 const noEpisodes: Episode[] = [];
@@ -61,7 +64,9 @@ const filterOfParam = (v: string | null): EpisodeFilter =>
  * season has the name, a cell per Version (with that Version's menu for the season) and its ⋯ menu, and opens
  * in place to its episodes, a cell per Version each (EpisodeRows.tsx). While episodes are ticked, their floating bar shows.
  * One filter above the table (All, Wanted, Downloading, Not aired, with whole-Series counts) lists only the seasons with a matching
- * episode and shows only matching episodes in the open ones. What opens by itself is up to Settings' seasons_open (nothing, by default); a phone ignores it and shows the one season picked (SeasonPicker.tsx).
+ * episode and shows only matching episodes in the open ones. What opens by itself is up to Settings' seasons_open (nothing, by default).
+ * A phone ignores it and shows the one season picked (SeasonPicker.tsx), before the Version cards, with no columns: rows say their state in words and
+ * the filter is one button.
  * The open seasons live in the address bar ("?open=5,3", or the old "?season=2"), as does the found episode (episodeView.ts) and the
  * filter ("?show=wanted"). The Versions come from the Title, at most four.
  */
@@ -321,6 +326,36 @@ export function SeriesSection({
         onShowWanted={showWanted}
         now={now}
         body={body}
+        menuExtra={
+          phone
+            ? (n) => (
+                <>
+                  {/* One Version's own search: the season's menu searches them all. */}
+                  {actions.versions.length > 1 &&
+                    actions.versions
+                      .filter((v) =>
+                        wantedIn(grouped.get(n) ?? noEpisodes, [v]),
+                      )
+                      .map((v) => (
+                        <MenuItem
+                          key={v.slot}
+                          prefix={<Search aria-hidden className="size-4" />}
+                          onSelect={() =>
+                            actions.search(
+                              grouped.get(n) ?? noEpisodes,
+                              seasonName(n),
+                              () => ({ season: n }),
+                              v.slot,
+                            )
+                          }
+                        >
+                          {`Search ${seasonName(n)} for ${v.slotName}`}
+                        </MenuItem>
+                      ))}
+                </>
+              )
+            : undefined
+        }
       />
     );
   return (
@@ -339,12 +374,38 @@ export function SeriesSection({
           filter={
             ok && (
               <>
-                <Tabs
-                  aria-label="Show episodes"
-                  tabs={filterTabs}
-                  selected={filter}
-                  onChange={(v) => setFilter(v as EpisodeFilter)}
-                />
+                {/* A phone has no room for the tabs: one button says what shows and opens the choices. */}
+                {phone ? (
+                  <MenuContainer position="bottom-start">
+                    <MenuButton
+                      variant="secondary"
+                      size="small"
+                      showChevron
+                      aria-label="Show episodes"
+                    >
+                      {filterTabs.find((t) => t.value === filter)?.title}
+                    </MenuButton>
+                    <Menu aria-label="Show episodes">
+                      {filterTabs.map((t) => (
+                        <MenuItem
+                          key={t.value}
+                          role="radio"
+                          checked={t.value === filter}
+                          onSelect={() => setFilter(t.value)}
+                        >
+                          {t.title}
+                        </MenuItem>
+                      ))}
+                    </Menu>
+                  </MenuContainer>
+                ) : (
+                  <Tabs
+                    aria-label="Show episodes"
+                    tabs={filterTabs}
+                    selected={filter}
+                    onChange={(v) => setFilter(v as EpisodeFilter)}
+                  />
+                )}
                 {picked !== null && listed.length > 1 && (
                   <SeasonPicker
                     seasons={listed}

@@ -1,4 +1,4 @@
-// What a cell of the season table offers, built from the table's actions (EpisodeActions.tsx): the items of the menu (a bottom sheet on a
+// What a cell of the season table offers, built from the table's actions (EpisodeActions.tsx): the items of the menu (of the episode's sheet on a
 // phone) of one Version in one season or one episode, and how the cell reads (its kind and its count).
 import {
   Activity,

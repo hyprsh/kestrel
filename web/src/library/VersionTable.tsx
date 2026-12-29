@@ -1,9 +1,9 @@
 // chrome: domain-visual
 // A Series' Versions and Seasons, as on a Movie's page: a card per Version (at most four, in Slot order) in a grid of two per row (one on
 // a phone), with Add Version below them while a Slot is free, then the Seasons as a table of their own. The table's head row counts the
-// seasons and episodes over a column per Version, headed by its name (a short label, STD or 4K, on a phone), and the rows below it
-// (SeasonRows.tsx, EpisodeRows.tsx) have a cell per Version in the same columns, so one Version's state down a season or an episode
-// reads straight down. A legend under the table names the dots.
+// seasons and episodes over a column per Version, and the rows below it (SeasonRows.tsx, EpisodeRows.tsx) have a cell per Version in the
+// same columns, so one Version's state down a season or an episode reads straight down. A legend under the table names the dots.
+// A phone has the Seasons first, with no columns or legend: each row says its state in words or opens its actions.
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Profile, TitleDetail } from "../api/queries";
@@ -63,7 +63,7 @@ export function VersionTable({
   const free =
     versions.length < resolutionKeys.length && versions.length < TRACKS; // a Slot is left without a Version
   const card = { title, profiles, profileName, onManualSearch };
-  const grid = gridOf(slots.length, phone);
+  const grid = gridOf(slots.length);
 
   const cardsRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -71,100 +71,102 @@ export function VersionTable({
       cardsRef.current
         ?.querySelector(`#version-${CSS.escape(marked)}`)
         ?.scrollIntoView?.({ block: "nearest" });
-  }, [marked, title.id]);
+    // Again once the episodes are in: on a phone they come first and push the cards down.
+  }, [marked, title.id, episodeCount]);
 
-  return (
-    <>
-      <section
-        ref={cardsRef}
+  const cardsSection = (
+    <section
+      ref={cardsRef}
+      aria-label="Versions"
+      className="flex flex-col gap-3 @min-[56rem]:col-start-2 @min-[56rem]:row-start-1"
+    >
+      <h3 className="text-base font-semibold tracking-tight">Versions</h3>
+      <div
+        role="list"
         aria-label="Versions"
-        className="flex flex-col gap-3 @min-[56rem]:col-start-2 @min-[56rem]:row-start-1"
+        className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1 max-sm:gap-2.5 @min-[56rem]:grid-cols-1"
       >
-        <h3 className="text-base font-semibold tracking-tight">Versions</h3>
-        <div
-          role="list"
-          aria-label="Versions"
-          className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1 max-sm:gap-2.5 @min-[56rem]:grid-cols-1"
-        >
-          {versions.map((v: Version) => (
-            <VersionCard
-              key={v.id}
-              {...card}
-              version={v}
-              downloads={downloads.slot(v.slot)}
-              now={now}
-              marked={marked === v.slot}
-            />
-          ))}
-        </div>
-        {free && (
-          <div>
-            <Button
-              variant="tertiary"
-              size="small"
-              prefix={<Plus aria-hidden className="size-4" />}
-              onClick={() => setAdding(true)}
-            >
-              Add Version
-            </Button>
-          </div>
-        )}
-        {adding && (
-          <AddVersion
-            title={title}
-            profiles={profiles}
-            onClose={() => setAdding(false)}
+        {versions.map((v: Version) => (
+          <VersionCard
+            key={v.id}
+            {...card}
+            version={v}
+            downloads={downloads.slot(v.slot)}
+            now={now}
+            marked={marked === v.slot}
           />
-        )}
-      </section>
-      <section
+        ))}
+      </div>
+      {free && (
+        <div>
+          <Button
+            variant="tertiary"
+            size="small"
+            prefix={<Plus aria-hidden className="size-4" />}
+            onClick={() => setAdding(true)}
+          >
+            Add Version
+          </Button>
+        </div>
+      )}
+      {adding && (
+        <AddVersion
+          title={title}
+          profiles={profiles}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </section>
+  );
+  const seasonsSection = (
+    <section
+      aria-label="Seasons"
+      className="flex min-w-0 flex-col gap-3 @min-[56rem]:col-start-1 @min-[56rem]:row-start-1"
+    >
+      <h3 className="text-base font-semibold tracking-tight">Seasons</h3>
+      {filter}
+      <div
+        role="table"
         aria-label="Seasons"
-        className="flex min-w-0 flex-col gap-3 @min-[56rem]:col-start-1 @min-[56rem]:row-start-1"
+        className="rounded-lg ring-1 ring-foreground/10"
       >
-        <h3 className="text-base font-semibold tracking-tight">Seasons</h3>
-        {filter}
-        <div
-          role="table"
-          aria-label="Seasons"
-          className="rounded-lg ring-1 ring-foreground/10"
-        >
+        {!phone && (
           <div
             role="row"
             style={grid.style}
             className={`${grid.className} rounded-t-lg border-b border-border bg-background`}
           >
-            {phone ? (
-              <span
-                role="columnheader"
-                className="text-xs py-2 pl-3 text-muted-foreground"
-              >
-                Season
-              </span>
-            ) : (
-              <span
-                role="columnheader"
-                className="text-[13px]/4 truncate px-5 py-3 text-muted-foreground"
-              >
-                {plural(seasonCount, "season")} ·{" "}
-                {plural(episodeCount, "episode")}
-              </span>
-            )}
+            <span
+              role="columnheader"
+              className="text-[13px]/4 truncate px-5 py-3 text-muted-foreground"
+            >
+              {plural(seasonCount, "season")} ·{" "}
+              {plural(episodeCount, "episode")}
+            </span>
             {slots.map((s) => (
               <span
                 key={s.key}
                 role="columnheader"
                 aria-label={s.name}
-                className={`flex items-end justify-center truncate text-center text-muted-foreground ${phone ? "text-xs" : "text-[13px]/4 items-center px-1 py-3"}`}
+                className="text-[13px]/4 flex items-center justify-center truncate px-1 py-3 text-center text-muted-foreground"
               >
-                {phone ? s.short : s.name}
+                {s.name}
               </span>
             ))}
             <span aria-hidden />
           </div>
-          {children}
-        </div>
-        {filter && <Legend />}
-      </section>
+        )}
+        {children}
+      </div>
+      {filter && !phone && <Legend />}
+    </section>
+  );
+
+  return (
+    <>
+      {/* A phone has the episodes first; a wide screen has the cards above, or beside, the seasons. */}
+      {phone ? seasonsSection : cardsSection}
+      {phone ? cardsSection : seasonsSection}
     </>
   );
 }

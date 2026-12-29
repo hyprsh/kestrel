@@ -13,6 +13,7 @@ import {
 } from "./EpisodeActions";
 import { EpisodeFilePopover } from "./EpisodeFilePopover";
 import { EpisodeName } from "./EpisodeName";
+import { PhoneEpisodeRow } from "./PhoneEpisodeRow";
 import { airedText, grabOf, weekdayDay } from "./cellDetail";
 import { episodeCellView, useCellItems } from "./cellItems";
 import { episodeCode, episodeRow } from "./episodes";
@@ -44,7 +45,7 @@ function foldText(eps: Episode[]): string {
 /**
  * The open season's episodes, rows of the season table: each with a tick box, its code, name and air date, then one cell per Version
  * (a quiet check for a file, else the state with a menu of that Version's actions for the episode) and the episode's ⋯ menu. The Versions
- * come from `slots`, any number of them (at most four).
+ * come from `slots`, any number of them (at most four). A phone's rows are PhoneEpisodeRow.tsx.
  *
  * The rows have a roving focus: j/k or the arrows up and down move between rows, left and right between a row's cells (Enter or Space on a
  * cell opens its menu), Space on a row ticks it, Enter on a row opens its first cell, x ticks (X a range), s searches, m opens Manual search,
@@ -85,9 +86,11 @@ export function EpisodeRows({
   const [focusNext, setFocusNext] = useState(false);
   useEffect(() => {
     if (!focusNext) return;
-    grid.current?.querySelector<HTMLElement>(`[data-row="${row}"]`)?.focus();
+    const el = grid.current?.querySelector<HTMLElement>(`[data-row="${row}"]`);
+    // A phone's row is focused through its button.
+    (phone ? el?.querySelector<HTMLElement>("button[data-cell]") : el)?.focus();
     setFocusNext(false);
-  }, [focusNext, row]);
+  }, [focusNext, row, phone]);
 
   // The found episode scrolls into view (a Title page scrolls as a whole), and the cursor goes to it.
   const foundAt =
@@ -170,21 +173,33 @@ export function EpisodeRows({
       onKeyDown={onKeyDown}
     >
       {fold?.atStart && <FoldRow fold={fold} />}
-      {episodes.map((ep, i) => (
-        <EpisodeRow
-          key={ep.id}
-          episode={ep}
-          slots={slots}
-          index={i}
-          tabbable={i === at}
-          phone={phone}
-          ticked={selection.has(ep.id)}
-          found={ep.id === found}
-          grabs={grabs}
-          actions={actions}
-          onFocus={() => setRow(i)}
-        />
-      ))}
+      {episodes.map((ep, i) =>
+        phone ? (
+          <PhoneEpisodeRow
+            key={ep.id}
+            episode={ep}
+            slots={slots}
+            index={i}
+            found={ep.id === found}
+            grabs={grabs}
+            actions={actions}
+            onFocus={() => setRow(i)}
+          />
+        ) : (
+          <EpisodeRow
+            key={ep.id}
+            episode={ep}
+            slots={slots}
+            index={i}
+            tabbable={i === at}
+            ticked={selection.has(ep.id)}
+            found={ep.id === found}
+            grabs={grabs}
+            actions={actions}
+            onFocus={() => setRow(i)}
+          />
+        ),
+      )}
       {fold && !fold.atStart && <FoldRow fold={fold} />}
     </div>
   );
@@ -224,7 +239,6 @@ function EpisodeRow({
   slots,
   index,
   tabbable,
-  phone,
   ticked,
   found,
   grabs,
@@ -235,7 +249,6 @@ function EpisodeRow({
   slots: SlotInfo[];
   index: number;
   tabbable: boolean;
-  phone: boolean;
   ticked: boolean;
   found: boolean;
   grabs: Map<string, QueueItem>;
@@ -249,7 +262,7 @@ function EpisodeRow({
     off && !slots.some((s) => cellOf(episode, s.key)?.state === "unreleased");
   const [menuOpen, setMenuOpen] = useState(false);
   const items = useCellItems(actions);
-  const grid = gridOf(slots.length, phone);
+  const grid = gridOf(slots.length);
   const primary = episode.primary_name || episode.name;
   const cells = slots.map((s) => {
     const grab = grabOf(grabs, s.key, episode);
@@ -301,7 +314,6 @@ function EpisodeRow({
             title={`${code} · ${s.name}`}
             status={view.say}
             items={items.episode(version, episode, view)}
-            phone={phone}
             tabIndex={-1}
             onFocus={onFocus}
           />
@@ -312,7 +324,7 @@ function EpisodeRow({
       <span
         key={s.key}
         role="cell"
-        className="flex min-w-0 items-center justify-center max-sm:border-l max-sm:border-border"
+        className="flex min-w-0 items-center justify-center"
       >
         {body}
       </span>
@@ -342,18 +354,16 @@ function EpisodeRow({
       >
         <span
           role="rowheader"
-          className={`flex min-w-0 items-center gap-2.5 py-1.5 ${phone ? "gap-1.5 pr-1 pl-7" : "pr-2 pl-5"}`}
+          className="flex min-w-0 items-center gap-2.5 py-1.5 pr-2 pl-5"
         >
-          {(!phone || actions.selection.active) && (
-            <EpisodeTick
-              actions={actions}
-              episode={episode}
-              tabIndex={-1}
-              onFocus={onFocus}
-            />
-          )}
+          <EpisodeTick
+            actions={actions}
+            episode={episode}
+            tabIndex={-1}
+            onFocus={onFocus}
+          />
           <span
-            className={`font-mono text-xs shrink-0 ${dim ? "opacity-75" : ""} ${phone ? "" : "w-[26px]"}`}
+            className={`font-mono text-xs w-[26px] shrink-0 ${dim ? "opacity-75" : ""}`}
           >
             E{String(episode.number).padStart(2, "0")}
           </span>
@@ -363,20 +373,15 @@ function EpisodeRow({
             >
               <EpisodeName episode={episode} />
             </span>
-            {!phone && (
-              <span
-                className={`text-xs text-muted-foreground ${dim ? "opacity-75" : ""}`}
-              >
-                {episode.air_date ? airedText(episode.air_date) : "—"}
-              </span>
-            )}
+            <span
+              className={`text-xs text-muted-foreground ${dim ? "opacity-75" : ""}`}
+            >
+              {episode.air_date ? airedText(episode.air_date) : "—"}
+            </span>
           </span>
         </span>
         {cells}
-        <span
-          role="cell"
-          className="flex items-center justify-center max-sm:justify-end max-sm:pr-0.5"
-        >
+        <span role="cell" className="flex items-center justify-center">
           <EpisodeMenu
             actions={actions}
             episode={episode}

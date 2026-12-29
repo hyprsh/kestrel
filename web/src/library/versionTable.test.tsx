@@ -1,7 +1,7 @@
 import { on } from "../test/v2";
 import { listReleases, searchVersion } from "@contract/acquire.ts";
 import { versionNumber, searchedScope } from "../test/grabs";
-// The Series table: Versions as the column heads, a menu for each Version × season or episode cell, and the phone's bottom sheet.
+// The Series table: Versions as the column heads and a menu for each Version × season or episode cell; a phone's has no columns.
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -279,7 +279,7 @@ describe("the Series table on a phone", () => {
     }));
   });
 
-  it("stacks the Version cards one per row with their short labels, over a table of narrow columns", async () => {
+  it("lists the seasons without Version columns, and the Version cards after them", async () => {
     series();
     renderApp();
     await openFromLibrary(/breaking bad/i);
@@ -288,34 +288,22 @@ describe("the Series table on a phone", () => {
       cards.getAllByRole("listitem").map((c) => c.getAttribute("aria-label")),
     ).toEqual(["HD", "4K"]);
     const table = within(screen.getByRole("table", { name: "Seasons" }));
-    await waitFor(() =>
-      expect(
-        table.getAllByRole("columnheader").map((h) => h.textContent),
-      ).toEqual(["Season", "HD", "4K"]),
-    );
+    expect(table.queryAllByRole("columnheader")).toEqual([]);
+    expect(screen.queryByRole("list", { name: "Legend" })).toBeNull();
   });
 
-  it("opens a cell’s actions as a bottom sheet titled with the season and Version", async () => {
+  it("searches a season in one Version from the season’s menu", async () => {
     series();
     const sent = recordSearches();
     renderApp();
     await openFromLibrary(/breaking bad/i);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Season 1, 4K: 2 Wanted" }),
+      await screen.findByRole("button", { name: "Season 1 Actions" }),
     );
-    const sheet = within(
-      await screen.findByRole("dialog", { name: "Season 1 · 4K" }),
-    );
-    expect(sheet.getByText("2 Wanted")).toBeInTheDocument();
     await userEvent.click(
-      sheet.getByRole("button", { name: /Search Season 1 for 4K/ }),
+      await screen.findByRole("menuitem", { name: /^Search Season 1 for 4K/ }),
     );
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].version).toBe(52);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Season 1 · 4K" }),
-      ).not.toBeInTheDocument(),
-    );
   });
 });
