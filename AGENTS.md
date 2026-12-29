@@ -2,7 +2,7 @@
 
 One app for a household that finds, downloads and files movies and series, in place of Radarr and Sonarr.
 
-It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a Silo plugin in `silo-plugin/`. It was rewritten from Go; the Go version is on the `go-legacy` branch.
+It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a Silo plugin in `silo-plugin/`. It was rewritten from Go; the Go version ends at tag `v0.17.0`.
 
 ## Stack and conventions
 

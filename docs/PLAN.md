@@ -4,14 +4,14 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
 
 ## Left to do
 
-- Parser and scoring test data can't be recorded again: the recorders were Go (`scripts/portfixtures` and `scripts/regen-*-golden.sh` on `go-legacy`). Port them before moving to a newer TRaSH snapshot or upstream parser.
+- Parser and scoring test data can't be recorded again: the recorders were Go (`scripts/portfixtures` and `scripts/regen-*-golden.sh` at tag `v0.17.0`). Port them before moving to a newer TRaSH snapshot or upstream parser.
 - `KESTREL_LOG_LEVEL` is not read, until there are log levels.
 - Not ported from the Go version, if still wanted:
   - `next_search_at` on a Version, so the time of the next search.
   - One Log entry for a bulk change (each Title writes its own), a Log entry of its own for pausing and resuming
     Grabs (it reads "Settings changed"), naming who asked for a bulk search or "Search all Wanted", and a deadline
     on the manual search.
-  - Reusing a search's answers for a moment (`reuse.go` on `go-legacy`) and the log of skipped Releases (`skips.go`).
+  - Reusing a search's answers for a moment (`reuse.go` at tag `v0.17.0`) and the log of skipped Releases (`skips.go`).
   - "Upgrade wanted" on a row and "Upgrading to Cutoff" or "At Cutoff" on a Title page (the API does not say
     whether a file is below the Cutoff).
   - How many indexers a manual search asked, manual search of several chosen episodes (it searches their season),
@@ -22,11 +22,17 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
 
 ## Wanted, not built yet
 
-- YouTube: following a channel or playlist, and signing in for members-only videos.
-- Music: find, download and file albums (#71).
-- Maintenance: propose storage clean-up and smaller Versions from watch history (#363).
-- Torrents: qBittorrent, Torznab and several download clients (#523).
+- Free up space: propose what to delete from watch history (#675).
+- Search by TMDB, TheTVDB or IMDb id, and set a Series' TheTVDB id by hand (#570).
+
+## Deferred
+
+- Music: find, download and file albums (#673).
+- Audiobooks (#676).
+- Follow YouTube channels and playlists, and sign in for members-only videos (#677).
 
 ## Left out
 
 - IMDb and Rotten Tomatoes ratings. Neither has a free API, and OMDb needs a key from every user. TMDB's score is shown.
+- Torrents. Usenet only.
+- Changing Custom Format Scores. Profiles use TRaSH's.
