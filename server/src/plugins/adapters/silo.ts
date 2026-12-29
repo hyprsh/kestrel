@@ -3,6 +3,7 @@
  * history. Silo documents no cheap authenticated check, so `test` scans a path that is in no library:
  * Silo checks the key first, so any answer but a 401 or 403 proves the key works.
  */
+import { setTimeout as sleep } from "node:timers/promises";
 import { baseUrl, json, sendMedia } from "../http.ts";
 import type { Play, PlayHistory } from "../media-server.ts";
 import {
@@ -37,6 +38,34 @@ function call(
     signal: extra.signal,
     okStatuses: extra.okStatuses,
   });
+}
+
+/** How often a rate-limited read is sent again before it gives up. */
+const rateLimitTries = 20;
+
+/**
+ * A read that waits out Silo's rate limit: the first read of a history asks for every item in it, and would otherwise
+ * stop after a few dozen each time. It waits as long as Silo says, or else longer each time, up to a minute.
+ */
+async function read(
+  conn: Connection,
+  path: string,
+  extra: Parameters<typeof call>[3],
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call(conn, path, {}, extra);
+    } catch (error) {
+      const limited = asPluginError(error);
+      if (limited.code !== "rate_limited" || attempt === rateLimitTries)
+        throw error;
+      await sleep(
+        limited.retryAfterMs || Math.min(60_000, 1000 * 2 ** attempt),
+        undefined,
+        { signal: extra.signal },
+      );
+    }
+  }
 }
 
 const scan = (
@@ -91,7 +120,7 @@ async function profileOf(
   signal?: AbortSignal,
 ): Promise<string> {
   const { items = [] } = json<{ items?: Profile[] }>(
-    await call(conn, "/api/v2/profiles", {}, { signal }),
+    await read(conn, "/api/v2/profiles", { signal }),
     notSilo,
   );
   const profile =
@@ -119,10 +148,9 @@ async function item(
   id: string,
   signal?: AbortSignal,
 ): Promise<CatalogItem | null> {
-  const answer = await call(
+  const answer = await read(
     conn,
     `/api/v2/catalog/items/${encodeURIComponent(id)}`,
-    {},
     { signal, profile, okStatuses: [404] },
   );
   return answer.status === 404
@@ -195,12 +223,9 @@ export const silo: PlayHistory = {
         items?: HistoryEntry[];
         page?: { has_more?: boolean; next_cursor?: string };
       }>(
-        await call(
-          conn,
-          `/api/v2/admin/playback-history?${query}`,
-          {},
-          { signal },
-        ),
+        await read(conn, `/api/v2/admin/playback-history?${query}`, {
+          signal,
+        }),
         notSilo,
       );
       for (const entry of body.items ?? []) {

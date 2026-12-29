@@ -221,6 +221,19 @@ describe("silo", () => {
     });
   });
 
+  test("waits out a rate limit and carries on reading", async () => {
+    const answer = history(null);
+    let limited = 0;
+    serving((call) =>
+      limited++ % 2 === 0
+        ? new Response("", { status: 429, headers: { "Retry-After": "1" } })
+        : answer(call),
+    );
+    expect(await silo.catalog(c)("ep-1")).toMatchObject({
+      showKey: "show-1",
+    });
+  });
+
   test("names an item’s ids, and says when it is gone", async () => {
     serving(history(null));
     const lookup = silo.catalog(c);
