@@ -16,7 +16,7 @@ export function ChannelGrid({
       {channels.map((c) => (
         <PosterTile
           key={c.id}
-          poster={<Poster size="fill" src={channelPosterUrl(c)} />}
+          poster={<Poster whole size="fill" src={channelPosterUrl(c)} />}
           title={c.title}
           line={[
             `${c.videos} ${c.videos === 1 ? "video" : "videos"}`,

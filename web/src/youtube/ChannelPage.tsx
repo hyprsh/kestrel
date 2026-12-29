@@ -132,6 +132,7 @@ function Body({
   );
   const poster = (
     <Poster
+      whole
       size="fill"
       src={channelPosterUrl(channel)}
       alt={`${channel.title} poster`}
