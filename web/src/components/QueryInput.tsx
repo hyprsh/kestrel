@@ -24,6 +24,7 @@ import { Input } from "./Input";
 import { KeyboardInput } from "./KeyboardInput";
 import { Note } from "./Note";
 import { Popover } from "./Popover";
+import { usePhone } from "../responsive";
 
 type Props = {
   id: string;
@@ -294,7 +295,10 @@ export function QueryInput({
   );
 }
 
+/** The field's "?": the syntax, for who types it. A phone has its Filter button and the suggestions instead. */
 function Help({ qualifiers }: { qualifiers: readonly Qualifier[] }) {
+  const phone = usePhone();
+  if (phone) return null;
   const code = (t: string) => (
     <code className="rounded-md bg-muted px-1 font-mono text-xs">{t}</code>
   );

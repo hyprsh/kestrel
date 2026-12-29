@@ -102,6 +102,18 @@ describe("the shell on a phone", () => {
     );
   });
 
+  it("keeps a screen’s header to its title and filter: no syntax help, no count", async () => {
+    renderApp();
+    await goTo("Requests");
+    const header = await screen.findByRole("banner");
+    await waitFor(() => expect(header).toHaveTextContent("Requests"));
+    expect(
+      within(header).getByRole("combobox", { name: /filter/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Query Help" })).toBeNull();
+    expect(header).not.toHaveTextContent("in all");
+  });
+
   it("says how Health stands on its row under More, and opens the screen", async () => {
     renderApp();
     await goTo("More");
