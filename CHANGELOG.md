@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.20.0](https://github.com/hyprsh/kestrel/compare/v0.19.0...v0.20.0) (2026-12-29)
+
+> A new Free up space screen lists what nobody has watched for a long time and deletes what you confirm. YouTube channels get their own page, pictures and descriptions, you choose which show a video goes into, and shows can be rated for kids.
+
+### Upgrade Steps
+
+Update as usual from 0.19.0 or 0.18.0. Coming from 0.17.0 or earlier, follow the [0.18.0 steps](https://hyprsh.github.io/kestrel/changelog/#0180-2026-12-29) first.
+
+* The database is upgraded at start, after a copy is saved in `/config/backups`. Older versions refuse the upgraded database, so going back means restoring that copy.
+* **YouTube channels are renamed:** their folders and file names now end in " (YouTube)", as does the show's name in your media server, and ids tying their `tvshow.nfo` to TMDB or TheTVDB are removed. **Scan the library in Silo afterwards.**
+
+### New Features
+
+* **Free up space:** **More > Free up space** lists Movies and seasons nobody has watched for a long time, going by Silo's history, with what deleting each frees. Nothing is deleted until you tick and confirm it. **Deleting is permanent**, and what is deleted is no longer monitored ([Free up space](https://hyprsh.github.io/kestrel/guide/configuration#free-up-space)) ([#686](https://github.com/hyprsh/kestrel/pull/686))
+* A YouTube channel has its own page, and gets its description, picture and banner from YouTube. Videos that lack a description, date or thumbnail get them too ([#685](https://github.com/hyprsh/kestrel/pull/685))
+* A **Show** field, under a pasted link and in the matcher, puts videos into another show or a new one, from whichever channel they are ([#687](https://github.com/hyprsh/kestrel/pull/687))
+* YouTube shows have an age rating: TV-Y by itself when YouTube marks every video "made for kids", and you can change it on the show's page ([YouTube](https://hyprsh.github.io/kestrel/guide/configuration#youtube)) ([#687](https://github.com/hyprsh/kestrel/pull/687))
+
+### Bug Fixes
+
+* Reading Silo's watch history waits out Silo's rate limit, so a long first read finishes ([#686](https://github.com/hyprsh/kestrel/pull/686))
+
 ## [0.19.0](https://github.com/hyprsh/kestrel/compare/v0.18.0...v0.19.0) (2026-12-29)
 
 > Kestrel now downloads YouTube videos, playlists and channels when you ask, finds a Title by its TMDB, TheTVDB or IMDb id, and records who watched what in Silo. It also stops several kinds of wrong or wasted downloads.
