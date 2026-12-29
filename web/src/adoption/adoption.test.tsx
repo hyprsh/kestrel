@@ -1041,7 +1041,15 @@ describe("Adoption review on a phone", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("opens from the Settings section and lays the plan out with its actions reachable", async () => {
+  const scanned = async (rows?: Row[]) => {
+    const state = fakeAdoption(rows);
+    state.plan = "planned";
+    renderApp();
+    await goTo("Adopt files");
+    return state;
+  };
+
+  it("opens from the Settings section and scans", async () => {
     fakeAdoption();
     const user = userEvent.setup();
     renderApp();
@@ -1057,26 +1065,132 @@ describe("Adoption review on a phone", () => {
     await user.click(
       await screen.findByRole("button", { name: /scan for unmanaged files/i }),
     );
-
-    // The filter and both actions are there.
     expect(
-      await screen.findByRole("combobox", { name: "Show" }),
+      await screen.findByRole("button", { name: "Adopt 1 Title" }),
+    ).toBeEnabled();
+  });
+
+  it("ticks what will be adopted row by row, with one button that adopts", async () => {
+    const user = userEvent.setup();
+    const state = await scanned();
+    expect(await screen.findByRole("tab", { name: "Ready 1" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const box = await screen.findByRole("checkbox", {
+      name: "Adopt Paddington (2014)",
+    });
+    expect(box).toBeChecked();
+    expect(screen.queryByRole("combobox", { name: "Show" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /select all/i })).toBeNull();
+
+    await user.click(box);
+    expect(state.patches.at(-1)).toEqual({
+      id: "1",
+      body: { ticked: false },
+    });
+    const adopt = await screen.findByRole("button", { name: "Adopt 0 Titles" });
+    expect(adopt).toBeDisabled();
+  });
+
+  it("unticks and ticks every ready Title at once", async () => {
+    const user = userEvent.setup();
+    const state = await scanned();
+    await user.click(await screen.findByRole("button", { name: "Untick All" }));
+    expect(state.bulks.at(-1)).toEqual({
+      action: "untick",
+      filter: "matched",
+    });
+    await user.click(await screen.findByRole("button", { name: "Tick All" }));
+    expect(state.bulks.at(-1)).toEqual({ action: "tick", filter: "matched" });
+  });
+
+  it("opens a row's files and monitoring in a panel", async () => {
+    const user = userEvent.setup();
+    await scanned();
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Details of Paddington (2014)",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", {
+      name: "Paddington (2014)",
+    });
+    expect(
+      within(panel).getByRole("combobox", {
+        name: "Monitoring of Paddington (2014)",
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Discard Plan" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Adopt 1 Title" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: /Use The Lost Film/ }));
+    await user.click(within(panel).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("settles a row that needs a choice from Choose, and says which were skipped", async () => {
+    const user = userEvent.setup();
+    await scanned();
+    await user.click(await screen.findByRole("tab", { name: "Needs you 1" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Choose for The Lost" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /Use The Lost Film/ }),
+    );
     expect(
       await screen.findByRole("button", { name: "Adopt 2 Titles" }),
     ).toBeEnabled();
+    expect(screen.queryByRole("dialog")).toBeNull(); // the row left the list
+    await user.click(screen.getByRole("tab", { name: "Skipped 1" }));
+    expect(await screen.findByText("Broken")).toBeInTheDocument();
+  });
+
+  it("stays on Needs you when the first choice makes a Title ready", async () => {
+    const user = userEvent.setup();
+    await scanned([doubtful, broken]);
+    await user.click(
+      await screen.findByRole("button", { name: "Choose for The Lost" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /Use The Lost Film/ }),
+    );
+    await screen.findByRole("tab", { name: "Ready 1" });
+    expect(screen.getByRole("tab", { name: "Needs you 0" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The settled row's panel stays shut in the list it moved to.
+    await user.click(screen.getByRole("tab", { name: "Ready 1" }));
+    await screen.findByRole("checkbox", { name: /Adopt The Lost/ });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps monitoring and Discard Plan under Plan options", async () => {
+    const user = userEvent.setup();
+    const state = await scanned();
+    await user.click(
+      await screen.findByRole("button", { name: "Plan options" }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Discard Plan" }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("menuitemradio", { name: "Unmonitored" }),
+    );
+    expect(state.planPatches).toEqual([{ monitor: "none" }]);
+  });
+
+  it("opens on Needs you when nothing is matched", async () => {
+    await scanned([doubtful, broken]);
+    expect(
+      await screen.findByRole("tab", { name: "Needs you 1" }),
+    ).toHaveAttribute("aria-selected", "true");
   });
 
   it("is reached from More", async () => {
     fakeAdoption();
     renderApp();
     await goTo("Adopt files");
-    expect(screen.getByRole("banner")).toHaveTextContent(
-      "Adopt existing library",
-    );
+    expect(screen.getByRole("banner")).toHaveTextContent("Adopt files");
     expect(
       await screen.findByRole("button", { name: /scan for unmanaged files/i }),
     ).toBeInTheDocument();
