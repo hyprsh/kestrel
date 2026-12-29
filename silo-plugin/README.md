@@ -1,8 +1,7 @@
 # Kestrel Silo plugin in TypeScript
 
 Kestrel's Silo plugin in TypeScript on Bun, speaking the new server's API with
-its contract types (`server/src/api/contract/`). It replaces the Go plugin,
-which `main` still releases.
+its contract types (`server/src/api/contract/`).
 
 | Capability          | File                | What it does                                                    |
 | ------------------- | ------------------- | --------------------------------------------------------------- |

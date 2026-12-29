@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.18.0](https://github.com/hyprsh/kestrel/compare/v0.17.0...v0.18.0) (2026-12-29)
+
+> Kestrel is rewritten in TypeScript on Bun, with new layouts for phone and desktop. **It is a clean break, not an upgrade:** it cannot read the database of 0.17.0 or earlier, so you set it up again and take your files back in with Adoption. Read the steps below before you update.
+
+### Upgrade Steps
+
+If you run `:latest` with automatic updates, pin `0.17.0` first: 0.18.0 refuses to start on the old database.
+
+* **[ACTION REQUIRED]** Back up `/config` and your library. Stop Kestrel, move `kestrel.db`, `kestrel.db-wal` and `kestrel.db-shm` out of `/config`, start 0.18.0 and walk through the setup screen. Accounts, API keys, settings, history and the Blocklist are not carried over.
+* **[ACTION REQUIRED]** Turn off **Grab automatically** (Settings > Downloads > Automatic Grabs) before you adopt.
+* **[ACTION REQUIRED]** Adopt your library ([Moving in](https://hyprsh.github.io/kestrel/guide/moving-from-radarr-and-sonarr#point-kestrel-at-your-library)). Adoption renames files and moves them into Kestrel's folders, including files an earlier Kestrel named, and it has no undo. Review the plan before you commit.
+* **[ACTION REQUIRED]** Check how adopted Series are monitored before you turn **Grab automatically** back on. A Series monitored for all episodes searches for every aired episode you don't have.
+* **Config File:** `slots` is replaced by `version_defaults`, a Profile's `resolution` is `hd` or `uhd` (with `any: true` for Any), and an unknown key stops startup. Compare your file with [the example](https://hyprsh.github.io/kestrel/guide/configuration#the-config-file).
+* **Silo:** update the Kestrel plugin together with Kestrel, give its connection a new API key, and check the Profiles and Root folder it uses. The new plugin needs glibc, which Silo's own image has.
+* **Scripts:** the API is now `/api/v2`, and `/api/v1` is gone ([API](https://hyprsh.github.io/kestrel/guide/api)).
+
+### Breaking Changes
+
+* The database, the API and the Config File are new.
+* Slots are gone. A Title has an HD Version, a 4K one or both.
+* `KESTREL_LOG_LEVEL` is not read.
+
+### New Features
+
+* A phone layout with a tab bar, and a desktop layout with a top bar. Home, Library and Title pages are redesigned, and figures and charts moved to a Stats screen.
+* 4K per episode: a Series can be 4K for some episodes only.
+* The image is built for amd64 and arm64 with a build provenance attestation, as are the Silo plugin binaries.
+
+### Not carried over yet
+
+* The time of a Version's next search, "Upgrade wanted" markers, one Log entry for a bulk change, and a few smaller details of manual search and Activity ([Plan](https://github.com/hyprsh/kestrel/blob/main/docs/PLAN.md)).
+
 ## [0.17.0](https://github.com/hyprsh/kestrel/compare/v0.16.0...v0.17.0) (2026-12-10)
 
 > Scoring Releases, loading large Libraries and filtering in the web UI are all much faster, using a fraction of the CPU and memory. Plex companion features (Plex sign-in, Watchlist sync, Marks/poster badges and Plex play history) have been removed; Plex library refresh and all Silo integrations (Requests, Reports, Watch-ahead and incremental scans) stay.
