@@ -11,7 +11,7 @@ vi.mock("../log/Log", async (importOriginal) => {
 });
 
 describe("fetching a screen ahead of the click", () => {
-  it("fetches a screen's chunk when its rail item is pointed at, before it is clicked", async () => {
+  it("fetches a screen's chunk when its More item is pointed at, before it is clicked", async () => {
     render(
       <App
         client={
@@ -19,7 +19,8 @@ describe("fetching a screen ahead of the click", () => {
         }
       />,
     );
-    const log = await screen.findByRole("button", { name: "Log" });
+    await userEvent.click(await screen.findByRole("button", { name: /^More/ }));
+    const log = await screen.findByRole("menuitem", { name: "Log" });
     expect(loaded.log).toBe(0);
 
     await userEvent.hover(log);

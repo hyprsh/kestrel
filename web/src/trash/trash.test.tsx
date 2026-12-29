@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,9 +25,7 @@ async function openSettings() {
       }
     />,
   );
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Settings" }),
-  );
+  await goTo("Settings");
   await userEvent.click(await screen.findByRole("link", { name: "Profiles" }));
 }
 const renderForm = () =>
@@ -135,9 +134,7 @@ describe("Update from TRaSH", () => {
         defaultOptions: { queries: { retry: false } },
       });
       render(<App client={client} />);
-      await userEvent.click(
-        await screen.findByRole("button", { name: /^Health/ }),
-      );
+      await goTo("Health");
       const jobs = await screen.findByRole("region", {
         name: /^Background jobs/,
       });
@@ -179,9 +176,7 @@ describe("Update from TRaSH", () => {
         }
       />,
     );
-    await userEvent.click(
-      await screen.findByRole("button", { name: /^Health/ }),
-    );
+    await goTo("Health");
     await userEvent.click(await screen.findByRole("button", { name: "Show" }));
 
     expect(

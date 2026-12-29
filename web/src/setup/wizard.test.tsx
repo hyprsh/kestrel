@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { listProfiles } from "@contract/profiles.ts";
@@ -296,9 +297,7 @@ describe("running setup again", () => {
       true,
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await userEvent.click(await screen.findByRole("link", { name: "General" }));
     await userEvent.click(
       await screen.findByRole("button", { name: "Run Setup Again…" }),
@@ -328,9 +327,7 @@ describe("running setup again", () => {
 describe("Root folders", () => {
   const open = async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await userEvent.click(await screen.findByRole("link", { name: "Library" }));
     return screen.findByRole("region", { name: "Root folders" });
   };

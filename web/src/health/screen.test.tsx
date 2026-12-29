@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 // The Health screen as a whole: its address, the old Activity address, the verdict, the checks in groups and the panel.
 // tiles.test.ts covers what each tile shows, problems.test.ts the verdict's sentences.
 import { QueryClient } from "@tanstack/react-query";
@@ -340,12 +341,12 @@ describe("Health screen", () => {
       expect(verdict).toHaveAttribute("data-tone", "warning");
     });
 
-    it("keeps the rail button in step: a problem makes its name say so, and all good says all OK", async () => {
+    it("keeps the More button in step: a problem makes its name say so, and all good says all OK", async () => {
       fakeStatus(status());
       fakeRows([betaRow]);
       renderApp();
       expect(
-        await screen.findByRole("button", { name: "Health · 1 Blocking" }),
+        await screen.findByRole("button", { name: "More, 1 Blocking" }),
       ).toBeInTheDocument();
     });
   });
@@ -385,27 +386,25 @@ describe("Health screen", () => {
     expect(headings).toEqual(["Checks", "Background jobs"]);
   });
 
-  // The rail is the navigation named Screens.
-  const rail = async () => screen.findByRole("navigation", { name: "Screens" });
+  // The top bar is the navigation named Screens.
+  const bar = async () => screen.findByRole("navigation", { name: "Screens" });
 
-  it("opens from the rail button, which is the current page while Health is shown", async () => {
+  it("opens from More, which is then marked as holding the current page", async () => {
     fakeStatus(status());
     renderApp();
 
-    const button = await within(await rail()).findByRole("button", {
-      name: /^Health/,
+    const more = await within(await bar()).findByRole("button", {
+      name: /^More/,
     });
-    expect(button).not.toHaveAttribute("aria-current");
-    await userEvent.click(button);
+    expect(more).not.toHaveAttribute("aria-current");
+    await goTo("Health");
     expect(
       await screen.findByRole("region", { name: "Health" }),
     ).toBeInTheDocument();
     expect(url()).toBe("/health");
-    expect(button).toHaveAttribute("aria-current", "page");
-    await userEvent.click(
-      within(await rail()).getByRole("button", { name: "Home" }),
-    );
-    expect(button).not.toHaveAttribute("aria-current");
+    expect(more).toHaveAttribute("aria-current", "page");
+    await goTo("Home");
+    expect(more).not.toHaveAttribute("aria-current");
   });
 
   it("is a place in the command menu", async () => {

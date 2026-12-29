@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import {
@@ -226,9 +227,7 @@ describe("the wizard Primary Language section", () => {
 describe("the Version defaults in Settings", () => {
   const openDefaults = async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await userEvent.click(
       await screen.findByRole("link", { name: "Profiles" }),
     );
@@ -309,9 +308,7 @@ describe("Settings", () => {
   // Settings shows one section at a time, the first until another is chosen in the panel.
   const open = async (section?: string) => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     if (section)
       await userEvent.click(await screen.findByRole("link", { name: section }));
   };

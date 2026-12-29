@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -142,7 +143,7 @@ function finished() {
 async function openAdoption() {
   const user = userEvent.setup();
   renderApp();
-  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  await goTo("Settings");
   await user.click(await screen.findByRole("link", { name: "Library" }));
   await user.click(
     await screen.findByRole("button", {

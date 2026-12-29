@@ -1,4 +1,4 @@
-// The shell: the sidebar, and beside it each screen under its header (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
+// The shell: the top bar, and under it each screen under its header (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from "../activity/running";
 import { StatusDot } from "../components/StatusDot";
@@ -25,7 +25,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAttention } from "../api/attention";
@@ -66,9 +65,7 @@ import { BlockingBanner } from "./BlockingBanner";
 import { TabBar } from "../components/TabBar";
 import { Button } from "../components/Button";
 import { More } from "./More";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { AppSidebar } from "./AppSidebar";
-import { useSidebarOpen } from "./sidebarOpen";
+import { TopBar } from "./TopBar";
 
 // Each screen is its own chunk, so a cold load fetches the shell and the screen it opens at; the screens a phone opens most follow when the browser is idle.
 const lazyScreens = {
@@ -116,7 +113,7 @@ const Adoption = lazyScreens.adoption.Screen;
 const Cleanup = lazyScreens.cleanup.Screen;
 const CommandMenu = lazyScreens.menu.Screen;
 
-// The sidebar, tab bar and More items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
+// The top bar, tab bar and More items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
 const screenOfLabel: Record<string, keyof typeof lazyScreens> = {
   Home: "overview",
   Library: "library",
@@ -134,7 +131,9 @@ const screenOfLabel: Record<string, keyof typeof lazyScreens> = {
 /** Fetches a screen's chunk when its item is pointed at, touched or focused, ahead of the click that opens it. */
 function prefetchOnIntent() {
   const onIntent = (e: Event) => {
-    const el = (e.target as Element | null)?.closest?.("button, a");
+    const el = (e.target as Element | null)?.closest?.(
+      "button, a, [role=menuitem]",
+    );
     if (!el) return;
     const label = (el.getAttribute("aria-label") ?? el.textContent ?? "")
       .split(",")[0]
@@ -195,7 +194,7 @@ const screens = [
   { key: "stats", label: "Stats", icon: <ChartColumn /> },
   { key: "settings", label: "Settings", icon: <Settings /> },
 ];
-// Reached from Settings and the command menu, not the sidebar.
+// Reached from More, Settings and the command menu.
 const adoption = {
   key: "adoption",
   label: "Adopt existing library",
@@ -206,9 +205,9 @@ const cleanup = {
   label: "Clean up Unmanaged files",
   icon: <Eraser />,
 };
-// Reached from Home's Recent requests and More, not the sidebar; a place, so "/requests?q=…" opens it.
+// Reached from Home's Recent requests and More; a place, so "/requests?q=…" opens it.
 const requests = { key: "requests", label: "Requests", icon: <ListPlus /> };
-// Reached from the sidebar's Health item and More, not the screen list; a place, so "/health" opens it.
+// Reached from More; a place, so "/health" opens it.
 const health = { key: "health", label: "Health", icon: <HeartPulse /> };
 // The phone's More tab.
 const more = { key: "more", label: "More", icon: <Ellipsis /> };
@@ -375,12 +374,11 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     if (screen !== "requests") setRequestId(null);
   }, [screen]);
   const { theme, setTheme, cycle } = useTheme();
-  const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
   const auth = useAuth();
   const logout = useLogout();
   const running = useRunningNow();
   const offline = useSystem().isError;
-  // What a phone's header shows before the screen's own actions: what runs. A desktop has it in the sidebar.
+  // What a phone's header shows before the screen's own actions: what runs. A desktop has it in the top bar.
   const phoneExtras = (
     <RunningIndicator
       running={running}
@@ -604,7 +602,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     if (pushedPlace()) history.back();
     else setSettingsSection("");
   }, []);
-  // Library in the sidebar or tab bar always leads to the list, also while a Title page is open; Settings to its list of sections.
+  // Library in the top bar or tab bar always leads to the list, also while a Title page is open; Settings to its list of sections.
   const select = useCallback((key: string) => {
     guardLeave(() => {
       setScreen(key);
@@ -631,144 +629,124 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         >
           <SidePanelPhoneContext.Provider value={phoneExtras}>
             {/* The same elements at every width, so turning a phone keeps what a screen holds. */}
-            <SidebarProvider
-              open={sidebarOpen}
-              onOpenChange={setSidebarOpen}
-              className="h-full min-h-0! pointer-coarse:[--sidebar-icon:3.75rem]"
-              // Inline, as the provider's own widths are: a phone on its side keeps the icons clear of the camera cutout.
-              style={
-                {
-                  "--sidebar-width-icon":
-                    "calc(var(--sidebar-icon, 3rem) + env(safe-area-inset-left, 0px))",
-                } as CSSProperties
-              }
-            >
+            {/* The same elements at every width, so turning a phone keeps what a screen holds. */}
+            <div className="flex h-full min-h-0 flex-col overflow-hidden">
               {!phone && (
-                <AppSidebar
-                  screens={screens}
+                <TopBar
                   screen={screen}
                   onSelect={select}
-                  overviewBadge={
-                    needs && needs.count > 0
-                      ? {
-                          count: needs.count,
-                          tone:
-                            needs.severity === "blocking" ? "error" : "warning",
-                          label: attentionLabel(needs),
-                        }
-                      : undefined
-                  }
+                  onSearch={() => setMenu({ mode: "root" })}
+                  {...attention}
                   running={
-                    running.length > 0
-                      ? {
-                          label: runningLabel(running, false),
-                          tip: runningTip(running),
-                          onOpen: () => goPath("/health/jobs"),
-                        }
-                      : undefined
+                    running.length > 0 ? (
+                      <RunningIndicator
+                        running={running}
+                        onOpen={() => goPath("/health/jobs")}
+                      />
+                    ) : undefined
                   }
                   theme={theme}
                   onTheme={setTheme}
-                  onSearch={() => setMenu({ mode: "root" })}
+                  onLogout={
+                    canLogout ? () => logout.mutate(undefined) : undefined
+                  }
                 />
               )}
-              <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-                {/* The tab bar is out of layout; --dock-height keeps every screen's last row clear of it (0 on a tablet or desktop). Each screen's scroll container ends the viewport, and ends with a `dock-clear` spacer so its content scrolls under it. */}
-                <BlockingBanner onOpen={goPath} />
-                <main className="flex min-h-0 flex-1 flex-col">
-                  <Suspense fallback={<ScreenSkeleton />}>
-                    {screen === "more" ? (
-                      <More
-                        onSelect={select}
-                        theme={theme}
-                        onTheme={setTheme}
-                        onLogout={
-                          canLogout ? () => logout.mutate(undefined) : undefined
-                        }
-                      />
-                    ) : screen === "settings" ? (
-                      <SettingsScreen
-                        onRunSetup={onRunSetup}
-                        onAdopt={() => setScreen("adoption")}
-                        section={settingsSection}
-                        onOpenSection={openSettingsSection}
-                        onCloseSection={closeSettingsSection}
-                      />
-                    ) : screen === "adoption" ? (
-                      <Adoption />
-                    ) : screen === "cleanup" ? (
-                      <Cleanup
-                        key={cleanupTitles?.join(",") ?? "all"}
-                        titleIds={cleanupTitles}
-                      />
-                    ) : screen === "library" ? (
-                      <Library
-                        query={query}
-                        onQuery={(q) => setFilter({ screen: "library", q })}
-                        selectedId={libraryId}
-                        onSelect={setLibraryId}
-                        titleOpen={titleOpen}
-                        onOpenTitle={openLibraryTitle}
-                        onCloseTitle={closeLibraryTitle}
-                        onAdd={() => setMenu({ mode: "add" })}
-                        onAdopt={() => setScreen("adoption")}
-                        search={searchShown}
-                        onSearch={(at) => (at ? openSearch(at) : closeSearch())}
-                      />
-                    ) : screen === "log" ? (
-                      <Log
-                        query={query}
-                        onQuery={(q) => setFilter({ screen: "log", q })}
-                        onOpenTitle={openTitle}
-                        openEvent={logEvent}
-                      />
-                    ) : screen === "activity" ? (
-                      <Activity
-                        query={query}
-                        onQuery={(q) => setFilter({ screen: "activity", q })}
-                        onOpenTitle={openTitle}
-                      />
-                    ) : screen === "health" ? (
-                      <Health
-                        running={running}
-                        onOpenAdoption={() => setScreen("adoption")}
-                        onOpenTitle={openTitle}
-                      />
-                    ) : screen === "stats" ? (
-                      <Stats />
-                    ) : screen === "requests" ? (
-                      <Requests
-                        query={query}
-                        onQuery={(q) => setFilter({ screen: "requests", q })}
-                        requestId={requestId}
-                        onCloseRequest={closeRequest}
-                        onOpenTitle={openTitle}
-                      />
-                    ) : screen === "upcoming" ? (
-                      <Upcoming
-                        query={query}
-                        onQuery={(q) => setFilter({ screen: "upcoming", q })}
-                        onOpenTitle={openTitle}
-                      />
-                    ) : (
-                      <Overview
-                        onOpen={goPath}
-                        onOpenTitle={openTitle}
-                        onOpenAdoption={() => setScreen("adoption")}
-                      />
-                    )}
-                  </Suspense>
-                </main>
-                {phone && (
-                  <TabBar
-                    screen={screen}
-                    offline={offline}
-                    onSelect={select}
-                    onSearch={() => setMenu({ mode: "root" })}
-                    {...attention}
-                  />
-                )}
-              </SidebarInset>
+              {/* The tab bar is out of layout; --dock-height keeps every screen's last row clear of it (0 on a tablet or desktop). Each screen's scroll container ends the viewport, and ends with a `dock-clear` spacer so its content scrolls under it. */}
+              <BlockingBanner onOpen={goPath} />
+              <main className="flex min-h-0 flex-1 flex-col">
+                <Suspense fallback={<ScreenSkeleton />}>
+                  {screen === "more" ? (
+                    <More
+                      onSelect={select}
+                      theme={theme}
+                      onTheme={setTheme}
+                      onLogout={
+                        canLogout ? () => logout.mutate(undefined) : undefined
+                      }
+                    />
+                  ) : screen === "settings" ? (
+                    <SettingsScreen
+                      onRunSetup={onRunSetup}
+                      onAdopt={() => setScreen("adoption")}
+                      section={settingsSection}
+                      onOpenSection={openSettingsSection}
+                      onCloseSection={closeSettingsSection}
+                    />
+                  ) : screen === "adoption" ? (
+                    <Adoption />
+                  ) : screen === "cleanup" ? (
+                    <Cleanup
+                      key={cleanupTitles?.join(",") ?? "all"}
+                      titleIds={cleanupTitles}
+                    />
+                  ) : screen === "library" ? (
+                    <Library
+                      query={query}
+                      onQuery={(q) => setFilter({ screen: "library", q })}
+                      selectedId={libraryId}
+                      onSelect={setLibraryId}
+                      titleOpen={titleOpen}
+                      onOpenTitle={openLibraryTitle}
+                      onCloseTitle={closeLibraryTitle}
+                      onAdd={() => setMenu({ mode: "add" })}
+                      onAdopt={() => setScreen("adoption")}
+                      search={searchShown}
+                      onSearch={(at) => (at ? openSearch(at) : closeSearch())}
+                    />
+                  ) : screen === "log" ? (
+                    <Log
+                      query={query}
+                      onQuery={(q) => setFilter({ screen: "log", q })}
+                      onOpenTitle={openTitle}
+                      openEvent={logEvent}
+                    />
+                  ) : screen === "activity" ? (
+                    <Activity
+                      query={query}
+                      onQuery={(q) => setFilter({ screen: "activity", q })}
+                      onOpenTitle={openTitle}
+                    />
+                  ) : screen === "health" ? (
+                    <Health
+                      running={running}
+                      onOpenAdoption={() => setScreen("adoption")}
+                      onOpenTitle={openTitle}
+                    />
+                  ) : screen === "stats" ? (
+                    <Stats />
+                  ) : screen === "requests" ? (
+                    <Requests
+                      query={query}
+                      onQuery={(q) => setFilter({ screen: "requests", q })}
+                      requestId={requestId}
+                      onCloseRequest={closeRequest}
+                      onOpenTitle={openTitle}
+                    />
+                  ) : screen === "upcoming" ? (
+                    <Upcoming
+                      query={query}
+                      onQuery={(q) => setFilter({ screen: "upcoming", q })}
+                      onOpenTitle={openTitle}
+                    />
+                  ) : (
+                    <Overview
+                      onOpen={goPath}
+                      onOpenTitle={openTitle}
+                      onOpenAdoption={() => setScreen("adoption")}
+                    />
+                  )}
+                </Suspense>
+              </main>
+              {phone && (
+                <TabBar
+                  screen={screen}
+                  offline={offline}
+                  onSelect={select}
+                  onSearch={() => setMenu({ mode: "root" })}
+                  {...attention}
+                />
+              )}
               {menu && (
                 <Suspense fallback={null}>
                   <CommandMenu
@@ -788,7 +766,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                   />
                 </Suspense>
               )}
-            </SidebarProvider>
+            </div>
           </SidePanelPhoneContext.Provider>
         </EpisodeViewContext.Provider>
       </PlaceOpener.Provider>
@@ -796,7 +774,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   );
 }
 
-/** The badge's words, shared by the sidebar and the phone's More screen; the tone is visual only, so Blocking is said here. */
+/** The badge's words, shared by the top bar and the phone's tab bar; the tone is visual only, so Blocking is said here. */
 function attentionLabel(a: { count: number; rows: { severity: string }[] }) {
   const blocking = a.rows.filter((r) => r.severity === "blocking").length;
   return `${a.count} ${a.count === 1 ? "needs" : "need"} attention${blocking > 0 ? `, ${blocking} blocking` : ""}`;

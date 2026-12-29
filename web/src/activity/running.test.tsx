@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { on } from "../test/v2";
 import { getSearchStatus } from "@contract/acquire.ts";
 import { QueryClient } from "@tanstack/react-query";
@@ -289,7 +290,7 @@ describe("Running now", () => {
 
   it("has no Running now section while nothing is running", async () => {
     await withActivity({});
-    await user().click(await screen.findByRole("button", { name: /^Health/ }));
+    await goTo("Health");
     await screen.findByRole("region", { name: /^Checks/ });
 
     expect(

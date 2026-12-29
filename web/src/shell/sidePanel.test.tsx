@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 // The desktop shell: no top bar; the Library's SidePanel holds its name, filter, Filter, Sort and actions, the screens
 // without a panel keep a heading line, and the rail's search button opens the command menu either way.
 import { QueryClient } from "@tanstack/react-query";
@@ -18,17 +19,11 @@ const renderApp = () =>
 
 beforeEach(() => history.replaceState(null, "", "/"));
 
-describe("the desktop shell without a top bar", () => {
-  it("has a plain title and no top bar on Home, and Health in the rail only", async () => {
+describe("a desktop screen under the top bar", () => {
+  it("has its own plain title on Home", async () => {
     renderApp();
     expect(
       await screen.findByRole("heading", { level: 1, name: "Home" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
-    expect(
-      await within(screen.getByRole("navigation")).findByRole("button", {
-        name: /^Health/,
-      }),
     ).toBeInTheDocument();
   });
 
@@ -60,10 +55,6 @@ describe("the desktop shell without a top bar", () => {
     expect(
       within(panel).getByRole("button", { name: "Add Title" }),
     ).toBeInTheDocument();
-    // The header is the screen's own, inside main; no bar over the whole app.
-    expect(
-      screen.queryByRole("button", { name: "Search or Add" }),
-    ).not.toBeInTheDocument();
   });
 
   it.each([
@@ -126,7 +117,7 @@ describe("the desktop shell without a top bar", () => {
     expect(
       within(panel).getByRole("navigation", { name: "Views" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Upcoming" }));
+    await goTo("Upcoming");
     expect(
       await screen.findByRole("complementary", { name: "Upcoming" }),
     ).toBeInTheDocument();
@@ -141,7 +132,7 @@ describe("the desktop shell without a top bar", () => {
       await screen.findByRole("dialog", { name: /command menu/i }),
     ).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("button", { name: "Log" }));
+    await goTo("Log");
     await userEvent.click(
       screen.getByRole("button", { name: /^Search or Add \(/ }),
     );

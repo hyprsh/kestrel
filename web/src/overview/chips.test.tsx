@@ -1,6 +1,6 @@
 import { getSearchStatus } from "@contract/acquire.ts";
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { App } from "../App";
@@ -171,17 +171,30 @@ const lowDiskAndBusySearch = () => {
 
 beforeEach(() => history.replaceState(null, "", "/"));
 
-/** The desktop's rail, where Health is. */
-const rail = () => screen.findByRole("navigation");
+/** The desktop's top bar, whose More menu holds Health. */
+const bar = () => screen.findByRole("navigation", { name: "Screens" });
+
+/** Health's item in the More menu, whose description says how it stands. */
+async function healthItem() {
+  await userEvent.click(
+    within(await bar()).getByRole("button", { name: /^More/ }),
+  );
+  return within(await screen.findByRole("menu", { name: "More" })).findByRole(
+    "menuitem",
+    { name: "Health" },
+  );
+}
 
 describe("the Overview on a desktop", () => {
-  it("has no status pills: Health is a rail button, and the search, indexers and low disk are not repeated", async () => {
+  it("has no status pills: Health is under More, and the search, indexers and low disk are not repeated", async () => {
     lowDiskAndBusySearch();
     fakeAttention([]);
     renderApp();
 
-    await within(await rail()).findByRole("button", { name: /All checks OK/ });
-    expect(screen.queryByRole("banner")).not.toBeInTheDocument(); // no top bar to hold a Health button
+    await waitFor(async () =>
+      expect(await healthItem()).toHaveAccessibleDescription("All checks OK"),
+    );
+    await userEvent.keyboard("{Escape}");
     expect(
       screen.queryByRole("group", { name: "Status" }),
     ).not.toBeInTheDocument();
@@ -199,15 +212,15 @@ describe("the Overview on a desktop", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("counts Needs attention rows by severity on the Health button, and links to Health", async () => {
+  it("counts Needs attention rows by severity on the More button, and links to Health", async () => {
     fakeStatus(status());
     fakeAttention([row("health-1", "blocking"), row("health-2", "warning")]);
     renderApp();
 
-    const chip = await within(await rail()).findByRole("button", {
-      name: /^Health.*1 Blocking, 1 Warning/,
+    await within(await bar()).findByRole("button", {
+      name: "More, 1 Blocking, 1 Warning",
     });
-    await userEvent.click(chip);
+    await userEvent.click(await healthItem());
     expect(url()).toBe("/health");
   });
 
@@ -221,10 +234,11 @@ describe("the Overview on a desktop", () => {
     ]);
     renderApp();
 
-    const chip = await within(await rail()).findByRole("button", {
-      name: /^Health/,
-    });
-    expect(chip).toHaveAccessibleName(expect.stringMatching(/· 1 Warning$/));
+    expect(
+      await within(await bar()).findByRole("button", {
+        name: "More, 1 Warning",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("says all checks are OK when nothing needs attention", async () => {
@@ -232,11 +246,9 @@ describe("the Overview on a desktop", () => {
     fakeAttention([]);
     renderApp();
 
-    expect(
-      await within(await rail()).findByRole("button", {
-        name: /All checks OK/,
-      }),
-    ).toBeInTheDocument();
+    await waitFor(async () =>
+      expect(await healthItem()).toHaveAccessibleDescription("All checks OK"),
+    );
   });
 });
 

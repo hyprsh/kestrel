@@ -13,11 +13,12 @@ import {
 import { MenuRow } from "../components/MenuRow";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { PanelContent, SidePanel } from "../layout/SidePanel";
-import { THEME_KEY, type Theme } from "../theme";
-import { useHealthSummary } from "./HealthButton";
+import type { Theme } from "../theme";
+import { useHealthSummary } from "./healthSummary";
 import { ServerStatus } from "./ServerStatus";
 
-const groups = [
+/** The screens without a tab of their own, for this screen and the desktop's More menu. */
+export const groups = [
   {
     title: "Library",
     rows: [
@@ -79,12 +80,7 @@ export function More({
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-3 px-3">
               <span className="text-sm">Theme</span>
-              <ThemeSwitcher
-                variant="radios"
-                storageKey={THEME_KEY}
-                value={theme}
-                onChange={onTheme}
-              />
+              <ThemeSwitcher value={theme} onChange={onTheme} />
             </div>
             {onLogout && (
               <MenuRow

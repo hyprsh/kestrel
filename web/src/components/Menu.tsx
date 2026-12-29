@@ -246,6 +246,8 @@ export type MenuItemProps = {
   title?: string;
   className?: string;
   keepOpen?: boolean;
+  /** The screen that is shown, in a menu of screens. */
+  current?: boolean;
   children: ReactNode;
 };
 
@@ -308,6 +310,7 @@ export function MenuItem(props: MenuItemProps) {
     title,
     className,
     keepOpen,
+    current,
   } = props;
   const descId = useId();
   const back = useContext(Back);
@@ -315,7 +318,13 @@ export function MenuItem(props: MenuItemProps) {
   const shared = {
     title,
     "aria-describedby": description ? descId : undefined,
-    className: cn(row, type === "error" && "text-destructive", className),
+    "aria-current": current ? ("page" as const) : undefined,
+    className: cn(
+      row,
+      "aria-[current=page]:bg-muted aria-[current=page]:font-medium",
+      type === "error" && "text-destructive",
+      className,
+    ),
     onClick: (e: MouseEvent) => {
       if (disabled) return;
       onClick?.(e);
