@@ -424,11 +424,11 @@ A channel is filed like a series, so put its folder where your media server look
 
 Episodes are numbered in playlist order, a channel's oldest first, and a number is never given out twice. A video is kept once, where it was first asked for. Videos are 1080p H.264 in MP4 where YouTube has it.
 
-Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it.
+Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it; Kestrel refuses while the folder holds videos it did not file.
 
-**Folders you already have.** Under the YouTube filter, **Match folders to channels** lists the folders in your series Root folders that are neither a Series' nor a channel's. Pick a suggested channel or paste its link. A file whose name holds a video's id or title takes that video's name and its playlist's season; the others go to "Videos" under their own names. Files are renamed and moved, never deleted.
+**Folders you already have.** Under the YouTube filter, **Match folders to channels** lists the folders in your series Root folders that are neither a Series' nor a channel's. Pick a suggested channel or paste its link. A file whose name or `.info.json` holds a video's id, or whose name is or ends with a video's title, takes that video's name and its playlist's season; the others go to "Videos" under their own names. A channel that already has a folder takes the files into it. Files are renamed and moved, never deleted, and an existing NFO keeps what it says apart from the season and episode numbers. A channel with only Shorts or streams cannot be downloaded or matched by its link.
 
-**yt-dlp.** The image carries [yt-dlp](https://github.com/yt-dlp/yt-dlp). YouTube changes often, so once a day Kestrel updates its own copy in `/config/bin` with `yt-dlp -U`, which takes the newest release from GitHub. If the updated copy does not start, the image's is used. No YouTube account is used.
+**yt-dlp.** The image carries [yt-dlp](https://github.com/yt-dlp/yt-dlp). YouTube changes often, so once a day Kestrel updates its own copy in `/config/bin` with `yt-dlp -U`, which takes the newest release from GitHub. If an update does not start, the image's copy is used. No YouTube account is used.
 
 Downloading from YouTube is against its terms of service, even for your own viewing.
 

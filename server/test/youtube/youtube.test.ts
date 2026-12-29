@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -252,6 +253,109 @@ describe("downloads", () => {
     });
     expect(response.status).toBe(404);
   });
+
+  const match = (path: string) =>
+    call("POST", "/youtube/match", {
+      path,
+      url: "https://www.youtube.com/@TestKids",
+    });
+  const folder = (name: string, files: Record<string, string>) => {
+    const dir = join(shows, name);
+    mkdirSync(dir);
+    for (const [file, text] of Object.entries(files))
+      writeFileSync(join(dir, file), text);
+    return dir;
+  };
+
+  test("two videos of one name are both filed, each with its own files", async () => {
+    const old = folder("Twins", {
+      "clip.mp4": "1",
+      "clip.mkv": "2",
+      "clip.part 2.mp4": "3",
+      "clip.part 2.de.srt": "sub",
+    });
+    expect((await match(old)).status).toBe(200);
+    const season = readdirSync(join(old, "Season 01"));
+    expect(season.filter((f) => /\.(mp4|mkv)$/.test(f))).toHaveLength(3);
+    expect(season.find((f) => f.endsWith(".srt"))).toContain("clip.part 2");
+  });
+
+  test("a video already downloaded does not stop the match, and the folder joins the channel", async () => {
+    await fetchLink(`https://youtu.be/${ids.two}`);
+    const old = folder("Kids old", {
+      [`again [${ids.two}].mp4`]: "2",
+      [`other [${ids.one}].mp4`]: "1",
+    });
+    const matched = await match(old);
+    expect(matched.status).toBe(200);
+    expect(matched.body).toMatchObject({
+      matched: 1,
+      unmatched: 1,
+      channel: { folder: "Test Kids", videos: 3 },
+    });
+    expect(existsSync(old)).toBe(false);
+  });
+
+  test("a title that only ends another is not taken for it", async () => {
+    await server.stop();
+    const yt = fake();
+    await start({
+      ...yt,
+      channel: async () => ({
+        ...listing([]),
+        videos: [{ id: ids.one, title: "1 Stunde Lieder" }],
+      }),
+      playlistsOf: async () => [],
+    });
+    const old = folder("Songs", { "11 Stunde Lieder.mp4": "x" });
+    expect((await match(old)).body).toMatchObject({ matched: 0, unmatched: 1 });
+  });
+
+  test("an NFO that is there keeps what it says apart from its numbers", async () => {
+    const old = folder("Old", {
+      [`a [${ids.one}].mp4`]: "1",
+      [`a [${ids.one}].nfo`]:
+        "<episodedetails><title>Mine</title><season>2022</season><episode>7</episode></episodedetails>",
+    });
+    await match(old);
+    const season = join(old, "Season 02");
+    const nfo = readdirSync(season).find(
+      (f) => f.endsWith(".nfo") && f !== "season.nfo",
+    )!;
+    expect(readFileSync(join(season, nfo), "utf8")).toBe(
+      "<episodedetails><title>Mine</title><season>2</season><episode>1</episode></episodedetails>",
+    );
+  });
+
+  test("a video Kestrel did not file keeps its channel from being deleted", async () => {
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    const [{ id }] = await channels();
+    writeFileSync(join(shows, "Test Kids", "mine.mkv"), "x");
+    expect((await call("DELETE", `/youtube/channels/${id}`)).status).toBe(409);
+    expect(existsSync(join(shows, "Test Kids", "mine.mkv"))).toBe(true);
+  });
+
+  test("nothing is deleted or written under a Root folder that is not there", async () => {
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    const [{ id }] = await channels();
+    renameSync(shows, `${shows}.gone`);
+    expect((await call("DELETE", `/youtube/channels/${id}`)).status).toBe(409);
+    expect((await fetchLink(`https://youtu.be/${ids.two}`)).status).toBe(
+      "failed",
+    );
+    expect(existsSync(shows)).toBe(false);
+  });
+
+  test("a folder that holds a Root folder is not offered", async () => {
+    const outer = folder("nested", { "x.mp4": "x" });
+    const inner = join(outer, "films");
+    mkdirSync(inner);
+    const changed = await call("PATCH", "/settings/root-folders", {
+      movies: [inner],
+    });
+    expect(changed.status).toBe(200);
+    expect((await call("GET", "/youtube/folders")).body.folders).toEqual([]);
+  });
 });
 
 /** A stand-in for the yt-dlp program. */
@@ -284,6 +388,26 @@ describe("yt-dlp", () => {
     await expect(createYtDlp(() => path).video(ids.one)).rejects.toThrow(
       "Video unavailable",
     );
+  });
+
+  test("a stream on air is not recorded", async () => {
+    const path = script(
+      tempDir(),
+      `echo '{"id":"a","channel_id":"UCx","live_status":"is_live"}'`,
+    );
+    await expect(createYtDlp(() => path).video(ids.one)).rejects.toThrow(
+      "has not ended",
+    );
+  });
+
+  // The program yt-dlp starts holds the output open: stopping only the starter would wait for it.
+  test("a stop ends what yt-dlp started too", async () => {
+    const path = script(tempDir(), "sleep 60 & wait");
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 100);
+    await expect(
+      createYtDlp(() => path).video(ids.one, stop.signal),
+    ).rejects.toThrow();
   });
 
   test("the own copy is updated, and dropped when the update does not start", async () => {

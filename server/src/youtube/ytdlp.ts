@@ -80,8 +80,15 @@ const refs = (info: Info): Ref[] =>
       : [],
   );
 
+// Private and deleted videos of a list cannot be downloaded, so they are not listed.
+const flat = [
+  "--flat-playlist",
+  "--compat-options",
+  "no-youtube-unavailable-videos",
+];
+
 const listing = (info: Info, title: string, videos: Ref[]): Listing => ({
-  channelId: info.channel_id ?? info.uploader_id ?? "",
+  channelId: info.channel_id ?? "",
   channelName: info.channel ?? info.uploader ?? "",
   title,
   videos,
@@ -91,6 +98,7 @@ export function createYtDlp(bin: () => string | null): YtDlp {
   async function run(args: string[], signal?: AbortSignal): Promise<string> {
     const path = bin();
     if (!path) throw new Error("yt-dlp is not installed");
+    signal?.throwIfAborted();
     const child = Bun.spawn(
       [
         path,
@@ -100,13 +108,27 @@ export function createYtDlp(bin: () => string | null): YtDlp {
         "quickjs",
         ...args,
       ],
-      { stdout: "pipe", stderr: "pipe", signal, killSignal: "SIGKILL" },
+      // Its own process group: the standalone build is a starter with the real program below it, and ffmpeg below that.
+      { stdout: "pipe", stderr: "pipe", detached: true },
     );
+    const stop = () => {
+      const group = (sig: NodeJS.Signals) => {
+        try {
+          process.kill(-child.pid, sig);
+        } catch {
+          // already gone
+        }
+      };
+      group("SIGTERM");
+      const hard = setTimeout(() => group("SIGKILL"), 5000);
+      void child.exited.then(() => clearTimeout(hard));
+    };
+    signal?.addEventListener("abort", stop, { once: true });
     const [out, err, code] = await Promise.all([
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
       child.exited,
-    ]);
+    ]).finally(() => signal?.removeEventListener("abort", stop));
     signal?.throwIfAborted();
     if (code !== 0) {
       const line = err
@@ -131,32 +153,42 @@ export function createYtDlp(bin: () => string | null): YtDlp {
   return {
     async video(id, signal) {
       const info = await dump(["--no-playlist"], videoUrl(id), signal);
+      // A stream on air would be recorded until it ends.
+      if (info.live_status === "is_live" || info.live_status === "is_upcoming")
+        throw new Error("this stream has not ended yet");
       return listing(info, "", [{ id, title: info.title ?? id }]);
     },
 
     async playlist(id, signal) {
-      const info = await dump(["--flat-playlist"], playlistUrl(id), signal);
+      const info = await dump(flat, playlistUrl(id), signal);
       return listing(info, info.title ?? id, refs(info));
     },
 
     async channel(path, limit, signal) {
-      const info = await dump(
-        ["--flat-playlist", "--playlist-end", String(limit)],
-        channelUrl(path, "videos"),
-        signal,
-      );
-      return listing(info, "", refs(info));
+      const url = channelUrl(path, "videos");
+      try {
+        const info = await dump(
+          [...flat, "--playlist-end", String(limit)],
+          url,
+          signal,
+        );
+        return listing(info, "", refs(info));
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (/does not have a videos tab/.test(String(error)))
+          throw new Error(
+            "this channel has no videos, only Shorts or streams",
+            {
+              cause: error,
+            },
+          );
+        throw error;
+      }
     },
 
     async playlistsOf(path, signal) {
       try {
-        return refs(
-          await dump(
-            ["--flat-playlist"],
-            channelUrl(path, "playlists"),
-            signal,
-          ),
-        );
+        return refs(await dump(flat, channelUrl(path, "playlists"), signal));
       } catch (error) {
         signal?.throwIfAborted();
         // A channel without playlists has no such tab.
@@ -182,6 +214,8 @@ export function createYtDlp(bin: () => string | null): YtDlp {
       await run(
         [
           "--no-playlist",
+          "--match-filters",
+          "!is_live",
           "-f",
           format,
           "--merge-output-format",
@@ -207,7 +241,7 @@ export function createYtDlp(bin: () => string | null): YtDlp {
       const thumbnail = join(dir, "video.jpg");
       const day = /^(\d{4})(\d{2})(\d{2})$/.exec(info.upload_date ?? "");
       return {
-        channelId: info.channel_id ?? info.uploader_id ?? "",
+        channelId: info.channel_id ?? "",
         channelName: info.channel ?? info.uploader ?? "",
         title: info.title ?? id,
         description: info.description ?? "",

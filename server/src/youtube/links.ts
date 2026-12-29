@@ -17,9 +17,9 @@ const videoId = /^[A-Za-z0-9_-]{11}$/;
 const listId = /^[A-Za-z0-9_-]{2,64}$/;
 const channelName = /^[\p{L}\p{M}\p{N}._-]{1,100}$/u;
 
-/** A list a person made. YouTube makes mixes ("RD…") up as it goes, and "WL" and "LL" need a login. */
+/** A list a person made. YouTube makes mixes ("RD…") and queues ("TL…") up as it goes, and "WL" and "LL" need a login. */
 const realList = (id: string) =>
-  listId.test(id) && !id.startsWith("RD") && id !== "WL" && id !== "LL";
+  listId.test(id) && !/^(RD|TL)/.test(id) && id !== "WL" && id !== "LL";
 
 export function parseLink(text: string): Link | null {
   const trimmed = text.trim();

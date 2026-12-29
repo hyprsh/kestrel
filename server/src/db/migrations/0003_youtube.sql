@@ -22,7 +22,8 @@ CREATE TABLE youtube_seasons (
 );
 
 CREATE TABLE youtube_videos (
-  id         INTEGER PRIMARY KEY,
+  -- Never given twice: a thumbnail is cached by it.
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
   -- NULL for a file the matcher could not tie to a video.
   youtube_id TEXT UNIQUE,
   channel_id INTEGER NOT NULL REFERENCES youtube_channels (id) ON DELETE CASCADE,

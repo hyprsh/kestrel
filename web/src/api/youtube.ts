@@ -47,7 +47,8 @@ export const useDownloads = () =>
 
 export const useFolders = () =>
   useQuery({
-    queryKey: ["youtube", "folders"],
+    // Not under "youtube": walking the folders again on every step of a download is not worth it.
+    queryKey: ["youtube-folders"],
     queryFn: async () => (await call(listYoutubeFolders)).folders,
   });
 
@@ -64,10 +65,11 @@ export const useChannelSearch = (q: string) =>
 
 function useChange<V, R>(run: (v: V) => Promise<R>) {
   const qc = useQueryClient();
-  const key: QueryKey = ["youtube"];
+  const keys: QueryKey[] = [["youtube"], ["youtube-folders"]];
   return useMutation({
     mutationFn: run,
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () =>
+      Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey }))),
   });
 }
 
