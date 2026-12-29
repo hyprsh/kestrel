@@ -43,20 +43,20 @@ const attention = (rows: Row[]) =>
     }),
   );
 
-describe("Overview button in the rail", () => {
+describe("Home button in the rail", () => {
   it("shows the Needs-attention count and puts it in the accessible name", async () => {
     server.use(attention([row("a"), row("b")]));
     renderApp();
     const button = await screen.findByRole("button", {
-      name: /^Overview.*2 need attention/,
+      name: /^Home.*2 need attention/,
     });
     expect(button).toHaveTextContent("2");
   });
 
   it("shows no badge when nothing needs attention", async () => {
     renderApp();
-    const button = await screen.findByRole("button", { name: /^Overview/ });
-    expect(button).toHaveAccessibleName("Overview");
+    const button = await screen.findByRole("button", { name: /^Home/ });
+    expect(button).toHaveAccessibleName("Home");
     expect(button).not.toHaveTextContent(/\d/);
   });
 });

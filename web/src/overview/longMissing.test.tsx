@@ -142,7 +142,7 @@ describe("Long Missing on the Overview", () => {
       screen.queryByRole("region", { name: /needs attention/i }),
     ).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("button", { name: "Overview" }),
+      await screen.findByRole("button", { name: "Home" }),
     ).toBeInTheDocument(); // no "N need attention" in its name
   });
 

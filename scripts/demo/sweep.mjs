@@ -22,10 +22,10 @@ const widths = [
   { w: 1440, h: 900 },
 ];
 
-// Opens the command menu, from the sidebar's Search or add or a phone's Search or Add field.
+// Opens the command menu, from the sidebar's Search or add or a phone's Search tab.
 async function menuOpen(h) {
   await h.page
-    .locator('[aria-label^="Search or Add"]')
+    .locator('[aria-label^="Search or Add"], [data-dock] [aria-haspopup]')
     .locator("visible=true")
     .first()
     .click();
@@ -45,7 +45,7 @@ async function menuTitle(h) {
 }
 
 // A screen is an address, or an object with the address (a function of the Title ids), a step that
-// gets the screen to its state, and phoneOnly for the Menu drawer, which only a phone has.
+// gets the screen to its state, and phoneOnly for the More screen, which only a phone has.
 const screens = {
   overview: "/",
   library: "/library",
@@ -101,11 +101,7 @@ const screens = {
       await h.page.getByRole("option", { name: /^Monitor/ }).click();
     },
   },
-  "phone-menu": {
-    path: "/",
-    phoneOnly: true,
-    prepare: async (h) => h.page.getByRole("button", { name: /^Menu/ }).click(),
-  },
+  "phone-more": { path: "/more", phoneOnly: true },
 };
 
 const argv = process.argv.slice(2);
@@ -160,7 +156,10 @@ try {
         h.base + (typeof s.path === "function" ? s.path(ids) : s.path),
         { waitUntil: "domcontentloaded" },
       );
-      await h.page.locator('[aria-label^="Search or Add"]').first().waitFor();
+      await h.page
+        .locator('[aria-label^="Search or Add"], [data-dock] [aria-haspopup]')
+        .first()
+        .waitFor();
       await wait(800);
       if (s.prepare) {
         await s.prepare(h);

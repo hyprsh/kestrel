@@ -403,7 +403,7 @@ describe("Health screen", () => {
     expect(url()).toBe("/health");
     expect(button).toHaveAttribute("aria-current", "page");
     await userEvent.click(
-      within(await rail()).getByRole("button", { name: "Overview" }),
+      within(await rail()).getByRole("button", { name: "Home" }),
     );
     expect(button).not.toHaveAttribute("aria-current");
   });

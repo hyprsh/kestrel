@@ -498,7 +498,7 @@ describe("Needs attention", () => {
     renderApp();
 
     const button = await screen.findByRole("button", {
-      name: /overview.*2 need attention, 1 blocking/i,
+      name: /home.*2 need attention, 1 blocking/i,
     });
 
     expect(within(button).getByText("2")).toBeInTheDocument();
@@ -509,7 +509,7 @@ describe("Needs attention", () => {
     renderApp();
 
     const button = await screen.findByRole("button", {
-      name: /overview.*1 needs? attention/i,
+      name: /home.*1 needs? attention/i,
     });
     expect(button).not.toHaveAccessibleName(/blocking/);
     expect(within(button).getByText("1")).toBeInTheDocument();
@@ -518,7 +518,7 @@ describe("Needs attention", () => {
       await screen.findByRole("button", { name: "Dismiss" }),
     );
     expect(
-      await screen.findByRole("button", { name: "Overview" }),
+      await screen.findByRole("button", { name: "Home" }),
     ).toBeInTheDocument();
     expect(state.rows).toHaveLength(0);
   });

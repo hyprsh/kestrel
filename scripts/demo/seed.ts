@@ -17,7 +17,7 @@
 // small files" Profile that nothing uses is made. The dates around today (Upcoming's window) are set the same way, as are
 // the Grabs: an imported one a day or two old for Paddington and two Breaking Bad episodes, so Recently added has rows, 64
 // older ones so Activity has a history longer than a page, about 70 more over the last 30 days with their download times,
-// and searches per indexer, so the Overview's statistics have data. Sam and Jo ask for a few Titles too, with dates moved
+// and searches per indexer, so Home's statistics have data. Sam and Jo ask for a few Titles too, with dates moved
 // back, so Requests has several requesters.
 //
 // Then, through the API again: with the fake indexer's releases on for a moment, a manual search and a Grab of Paddington
@@ -580,7 +580,7 @@ grab({
   took: 480,
 });
 
-// ---- the Overview's statistics ----
+// ---- Home's statistics ----
 // (imported Grabs, failed Grabs, searches, Hit rate, median answer in seconds) per indexer.
 const indexers: Record<string, [number, number, number, number, number]> = {
   NZBgeek: [30, 1, 50, 0.81, 0.6],

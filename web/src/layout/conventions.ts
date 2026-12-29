@@ -66,8 +66,8 @@
 //     section heading is `text-base` and a page title (Settings' page) `text-2xl`; `reading` keeps a text column to 880px,
 //     left aligned. The Log's table is the one content that runs edge to edge.
 //   - The footer is one line of status (keys, counts).
-//   - On a phone the panel is the screen's top header: the name, Health and the `actions` (the Shell supplies Health
-//     and what runs through SidePanelPhoneContext), then the field with `controls` as icon buttons. Views and
+//   - On a phone the panel is the screen's top header: the name and the `actions` (the Shell supplies what runs
+//     through SidePanelPhoneContext), then the field with `controls` as icon buttons. Views and
 //     footer do not show: the screen renders its content after the panel.
 //   - The panel takes content, not className or style, like every piece. Its keyboard behaviour stays with the screen
 //     that owns the state: j/k, `/` and Escape are the screen's, the panel only holds the controls.

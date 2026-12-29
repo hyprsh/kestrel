@@ -1,5 +1,6 @@
 // The SPA at a phone's width (below 640px): matchMedia answers for the phone breakpoint, as in responsive.ts.
 import { QueryClient } from "@tanstack/react-query";
+import { http, HttpResponse } from "msw";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
@@ -8,6 +9,10 @@ import { fakeLibrary, row } from "../test/library";
 import { fakeRequests, oneRequest, request } from "../test/requests";
 import { server } from "../test/server";
 import { actionBar } from "../test/actionBar";
+import { chooseTitleItem } from "../test/titleHeader";
+import { on } from "../test/v2";
+import { previewCleanup } from "@contract/imports.ts";
+import { goTo } from "../test/goTo";
 
 const renderApp = () =>
   render(
@@ -34,126 +39,129 @@ const rows = () => [
 ];
 
 describe("the shell on a phone", () => {
-  it("puts the Health button in the Overview's header, after its title, and none in the content", async () => {
+  it("has a tab bar of Home, Library, Search, Activity and More in place of the sidebar", async () => {
     renderApp();
-    const title = await screen.findByRole("heading", {
-      level: 1,
-      name: "Overview",
-    });
-    const bar = title.closest("header")!;
-    const health = await within(bar).findByRole("button", { name: /^Health/ });
+    const tabs = await screen.findByRole("navigation", { name: "Screens" });
     expect(
-      title.compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      within(tabs)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Home", "Library", "Search", "Activity", "More"]);
+    expect(within(tabs).getByRole("button", { name: /^Home/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(
-      within(screen.getByRole("main")).getAllByRole("button", {
-        name: /^Health/,
-      }),
-    ).toHaveLength(1);
+      screen.queryByRole("button", { name: "Collapse sidebar" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("opens the Health screen from the top bar button, which is then the current page", async () => {
+  it("opens More with every other screen, the theme switch, the version and its status dot", async () => {
     renderApp();
-    const health = await within(await screen.findByRole("banner")).findByRole(
-      "button",
-      { name: /^Health/ },
+    await goTo("More");
+    expect(location.pathname).toBe("/more");
+    const main = screen.getByRole("main");
+    for (const name of [
+      "Upcoming",
+      "Requests",
+      "Adopt files",
+      "Clean up",
+      "Health",
+      "Log",
+      "Settings",
+    ])
+      expect(
+        within(main).getByRole("button", { name: new RegExp(`^${name}(,|$)`) }),
+      ).toBeInTheDocument();
+    expect(
+      within(main).getByRole("radio", { name: /dark/i }),
+    ).toBeInTheDocument();
+    expect(await within(main).findByText(/Kestrel \d/)).toBeInTheDocument();
+  });
+
+  it("keeps the More tab current on a screen opened from it, and Back returns to More", async () => {
+    renderApp();
+    await goTo("Log");
+    await waitFor(() =>
+      expect(screen.getByRole("banner")).toHaveTextContent("Log"),
     );
-    expect(health).not.toHaveAttribute("aria-current");
-    await userEvent.click(health);
+    expect(screen.getByRole("button", { name: "More" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    history.back();
+    await waitFor(() =>
+      expect(screen.getByRole("banner")).toHaveTextContent("More"),
+    );
+  });
+
+  it("says how Health stands on its row under More, and opens the screen", async () => {
+    renderApp();
+    await goTo("More");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Health, / }),
+    );
     expect(
       await screen.findByRole("region", { name: "Health" }),
     ).toBeInTheDocument();
     expect(location.pathname).toBe("/health");
-    expect(screen.getByRole("banner")).toHaveTextContent("Health");
-    expect(
-      within(screen.getByRole("banner")).getByRole("button", {
-        name: /^Health(?! actions)/,
+  });
+
+  it("leaves a manual search behind when the Library tab is tapped", async () => {
+    fakeLibrary(rows());
+    history.replaceState(null, "", "/library/2/search?version=1");
+    renderApp();
+    await goTo("Library");
+    await waitFor(() => expect(location.pathname).toBe("/library"));
+    expect(location.search).toBe("");
+  });
+
+  it("looks at every Title from More's Clean up, after one Title's own", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      on(previewCleanup, async ({ request, response }) => {
+        bodies.push(await request.clone().json());
+        return response(200).json({ preview_id: "p1", categories: [] });
       }),
-    ).toHaveAttribute("aria-current", "page");
-  });
-
-  it("replaces the icon rail with a Dock of Search or Add and the Menu", async () => {
+    );
+    fakeLibrary(rows());
+    history.replaceState(null, "", "/library/2");
     renderApp();
-    const dock = await screen.findByRole("navigation", { name: "Screens" });
-    expect(within(dock).getAllByRole("button")).toHaveLength(2);
-    expect(
-      within(dock).getByRole("button", { name: "Search or Add" }),
-    ).toBeInTheDocument();
-    expect(within(dock).getByRole("button", { name: /^Menu/ })).toHaveAttribute(
-      "aria-haspopup",
-      "dialog",
-    );
-    expect(
-      screen.queryByRole("button", { name: "Kestrel, go to Overview" }),
-    ).not.toBeInTheDocument(); // the rail is gone
-  });
-
-  it("opens the Menu with every screen, the theme switch, the version and its status dot", async () => {
-    renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
-    const menu = await screen.findByRole("dialog", { name: "Menu" });
-    const screens = [
-      "Overview",
-      "Library",
-      "Upcoming",
-      "Activity",
-      "Requests",
-      "Health",
-      "Log",
-      "Settings",
-      "Adoption",
-      "Clean up",
-    ];
-    screens.forEach((name, i) =>
-      expect(within(menu).getAllByRole("button")[i]).toHaveAccessibleName(
-        new RegExp(`^${name}`),
-      ),
-    );
-    expect(
-      within(menu).getByRole("button", { name: /^Overview/ }),
-    ).toHaveAttribute("aria-current", "page");
-    expect(
-      within(menu).getByRole("radio", { name: /dark/i }),
-    ).toBeInTheDocument();
-    expect(await within(menu).findByText(/Kestrel \d/)).toBeInTheDocument();
-
-    await userEvent.click(within(menu).getByRole("button", { name: "Log" }));
-    await waitFor(() =>
-      expect(screen.getByRole("banner")).toHaveTextContent("Log"),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Menu" }),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
-  it("has a search button that opens the command menu, with no keyboard shortcut needed", async () => {
-    renderApp();
+    await screen.findByRole("button", { name: "Monitored" });
+    await chooseTitleItem(document.body, /clean up/i, "Files");
+    await goTo("Clean up");
     await userEvent.click(
-      await screen.findByRole("button", { name: "Search or Add" }),
+      await screen.findByRole("button", { name: /look for unmanaged files/i }),
     );
+    await waitFor(() => expect(bodies).toEqual([{}]));
+  });
+
+  it("marks the More tab when the server cannot be reached", async () => {
+    server.use(http.get("*/api/v2/system", () => HttpResponse.error()));
+    renderApp();
+    const tabs = await screen.findByRole("navigation", { name: "Screens" });
+    expect(
+      await within(tabs).findByRole("button", { name: "More, Offline" }),
+    ).toBeInTheDocument();
+  });
+
+  it("has a Search tab that opens the command menu, with no keyboard shortcut needed", async () => {
+    renderApp();
+    await goTo("Search");
     expect(
       await screen.findByRole("dialog", { name: /command menu/i }),
     ).toBeInTheDocument();
   });
 
-  it("has the Library screen header hold the name, Health, the actions and the filter with Filter and Sort", async () => {
+  it("has the Library screen header hold the name, the actions and the filter with Filter and Sort", async () => {
     fakeLibrary(rows());
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
-    await userEvent.click(
-      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
-        "button",
-        { name: "Library" },
-      ),
-    );
+    await goTo("Library");
     const header = await screen.findByRole("banner");
     expect(
       within(header).getByRole("heading", { level: 1, name: "Library" }),
     ).toBeInTheDocument();
     const order = [
-      await within(header).findByRole("button", { name: /^Health/ }),
       within(header).getByRole("button", { name: "Library actions" }),
       within(header).getByRole("button", { name: "Add Title" }),
       within(header).getByRole("combobox", { name: "Filter the Library" }),
@@ -170,13 +178,7 @@ describe("the shell on a phone", () => {
 
   it("opens the command menu in Add mode from the Library header's Add Title button", async () => {
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
-    await userEvent.click(
-      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
-        "button",
-        { name: "Library" },
-      ),
-    );
+    await goTo("Library");
     await userEvent.click(
       await screen.findByRole("button", { name: "Add Title" }),
     );
@@ -189,13 +191,7 @@ describe("the shell on a phone", () => {
 describe("the Library on a phone", () => {
   const openLibrary = async () => {
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
-    await userEvent.click(
-      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
-        "button",
-        { name: "Library" },
-      ),
-    );
+    await goTo("Library");
     return screen.findByRole("listbox", { name: /library/i });
   };
 
@@ -231,18 +227,12 @@ describe("the Library on a phone", () => {
   });
 
   it.each([
-    ["Adoption", "Adopt existing library"],
+    ["Adopt files", "Adopt existing library"],
     ["Clean up", "Clean up Unmanaged files"],
-  ])("shows %s once, as the TitleBar heading", async (more, title) => {
+  ])("shows %s once, as its heading", async (row, title) => {
     history.replaceState(null, "", "/");
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: /^Menu/ }));
-    await userEvent.click(
-      within(await screen.findByRole("dialog", { name: "Menu" })).getByRole(
-        "button",
-        { name: more },
-      ),
-    );
+    await goTo(row);
     expect(
       await screen.findByRole("heading", { level: 1, name: title }),
     ).toBeInTheDocument();

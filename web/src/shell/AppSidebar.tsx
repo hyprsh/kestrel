@@ -1,4 +1,4 @@
-// The desktop's navigation: shadcn's sidebar, which folds to icons. A phone has PhoneNav instead.
+// The desktop's navigation: shadcn's sidebar, which folds to icons. A phone has TabBar instead.
 import { Search, Settings } from "lucide-react";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Kbd } from "@/components/ui/kbd";
@@ -36,7 +36,7 @@ export function AppSidebar({
   screens: readonly { key: string; label: string; icon: ReactNode }[];
   screen: string;
   onSelect: (key: string) => void;
-  /** What needs attention, shown on the Overview. */
+  /** What needs attention, shown on Home. */
   overviewBadge?: { count: number; tone: "error" | "warning"; label: string };
   onSearch: () => void;
   /** What runs, in a few words, while anything does. */
@@ -95,7 +95,7 @@ export function AppSidebar({
         >
           <SidebarHeader>
             <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
-              {/* The mark leads home, as the Overview item does. */}
+              {/* The mark leads home, as the Home item does. */}
               <SidebarMenu className="w-auto group-data-[collapsible=icon]:hidden">
                 <SidebarMenuItem>
                   <SidebarMenuButton
@@ -145,10 +145,7 @@ export function AppSidebar({
                   onClick={running.onOpen}
                 />
               )}
-              <HealthButton
-                tooltipPosition="right"
-                active={screen === "health"}
-              />
+              <HealthButton active={screen === "health"} />
               <ThemeSwitcher
                 variant="cycle"
                 storageKey={THEME_KEY}

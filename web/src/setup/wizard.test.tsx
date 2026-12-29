@@ -256,7 +256,7 @@ describe("the wizard", () => {
         .map((li) => li.textContent),
     ).toEqual(["Download client", "Indexer", "Root folders"]);
     expect(
-      screen.queryByRole("button", { name: "Overview" }),
+      screen.queryByRole("button", { name: "Home" }),
     ).not.toBeInTheDocument(); // still in the wizard
 
     setup.sections.download_client =
@@ -265,7 +265,7 @@ describe("the wizard", () => {
         "done";
     await userEvent.click(screen.getByRole("button", { name: "Finish Setup" }));
     expect(
-      await screen.findByRole("button", { name: "Overview" }),
+      await screen.findByRole("button", { name: "Home" }),
     ).toBeInTheDocument(); // the shell
   });
 
@@ -277,7 +277,7 @@ describe("the wizard", () => {
       await screen.findByRole("heading", { name: "Root folders" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Overview" }),
+      screen.queryByRole("button", { name: "Home" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -319,7 +319,7 @@ describe("running setup again", () => {
       screen.getByRole("button", { name: "Back to Kestrel" }),
     );
     expect(
-      await screen.findByRole("button", { name: "Overview" }),
+      await screen.findByRole("button", { name: "Home" }),
     ).toBeInTheDocument();
     expect(setup.finishCalls).toBe(0);
   });
@@ -583,9 +583,10 @@ describe("what each step asks of you", () => {
     fakeAdoption();
     renderApp();
     const summary = await stepOf("Summary");
-    expect(
-      within(summary).getByRole("link", { name: "Overview" }),
-    ).toHaveAttribute("href", "/");
+    expect(within(summary).getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
     expect(
       within(summary).getByRole("link", { name: "Health" }),
     ).toHaveAttribute("href", "/health");
@@ -620,7 +621,7 @@ describe("what each step asks of you", () => {
       within(summary).getByRole("link", { name: "Health" }),
     );
     expect(
-      await screen.findByRole("button", { name: "Overview" }),
+      await screen.findByRole("button", { name: "Home" }),
     ).toBeInTheDocument(); // the shell
     expect(location.pathname).toBe("/health");
     history.replaceState(null, "", "/");
@@ -641,7 +642,7 @@ describe("what each step asks of you", () => {
     }
     // Every folded step's Edit button, the Summary's links and Finish Setup, in page order.
     expect(reached.filter((n) => n === "Edit")).toHaveLength(5);
-    expect(reached.indexOf("Overview")).toBeLessThan(reached.indexOf("Health"));
+    expect(reached.indexOf("Home")).toBeLessThan(reached.indexOf("Health"));
     expect(reached.indexOf("Health")).toBeLessThan(
       reached.indexOf("Media servers"),
     );
@@ -649,7 +650,7 @@ describe("what each step asks of you", () => {
 
     await user.keyboard("{Enter}");
     expect(
-      await screen.findByRole("button", { name: "Overview" }),
+      await screen.findByRole("button", { name: "Home" }),
     ).toBeInTheDocument();
     expect(setup.finishCalls).toBe(1);
   });

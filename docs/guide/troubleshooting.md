@@ -1,6 +1,6 @@
 # Troubleshooting and FAQ
 
-Start with the Overview. Its **Happening now** list (which holds Needs attention) and the **Health** button, which opens the Health screen, name most problems in plain words, and the [Log](#where-are-the-logs-and-backups) says what Kestrel did and why. This page covers the ones that come up most.
+Start with Home. Its **Happening now** list (which holds Needs attention) and the **Health** button (on a phone, **Health** under **More**), which opens the Health screen, name most problems in plain words, and the [Log](#where-are-the-logs-and-backups) says what Kestrel did and why. This page covers the ones that come up most.
 
 ## SABnzbd refused the hostname
 

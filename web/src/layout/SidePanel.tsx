@@ -7,7 +7,7 @@ import { usePhone } from "../responsive";
 import { PageHeader } from "./PageHeader";
 
 /**
- * What a phone's panel header shows between the screen name and the screen's own actions (what runs, Health). The Shell
+ * What a phone's panel header shows between the screen name and the screen's own actions (what runs). The Shell
  * provides it, so a screen gets them without knowing about either.
  */
 export const SidePanelPhoneContext = createContext<ReactNode>(null);
@@ -17,7 +17,7 @@ export const SidePanelPhoneContext = createContext<ReactNode>(null);
  * h1, the `footer`'s status, then `actions`) over one row holding the `views` (SidePanelViews), the
  * `filter` field and the `controls` (a FilterButton, a SortButton), then `chips` (FilterChips). With `column` it is
  * instead a column beside the content, for Settings and its list of sections. On a phone the same props become
- * the screen's top header (sticky and opaque, clear of the status bar, like the TitleBar): the name with Health and the
+ * the screen's top header (sticky and opaque, clear of the status bar, like the TitleBar): the name with the
  * actions, under them the filter field with the controls as icons. A phone shows no `views` and no footer.
  */
 export function SidePanel({

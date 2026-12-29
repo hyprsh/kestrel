@@ -1031,7 +1031,7 @@ describe("Upcoming: filters", () => {
     mixed();
     await openUpcoming();
     await userEvent.type(await field(), "is:wanted");
-    await goTo("Overview");
+    await goTo("Home");
     await goTo("Upcoming");
     await screen.findByRole("list", { name: "Agenda" });
     expect(await field()).toHaveValue("is:wanted");
@@ -1336,7 +1336,7 @@ describe("Upcoming: default filters", () => {
     await openUpcoming();
     await waitFor(async () => expect(await field()).toHaveValue("is:wanted"));
     await userEvent.clear(await field());
-    await goTo("Overview");
+    await goTo("Home");
     await goTo("Upcoming");
     await screen.findByRole("list", { name: "Agenda" });
     expect(await field()).toHaveValue("");

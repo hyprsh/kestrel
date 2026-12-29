@@ -95,7 +95,7 @@ describe("the search Toast", () => {
         .length,
     ).toBeGreaterThan(0);
     expect(
-      (await toast()).getByRole("button", { name: "Watch on Overview" }),
+      (await toast()).getByRole("button", { name: "Watch on Home" }),
     ).toBeInTheDocument();
 
     await frame({
@@ -123,16 +123,16 @@ describe("the search Toast", () => {
     );
   });
 
-  it("has an action that opens the Overview, where the search row is", async () => {
+  it("has an action that opens Home, where the search row is", async () => {
     await frame({});
     await openHealth();
     await userEvent.click(await searchAll());
     await frame({ pass: passOf({ done: 3, total: 12 }) });
     await userEvent.click(
-      (await toast()).getByRole("button", { name: "Watch on Overview" }),
+      (await toast()).getByRole("button", { name: "Watch on Home" }),
     );
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Overview" }),
+      await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
     expect(location.pathname).toBe("/");
   });

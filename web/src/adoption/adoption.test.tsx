@@ -1070,10 +1070,10 @@ describe("Adoption review on a phone", () => {
     ).toBeEnabled();
   });
 
-  it("is one of the Menu screens, as are Requests and Clean up", async () => {
+  it("is reached from More", async () => {
     fakeAdoption();
     renderApp();
-    await goTo("Adoption");
+    await goTo("Adopt files");
     expect(screen.getByRole("banner")).toHaveTextContent(
       "Adopt existing library",
     );

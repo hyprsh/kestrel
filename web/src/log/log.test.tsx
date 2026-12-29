@@ -468,7 +468,7 @@ describe("Log", () => {
       "kind:grab heat",
     );
 
-    await goTo("Overview");
+    await goTo("Home");
     expect(location.pathname + location.search).toBe("/");
   });
 

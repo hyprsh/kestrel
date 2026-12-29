@@ -65,7 +65,10 @@ export async function open({
       `login as demo answered ${status}: is the demo seeded (demo.sh start)?`,
     );
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
-  await page.locator('[aria-label^="Search or Add"]').first().waitFor();
+  await page
+    .locator('[aria-label^="Search or Add"], [data-dock] [aria-haspopup]')
+    .first()
+    .waitFor();
   await wait(600);
 
   const h = {

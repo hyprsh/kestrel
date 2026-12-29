@@ -19,10 +19,10 @@ const renderApp = () =>
 beforeEach(() => history.replaceState(null, "", "/"));
 
 describe("the desktop shell without a top bar", () => {
-  it("has a plain title and no top bar on the Overview, and Health in the rail only", async () => {
+  it("has a plain title and no top bar on Home, and Health in the rail only", async () => {
     renderApp();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Overview" }),
+      await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(

@@ -1,7 +1,6 @@
 // The shell: the sidebar, and beside it each screen under its header (layout/SidePanel.tsx) or, for a screen without one, a plain title at the top of its content.
 // Ported from the prototype's variant C; screens arrive with later tickets.
 import { useRunningNow, type Running } from "../activity/running";
-import { TitleBar } from "../components/TitleBar";
 import { StatusDot } from "../components/StatusDot";
 import { useToasts } from "../components/Toast";
 import {
@@ -10,11 +9,11 @@ import {
   Eraser,
   FolderInput,
   HeartPulse,
-  Inbox,
+  Ellipsis,
+  House,
   Info,
   LibraryBig,
   ListPlus,
-  Plus,
   ScrollText,
   Settings,
 } from "lucide-react";
@@ -29,7 +28,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAttention } from "../api/attention";
-import { useAuth, useLogout } from "../api/queries";
+import { useAuth, useLogout, useSystem } from "../api/queries";
 import type { MenuAction, MenuMode } from "../command/CommandMenu";
 import { adoptionLabel, useAdoption } from "../api/adoption";
 import { CleanupLauncher } from "../cleanup/launch";
@@ -63,10 +62,9 @@ import { ScreenSkeleton } from "../loading";
 import { lazyScreen } from "./lazyScreen";
 import { SidePanelPhoneContext } from "../layout/SidePanel";
 import { BlockingBanner } from "./BlockingBanner";
-import { Dock } from "../components/Dock";
-import { MenuDrawer, type Tab } from "./PhoneNav";
-import { HealthButton } from "./HealthButton";
+import { TabBar } from "../components/TabBar";
 import { Button } from "../components/Button";
+import { More } from "./More";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { useSidebarOpen } from "./sidebarOpen";
@@ -115,16 +113,16 @@ const Adoption = lazyScreens.adoption.Screen;
 const Cleanup = lazyScreens.cleanup.Screen;
 const CommandMenu = lazyScreens.menu.Screen;
 
-// The sidebar and Menu items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
+// The sidebar, tab bar and More items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
 const screenOfLabel: Record<string, keyof typeof lazyScreens> = {
-  Overview: "overview",
+  Home: "overview",
   Library: "library",
   Upcoming: "upcoming",
   Activity: "activity",
   Log: "log",
   Settings: "settings",
   Requests: "requests",
-  Adoption: "adoption",
+  "Adopt files": "adoption",
   "Clean up": "cleanup",
   Health: "health",
 };
@@ -185,7 +183,7 @@ function prefetchScreens() {
 }
 
 const screens = [
-  { key: "overview", label: "Overview", icon: <Inbox /> },
+  { key: "overview", label: "Home", icon: <House /> },
   { key: "library", label: "Library", icon: <LibraryBig /> },
   { key: "upcoming", label: "Upcoming", icon: <CalendarClock /> },
   { key: "activity", label: "Activity", icon: <ActivityIcon /> },
@@ -203,45 +201,17 @@ const cleanup = {
   label: "Clean up Unmanaged files",
   icon: <Eraser />,
 };
-// Reached from the Overview's Recent requests, not the sidebar; a place, so "/requests?q=…" opens it.
+// Reached from Home's Recent requests and More, not the sidebar; a place, so "/requests?q=…" opens it.
 const requests = { key: "requests", label: "Requests", icon: <ListPlus /> };
-// Reached from the Health button (sidebar and phone top bar), not the screen list; a place, so "/health" opens it.
+// Reached from the sidebar's Health item and More, not the screen list; a place, so "/health" opens it.
 const health = { key: "health", label: "Health", icon: <HeartPulse /> };
-// Every screen of the phone's Menu, in order. About is a page of Settings.
-const menuKeys = [
-  "overview",
-  "library",
-  "upcoming",
-  "activity",
-  "requests",
-  "health",
-  "log",
-  "settings",
-  "adoption",
-  "cleanup",
-];
-// Short names for the Menu; a screen's heading keeps the long ones.
-const menuLabels: Record<string, string> = {
-  adoption: "Adoption",
-  cleanup: "Clean up",
-};
-// The screens that carry their own name in a SidePanel (see layout/SidePanel.tsx), so the Shell adds no heading above them.
-// Phase 2 adds Log, Upcoming, Settings, Activity and Health as they move over.
-const panelScreens = [
-  "overview",
-  "library",
-  "activity",
-  "health",
-  "settings",
-  "upcoming",
-  "log",
-  "requests",
-  "adoption",
-  "cleanup",
-];
+// The phone's More tab.
+const more = { key: "more", label: "More", icon: <Ellipsis /> };
 const isTitleId = (section: string) => /^\d+$/.test(section);
 const isPlace = (key: string) =>
-  [...screens, adoption, cleanup, requests, health].some((s) => s.key === key);
+  [...screens, adoption, cleanup, requests, health, more].some(
+    (s) => s.key === key,
+  );
 
 export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   // A bookmarked address opens its screen with its filter.
@@ -291,7 +261,6 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   useEffect(() => {
     if (screen !== "log") setLogEvent(null);
   }, [screen]);
-  const [more, setMore] = useState(false);
   const [cleanupTitles, setCleanupTitles] = useState<number[] | undefined>(
     undefined,
   );
@@ -363,7 +332,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   useEffect(() => {
     const onPop = () => {
       const place = currentPlace();
-      // The root address is the Overview.
+      // The root address is Home.
       if (isPlace(place.screen)) setScreen(place.screen);
       else if (place.screen === "") setScreen("overview");
       if (place.screen === "health") setHealthSection(place.section);
@@ -404,20 +373,15 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
   const auth = useAuth();
   const logout = useLogout();
-  const current = [...screens, adoption, cleanup, requests, health].find(
-    (s) => s.key === screen,
-  )!;
   const running = useRunningNow();
-  // What a phone's header shows before the screen's own actions: what runs and Health. A desktop has them in the sidebar.
+  const offline = useSystem().isError;
+  // What a phone's header shows before the screen's own actions: what runs. A desktop has it in the sidebar.
   const phoneExtras = (
-    <>
-      <RunningIndicator
-        running={running}
-        onOpen={() => goPath("/health/jobs")}
-        phone
-      />
-      <HealthButton tooltipPosition="bottom" active={screen === "health"} />
-    </>
+    <RunningIndicator
+      running={running}
+      onOpen={() => goPath("/health/jobs")}
+      phone
+    />
   );
 
   // Every open tab stays live through one shared stream; the cache refetches on its hints.
@@ -528,16 +492,6 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
           badgeLabel: attentionLabel(needs),
         }
       : {};
-  const menuItems: Tab[] = menuKeys.map((k) => {
-    const s = [...screens, adoption, cleanup, requests, health].find(
-      (x) => x.key === k,
-    )!;
-    return {
-      ...s,
-      label: menuLabels[k] ?? s.label,
-      ...(k === "overview" ? attention : {}),
-    };
-  });
   const places = useMemo(
     () =>
       [
@@ -645,7 +599,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     if (pushedPlace()) history.back();
     else setSettingsSection("");
   }, []);
-  // Library in the Menu always leads to the list, also while a Title page is open; Settings to its list of sections.
+  // Library in the sidebar or tab bar always leads to the list, also while a Title page is open; Settings to its list of sections.
   const select = useCallback((key: string) => {
     guardLeave(() => {
       setScreen(key);
@@ -655,7 +609,10 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         if (at.screen === "library" && isTitleId(at.section))
           pushPlace(placePath("library", "", ""));
         setTitleOpen(false);
+        setManual(null);
       }
+      // Clean up from here is for every Title, not the ones it was last opened for.
+      if (key === "cleanup") setCleanupTitles(undefined);
       if (key === "health") setHealthSection("");
       if (key === "settings") setSettingsSection("");
     });
@@ -711,30 +668,20 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                 />
               )}
               <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-                {phone && !panelScreens.includes(screen) && (
-                  <TitleBar
-                    always
-                    title={current.label}
-                    actions={
-                      <>
-                        {phoneExtras}
-                        <Button
-                          svgOnly
-                          variant="tertiary"
-                          aria-label="Add Title"
-                          onClick={() => setMenu({ mode: "add" })}
-                        >
-                          <Plus />
-                        </Button>
-                      </>
-                    }
-                  />
-                )}
-                {/* The dock is out of layout; --dock-height keeps every screen's last row clear of it (0 on a tablet or desktop). Each screen's scroll container ends the viewport, and ends with a `dock-clear` spacer so its content scrolls under it. */}
+                {/* The tab bar is out of layout; --dock-height keeps every screen's last row clear of it (0 on a tablet or desktop). Each screen's scroll container ends the viewport, and ends with a `dock-clear` spacer so its content scrolls under it. */}
                 <BlockingBanner onOpen={goPath} />
                 <main className="flex min-h-0 flex-1 flex-col">
                   <Suspense fallback={<ScreenSkeleton />}>
-                    {screen === "settings" ? (
+                    {screen === "more" ? (
+                      <More
+                        onSelect={select}
+                        theme={theme}
+                        onTheme={setTheme}
+                        onLogout={
+                          canLogout ? () => logout.mutate(undefined) : undefined
+                        }
+                      />
+                    ) : screen === "settings" ? (
                       <SettingsScreen
                         onRunSetup={onRunSetup}
                         onAdopt={() => setScreen("adoption")}
@@ -806,27 +753,15 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                   </Suspense>
                 </main>
                 {phone && (
-                  <Dock
+                  <TabBar
+                    screen={screen}
+                    offline={offline}
+                    onSelect={select}
                     onSearch={() => setMenu({ mode: "root" })}
-                    onMenu={() => setMore(true)}
                     {...attention}
                   />
                 )}
               </SidebarInset>
-              {phone && (
-                <MenuDrawer
-                  open={more}
-                  items={menuItems}
-                  screen={screen}
-                  onSelect={select}
-                  onClose={() => setMore(false)}
-                  theme={theme}
-                  onTheme={setTheme}
-                  onLogout={
-                    canLogout ? () => logout.mutate(undefined) : undefined
-                  }
-                />
-              )}
               {menu && (
                 <Suspense fallback={null}>
                   <CommandMenu
@@ -836,7 +771,10 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                     onClose={closeMenu}
                     onGo={(place) => {
                       if (place === "about") return goPath("/settings/about");
-                      if (place === "library") setTitleOpen(false);
+                      if (place === "library") {
+                        setTitleOpen(false);
+                        setManual(null);
+                      }
                       setScreen(place);
                     }}
                     onOpenTitle={openTitle}
@@ -851,7 +789,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
   );
 }
 
-/** The badge's words, shared by the sidebar and the phone's Menu; the tone is visual only, so Blocking is said here. */
+/** The badge's words, shared by the sidebar and the phone's More screen; the tone is visual only, so Blocking is said here. */
 function attentionLabel(a: { count: number; rows: { severity: string }[] }) {
   const blocking = a.rows.filter((r) => r.severity === "blocking").length;
   return `${a.count} ${a.count === 1 ? "needs" : "need"} attention${blocking > 0 ? `, ${blocking} blocking` : ""}`;
