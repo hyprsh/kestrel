@@ -22,6 +22,15 @@ export function safeName(text: string, max: number): string {
 
 const two = (n: number) => String(n).padStart(2, "0");
 
+/**
+ * In the folder, the file names and the show's title, or a media server takes the channel for a TV series of the same
+ * name: Silo searches by the folder and file names when it first sees them, and by the title when it refreshes.
+ */
+export const marker = " (YouTube)";
+
+/** What a channel's folder and files are called by. */
+export const showName = (title: string) => `${safeName(title, 70)}${marker}`;
+
 /** The file name without its extension, leaving room for `-thumb.jpg` within 255 bytes. */
 export function episodeStem(
   channel: string,
@@ -30,7 +39,7 @@ export function episodeStem(
   title: string,
   id: string,
 ): string {
-  const head = `${safeName(channel, 80)} - S${two(season)}E${two(number)}`;
+  const head = `${showName(channel)} - S${two(season)}E${two(number)}`;
   const tail = id ? ` [${id}]` : "";
   const name = safeName(title, 240 - Buffer.byteLength(head + tail) - 3);
   return `${head}${name ? ` - ${name}` : ""}${tail}`;
@@ -57,7 +66,19 @@ function nfo(root: string, fields: [string, string | number][], id = "") {
 }
 
 export const showNfo = (title: string, id: string) =>
-  nfo("tvshow", [["title", title]], id);
+  nfo("tvshow", [["title", `${title}${marker}`]], id);
+
+/** A show's NFO with the marker in its title and without the ids that would tie it to a TV series. */
+export const markShowNfo = (text: string) =>
+  text
+    .replace(/<title>([^<]*)<\/title>/, (all, title: string) =>
+      title.endsWith(marker) ? all : `<title>${title}${marker}</title>`,
+    )
+    .replace(
+      /[ \t]*<uniqueid[^>]*type="(tvdb|tmdb|imdb)"[^>]*>[^<]*<\/uniqueid>\n?/gi,
+      "",
+    )
+    .replace(/[ \t]*<(tvdbid|tmdbid|imdbid|imdb_id|id)>[^<]*<\/\1>\n?/g, "");
 
 /** Dates written with a time ("2025-05-29 00:00:00Z") cut to the day, which is all media servers read. */
 export const dayDates = (text: string) =>
