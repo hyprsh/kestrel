@@ -836,7 +836,7 @@ function ChangePassword() {
   );
 }
 
-/** Ends this browser's session; not offered to a session the proxy or the Config File opened, as the sidebar's button was not. */
+/** Ends this browser's session; not offered to a session the proxy or the Config File opened, as More offers it not. */
 function LogOut() {
   const auth = useAuth();
   const logout = useLogout();

@@ -84,7 +84,8 @@ describe("the desktop's top bar", () => {
     await userEvent.click(
       within(await openMore()).getByRole("menuitemradio", { name: "Dark" }),
     );
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    // chrome-ok: the dark class on <html> is the theme behaviour
+    expect(document.documentElement).toHaveClass("dark");
     expect(localStorage.getItem("kestrel.theme")).toBe("dark");
   });
 });

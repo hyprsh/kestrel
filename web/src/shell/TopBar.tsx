@@ -1,4 +1,3 @@
-// chrome: layout
 // The desktop's navigation: one slim bar with Home, Library and Activity, what runs, Search or add, and More for every
 // other screen, the theme, signing out and the version. A phone has TabBar and the More screen instead.
 import { ChevronDown, LogOut, Monitor, Moon, Search, Sun } from "lucide-react";
@@ -58,11 +57,9 @@ export function TopBar({
   // Every screen that is not a tab of its own is reached from More.
   const inMore = !tabs.some((t) => t.key === screen);
   return (
+    // chrome-ok: the bar's own surface: its edge, and which place is shown
     <header className="shrink-0 border-b pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)]">
-      <nav
-        aria-label="Screens"
-        className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4"
-      >
+      <nav aria-label="Screens" className="flex h-14 items-center gap-1 px-4">
         {/* The mark leads home, as the Home tab does. */}
         <Button
           variant="tertiary"
@@ -84,6 +81,7 @@ export function TopBar({
               aria-label={
                 home && badgeLabel ? `${label}, ${badgeLabel}` : undefined
               }
+              // chrome-ok: the bar's own surface: its edge, and which place is shown
               className="relative text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
               onClick={() => onSelect(key)}
             >
@@ -110,6 +108,7 @@ export function TopBar({
             variant="tertiary"
             aria-label={troubled ? `More, ${health.text}` : "More"}
             aria-current={inMore ? "page" : undefined}
+            // chrome-ok: the bar's own surface: its edge, and which place is shown
             className="relative aria-[current=page]:bg-muted"
             suffix={<ChevronDown aria-hidden className="size-4" />}
           >
