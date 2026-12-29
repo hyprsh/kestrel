@@ -159,7 +159,10 @@ test("an SD file is filed under the Any Profile, and a file in the wrong languag
     minutes: 242,
   });
   await h.scan();
-  expect((await h.rowOf("{tmdb-90001}")).files[0].ticked).toBe(true);
+  expect((await h.rowOf("{tmdb-90001}")).files[0]).toMatchObject({
+    ticked: true,
+    misfit: true,
+  });
   await h.call("PATCH", `/adoption/rows/${(await h.rowOf("{tmdb-77}")).id}`, {
     ticked: false,
   });

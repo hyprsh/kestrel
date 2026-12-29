@@ -98,6 +98,8 @@ export const adoptionFile = s.object({
   action: s.oneOf("create", "fill", "replace"),
   /** The Score of the file `replace` would replace. */
   held_score: s.nullable(s.int()),
+  /** The Profile does not accept it: once adopted it counts as Wanted, and a Release that fits replaces it. */
+  misfit: s.boolean(),
   ticked: s.boolean(),
   /** Why the file stays where it is whatever is ticked. */
   left: s.nullable(

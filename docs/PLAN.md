@@ -2,9 +2,8 @@
 
 What is left since the TypeScript Kestrel replaced the Go one, what comes later and what is left out.
 
-## Left of the switch
+## Left to do
 
-- The first release: no image or plugin binary has been published from this branch.
 - Parser and scoring test data can't be recorded again: the recorders were Go (`scripts/portfixtures` and `scripts/regen-*-golden.sh` on `go-legacy`). Port them before moving to a newer TRaSH snapshot or upstream parser.
 - `KESTREL_LOG_LEVEL` is not read, until there are log levels.
 - Not ported from the Go version, if still wanted:

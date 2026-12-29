@@ -69,6 +69,7 @@ const file = (
   held_score: null,
   ticked: true,
   left: null,
+  misfit: false,
   episodes: [],
   subtitles: [{ from: "/a.en.srt", to: "/b.eng.srt" }],
   ...over,
@@ -1199,6 +1200,19 @@ describe("Adoption review on a phone", () => {
         files: [{ path: replacement.files[0].path, ticked: true }],
       },
     });
+  });
+
+  it("marks a file its Profile does not accept", async () => {
+    const user = userEvent.setup();
+    await scanned([{ ...matched, files: [file("main", { misfit: true })] }]);
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Details of Paddington (2014)",
+      }),
+    );
+    expect(
+      await screen.findByText(/Not accepted by the Profile/),
+    ).toBeVisible();
   });
 
   it("accepts every suggested match from Needs you", async () => {

@@ -790,6 +790,11 @@ function MatchedRow({
                 {f.held_score ?? 0})
               </Badge>
             )}
+            {f.misfit && !f.left && (
+              <Badge variant="amber" contrast="low" size="sm">
+                Not accepted by the Profile: a fitting Release will replace it
+              </Badge>
+            )}
             {f.left === "duplicate" && (
               <Badge variant="gray" contrast="low" size="sm">
                 Duplicate, left in place
