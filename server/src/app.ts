@@ -110,6 +110,8 @@ export interface AppOptions {
   prober?: Prober;
   /** What fetches from YouTube. Default: yt-dlp, the copy in the config dir or the one on the PATH. */
   ytdlp?: YtDlp;
+  /** What fetches a YouTube channel's pictures. */
+  pictureFetch?: typeof fetch;
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource;
   /** The web app's build. `main` passes it; without one only the API is served. */
@@ -164,6 +166,7 @@ export function createApp({
   prober = ffprobe,
   web,
   ytdlp,
+  pictureFetch,
 }: AppOptions) {
   const history = createHistory(store);
   const jobs = createRunner(store);
@@ -294,6 +297,8 @@ export function createApp({
     folderChanged: media.changed,
     changed: () => stream.changed("youtube"),
     kick: () => jobs.kick("youtube"),
+    describeSoon: () => jobs.kick("youtube-details"),
+    fetch: pictureFetch ?? fetch,
   });
 
   // A download client may never delete in or above where the Library lives.
@@ -534,6 +539,11 @@ export function createApp({
     name: "youtube",
     run: (pass) => youtube.run(pass.signal),
     everyMs: 60_000,
+  });
+  jobs.add({
+    name: "youtube-details",
+    run: (pass) => youtube.describe(pass.signal),
+    everyMs: 3_600_000,
   });
   // Only main asks the outside: without GitHub, yt-dlp is not updated either.
   if (github)

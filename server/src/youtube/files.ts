@@ -22,6 +22,15 @@ export function safeName(text: string, max: number): string {
 
 const two = (n: number) => String(n).padStart(2, "0");
 
+/**
+ * In the folder, the file names and the show's title, or a media server takes the channel for a TV series of the same
+ * name: Silo searches by the folder and file names when it first sees them, and by the title when it refreshes.
+ */
+export const marker = " (YouTube)";
+
+/** What a channel's folder and files are called by. */
+export const showName = (title: string) => `${safeName(title, 70)}${marker}`;
+
 /** The file name without its extension, leaving room for `-thumb.jpg` within 255 bytes. */
 export function episodeStem(
   channel: string,
@@ -30,7 +39,7 @@ export function episodeStem(
   title: string,
   id: string,
 ): string {
-  const head = `${safeName(channel, 80)} - S${two(season)}E${two(number)}`;
+  const head = `${showName(channel)} - S${two(season)}E${two(number)}`;
   const tail = id ? ` [${id}]` : "";
   const name = safeName(title, 240 - Buffer.byteLength(head + tail) - 3);
   return `${head}${name ? ` - ${name}` : ""}${tail}`;
@@ -57,7 +66,53 @@ function nfo(root: string, fields: [string, string | number][], id = "") {
 }
 
 export const showNfo = (title: string, id: string) =>
-  nfo("tvshow", [["title", title]], id);
+  nfo("tvshow", [["title", `${title}${marker}`]], id);
+
+/** A show's NFO with the marker in its title and without the ids that would tie it to a TV series. */
+export const markShowNfo = (text: string) =>
+  text
+    .replace(/<title>([^<]*)<\/title>/, (all, title: string) =>
+      title.endsWith(marker) ? all : `<title>${title}${marker}</title>`,
+    )
+    .replace(
+      /[ \t]*<uniqueid[^>]*type="(tvdb|tmdb|imdb)"[^>]*>[^<]*<\/uniqueid>\n?/gi,
+      "",
+    )
+    .replace(/[ \t]*<(tvdbid|tmdbid|imdbid|imdb_id|id)>[^<]*<\/\1>\n?/g, "");
+
+/** Dates written with a time ("2025-05-29 00:00:00Z") cut to the day, which is all media servers read. */
+export const dayDates = (text: string) =>
+  text.replace(
+    /<(aired|premiered)>\s*(\d{4}-\d{2}-\d{2})[ T][^<]*<\/\1>/g,
+    "<$1>$2</$1>",
+  );
+
+/** Whether the NFO says something under `tag`, however it is written; `premiered` is a date aired. */
+export function hasTag(text: string, tag: string): boolean {
+  const found = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`).exec(
+    text,
+  );
+  if (found?.[1]?.trim()) return true;
+  return tag === "aired" && hasTag(text, "premiered");
+}
+
+/** The NFO with those of `fields` it lacks added; what it says already stays. */
+export function withMissing(text: string, fields: [string, string][]): string {
+  const lacking = fields.filter(([tag, value]) => value && !hasTag(text, tag));
+  if (!lacking.length || !text.includes("</")) return text;
+  // An empty one of the same name goes, so there are not two.
+  let rest = text;
+  for (const [tag] of lacking)
+    rest = rest.replace(
+      new RegExp(`<${tag}\\s*/>\\s*|<${tag}>\\s*</${tag}>\\s*`, "g"),
+      "",
+    );
+  const end = rest.lastIndexOf("</");
+  const added = lacking
+    .map(([tag, value]) => `  <${tag}>${xml(value)}</${tag}>\n`)
+    .join("");
+  return `${rest.slice(0, end)}${added}${rest.slice(end)}`;
+}
 
 export const seasonNfo = (title: string, season: number) =>
   nfo("season", [

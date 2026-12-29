@@ -1,0 +1,252 @@
+// chrome: domain-visual
+// A channel's page, laid out as a Series' Title page: the poster, name and facts, then one season's videos, picked with a
+// button per season, with deleting a video or the whole channel.
+import { Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  channelPosterUrl,
+  thumbnailUrl,
+  useChannel,
+  useRemoveChannel,
+  useRemoveVideo,
+  type ChannelDetail,
+} from "../api/youtube";
+import { Button } from "../components/Button";
+import { DestructiveActionModal } from "../components/DestructiveActionModal";
+import { DotsMenu, MenuItem } from "../components/Menu";
+import { Note } from "../components/Note";
+import { WideThumbnail } from "../components/PosterTiles";
+import { Skeleton } from "../components/Skeleton";
+import { plural } from "../format";
+import { TitleCorner } from "../layout/TitleHeader";
+import { size } from "../library/bits";
+import { SeasonPicker } from "../library/SeasonPicker";
+import { BackToLibrary } from "../library/TitleDetail";
+import { Poster } from "../poster";
+import { usePhone } from "../responsive";
+
+export function ChannelPage({
+  id,
+  onClose,
+}: {
+  id: number;
+  onClose: () => void;
+}) {
+  const channel = useChannel(id);
+  const phone = usePhone();
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => page.current?.focus(), [id]);
+  return (
+    <section
+      ref={page}
+      tabIndex={-1}
+      aria-label={channel.data?.channel.title ?? "Channel"}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onClose();
+        }
+      }}
+      className="min-w-0 flex-1 overflow-auto dock-clear p-4 outline-none max-sm:pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:px-8 sm:py-6"
+    >
+      {!phone && <BackToLibrary onClick={onClose} />}
+      {channel.data ? (
+        <Body detail={channel.data} onClose={onClose} />
+      ) : channel.isError ? (
+        <Note variant="error" size="small">
+          {channel.error.message}
+        </Note>
+      ) : (
+        <>
+          <p role="status" className="sr-only">
+            Loading
+          </p>
+          <Skeleton width="100%" height={240} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function Body({
+  detail: { channel, seasons },
+  onClose,
+}: {
+  detail: ChannelDetail;
+  onClose: () => void;
+}) {
+  const phone = usePhone();
+  const removeVideo = useRemoveVideo();
+  const removeChannel = useRemoveChannel();
+  const [video, setVideo] = useState<{ id: number; title: string } | null>(
+    null,
+  );
+  const [all, setAll] = useState(false);
+  const [number, setNumber] = useState<number | null>(null);
+  // The season picked, or the newest one.
+  const season = seasons.find((s) => s.number === number) ?? seasons.at(-1);
+
+  const name = (
+    <h1
+      className={`font-semibold tracking-tight min-w-0 ${phone ? "text-2xl text-balance" : "text-3xl"}`}
+    >
+      {channel.title}
+    </h1>
+  );
+  const facts = (
+    <div className="text-sm text-muted-foreground">
+      {[
+        plural(seasons.length, "season"),
+        plural(channel.videos, "video"),
+        channel.size > 0 && size(channel.size),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </div>
+  );
+  const about = channel.description && (
+    <p className="text-sm line-clamp-2 max-w-prose text-muted-foreground">
+      {channel.description}
+    </p>
+  );
+  const link = (
+    <a
+      className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      href={`https://www.youtube.com/channel/${channel.youtube_id}`}
+      target="_blank"
+      rel="noreferrer"
+    >
+      YouTube
+    </a>
+  );
+  const menu = (
+    <DotsMenu size="medium" aria-label="Channel actions">
+      <MenuItem
+        type="error"
+        prefix={<Trash2 aria-hidden className="size-4" />}
+        onSelect={() => setAll(true)}
+      >
+        Delete Channel
+      </MenuItem>
+    </DotsMenu>
+  );
+  const poster = (
+    <Poster
+      whole
+      size="fill"
+      src={channelPosterUrl(channel)}
+      alt={`${channel.title} poster`}
+    />
+  );
+  const videos = season && (
+    <div className="mt-6 flex min-w-0 flex-col gap-3">
+      {seasons.length > 1 && (
+        <SeasonPicker
+          seasons={seasons.map((s) => s.number)}
+          picked={season.number}
+          onPick={setNumber}
+        />
+      )}
+      <div className="rounded-lg ring-1 ring-foreground/10">
+        <div className="flex min-h-14 flex-col justify-center gap-0.5 rounded-t-lg bg-foreground/5 px-3.5 py-2">
+          <h2 className="truncate text-sm font-medium">{season.title}</h2>
+          <span className="text-xs text-muted-foreground">
+            {plural(season.videos.length, "video")}
+          </span>
+        </div>
+        <ul aria-label={season.title}>
+          {season.videos.map((v) => (
+            <li
+              key={v.id}
+              className="flex min-w-0 items-center gap-3 border-t border-border px-3.5 py-2"
+            >
+              <WideThumbnail src={thumbnailUrl(v.id)} />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-sm">{v.title}</span>
+                <span className="block text-xs text-muted-foreground">
+                  Episode {v.number} · {size(v.size)}
+                </span>
+              </span>
+              <Button
+                variant="tertiary"
+                size="small"
+                svgOnly
+                aria-label={`Delete ${v.title}`}
+                onClick={() => setVideo(v)}
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {phone ? (
+        <div>
+          <div className="flex items-center gap-4">
+            <span className="w-24 shrink-0">{poster}</span>
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+              {name}
+              {facts}
+              {link}
+            </div>
+          </div>
+          {/* The menu sits in the header, across from Back. */}
+          <TitleCorner>{menu}</TitleCorner>
+          <div className="mt-4">{about}</div>
+          {videos}
+        </div>
+      ) : (
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[13rem_minmax(0,1fr)] items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
+          {poster}
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-start justify-between gap-3">
+              {name}
+              {menu}
+            </div>
+            {facts}
+            {about}
+            {link}
+            {videos}
+          </div>
+        </div>
+      )}
+      <DestructiveActionModal
+        open={video !== null}
+        title="Delete this video?"
+        description={video?.title}
+        irreversibleDescription="Its file is removed from disk."
+        confirmLabel="Delete Video"
+        loading={removeVideo.isPending}
+        error={removeVideo.error}
+        onCancel={() => {
+          removeVideo.reset();
+          setVideo(null);
+        }}
+        onConfirm={() =>
+          removeVideo.mutate(video!.id, { onSuccess: () => setVideo(null) })
+        }
+      />
+      <DestructiveActionModal
+        open={all}
+        title={`Delete ${channel.title}?`}
+        description={`The folder ${channel.folder} is removed with everything in it.`}
+        irreversibleDescription="This cannot be undone."
+        confirmLabel="Delete Channel"
+        loading={removeChannel.isPending}
+        error={removeChannel.error}
+        onCancel={() => {
+          removeChannel.reset();
+          setAll(false);
+        }}
+        onConfirm={() =>
+          removeChannel.mutate(channel.id, { onSuccess: onClose })
+        }
+      />
+    </>
+  );
+}

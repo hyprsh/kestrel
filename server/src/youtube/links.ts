@@ -54,5 +54,8 @@ export function parseLink(text: string): Link | null {
 export const videoUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const playlistUrl = (id: string) =>
   `https://www.youtube.com/playlist?list=${id}`;
-export const channelUrl = (path: string, tab: "videos" | "playlists") =>
+export const channelUrl = (
+  path: string,
+  tab: "about" | "videos" | "playlists",
+) =>
   `https://www.youtube.com/${path.split("/").map(encodeURIComponent).join("/").replace("%40", "@")}/${tab}`;

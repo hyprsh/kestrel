@@ -221,6 +221,11 @@ const health = { key: "health", label: "Health", icon: <HeartPulse /> };
 // The phone's More tab.
 const more = { key: "more", label: "More", icon: <Ellipsis /> };
 const isTitleId = (section: string) => /^\d+$/.test(section);
+/** The id in the section of a YouTube channel's page, "youtube/3"; null for any other. */
+const channelOf = (screen: string, section: string) => {
+  const id = screen === "library" && /^youtube\/(\d+)$/.exec(section)?.[1];
+  return id ? Number(id) : null;
+};
 const isPlace = (key: string) =>
   [...screens, adoption, cleanup, space, requests, health, more].some(
     (s) => s.key === key,
@@ -240,6 +245,9 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       : null;
   const [libraryId, setLibraryId] = useState<number | null>(startTitle);
   const [titleOpen, setTitleOpen] = useState(startTitle !== null);
+  const [channelId, setChannelId] = useState(() =>
+    channelOf(start.screen, start.section),
+  );
   // A Series' season tab and found episode ("/library?season=2&episode=5"), kept here so they reach the address bar.
   const [episodeView, setEpisodeView] = useState<EpisodeView>(() =>
     start.screen === "library" &&
@@ -299,9 +307,11 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         ? String(requestId)
         : ""
       : screen === "library"
-        ? titleOpen && libraryId !== null
-          ? String(libraryId)
-          : ""
+        ? channelId !== null
+          ? `youtube/${channelId}`
+          : titleOpen && libraryId !== null
+            ? String(libraryId)
+            : ""
         : phone && screen === "settings"
           ? settingsSection
           : "";
@@ -356,6 +366,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
           : null,
       );
       setTitleOpen(place.screen === "library" && isTitleId(place.section));
+      setChannelId(channelOf(place.screen, place.section));
       setManual(place.search);
       setEpisodeView(
         place.season === null && !place.slot && !place.open
@@ -526,6 +537,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     setFilter({ screen: "library", q: "" });
     setScreen("library");
     setTitleOpen(true);
+    setChannelId(null);
     setManual(at);
     pushPlace(manualSearchPath(at));
   }, []);
@@ -546,7 +558,10 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       const go = () => {
         setScreen(key);
         // A link to the Library means its list, whichever Title was open last.
-        if (key === "library") setTitleOpen(false);
+        if (key === "library") {
+          setTitleOpen(false);
+          setChannelId(channelOf(key, section));
+        }
         setFilter({ screen: key, q });
         if (key === "settings") {
           // A phone opens the section as its own screen; elsewhere it is scrolled to.
@@ -582,6 +597,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     setFilter({ screen: "library", q: "" });
     setScreen("library");
     setTitleOpen(true);
+    setChannelId(null);
     pushPlace(placePath("library", "", String(id)));
   }, []);
   // A Title opened from the Library's list: the entry says so, so Back to Library can go back to it.
@@ -605,6 +621,24 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       }
     }
   }, [phone, query]);
+  const openChannel = useCallback(
+    (id: number) => {
+      setChannelId(id);
+      setTitleOpen(false);
+      pushPlace(placePath("library", query, `youtube/${id}`), {
+        fromList: true,
+      });
+    },
+    [query],
+  );
+  // As Back from a Title's page.
+  const closeChannel = useCallback(() => {
+    if (phone ? pushedPlace() : openedFromList()) history.back();
+    else {
+      setChannelId(null);
+      if (!phone) pushPlace(placePath("library", query, ""));
+    }
+  }, [phone, query]);
   const closeRequest = useCallback(() => {
     if (phone && pushedPlace()) history.back();
     else setRequestId(null);
@@ -624,9 +658,13 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       if (key === "library") {
         // From a Title's page the list is a new entry, so Back returns to the Title.
         const at = currentPlace();
-        if (at.screen === "library" && isTitleId(at.section))
+        if (
+          at.screen === "library" &&
+          (isTitleId(at.section) || channelOf(at.screen, at.section) !== null)
+        )
           pushPlace(placePath("library", "", ""));
         setTitleOpen(false);
+        setChannelId(null);
         setManual(null);
       }
       // Clean up from here is for every Title, not the ones it was last opened for.
@@ -712,6 +750,9 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                       titleOpen={titleOpen}
                       onOpenTitle={openLibraryTitle}
                       onCloseTitle={closeLibraryTitle}
+                      channelId={channelId}
+                      onOpenChannel={openChannel}
+                      onCloseChannel={closeChannel}
                       onAdd={() => setMenu({ mode: "add" })}
                       onAdopt={() => setScreen("adoption")}
                       search={searchShown}

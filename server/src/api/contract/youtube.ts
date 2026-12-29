@@ -21,6 +21,9 @@ export const youtubeChannel = s.object({
   title: s.string(),
   root_folder: s.string(),
   folder: s.string(),
+  /** What YouTube says about the channel; "" until it has been asked. */
+  description: s.string(),
+  has_poster: s.boolean(),
   videos: s.int(),
   size: s.int(),
   /** The video whose thumbnail stands for the channel, or null when it has no video. */
@@ -115,6 +118,15 @@ export const getYoutubeThumbnail = route({
   path: "/youtube/videos/:id/thumbnail",
   operationId: "getYoutubeThumbnail",
   summary: "A video's thumbnail",
+  params: s.object({ id: s.int() }),
+  contentType: "image/jpeg",
+});
+
+export const getYoutubePoster = route({
+  method: "GET",
+  path: "/youtube/channels/:id/poster",
+  operationId: "getYoutubePoster",
+  summary: "A channel's picture",
   params: s.object({ id: s.int() }),
   contentType: "image/jpeg",
 });

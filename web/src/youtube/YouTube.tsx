@@ -103,7 +103,13 @@ function Queue() {
   );
 }
 
-export function YouTube({ search }: { search: string }) {
+export function YouTube({
+  search,
+  onOpenChannel,
+}: {
+  search: string;
+  onOpenChannel: (id: number) => void;
+}) {
   const channels = useChannels();
   const text = search.trim().toLowerCase();
   const shown = (channels.data ?? []).filter((c) =>
@@ -119,7 +125,7 @@ export function YouTube({ search }: { search: string }) {
           Could not load the YouTube channels.
         </Note>
       ) : shown.length ? (
-        <ChannelGrid channels={shown} />
+        <ChannelGrid channels={shown} onOpen={onOpenChannel} />
       ) : channels.isSuccess ? (
         <EmptyState
           title={text ? "No channel matches." : "No YouTube channel yet"}

@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { episodeStem, safeName } from "../../src/youtube/files.ts";
+import { episodeStem, safeName, withMissing } from "../../src/youtube/files.ts";
 import { parseLink } from "../../src/youtube/links.ts";
 import { createYtDlp, type YtDlp, ytDlpCopy } from "../../src/youtube/ytdlp.ts";
 import { startApp, tempDir } from "../support.ts";
@@ -37,6 +37,20 @@ const listing = (videos: string[], title = "") => ({
 /** YouTube as it answers here: a channel lists its newest first. */
 function fake(channel = [ids.two, ids.one]): YtDlp {
   return {
+    about: async () => ({
+      description: "Songs & stories",
+      poster: "https://yt3.googleusercontent.com/avatar=s0",
+      backdrop: "https://yt3.googleusercontent.com/banner=s0",
+    }),
+    async details(id, dir) {
+      writeFileSync(join(dir, "video.jpg"), "thumb");
+      return {
+        title: titles[id]!,
+        description: "About it",
+        aired: "2026-03-04",
+        thumbnail: join(dir, "video.jpg"),
+      };
+    },
     video: async (id) => listing([id]),
     playlist: async () => listing([ids.three, ids.one], "Stories"),
     channel: async () => listing(channel),
@@ -107,7 +121,14 @@ describe("downloads", () => {
     const dir = tempDir();
     shows = join(dir, "media", "tv");
     mkdirSync(shows, { recursive: true });
-    server = startApp({ dir, ytdlp });
+    server = startApp({
+      dir,
+      ytdlp,
+      pictureFetch: (async (url: string) =>
+        new Response(
+          new Uint8Array([0xff, 0xd8, ...Buffer.from(url.slice(-9))]),
+        )) as typeof fetch,
+    });
     call = await server.admin();
   }
   const pass = () => server.app.jobs.pass("youtube");
@@ -131,21 +152,21 @@ describe("downloads", () => {
       done: 2,
       error: "",
     });
-    const season = join(shows, "Test Kids", "Season 01");
+    const season = join(shows, "Test Kids (YouTube)", "Season 01");
     expect(readdirSync(season).sort()).toEqual([
-      "Test Kids - S01E01 - First - a day out [aaaaaaaaaa1]-thumb.jpg",
-      "Test Kids - S01E01 - First - a day out [aaaaaaaaaa1].mp4",
-      "Test Kids - S01E01 - First - a day out [aaaaaaaaaa1].nfo",
-      "Test Kids - S01E02 - Second song [aaaaaaaaaa2]-thumb.jpg",
-      "Test Kids - S01E02 - Second song [aaaaaaaaaa2].mp4",
-      "Test Kids - S01E02 - Second song [aaaaaaaaaa2].nfo",
+      "Test Kids (YouTube) - S01E01 - First - a day out [aaaaaaaaaa1]-thumb.jpg",
+      "Test Kids (YouTube) - S01E01 - First - a day out [aaaaaaaaaa1].mp4",
+      "Test Kids (YouTube) - S01E01 - First - a day out [aaaaaaaaaa1].nfo",
+      "Test Kids (YouTube) - S01E02 - Second song [aaaaaaaaaa2]-thumb.jpg",
+      "Test Kids (YouTube) - S01E02 - Second song [aaaaaaaaaa2].mp4",
+      "Test Kids (YouTube) - S01E02 - Second song [aaaaaaaaaa2].nfo",
       "season.nfo",
     ]);
     expect(
-      readFileSync(join(shows, "Test Kids", "tvshow.nfo"), "utf8"),
-    ).toContain("<title>Test Kids</title>");
+      readFileSync(join(shows, "Test Kids (YouTube)", "tvshow.nfo"), "utf8"),
+    ).toContain("<title>Test Kids (YouTube)</title>");
     // No working folder is left behind.
-    expect(readdirSync(shows)).toEqual(["Test Kids"]);
+    expect(readdirSync(shows)).toEqual(["Test Kids (YouTube)"]);
     expect(await channels()).toMatchObject([{ title: "Test Kids", videos: 2 }]);
   });
 
@@ -164,9 +185,9 @@ describe("downloads", () => {
       [1, "Videos", 1],
       [2, "Stories", 1],
     ]);
-    const nfo = readdirSync(join(shows, "Test Kids", "Season 02")).find((f) =>
-      f.includes("S02E01"),
-    );
+    const nfo = readdirSync(
+      join(shows, "Test Kids (YouTube)", "Season 02"),
+    ).find((f) => f.includes("S02E01"));
     expect(nfo).toContain(ids.three);
   });
 
@@ -180,11 +201,15 @@ describe("downloads", () => {
   });
 
   test("a folder that is not the channel's is never written into", async () => {
-    mkdirSync(join(shows, "Test Kids"));
-    writeFileSync(join(shows, "Test Kids", "mine.mkv"), "x");
+    mkdirSync(join(shows, "Test Kids (YouTube)"));
+    writeFileSync(join(shows, "Test Kids (YouTube)", "mine.mkv"), "x");
     await fetchLink(`https://youtu.be/${ids.one}`);
-    expect(readdirSync(join(shows, "Test Kids"))).toEqual(["mine.mkv"]);
-    expect(await channels()).toMatchObject([{ folder: "Test Kids (YouTube)" }]);
+    expect(readdirSync(join(shows, "Test Kids (YouTube)"))).toEqual([
+      "mine.mkv",
+    ]);
+    expect(await channels()).toMatchObject([
+      { folder: `Test Kids [${channelId}] (YouTube)` },
+    ]);
   });
 
   test("deleting a video keeps its number free, deleting a channel removes the folder", async () => {
@@ -195,13 +220,13 @@ describe("downloads", () => {
     expect((await call("DELETE", `/youtube/videos/${last.id}`)).status).toBe(
       204,
     );
-    const season = join(shows, "Test Kids", "Season 01");
+    const season = join(shows, "Test Kids (YouTube)", "Season 01");
     expect(readdirSync(season).filter((f) => f.includes("S01E02"))).toEqual([]);
     await fetchLink(`https://youtu.be/${ids.two}`);
     expect(readdirSync(season).some((f) => f.includes("S01E03"))).toBe(true);
 
     expect((await call("DELETE", `/youtube/channels/${id}`)).status).toBe(204);
-    expect(existsSync(join(shows, "Test Kids"))).toBe(false);
+    expect(existsSync(join(shows, "Test Kids (YouTube)"))).toBe(false);
     expect(existsSync(shows)).toBe(true);
     expect(await channels()).toEqual([]);
   });
@@ -233,17 +258,150 @@ describe("downloads", () => {
     expect(matched.body).toMatchObject({
       matched: 2,
       unmatched: 1,
-      channel: { folder: "Kids old", videos: 3 },
+      channel: { folder: "Test Kids (YouTube)", videos: 3 },
     });
-    expect(readdirSync(join(old, "Season 02"))).toContain(
-      `Test Kids - S02E01 - Third story & more [${ids.three}].mp4`,
+    expect(
+      readdirSync(join(shows, "Test Kids (YouTube)", "Season 02")),
+    ).toContain(
+      `Test Kids (YouTube) - S02E01 - Third story & more [${ids.three}].mp4`,
     );
-    const loose = readdirSync(join(old, "Season 01"));
-    expect(loose).toContain("Test Kids - S01E01 - home video.mp4");
+    const loose = readdirSync(join(shows, "Test Kids (YouTube)", "Season 01"));
+    expect(loose).toContain("Test Kids (YouTube) - S01E01 - home video.mp4");
     expect(loose).toContain(
-      `Test Kids - S01E02 - Second song [${ids.two}].de.srt`,
+      `Test Kids (YouTube) - S01E02 - Second song [${ids.two}].de.srt`,
     );
     expect((await call("GET", "/youtube/folders")).body.folders).toEqual([]);
+  });
+
+  const describeAll = () => server.app.jobs.pass("youtube-details");
+
+  test("a channel gets its description and pictures, over the stand-in poster", async () => {
+    await fetchLink("https://www.youtube.com/@TestKids");
+    const show = join(shows, "Test Kids (YouTube)");
+    expect(readFileSync(join(show, "poster.jpg"), "utf8")).toBe("jpeg");
+    await describeAll();
+    expect(readFileSync(join(show, "poster.jpg"), "utf8")).toEndWith(
+      "avatar=s0",
+    );
+    expect(readFileSync(join(show, "fanart.jpg"), "utf8")).toEndWith(
+      "banner=s0",
+    );
+    expect(readFileSync(join(show, "tvshow.nfo"), "utf8")).toContain(
+      "<plot>Songs &amp; stories</plot>",
+    );
+    const [c] = await channels();
+    expect(c).toMatchObject({
+      description: "Songs & stories",
+      has_poster: true,
+    });
+  });
+
+  test("a matched folder gets what its videos lack, and keeps its own pictures and words", async () => {
+    const old = folder("Old", {
+      "poster.jpg": "mine",
+      "tvshow.nfo": "<tvshow><title>Mine</title></tvshow>",
+      [`a [${ids.one}].mp4`]: "1",
+      [`a [${ids.one}].nfo`]:
+        "<episodedetails><title>Mine</title><plot>My words</plot><season>1</season><episode>1</episode></episodedetails>",
+      [`b [${ids.two}].mp4`]: "2",
+    });
+    await match(old);
+    await describeAll();
+    expect(
+      readFileSync(join(shows, "Test Kids (YouTube)", "poster.jpg"), "utf8"),
+    ).toBe("mine");
+    expect(
+      readFileSync(join(shows, "Test Kids (YouTube)", "tvshow.nfo"), "utf8"),
+    ).toContain("<title>Mine (YouTube)</title>");
+    expect(
+      readFileSync(join(shows, "Test Kids (YouTube)", "tvshow.nfo"), "utf8"),
+    ).toContain("<plot>");
+    const season = join(shows, "Test Kids (YouTube)", "Season 02");
+    const files = readdirSync(season);
+    expect(files.filter((f) => f.endsWith("-thumb.jpg"))).toHaveLength(1);
+    const nfo = (id: string) =>
+      readFileSync(
+        join(
+          season,
+          files.find((f) => f.endsWith(`[${id}].nfo`))!,
+        ),
+        "utf8",
+      );
+    expect(nfo(ids.one)).toContain("<plot>My words</plot>");
+    expect(nfo(ids.one)).toContain("<aired>2026-03-04</aired>");
+    expect(
+      readdirSync(join(shows, "Test Kids (YouTube)")).filter((f) =>
+        f.startsWith("."),
+      ),
+    ).toEqual([]);
+  });
+
+  test("one bad picture costs neither the description nor the other one", async () => {
+    await server.stop();
+    await start({
+      ...fake(),
+      about: async () => ({
+        description: "Songs",
+        poster: "https://yt3.googleusercontent.com/avatar=s0",
+        backdrop: "https://example.com/b.jpg",
+      }),
+    });
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    await describeAll();
+    const [c] = await channels();
+    expect(c.description).toBe("Songs");
+    expect(
+      readFileSync(join(shows, "Test Kids (YouTube)", "poster.jpg"), "utf8"),
+    ).toEndWith("avatar=s0");
+  });
+
+  test("an NFO's own words stay however they are written", () => {
+    const nfo =
+      '<tvshow><plot lang="de"><![CDATA[Mine]]></plot><aired></aired></tvshow>';
+    const out = withMissing(nfo, [
+      ["plot", "Theirs"],
+      ["aired", "2026-03-04"],
+    ]);
+    expect(out).not.toContain("Theirs");
+    expect(out.match(/<aired>/g)).toHaveLength(1);
+    expect(out).toContain("<aired>2026-03-04</aired>");
+  });
+
+  test("YouTube refusing for now costs no try", async () => {
+    await server.stop();
+    let asked = 0;
+    await start({
+      ...fake(),
+      about: async () => {
+        asked++;
+        throw new Error("HTTP Error 429: Too Many Requests");
+      },
+    });
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    for (let i = 0; i < 5; i++) await describeAll();
+    expect(asked).toBeGreaterThanOrEqual(5);
+  });
+
+  test("a picture from elsewhere is not fetched, and a failing channel waits before its next try", async () => {
+    await server.stop();
+    let asked = 0;
+    await start({
+      ...fake(),
+      about: async () => {
+        asked++;
+        return {
+          description: "",
+          poster: "https://example.com/a.jpg",
+          backdrop: "",
+        };
+      },
+    });
+    await fetchLink("https://www.youtube.com/@TestKids");
+    for (let i = 0; i < 5; i++) await describeAll();
+    expect(asked).toBe(1);
+    expect(
+      readFileSync(join(shows, "Test Kids (YouTube)", "poster.jpg"), "utf8"),
+    ).toBe("jpeg");
   });
 
   test("only a folder of a series Root folder can be matched", async () => {
@@ -275,7 +433,7 @@ describe("downloads", () => {
       "clip.part 2.de.srt": "sub",
     });
     expect((await match(old)).status).toBe(200);
-    const season = readdirSync(join(old, "Season 01"));
+    const season = readdirSync(join(shows, "Test Kids (YouTube)", "Season 01"));
     expect(season.filter((f) => /\.(mp4|mkv)$/.test(f))).toHaveLength(3);
     expect(season.find((f) => f.endsWith(".srt"))).toContain("clip.part 2");
   });
@@ -291,7 +449,7 @@ describe("downloads", () => {
     expect(matched.body).toMatchObject({
       matched: 1,
       unmatched: 1,
-      channel: { folder: "Test Kids", videos: 3 },
+      channel: { folder: "Test Kids (YouTube)", videos: 3 },
     });
     expect(existsSync(old)).toBe(false);
   });
@@ -318,7 +476,7 @@ describe("downloads", () => {
         "<episodedetails><title>Mine</title><season>2022</season><episode>7</episode></episodedetails>",
     });
     await match(old);
-    const season = join(old, "Season 02");
+    const season = join(shows, "Test Kids (YouTube)", "Season 02");
     const nfo = readdirSync(season).find(
       (f) => f.endsWith(".nfo") && f !== "season.nfo",
     )!;
@@ -327,12 +485,80 @@ describe("downloads", () => {
     );
   });
 
+  test("another downloader's thumbnail, dates and show name are put right", async () => {
+    const old = folder("Old", {
+      [`a [${ids.one}].mp4`]: "1",
+      [`a [${ids.one}].jpg`]: "pic",
+      [`a [${ids.one}].nfo`]:
+        "<episodedetails><title>Mine</title><showtitle>Old name</showtitle><season>2022</season><episode>7</episode><aired>2025-05-29 00:00:00Z</aired></episodedetails>",
+    });
+    await match(old);
+    const season = join(shows, "Test Kids (YouTube)", "Season 02");
+    const file = (end: string) =>
+      join(
+        season,
+        readdirSync(season).find((f) => f.endsWith(end))!,
+      );
+    expect(readFileSync(file("-thumb.jpg"), "utf8")).toBe("pic");
+    const nfo = readFileSync(file(`[${ids.one}].nfo`), "utf8");
+    expect(nfo).toContain("<aired>2025-05-29</aired>");
+    expect(nfo).toContain("<showtitle>Test Kids</showtitle>");
+  });
+
+  test("a channel filed without the marker is renamed, its ties to a TV series dropped", async () => {
+    await fetchLink(`https://youtu.be/${ids.one}`);
+    // As an earlier Kestrel filed it.
+    const marked = join(shows, "Test Kids (YouTube)");
+    const old = join(shows, "Test Kids");
+    const season = join(old, "Season 01");
+    renameSync(marked, old);
+    for (const name of readdirSync(season))
+      renameSync(
+        join(season, name),
+        join(season, name.replace(" (YouTube)", "")),
+      );
+    writeFileSync(
+      join(old, "tvshow.nfo"),
+      '<tvshow>\n  <title>Test Kids</title>\n  <uniqueid type="tvdb">1</uniqueid>\n</tvshow>\n',
+    );
+    server.store.db.run("UPDATE youtube_channels SET folder = 'Test Kids'");
+    server.store.db.run(
+      "UPDATE youtube_videos SET path = replace(path, ' (YouTube)', '')",
+    );
+
+    await describeAll();
+    expect(existsSync(old)).toBe(false);
+    expect(
+      readdirSync(join(marked, "Season 01")).filter((f) =>
+        f.startsWith("Test Kids (YouTube) - S01E01"),
+      ),
+    ).toHaveLength(3);
+    const nfo = readFileSync(join(marked, "tvshow.nfo"), "utf8");
+    expect(nfo).toContain("<title>Test Kids (YouTube)</title>");
+    expect(nfo).not.toContain("tvdb");
+    const [c] = await channels();
+    expect(c).toMatchObject({
+      title: "Test Kids",
+      folder: "Test Kids (YouTube)",
+    });
+    const detail = await call("GET", `/youtube/channels/${c.id}`);
+    const id = detail.body.seasons[0].videos[0].id;
+    expect((await call("DELETE", `/youtube/videos/${id}`)).status).toBe(204);
+    expect(
+      readdirSync(join(marked, "Season 01")).filter((f) =>
+        f.includes("S01E01"),
+      ),
+    ).toEqual([]);
+  });
+
   test("a video Kestrel did not file keeps its channel from being deleted", async () => {
     await fetchLink(`https://youtu.be/${ids.one}`);
     const [{ id }] = await channels();
-    writeFileSync(join(shows, "Test Kids", "mine.mkv"), "x");
+    writeFileSync(join(shows, "Test Kids (YouTube)", "mine.mkv"), "x");
     expect((await call("DELETE", `/youtube/channels/${id}`)).status).toBe(409);
-    expect(existsSync(join(shows, "Test Kids", "mine.mkv"))).toBe(true);
+    expect(existsSync(join(shows, "Test Kids (YouTube)", "mine.mkv"))).toBe(
+      true,
+    );
   });
 
   test("nothing is deleted or written under a Root folder that is not there", async () => {

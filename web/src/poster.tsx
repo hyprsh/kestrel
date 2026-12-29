@@ -59,10 +59,13 @@ export function Poster({
   src,
   alt = "",
   size,
+  whole = false,
 }: {
   src: string | null;
   alt?: string;
   size: PosterSize;
+  /** Shows all of a picture that is not poster-shaped, as a channel's square one, instead of filling the frame. */
+  whole?: boolean;
 }) {
   // A Skeleton fills the frame until the image has loaded (or failed), then the image fades in; reduced motion skips the fade.
   const [loaded, setLoaded] = useState(false);
@@ -89,7 +92,8 @@ export function Poster({
           onLoad={() => setLoaded(true)}
           onError={() => setLoaded(true)}
           className={cx(
-            "size-full object-cover motion-safe:transition-opacity motion-safe:duration-200",
+            "size-full motion-safe:transition-opacity motion-safe:duration-200",
+            whole ? "object-contain" : "object-cover",
             loaded ? "opacity-100" : "opacity-0",
           )}
         />
