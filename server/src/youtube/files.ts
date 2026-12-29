@@ -59,6 +59,17 @@ function nfo(root: string, fields: [string, string | number][], id = "") {
 export const showNfo = (title: string, id: string) =>
   nfo("tvshow", [["title", title]], id);
 
+/** The NFO with those of `fields` it lacks added; what it says already stays. */
+export function withMissing(text: string, fields: [string, string][]): string {
+  const lines = fields
+    .filter(([tag, value]) => value && !new RegExp(`<${tag}>[^<]`).test(text))
+    .map(([tag, value]) => `  <${tag}>${xml(value)}</${tag}>\n`);
+  const end = text.lastIndexOf("</");
+  if (!lines.length || end < 0) return text;
+  const rest = text.slice(0, end).replace(/<(plot|aired)\s*\/>\s*/g, "");
+  return `${rest}${lines.join("")}${text.slice(end)}`;
+}
+
 export const seasonNfo = (title: string, season: number) =>
   nfo("season", [
     ["title", title],

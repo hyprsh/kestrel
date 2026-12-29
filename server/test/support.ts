@@ -16,6 +16,7 @@ export function startApp(
     dir?: string;
     prober?: AppOptions["prober"];
     ytdlp?: AppOptions["ytdlp"];
+    pictureFetch?: AppOptions["pictureFetch"];
   } = {},
 ) {
   const dir = options.dir ?? tempDir();
@@ -26,6 +27,7 @@ export function startApp(
     store,
     prober: options.prober,
     ytdlp: options.ytdlp,
+    pictureFetch: options.pictureFetch,
   });
   const base = options.config?.baseUrl ?? "";
 

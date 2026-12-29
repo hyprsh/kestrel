@@ -14,7 +14,7 @@ import {
   copyFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { conflict, invalidFields, notFound } from "../api/problem.ts";
+import { conflict, invalidFields, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
 import { extension, isInside } from "../imports/files.ts";
@@ -26,6 +26,7 @@ import {
   safeName,
   seasonNfo,
   showNfo,
+  withMissing,
 } from "./files.ts";
 import { type Link, parseLink } from "./links.ts";
 import {
@@ -37,6 +38,7 @@ import {
   undo,
   videoFiles,
 } from "./matcher.ts";
+import { fetchPicture, type Picture } from "./pictures.ts";
 import type { Listing, Ref, YtDlp } from "./ytdlp.ts";
 
 /** How many of a channel's newest videos one request brings. */
@@ -46,6 +48,8 @@ const matchVideos = 5000;
 const matchPlaylists = 100;
 /** The season of the videos asked for without a playlist. */
 const looseSeason = { number: 1, playlist: "", title: "Videos" };
+/** Failed tries at a description and pictures before they are left as they are; also what "done" is stored as. */
+const detailTries = 3;
 
 export interface ChannelRow {
   id: number;
@@ -53,6 +57,8 @@ export interface ChannelRow {
   title: string;
   root_folder: string;
   folder: string;
+  description: string;
+  details: number;
   added_at: number;
 }
 
@@ -77,6 +83,7 @@ interface VideoRow {
   title: string;
   path: string;
   size: number;
+  details: number;
   added_at: number;
 }
 
@@ -89,6 +96,9 @@ export interface YoutubeDeps {
   /** A download was queued, or one of its counts moved. */
   changed?: () => void;
   kick: () => void;
+  /** A channel or a video may lack its description or pictures. */
+  describeSoon: () => void;
+  fetch: typeof fetch;
   now?: () => number;
 }
 
@@ -171,7 +181,7 @@ export function createYoutube(deps: YoutubeDeps) {
         "SELECT count(*) AS videos, coalesce(sum(size), 0) AS size, max(id) AS cover FROM youtube_videos WHERE channel_id = ?",
       )
       .get(c.id)!;
-    return { ...c, ...counts };
+    return { ...c, ...counts, has_poster: !!pictureOf(c, "poster") };
   }
 
   /** Whether another show, or anything Kestrel does not know, has the folder. */
@@ -258,9 +268,12 @@ export function createYoutube(deps: YoutubeDeps) {
     return dir;
   }
 
-  function insertVideo(row: Omit<VideoRow, "id" | "added_at">): void {
+  function insertVideo(
+    row: Omit<VideoRow, "id" | "added_at" | "details">,
+    details = 0,
+  ): void {
     db.query(
-      "INSERT INTO youtube_videos (youtube_id, channel_id, season, number, title, path, size, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO youtube_videos (youtube_id, channel_id, season, number, title, path, size, added_at, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).run(
       row.youtube_id,
       row.channel_id,
@@ -270,7 +283,114 @@ export function createYoutube(deps: YoutubeDeps) {
       row.path,
       row.size,
       now(),
+      details,
     );
+  }
+
+  const read = (path: string) => {
+    try {
+      return readFileSync(path);
+    } catch {
+      return null;
+    }
+  };
+
+  /** The channel's picture of that name, "poster" or "fanart", in whichever of the two kinds it is. */
+  const pictureOf = (c: ChannelRow, name: string) =>
+    ["jpg", "png"]
+      .map((e) => join(folderOf(c), `${name}.${e}`))
+      .find((path) => existsSync(path));
+
+  /**
+   * Saves a channel's picture unless the folder has one of its own. A poster that is only the copy of a video's
+   * thumbnail, which a download puts there, is replaced.
+   */
+  function savePicture(c: ChannelRow, name: string, picture: Picture): void {
+    const old = pictureOf(c, name);
+    if (old) {
+      const bytes = read(old)!;
+      const standIn =
+        name === "poster" &&
+        videosOf(c).some((v) =>
+          read(
+            `${v.path.slice(0, -extension(v.path).length)}-thumb.jpg`,
+          )?.equals(bytes),
+        );
+      if (!standIn) return;
+      rmSync(old);
+    }
+    writeFileSync(
+      join(folderOf(c), `${name}.${picture.extension}`),
+      picture.bytes,
+    );
+  }
+
+  /** Adds what the NFO lacks, when there is one. */
+  function addToNfo(path: string, fields: [string, string][]): void {
+    const old = read(path)?.toString();
+    if (old === undefined) return;
+    const text = withMissing(old, fields);
+    if (text !== old) writeFileSync(path, text);
+  }
+
+  /** The description and pictures of a channel, from YouTube into its row and folder. */
+  async function describeChannel(c: ChannelRow, signal: AbortSignal) {
+    const about = await ytdlp.about(c.youtube_id, signal);
+    const poster = await fetchPicture(about.poster, deps.fetch, signal);
+    const backdrop = await fetchPicture(about.backdrop, deps.fetch, signal);
+    signal.throwIfAborted();
+    // Deleted while YouTube was asked.
+    if (!channelBy(c.youtube_id)) return;
+    reachable(c);
+    if (poster) savePicture(c, "poster", poster);
+    if (backdrop) savePicture(c, "fanart", backdrop);
+    addToNfo(join(folderOf(c), "tvshow.nfo"), [["plot", about.description]]);
+    db.query(
+      "UPDATE youtube_channels SET description = ?, details = ? WHERE id = ?",
+    ).run(about.description, detailTries, c.id);
+    folderChanged(folderOf(c));
+    changed();
+  }
+
+  /** The date, description and thumbnail a video's files lack, mostly after a match. */
+  async function describeVideo(v: VideoRow, signal: AbortSignal) {
+    const c = channel(v.channel_id);
+    const stem = v.path.slice(0, -extension(v.path).length);
+    const nfo = read(`${stem}.nfo`)?.toString() ?? "";
+    const done = () =>
+      db
+        .query("UPDATE youtube_videos SET details = ? WHERE id = ?")
+        .run(detailTries, v.id);
+    if (
+      existsSync(`${stem}-thumb.jpg`) &&
+      /<plot>[^<]/.test(nfo) &&
+      /<aired>[^<]/.test(nfo)
+    )
+      return void done();
+    const temp = join(reachable(c), ".kestrel-youtube-details");
+    try {
+      rmSync(temp, { recursive: true, force: true });
+      mkdirSync(temp, { recursive: true });
+      const got = await ytdlp.details(v.youtube_id!, temp, signal);
+      signal.throwIfAborted();
+      // Deleted while YouTube was asked.
+      if (!db.query("SELECT 1 FROM youtube_videos WHERE id = ?").get(v.id))
+        return;
+      if (got.thumbnail && !existsSync(`${stem}-thumb.jpg`)) {
+        renameSync(got.thumbnail, `${stem}-thumb.jpg`);
+        const poster = join(folderOf(c), "poster.jpg");
+        if (!pictureOf(c, "poster")) copyFileSync(`${stem}-thumb.jpg`, poster);
+      }
+      addToNfo(`${stem}.nfo`, [
+        ["plot", got.description],
+        ["aired", got.aired],
+      ]);
+      done();
+      folderChanged(folderOf(c));
+      changed();
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
   }
 
   function lookUp(link: Link, signal: AbortSignal): Promise<Listing> {
@@ -335,16 +455,20 @@ export function createYoutube(deps: YoutubeDeps) {
         ref.id,
       ),
     );
-    insertVideo({
-      youtube_id: ref.id,
-      channel_id: c.id,
-      season,
-      number,
-      title: got.title,
-      path: `${stem}.mp4`,
-      size,
-    });
+    insertVideo(
+      {
+        youtube_id: ref.id,
+        channel_id: c.id,
+        season,
+        number,
+        title: got.title,
+        path: `${stem}.mp4`,
+        size,
+      },
+      detailTries,
+    );
     folderChanged(folderOf(c));
+    deps.describeSoon();
     history.record({
       kind: "youtube_downloaded",
       message: `Downloaded ${got.title} from ${c.title}`,
@@ -673,6 +797,57 @@ export function createYoutube(deps: YoutubeDeps) {
     },
 
     /**
+     * Fills in the descriptions, dates and pictures that channels and their videos lack. One that fails is tried
+     * again on a later pass, three times in all.
+     */
+    async describe(signal: AbortSignal) {
+      const attempt = async (
+        table: "youtube_channels" | "youtube_videos",
+        id: number,
+        work: () => Promise<void>,
+      ) => {
+        try {
+          await work();
+        } catch (error) {
+          signal.throwIfAborted();
+          // A Root folder that is away says nothing about YouTube: the try does not count.
+          if (error instanceof Problem && error.status === 409) return;
+          db.query(
+            `UPDATE ${table} SET details = details + 1 WHERE id = ?`,
+          ).run(id);
+          console.warn(`YouTube details: ${message(error)}`);
+        }
+      };
+      const channels = db
+        .query<ChannelRow, [number]>(
+          "SELECT * FROM youtube_channels WHERE details < ? ORDER BY id",
+        )
+        .all(detailTries);
+      for (const c of channels) {
+        signal.throwIfAborted();
+        await attempt("youtube_channels", c.id, () =>
+          describeChannel(c, signal),
+        );
+      }
+      const videos = db
+        .query<VideoRow, [number]>(
+          "SELECT * FROM youtube_videos WHERE details < ? AND youtube_id IS NOT NULL ORDER BY id",
+        )
+        .all(detailTries);
+      for (const v of videos) {
+        signal.throwIfAborted();
+        await attempt("youtube_videos", v.id, () => describeVideo(v, signal));
+      }
+    },
+
+    /** The path of a channel's poster. */
+    poster(id: number): string {
+      const path = pictureOf(channel(id), "poster");
+      if (!path) throw notFound("the channel has no poster");
+      return path;
+    },
+
+    /**
      * Ties a folder to a channel. A file known to be one of its videos takes that video's name and the season of its
      * playlist; the others keep their names as titles in season 1. A channel that already has a folder takes the files
      * into it. No file is deleted, and a failure leaves every file where it was.
@@ -795,6 +970,7 @@ export function createYoutube(deps: YoutubeDeps) {
       const unmatched = found.length - matched;
       folderChanged(path);
       folderChanged(folderOf(c));
+      deps.describeSoon();
       history.record({
         kind: "youtube_matched",
         message: `Matched the folder ${folder.name} to ${c.title}: ${matched} videos known, ${unmatched} kept under their own names`,

@@ -136,7 +136,11 @@ export function placeOf(path: string): Place {
     };
   return {
     screen,
-    section,
+    // A YouTube channel's page is "/library/youtube/3".
+    section:
+      screen === "library" && section === "youtube" && count(sub) !== null
+        ? `youtube/${sub}`
+        : section,
     q: url.searchParams.get("q") ?? "",
     search,
     season,

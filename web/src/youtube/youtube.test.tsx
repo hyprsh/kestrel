@@ -19,6 +19,8 @@ const channel = {
   title: "Test Kids",
   root_folder: "/data/tv",
   folder: "Test Kids",
+  description: "Songs and stories",
+  has_poster: true,
   videos: 1,
   size: 5_000_000,
   cover_video_id: 3,
@@ -120,6 +122,12 @@ describe("YouTube in the Library", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /Test Kids/ }),
     );
+    // A page of its own with its own address, not a dialog.
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Test Kids" }),
+    ).toBeInTheDocument();
+    expect(location.pathname).toBe("/library/youtube/1");
+    expect(screen.queryByRole("dialog")).toBeNull();
     await userEvent.click(
       await screen.findByRole("button", { name: "Delete A day out" }),
     );
@@ -129,5 +137,11 @@ describe("YouTube in the Library", () => {
       within(confirm).getByRole("button", { name: "Delete Video" }),
     );
     expect(deleted).toEqual([3]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Library" }),
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "YouTube link" }),
+    ).toBeInTheDocument();
   });
 });

@@ -36,7 +36,22 @@ export interface Downloaded {
   thumbnail: string;
 }
 
+/** What YouTube says about a channel: the pictures are links, "" for none. */
+export interface About {
+  description: string;
+  poster: string;
+  backdrop: string;
+}
+
+export type Details = Pick<
+  Downloaded,
+  "title" | "description" | "aired" | "thumbnail"
+>;
+
 export interface YtDlp {
+  about(channelId: string, signal?: AbortSignal): Promise<About>;
+  /** A video's description, date and thumbnail, put into `dir`, which is empty. The video is not downloaded. */
+  details(id: string, dir: string, signal?: AbortSignal): Promise<Details>;
   video(id: string, signal?: AbortSignal): Promise<Listing>;
   /** Newest first as YouTube lists a channel, in order for a playlist. */
   playlist(id: string, signal?: AbortSignal): Promise<Listing>;
@@ -70,6 +85,7 @@ interface Info {
   upload_date?: string;
   live_status?: string;
   entries?: (Info | null)[];
+  thumbnails?: { id?: string; url?: string }[];
 }
 
 // A stream that is on air or still to come has nothing to download yet.
@@ -150,7 +166,58 @@ export function createYtDlp(bin: () => string | null): YtDlp {
       await run(["--dump-single-json", ...args, "--", url], signal),
     ) as Info;
 
+  /** What `--write-info-json --write-thumbnail` left in `dir`. */
+  async function written(dir: string) {
+    const info = (await Bun.file(join(dir, "video.info.json")).json()) as Info;
+    const thumbnail = join(dir, "video.jpg");
+    const day = /^(\d{4})(\d{2})(\d{2})$/.exec(info.upload_date ?? "");
+    return {
+      info,
+      description: info.description ?? "",
+      aired: day ? `${day[1]}-${day[2]}-${day[3]}` : "",
+      thumbnail: existsSync(thumbnail) ? thumbnail : "",
+    };
+  }
+  const sidecarArgs = (dir: string) => [
+    "--write-info-json",
+    "--write-thumbnail",
+    "--convert-thumbnails",
+    "jpg",
+    "-o",
+    join(dir, "video.%(ext)s"),
+  ];
+
   return {
+    async about(channelId, signal) {
+      const info = await dump(
+        ["--flat-playlist", "--playlist-items", "0"],
+        channelUrl(`channel/${channelId}`, "featured"),
+        signal,
+      );
+      const picture = (id: string) =>
+        info.thumbnails?.find((t) => t.id === id)?.url ?? "";
+      return {
+        description: info.description ?? "",
+        poster: picture("avatar_uncropped"),
+        backdrop: picture("banner_uncropped"),
+      };
+    },
+
+    async details(id, dir, signal) {
+      await run(
+        [
+          "--no-playlist",
+          "--skip-download",
+          ...sidecarArgs(dir),
+          "--",
+          videoUrl(id),
+        ],
+        signal,
+      );
+      const { info, ...found } = await written(dir);
+      return { title: info.title ?? id, ...found };
+    },
+
     async video(id, signal) {
       const info = await dump(["--no-playlist"], videoUrl(id), signal);
       // A stream on air would be recorded until it ends.
@@ -222,12 +289,7 @@ export function createYtDlp(bin: () => string | null): YtDlp {
           "mp4",
           "--remux-video",
           "mp4",
-          "--write-info-json",
-          "--write-thumbnail",
-          "--convert-thumbnails",
-          "jpg",
-          "-o",
-          join(dir, "video.%(ext)s"),
+          ...sidecarArgs(dir),
           "--",
           videoUrl(id),
         ],
@@ -235,19 +297,13 @@ export function createYtDlp(bin: () => string | null): YtDlp {
       );
       const video = join(dir, "video.mp4");
       if (!existsSync(video)) throw new Error("yt-dlp left no MP4 file");
-      const info = (await Bun.file(
-        join(dir, "video.info.json"),
-      ).json()) as Info;
-      const thumbnail = join(dir, "video.jpg");
-      const day = /^(\d{4})(\d{2})(\d{2})$/.exec(info.upload_date ?? "");
+      const { info, ...found } = await written(dir);
       return {
         channelId: info.channel_id ?? "",
         channelName: info.channel ?? info.uploader ?? "",
         title: info.title ?? id,
-        description: info.description ?? "",
-        aired: day ? `${day[1]}-${day[2]}-${day[3]}` : "",
         video,
-        thumbnail: existsSync(thumbnail) ? thumbnail : "",
+        ...found,
       };
     },
   };

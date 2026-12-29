@@ -37,6 +37,20 @@ const listing = (videos: string[], title = "") => ({
 /** YouTube as it answers here: a channel lists its newest first. */
 function fake(channel = [ids.two, ids.one]): YtDlp {
   return {
+    about: async () => ({
+      description: "Songs & stories",
+      poster: "https://yt3.googleusercontent.com/avatar=s0",
+      backdrop: "https://yt3.googleusercontent.com/banner=s0",
+    }),
+    async details(id, dir) {
+      writeFileSync(join(dir, "video.jpg"), "thumb");
+      return {
+        title: titles[id]!,
+        description: "About it",
+        aired: "2026-03-04",
+        thumbnail: join(dir, "video.jpg"),
+      };
+    },
     video: async (id) => listing([id]),
     playlist: async () => listing([ids.three, ids.one], "Stories"),
     channel: async () => listing(channel),
@@ -107,7 +121,14 @@ describe("downloads", () => {
     const dir = tempDir();
     shows = join(dir, "media", "tv");
     mkdirSync(shows, { recursive: true });
-    server = startApp({ dir, ytdlp });
+    server = startApp({
+      dir,
+      ytdlp,
+      pictureFetch: (async (url: string) =>
+        new Response(
+          new Uint8Array([0xff, 0xd8, ...Buffer.from(url.slice(-9))]),
+        )) as typeof fetch,
+    });
     call = await server.admin();
   }
   const pass = () => server.app.jobs.pass("youtube");
@@ -244,6 +265,83 @@ describe("downloads", () => {
       `Test Kids - S01E02 - Second song [${ids.two}].de.srt`,
     );
     expect((await call("GET", "/youtube/folders")).body.folders).toEqual([]);
+  });
+
+  const describeAll = () => server.app.jobs.pass("youtube-details");
+
+  test("a channel gets its description and pictures, over the stand-in poster", async () => {
+    await fetchLink("https://www.youtube.com/@TestKids");
+    const show = join(shows, "Test Kids");
+    expect(readFileSync(join(show, "poster.jpg"), "utf8")).toBe("jpeg");
+    await describeAll();
+    expect(readFileSync(join(show, "poster.jpg"), "utf8")).toEndWith(
+      "avatar=s0",
+    );
+    expect(readFileSync(join(show, "fanart.jpg"), "utf8")).toEndWith(
+      "banner=s0",
+    );
+    expect(readFileSync(join(show, "tvshow.nfo"), "utf8")).toContain(
+      "<plot>Songs &amp; stories</plot>",
+    );
+    const [c] = await channels();
+    expect(c).toMatchObject({
+      description: "Songs & stories",
+      has_poster: true,
+    });
+  });
+
+  test("a matched folder gets what its videos lack, and keeps its own pictures and words", async () => {
+    const old = folder("Old", {
+      "poster.jpg": "mine",
+      "tvshow.nfo": "<tvshow><title>Mine</title></tvshow>",
+      [`a [${ids.one}].mp4`]: "1",
+      [`a [${ids.one}].nfo`]:
+        "<episodedetails><title>Mine</title><plot>My words</plot><season>1</season><episode>1</episode></episodedetails>",
+      [`b [${ids.two}].mp4`]: "2",
+    });
+    await match(old);
+    await describeAll();
+    expect(readFileSync(join(old, "poster.jpg"), "utf8")).toBe("mine");
+    expect(readFileSync(join(old, "tvshow.nfo"), "utf8")).toContain(
+      "<title>Mine</title>",
+    );
+    expect(readFileSync(join(old, "tvshow.nfo"), "utf8")).toContain("<plot>");
+    const season = join(old, "Season 02");
+    const files = readdirSync(season);
+    expect(files.filter((f) => f.endsWith("-thumb.jpg"))).toHaveLength(1);
+    const nfo = (id: string) =>
+      readFileSync(
+        join(
+          season,
+          files.find((f) => f.endsWith(`[${id}].nfo`))!,
+        ),
+        "utf8",
+      );
+    expect(nfo(ids.one)).toContain("<plot>My words</plot>");
+    expect(nfo(ids.one)).toContain("<aired>2026-03-04</aired>");
+    expect(readdirSync(old).filter((f) => f.startsWith("."))).toEqual([]);
+  });
+
+  test("a picture from elsewhere is not fetched, and a failing channel is given up on", async () => {
+    await server.stop();
+    let asked = 0;
+    await start({
+      ...fake(),
+      about: async () => {
+        asked++;
+        return {
+          description: "",
+          poster: "https://example.com/a.jpg",
+          backdrop: "",
+        };
+      },
+    });
+    await fetchLink("https://www.youtube.com/@TestKids");
+    for (let i = 0; i < 5; i++) await describeAll();
+    expect(asked).toBe(3);
+    expect(readFileSync(join(shows, "Test Kids", "poster.jpg"), "utf8")).toBe(
+      "jpeg",
+    );
   });
 
   test("only a folder of a series Root folder can be matched", async () => {

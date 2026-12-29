@@ -21,10 +21,19 @@ import {
 import { apiUrl, call } from "./v2";
 
 export type Channel = Reply<typeof listYoutubeChannels>["channels"][number];
+export type ChannelDetail = Reply<typeof getYoutubeChannel>;
 export type Folder = Reply<typeof listYoutubeFolders>["folders"][number];
 
 export const thumbnailUrl = (videoId: number) =>
   `${apiUrl}/youtube/videos/${videoId}/thumbnail`;
+
+/** The channel's own picture, else its newest video's thumbnail; null without either. */
+export const channelPosterUrl = (c: Channel) =>
+  c.has_poster
+    ? `${apiUrl}/youtube/channels/${c.id}/poster`
+    : c.cover_video_id === null
+      ? null
+      : thumbnailUrl(c.cover_video_id);
 
 export const useChannels = () =>
   useQuery({

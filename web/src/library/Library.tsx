@@ -6,6 +6,7 @@ import { Note } from "../components/Note";
 import { Plus } from "lucide-react";
 import { useChannels } from "../api/youtube";
 import { ChannelGrid } from "../youtube/ChannelGrid";
+import { ChannelPage } from "../youtube/ChannelPage";
 import { YouTube } from "../youtube/YouTube";
 import {
   lazy,
@@ -95,6 +96,9 @@ export function Library({
   titleOpen,
   onOpenTitle,
   onCloseTitle,
+  channelId,
+  onOpenChannel,
+  onCloseChannel,
   onAdd,
   onAdopt,
   query,
@@ -108,6 +112,10 @@ export function Library({
   titleOpen: boolean;
   onOpenTitle: (id: number) => void;
   onCloseTitle: () => void;
+  /** The YouTube channel whose page shows instead of the list; null: none. */
+  channelId: number | null;
+  onOpenChannel: (id: number) => void;
+  onCloseChannel: () => void;
   onAdd: () => void;
   onAdopt: () => void;
   /** The filter field's text, kept by the Shell so it can live in the address bar. */
@@ -259,7 +267,7 @@ export function Library({
   }, [titleOpen, current?.id, selectedId, titles.isSuccess]);
   // Where the list was scrolled to, for the way back from a Title's page.
   const listScroll = useRef(0);
-  const keys = !searching && !titleOpen && !youtube;
+  const keys = !searching && !titleOpen && !youtube && channelId === null;
   useListNav(
     "lib",
     hits.length + rows.length,
@@ -317,7 +325,7 @@ export function Library({
         <h2 className="pb-2 text-sm font-medium text-muted-foreground">
           YouTube
         </h2>
-        <ChannelGrid channels={channels} />
+        <ChannelGrid channels={channels} onOpen={onOpenChannel} />
       </section>
     ) : null;
 
@@ -561,6 +569,20 @@ export function Library({
       nothing
     );
 
+  if (channelId !== null) {
+    const page = (
+      <ChannelPage key={channelId} id={channelId} onClose={onCloseChannel} />
+    );
+    return phone ? (
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <TitleBack onClick={onCloseChannel} />
+        {page}
+      </div>
+    ) : (
+      <div className="flex min-h-0 flex-1">{page}</div>
+    );
+  }
+
   // A phone shows one screen: a Title's page with a back button, or the list.
   if (phone && titleOpen)
     return (
@@ -637,7 +659,7 @@ export function Library({
         />
         <div className="relative flex min-h-0 flex-1 flex-col">
           {youtube ? (
-            <YouTube search={parsed.text} />
+            <YouTube search={parsed.text} onOpenChannel={onOpenChannel} />
           ) : rows.length === 0 && !titles.isPending && !channelStrip ? (
             nothing
           ) : (
@@ -696,7 +718,11 @@ export function Library({
         </div>
         {chips}
       </div>
-      {youtube ? <YouTube search={parsed.text} /> : items}
+      {youtube ? (
+        <YouTube search={parsed.text} onOpenChannel={onOpenChannel} />
+      ) : (
+        items
+      )}
       <footer className="flex shrink-0 items-center justify-between gap-3 px-4 py-2">
         {hints}
         {!youtube && count}

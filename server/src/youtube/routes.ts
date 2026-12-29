@@ -11,13 +11,20 @@ const downloadView = (d: DownloadRow) => ({
 });
 
 const channelView = (
-  c: ChannelRow & { videos: number; size: number; cover: number | null },
+  c: ChannelRow & {
+    videos: number;
+    size: number;
+    cover: number | null;
+    has_poster: boolean;
+  },
 ) => ({
   id: c.id,
   youtube_id: c.youtube_id,
   title: c.title,
   root_folder: c.root_folder,
   folder: c.folder,
+  description: c.description,
+  has_poster: c.has_poster,
   videos: c.videos,
   size: c.size,
   cover_video_id: c.cover,
@@ -93,6 +100,15 @@ export function youtubeHandlers(youtube: Youtube): Handler[] {
           },
         }),
     ),
+    handle(contract.getYoutubePoster, ({ params }) => {
+      const file = Bun.file(youtube.poster(params.id));
+      return new Response(file, {
+        headers: {
+          "Content-Type": file.type,
+          "Cache-Control": "private, max-age=3600",
+        },
+      });
+    }),
     handle(contract.listYoutubeFolders, () => ({
       folders: youtube
         .folders()
