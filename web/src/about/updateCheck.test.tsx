@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,9 +17,7 @@ async function openSwitch() {
       }
     />,
   );
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Settings" }),
-  );
+  await goTo("Settings");
   await userEvent.click(await screen.findByRole("link", { name: "General" }));
   return screen.findByRole("switch", { name: "Check GitHub daily" });
 }

@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,9 +25,7 @@ describe("Settings jump list", () => {
 
   it("keeps Settings open and focuses the page when a page link is clicked", async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     const jump = await screen.findByRole("navigation", {
       name: "Settings sections",
     });
@@ -48,9 +47,7 @@ describe("Settings jump list", () => {
 
   it("has Security & Access and Media servers pages holding their old sections", async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     const jump = await screen.findByRole("navigation", {
       name: "Settings sections",
     });
@@ -89,9 +86,7 @@ describe("Settings jump list", () => {
 
   it("opens the first page, groups the list and finds a setting by its row or sub-section", async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     const jump = await screen.findByRole("navigation", {
       name: "Settings sections",
     });
@@ -125,9 +120,7 @@ describe("Settings jump list", () => {
   });
   it("keeps Root folders, Existing files and Provider keys in Library, and finds the Profile settings in Profiles", async () => {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     const jump = await screen.findByRole("navigation", {
       name: "Settings sections",
     });

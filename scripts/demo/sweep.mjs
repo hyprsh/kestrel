@@ -22,7 +22,7 @@ const widths = [
   { w: 1440, h: 900 },
 ];
 
-// Opens the command menu, from the sidebar's Search or add or a phone's Search tab.
+// Opens the command menu, from the top bar's Search or add or a phone's Search tab.
 async function menuOpen(h) {
   await h.page
     .locator('[aria-label^="Search or Add"], [data-dock] [aria-haspopup]')

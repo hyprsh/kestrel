@@ -1,3 +1,4 @@
+import { goTo } from "./test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -80,9 +81,7 @@ function fakeSecurity(
 // The API key is on the Account page, the reverse proxy on Security & Access.
 const openSecurity = async (page = "Account") => {
   renderApp();
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Settings" }),
-  );
+  await goTo("Settings");
   await userEvent.click(await screen.findByRole("link", { name: page }));
   return screen.findByRole("heading", { name: page, level: 2 });
 };
@@ -225,7 +224,7 @@ describe("a proxy-authenticated session", () => {
       ),
     );
     renderApp();
-    await screen.findByRole("button", { name: "Settings" });
+    await screen.findByRole("navigation", { name: "Screens" });
     await userEvent.click(
       screen.getByRole("button", { name: /^Search or Add \(/ }),
     );

@@ -1,9 +1,8 @@
-// System, light or dark: three radios, or one sidebar item that cycles through them.
+// System, light or dark, as three radios.
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import { cn } from "@/lib/utils";
-import { SidebarItem } from "../shell/SidebarItem";
-import { applyTheme, type Theme } from "./themeScript";
+import type { Theme } from "./themeScript";
 
 const options = [
   { value: "system", label: "System", Icon: Monitor },
@@ -11,51 +10,10 @@ const options = [
   { value: "dark", label: "Dark", Icon: Moon },
 ] as const;
 
-type Props = {
-  variant: "cycle" | "radios";
-  storageKey: string;
-  value: Theme;
-  onChange: (theme: Theme) => void;
-};
+type Props = { value: Theme; onChange: (theme: Theme) => void };
 
-export function ThemeSwitcher({ variant, storageKey, value, onChange }: Props) {
+export function ThemeSwitcher({ value, onChange }: Props) {
   const name = `theme-${useId()}`;
-  const first = useRef(true);
-  // Nothing changes on mount: the page was painted with the saved choice. After that a pick applies and is kept.
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    applyTheme(value);
-    try {
-      localStorage.setItem(storageKey, value);
-    } catch {
-      // Storage is blocked: the choice lasts as long as the page.
-    }
-  }, [value, storageKey]);
-  useEffect(() => {
-    const query = window.matchMedia?.("(prefers-color-scheme: dark)");
-    if (value !== "system" || !query) return;
-    const follow = () => applyTheme("system");
-    query.addEventListener("change", follow);
-    return () => query.removeEventListener("change", follow);
-  }, [value]);
-
-  if (variant === "cycle") {
-    const at = Math.max(
-      0,
-      options.findIndex((o) => o.value === value),
-    );
-    const { label, Icon } = options[at];
-    return (
-      <SidebarItem
-        label={`Theme: ${label}`}
-        icon={<Icon />}
-        onClick={() => onChange(options[(at + 1) % options.length].value)}
-      />
-    );
-  }
   return (
     <fieldset className="m-0 inline-flex min-w-0 shrink-0 items-center rounded-full border p-0">
       <legend className="sr-only">Theme</legend>

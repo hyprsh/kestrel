@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -114,7 +115,7 @@ describe("A waiting Adoption plan", () => {
     planIs("planned", 1);
     const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "Settings" }));
+    await goTo("Settings");
     await user.click(await screen.findByRole("link", { name: "Library" }));
     expect(
       await screen.findByRole("button", { name: "Review the Adoption Plan" }),
@@ -138,7 +139,7 @@ describe("A waiting Adoption plan", () => {
     planIs("idle");
     const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "Settings" }));
+    await goTo("Settings");
     await user.click(await screen.findByRole("link", { name: "Library" }));
     expect(
       await screen.findByRole("button", { name: "Scan for Unmanaged Files" }),

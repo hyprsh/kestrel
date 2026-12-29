@@ -177,15 +177,14 @@ export function SkeletonForm({ rows = 2 }: { rows?: number }) {
   );
 }
 
-/** A neutral full-page frame for app start, before Kestrel knows who is signed in or whether setup is done: a sidebar and a few rows. */
+/** A neutral full-page frame for app start, before Kestrel knows who is signed in or whether setup is done: a top bar and a few rows. */
 export function PageSkeleton() {
   return (
     <LoadingRegion>
-      <div aria-hidden className="flex h-dvh">
-        <div className="hidden w-56 shrink-0 flex-col gap-3 p-4 sm:flex">
-          <Skeleton width={96} height={20} />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} height={16} width={`${60 + ((i * 11) % 30)}%`} />
+      <div aria-hidden className="flex h-dvh flex-col">
+        <div className="hidden h-14 shrink-0 items-center gap-6 px-4 sm:flex">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} height={16} width={64} />
           ))}
         </div>
         <div className="min-w-0 flex-1 p-6 max-sm:p-4">
@@ -198,7 +197,7 @@ export function PageSkeleton() {
 
 /**
  * What a screen's chunk shows while it is on its way, shaped like the screens: on a desktop a heading, a
- * toolbar and rows, on a phone a heading, a filter field and rows. The Shell's sidebar and tab bar stay around it.
+ * toolbar and rows, on a phone a heading, a filter field and rows. The Shell's top bar or tab bar stays around it.
  */
 export function ScreenSkeleton() {
   return (

@@ -1,4 +1,4 @@
-// A list of destinations in a sidebar or a settings page, one marked current.
+// A list of destinations in a panel or a settings page, one marked current.
 import { useId, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 

@@ -1,3 +1,4 @@
+import { goTo } from "./test/goTo";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
@@ -53,18 +54,20 @@ describe("the app with its own client", () => {
 });
 
 describe("the empty shell", () => {
-  it("shows the icon rail with every top-level screen", async () => {
+  it("shows the top bar, with every other screen under More", async () => {
     renderApp();
-    const rail = await screen.findByRole("navigation");
-    for (const name of ["Home", "Library", "Upcoming", "Log", "Settings"]) {
-      expect(within(rail).getByRole("button", { name })).toBeInTheDocument();
-    }
+    const bar = await screen.findByRole("navigation");
+    for (const name of ["Home", "Library", "Activity"])
+      expect(within(bar).getByRole("button", { name })).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole("button", { name: "More" }));
+    for (const name of ["Upcoming", "Log", "Settings"])
+      expect(await screen.findByRole("menuitem", { name })).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole("main")).toHaveTextContent(/downloading/i),
     ); // Overview is the home screen
   });
 
-  it("switches the screen title when a rail item is chosen", async () => {
+  it("switches the screen title when a tab is chosen", async () => {
     renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: "Library" }),
@@ -74,7 +77,7 @@ describe("the empty shell", () => {
     ).toBeInTheDocument();
   });
 
-  it("goes back Home when the Kestrel logo, which is the Home button, is clicked", async () => {
+  it("goes back Home from the Home tab, which is then the current page", async () => {
     renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: "Library" }),
@@ -86,13 +89,12 @@ describe("the empty shell", () => {
       await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
     expect(logo).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByRole("button", { name: "Home" })).toHaveLength(1); // the rail has no second Overview button
     await waitFor(() =>
       expect(screen.getByRole("main")).toHaveTextContent(/downloading/i),
     );
   });
 
-  it("shows Health as a rail button, linking to Health, and not the version", async () => {
+  it("shows Health under More, linking to Health, and not the version until it is open", async () => {
     server.use(
       on(getSystem, ({ response }) =>
         response(200).json({
@@ -104,34 +106,34 @@ describe("the empty shell", () => {
       ),
     );
     renderApp();
-    const pill = await within(await screen.findByRole("navigation")).findByRole(
-      "button",
-      { name: /health · all checks ok/i },
-    );
-    await userEvent.click(pill);
-    expect(location.pathname).toBe("/health");
+    await screen.findByRole("navigation");
     expect(screen.queryByText(/9\.9\.9/)).not.toBeInTheDocument();
+    await goTo("Health");
+    expect(location.pathname).toBe("/health");
   });
 
   it("says so when the server cannot be reached", async () => {
     server.use(on(getSystem, () => HttpResponse.error()));
     renderApp();
-    const pill = await within(await screen.findByRole("navigation")).findByRole(
-      "button",
-      { name: /offline/i },
-    );
-    expect(pill).not.toHaveAccessibleName(/health/i);
-    expect(screen.queryByRole("banner")).not.toBeInTheDocument(); // no top bar holds the pill
+    expect(
+      await within(await screen.findByRole("navigation")).findByRole("button", {
+        name: "More, Offline",
+      }),
+    ).toBeInTheDocument();
   });
 });
+
+/** A theme's radio item in the More menu, which this opens. */
+async function themeRadio(name: string) {
+  const bar = await screen.findByRole("navigation");
+  await userEvent.click(within(bar).getByRole("button", { name: /^More/ }));
+  return screen.findByRole("menuitemradio", { name });
+}
 
 describe("light and dark mode", () => {
   it("toggles the dark class and remembers the choice", async () => {
     const { unmount } = renderApp();
-    const toggle = await screen.findByRole("button", { name: /theme/i });
-
-    await userEvent.click(toggle); // system -> light
-    await userEvent.click(toggle); // light -> dark
+    await userEvent.click(await themeRadio("Dark"));
     // chrome-ok: the dark class on <html> is the theme behaviour
     expect(document.documentElement).toHaveClass("dark");
     expect(localStorage.getItem("kestrel.theme")).toBe("dark");
@@ -144,21 +146,18 @@ describe("light and dark mode", () => {
     // chrome-ok: the dark class on <html> is the theme behaviour
     expect(document.documentElement).toHaveClass("dark"); // restored from storage
     renderApp();
-    expect(
-      await screen.findByRole("button", { name: "Theme: Dark" }),
-    ).toBeInTheDocument();
+    expect(await themeRadio("Dark")).toBeChecked();
   });
 
-  it("keeps the command menu's Switch Theme in step with the rail button", async () => {
+  it("keeps the command menu's Switch Theme in step with the More menu", async () => {
     renderApp();
-    await screen.findByRole("button", { name: "Theme: System" });
+    expect(await themeRadio("System")).toBeChecked();
+    await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{Meta>}k{/Meta}");
     await userEvent.click(
       await screen.findByRole("option", { name: /Switch Theme/ }),
     );
-    expect(
-      await screen.findByRole("button", { name: "Theme: Light" }),
-    ).toBeInTheDocument();
+    expect(await themeRadio("Light")).toBeChecked();
     expect(localStorage.getItem("kestrel.theme")).toBe("light");
   });
 });

@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 // Back and Forward between screens: another screen is a new history entry, a change within a screen replaces it.
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -60,7 +61,7 @@ describe("history between screens", () => {
   it("returns from a drill-down to Stats with the range it had", async () => {
     fakeStats();
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: "Stats" }));
+    await goTo("Stats");
     await userEvent.selectOptions(
       await screen.findByRole("combobox", { name: "Range" }),
       "Last 7 days",

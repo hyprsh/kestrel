@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -65,9 +66,7 @@ describe("the last check in a Settings row", () => {
         }
       />,
     );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await userEvent.click(
       await screen.findByRole("link", { name: "Media servers" }),
     );

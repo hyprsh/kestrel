@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { on } from "../test/v2";
 import { getSearchStatus } from "@contract/acquire.ts";
 import { QueryClient } from "@tanstack/react-query";
@@ -43,12 +44,11 @@ async function frame(client: QueryClient, snapshot: Partial<ActivitySnapshot>) {
   });
 }
 
-// What runs shows in the rail on a desktop.
-// The Views of a side panel are a navigation too; the rail is the one without a name.
+// What runs shows in the top bar on a desktop.
 const topBar = () =>
   within(screen.getByRole("navigation", { name: "Screens" }));
 
-describe("the rail", () => {
+describe("the top bar", () => {
   beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
   afterEach(() => vi.useRealTimers());
 
@@ -289,7 +289,7 @@ describe("Running now", () => {
 
   it("has no Running now section while nothing is running", async () => {
     await withActivity({});
-    await user().click(await screen.findByRole("button", { name: /^Health/ }));
+    await goTo("Health");
     await screen.findByRole("region", { name: /^Checks/ });
 
     expect(

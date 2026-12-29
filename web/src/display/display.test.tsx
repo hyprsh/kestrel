@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -117,9 +118,7 @@ describe("season order in the episode table", () => {
 describe("Settings, Display", () => {
   async function openDisplay() {
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await userEvent.click(await screen.findByRole("link", { name: "General" }));
     return screen.findByRole("region", { name: "Display" });
   }

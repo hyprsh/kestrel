@@ -1,9 +1,5 @@
-import { SidebarItem } from "./SidebarItem";
-import { StatusDot } from "../components/StatusDot";
-import { HeartPulse } from "lucide-react";
 import { useSystem } from "../api/queries";
 import { useVerdict } from "../health/problems";
-import { useOpenPlace } from "../place";
 
 /**
  * Kestrel's health in a few words and a colour, in step with the Health screen's verdict: green when all checks are OK,
@@ -29,33 +25,4 @@ export function useHealthSummary() {
       ? parts.join(", ")
       : "All checks OK";
   return { text, dot };
-}
-
-/**
- * The sidebar's Health item: an icon with a status dot, its name saying it in full ("Health · 1 Blocking, 2 Warnings",
- * "Offline"). It opens the Health screen, where it shows as the current page.
- */
-export function HealthButton({ active }: { active?: boolean }) {
-  const openPlace = useOpenPlace();
-  const summary = useHealthSummary();
-  if (!summary) return null;
-  const label =
-    summary.text === "Offline" ? summary.text : `Health · ${summary.text}`;
-  return (
-    <SidebarItem
-      label={label}
-      // "Health · 1 Blocking, 2 Warnings" is cut off in the sidebar.
-      title={label}
-      icon={
-        <span className="relative inline-flex">
-          <HeartPulse />
-          <span className="absolute -top-1 -right-1 inline-flex">
-            <StatusDot state={summary.dot} label={false} aria-hidden="true" />
-          </span>
-        </span>
-      }
-      current={active}
-      onClick={() => openPlace("/health")}
-    />
-  );
 }

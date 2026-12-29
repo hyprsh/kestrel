@@ -1,3 +1,4 @@
+import { goTo } from "../test/goTo";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,9 +27,7 @@ describe("Automatic Grabs", () => {
       ...settingsHandlers(settingsDefaults(), (...sent) => patched.push(sent)),
     );
     renderApp();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Settings" }),
-    );
+    await goTo("Settings");
     await userEvent.click(
       await screen.findByRole("link", { name: "Downloads" }),
     );

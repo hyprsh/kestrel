@@ -200,6 +200,7 @@ function List({ width, className, children, ...rest }: ListProps) {
   const position = useContext(Place);
   const { chosen } = useContext(Back);
   const sub = useContext(InSub);
+  const toggle = useContext(Toggle);
   const [side, align] = position.split("-") as [
     "bottom" | "top",
     "start" | "end",
@@ -215,7 +216,12 @@ function List({ width, className, children, ...rest }: ListProps) {
       >
         <Base.Popup
           style={style}
-          onKeyDown={keepKeys}
+          onKeyDown={(e) => {
+            // ⌘K / Ctrl+K opens the command menu, which this list would otherwise cover.
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")
+              toggle();
+            keepKeys(e);
+          }}
           finalFocus={() => !chosen.current}
           className={cn(surface, className)}
           {...rest}
@@ -246,6 +252,8 @@ export type MenuItemProps = {
   title?: string;
   className?: string;
   keepOpen?: boolean;
+  /** The screen that is shown, in a menu of screens. */
+  current?: boolean;
   children: ReactNode;
 };
 
@@ -270,7 +278,9 @@ function content(
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block">{children}</span>
+        <span data-label="" className="block">
+          {children}
+        </span>
         {description && (
           <span
             id={descId}
@@ -308,6 +318,7 @@ export function MenuItem(props: MenuItemProps) {
     title,
     className,
     keepOpen,
+    current,
   } = props;
   const descId = useId();
   const back = useContext(Back);
@@ -315,7 +326,13 @@ export function MenuItem(props: MenuItemProps) {
   const shared = {
     title,
     "aria-describedby": description ? descId : undefined,
-    className: cn(row, type === "error" && "text-destructive", className),
+    "aria-current": current ? ("page" as const) : undefined,
+    className: cn(
+      row,
+      "aria-[current=page]:bg-muted aria-[current=page]:font-medium",
+      type === "error" && "text-destructive",
+      className,
+    ),
     onClick: (e: MouseEvent) => {
       if (disabled) return;
       onClick?.(e);

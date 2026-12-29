@@ -39,7 +39,7 @@ const buttonVariants = cva(
   },
 );
 
-/** shadcn's own button, which its sidebar and sheet are built with. Screens use components/Button. */
+/** shadcn's own button, which the phone's tab bar is built with. Screens use components/Button. */
 function Button({
   className,
   variant = "default",
