@@ -59,6 +59,8 @@ describe("requests", () => {
       has_poster: true,
       seasons: [],
     });
+    // Silo keeps this id, and the Go version counted from 1: a new database must not give its ids out again.
+    expect(made.body.id).toBeGreaterThan(1_000_000_000);
     expect(made.body.resolutions).toMatchObject([
       {
         resolution: "hd",

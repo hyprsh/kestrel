@@ -425,11 +425,12 @@ export function createRequests({
       return { request: view(prior), created: false };
     const id = db.transaction(() => {
       if (prior) db.query("DELETE FROM requests WHERE id = ?").run(prior.id);
+      // Silo keeps this id. A new database starts at the clock, so it never hands out one from before it.
       const id = Number(
         db
           .query(
-            `INSERT INTO requests (source, source_request_id, requester_id, requester_name, title_id, title_name, outcome, reject_reason, watch_ahead, created_at, last_asked_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO requests (id, source, source_request_id, requester_id, requester_name, title_id, title_name, outcome, reject_reason, watch_ahead, created_at, last_asked_at)
+             VALUES ((SELECT COALESCE(MAX(id), unixepoch()) + 1 FROM requests), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             body.source,

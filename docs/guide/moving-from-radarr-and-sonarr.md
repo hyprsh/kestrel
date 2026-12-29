@@ -12,9 +12,9 @@ This Kestrel can't carry over the database of the earlier one, written in Go, an
 2. Back up `/config` and your library. Stop Kestrel and move `kestrel.db`, `kestrel.db-wal` and `kestrel.db-shm` out of `/config`.
 3. Start the new Kestrel and walk through the setup screen, but skip **Adopt existing library**. Then switch off **Grab automatically** (Settings > Downloads > Automatic Grabs).
 4. [Adopt your library](#point-kestrel-at-your-library), and add back the Titles you wrote down.
-5. Before you switch **Grab automatically** on, check what is Wanted. A Series monitored for all episodes searches for every aired episode you don't have. A file whose audio its Profile refuses counts as missing, and the next fitting Release replaces it, so switch that Version to the right Profile first.
+5. Before you switch **Grab automatically** on, check what is Wanted; the plan marks files their Profile does not accept. A Series monitored for all episodes searches for every aired episode you don't have. A file whose audio its Profile refuses counts as missing, and the next fitting Release replaces it, so switch that Version to the right Profile first.
 
-If you use Silo, update the Kestrel plugin too and give its connection the new API key. Don't reopen requests or issues from before the move: Silo remembers them by numbers that the new database gives out again.
+If you use Silo, update the Kestrel plugin too and give its connection the new API key. Silo requests and issues from before the move are no longer connected to anything in Kestrel.
 
 ## How Kestrel compares
 

@@ -318,11 +318,12 @@ export function createReports({
     const blocked = block(titleId, versionId, r.category, units);
     const id = db.transaction(() => {
       const at = now();
+      // Silo keeps this id. A new database starts at the clock, so it never hands out one from before it.
       const id = Number(
         db
           .query(
-            `INSERT INTO reports (source, source_ref, version_id, target, season, episode, category, reporter, message, status, note, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+            `INSERT INTO reports (id, source, source_ref, version_id, target, season, episode, category, reporter, message, status, note, created_at, updated_at)
+             VALUES ((SELECT COALESCE(MAX(id), unixepoch()) + 1 FROM reports), ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
           )
           .run(
             r.source,

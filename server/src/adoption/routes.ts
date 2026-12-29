@@ -96,6 +96,7 @@ export function adoptionHandlers({
       score: f.score,
       action: f.action,
       held_score: f.heldScore,
+      misfit: f.misfit,
       ticked: f.ticked,
       left: f.left,
       episodes: f.episodes,

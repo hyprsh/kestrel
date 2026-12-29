@@ -47,6 +47,7 @@ describe("reports", () => {
     fake.releases = [movieRelease(bluray), movieRelease(web)];
     const made = job(() => reports.submit(report));
     expect(made.created).toBe(true);
+    expect(made.report.id).toBeGreaterThan(1_000_000_000);
     expect(made.report).toMatchObject({
       resolution: "hd",
       status: "open",
