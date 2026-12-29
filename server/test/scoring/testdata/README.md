@@ -17,7 +17,7 @@ embedded snapshot's (`server/trash/COMMIT`).
 
 ## How it is recorded
 
-`scripts/regen-cf-golden.sh`, on `go-legacy`, starts both containers, POSTs every Custom Format of the embedded snapshot
+`scripts/regen-cf-golden.sh`, at tag `v0.17.0`, starts both containers, POSTs every Custom Format of the embedded snapshot
 to them (the same JSON Recyclarr would send, minus the `trash_*` fields), adds
 a few Titles so that "Original" resolves (Radarr: The Matrix en, Das Boot de,
 Amelie fr, Spirited Away ja; Sonarr: Breaking Bad en, Dark de, Call My Agent!

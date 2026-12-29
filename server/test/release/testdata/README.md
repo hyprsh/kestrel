@@ -16,4 +16,4 @@ are GPL-3.0.
   every name in the fixtures plus `golden/corpus-extra*.txt`.
 
 The tools that extracted and recorded these were Go programs: `scripts/portfixtures` and `scripts/regen-*-golden.sh`,
-on `go-legacy`. Moving to a newer upstream pin means porting them first.
+at tag `v0.17.0`. Moving to a newer upstream pin means porting them first.
