@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.19.0](https://github.com/hyprsh/kestrel/compare/v0.18.0...v0.19.0) (2026-12-29)
+
+> Kestrel now downloads YouTube videos, playlists and channels when you ask, finds a Title by its TMDB, TheTVDB or IMDb id, and records who watched what in Silo. It also stops several kinds of wrong or wasted downloads.
+
+### Upgrade Steps
+
+Nothing to do when you come from 0.18.0: update as usual. Coming from 0.17.0 or earlier, follow the [0.18.0 steps](#0180-2026-12-29) first.
+
+* The database is upgraded at start, after a copy is saved in `/config/backups`. 0.18.0 refuses the upgraded database, so going back means restoring that copy.
+* **Silo:** Kestrel now reads the playback history of every Silo instance that is on, with its admin API key, and keeps each play ([Watch history](https://hyprsh.github.io/kestrel/guide/configuration#watch-history-from-silo)).
+* The image now carries yt-dlp, and Kestrel updates its own copy in `/config/bin` from GitHub once a day.
+
+### New Features
+
+* **YouTube:** paste a video, playlist or channel link under **Library** > **YouTube**. A channel is filed like a series and a playlist like a season, and a channel brings its newest 50 videos. Nothing is followed or fetched again on its own. Folders of videos you already have can be matched to their channel, which renames and moves the files. Downloading from YouTube is against its terms of service ([YouTube](https://hyprsh.github.io/kestrel/guide/configuration#youtube)) ([#680](https://github.com/hyprsh/kestrel/pull/680))
+* Search by TMDB, TheTVDB or IMDb id or link, when you add a Title or pick a match while adopting. A Series Kestrel can't find on TheTVDB can be given its TheTVDB link by hand ([#682](https://github.com/hyprsh/kestrel/pull/682))
+* Kestrel records who watched what from Silo, for Watch-ahead and later for freeing up space. No screen shows it yet, and nothing is deleted ([#681](https://github.com/hyprsh/kestrel/pull/681))
+
+### Bug Fixes
+
+* After a season pack turns out to hold no file of an episode it was taken for, no further pack is taken for that episode ([#683](https://github.com/hyprsh/kestrel/pull/683))
+* A release of another show that only shares an alias is no longer taken without a matching year or episode title ([#683](https://github.com/hyprsh/kestrel/pull/683))
+* Short episodes are no longer rejected as invalid. Releases already blocklisted for it stay blocklisted, so remove them from the Blocklist to have them tried again ([#683](https://github.com/hyprsh/kestrel/pull/683))
+* Requesting a removed Title again in Silo adds it again ([#683](https://github.com/hyprsh/kestrel/pull/683))
+
 ## [0.18.0](https://github.com/hyprsh/kestrel/compare/v0.17.0...v0.18.0) (2026-12-29)
 
 > Kestrel is rewritten in TypeScript on Bun, with redesigned layouts for phone and desktop. **It is a clean break, not an upgrade:** it cannot read the database of 0.17.0 or earlier, so you set it up again and take your files back in with Adoption. Read the steps below before you update.
