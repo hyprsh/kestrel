@@ -22,7 +22,8 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
 
 ## Wanted, not built yet
 
-- Free up space: propose what to delete from watch history (#675).
+- Free up space, after the screen that suggests and deletes (#675): a trash with undo, dropping an unused 4K or HD copy,
+  swapping in a smaller file, automatic rules.
 
 ## Deferred
 

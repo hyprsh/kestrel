@@ -4,7 +4,8 @@ import plays from "./migrations/0003_plays.sql" with { type: "text" };
 import tvdbLinks from "./migrations/0004_tvdb_links.sql" with { type: "text" };
 import notInPack from "./migrations/0005_not_in_pack.sql" with { type: "text" };
 import youtube from "./migrations/0006_youtube.sql" with { type: "text" };
-import youtubeDetails from "./migrations/0007_youtube_details.sql" with { type: "text" };
+import freeUpSpace from "./migrations/0007_free_up_space.sql" with { type: "text" };
+import youtubeDetails from "./migrations/0008_youtube_details.sql" with { type: "text" };
 
 // In order: a database's schema version is how many of these it has run. Listed by import so that
 // `bun build --compile` puts them in the executable.
@@ -15,5 +16,6 @@ export const migrations: readonly string[] = [
   tvdbLinks,
   notInPack,
   youtube,
+  freeUpSpace,
   youtubeDetails,
 ];

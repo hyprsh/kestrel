@@ -8,10 +8,11 @@ import {
   Activity as ActivityIcon,
   CalendarClock,
   ChartColumn,
+  Ellipsis,
   Eraser,
   FolderInput,
+  HardDrive,
   HeartPulse,
-  Ellipsis,
   House,
   Info,
   LibraryBig,
@@ -97,6 +98,7 @@ const lazyScreens = {
   cleanup: lazyScreen(() =>
     import("../cleanup/Cleanup").then((m) => m.Cleanup),
   ),
+  space: lazyScreen(() => import("../space/Space").then((m) => m.Space)),
   menu: lazyScreen(() =>
     import("../command/CommandMenu").then((m) => m.CommandMenu),
   ),
@@ -112,6 +114,7 @@ const Requests = lazyScreens.requests.Screen;
 const SettingsScreen = lazyScreens.settings.Screen;
 const Adoption = lazyScreens.adoption.Screen;
 const Cleanup = lazyScreens.cleanup.Screen;
+const Space = lazyScreens.space.Screen;
 const CommandMenu = lazyScreens.menu.Screen;
 
 // The top bar, tab bar and More items by the name they carry: pointing at, touching or focusing one fetches its screen at once.
@@ -125,6 +128,7 @@ const screenOfLabel: Record<string, keyof typeof lazyScreens> = {
   Requests: "requests",
   "Adopt files": "adoption",
   "Clean up": "cleanup",
+  "Free up space": "space",
   Health: "health",
   Stats: "stats",
 };
@@ -208,6 +212,8 @@ const cleanup = {
   label: "Clean up Unmanaged files",
   icon: <Eraser />,
 };
+// Reached from More and the command menu; a place, so "/space" opens it.
+const space = { key: "space", label: "Free up space", icon: <HardDrive /> };
 // Reached from More; a place, so "/requests?q=…" opens it.
 const requests = { key: "requests", label: "Requests", icon: <ListPlus /> };
 // Reached from More; a place, so "/health" opens it.
@@ -221,7 +227,7 @@ const channelOf = (screen: string, section: string) => {
   return id ? Number(id) : null;
 };
 const isPlace = (key: string) =>
-  [...screens, adoption, cleanup, requests, health, more].some(
+  [...screens, adoption, cleanup, space, requests, health, more].some(
     (s) => s.key === key,
   );
 
@@ -473,6 +479,12 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         label: "Clean Up Unmanaged Files",
         keywords: "junk samples subtitles delete tidy",
         run: () => openCleanup(),
+      },
+      {
+        id: "space",
+        label: "Free Up Space",
+        keywords: "disk watched unwatched delete maintenance",
+        run: () => setScreen("space"),
       },
       ...(canLogout
         ? [
@@ -727,6 +739,8 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                       key={cleanupTitles?.join(",") ?? "all"}
                       titleIds={cleanupTitles}
                     />
+                  ) : screen === "space" ? (
+                    <Space />
                   ) : screen === "library" ? (
                     <Library
                       query={query}
