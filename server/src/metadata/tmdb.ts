@@ -60,6 +60,11 @@ export interface TmdbOptions {
   /** Hears how every call went: with nothing for a good one, else with what was thrown. */
   onCall?: (error?: unknown) => void;
   now?: () => number;
+  /** The TheTVDB ids set by hand, which win over TMDB's own. */
+  links?: {
+    tvdbOf(tmdbId: number): number | null;
+    tmdbOf(tvdbId: number): number | null;
+  };
 }
 
 export const tmdbImageBase = "https://image.tmdb.org/t/p";
@@ -78,6 +83,7 @@ export class Tmdb implements TmdbProvider {
   #onClock: TmdbOptions["onClock"];
   #onCall: TmdbOptions["onCall"];
   #now: () => number;
+  #links: TmdbOptions["links"];
   // Briefs for a day, so typing a query again, or one letter more, asks TMDB for none of them again.
   #briefs = new Map<string, { brief: Brief; expires: number }>();
 
@@ -92,6 +98,7 @@ export class Tmdb implements TmdbProvider {
     this.#onClock = options.onClock;
     this.#onCall = options.onCall;
     this.#now = options.now ?? Date.now;
+    this.#links = options.links;
   }
 
   async #get(
@@ -178,11 +185,14 @@ export class Tmdb implements TmdbProvider {
     return this.#find(imdbId, "imdb_id", "tv_results", signal);
   }
 
-  findSeriesByTvdb(
+  async findSeriesByTvdb(
     tvdbId: number,
     signal?: AbortSignal,
   ): Promise<number | null> {
-    return this.#find(String(tvdbId), "tvdb_id", "tv_results", signal);
+    return (
+      this.#links?.tmdbOf(tvdbId) ??
+      this.#find(String(tvdbId), "tvdb_id", "tv_results", signal)
+    );
   }
 
   async #find(
@@ -267,7 +277,7 @@ export class Tmdb implements TmdbProvider {
     const firstAired = calendarDay(r.first_air_date) ?? "";
     return {
       tmdbId: recordId("TMDB", r),
-      tvdbId: positive(external.tvdb_id),
+      tvdbId: this.#links?.tvdbOf(id) ?? positive(external.tvdb_id),
       imdbId: textOrNull(external.imdb_id),
       title: text(r.name),
       originalTitle: text(r.original_name),
@@ -303,7 +313,10 @@ export class Tmdb implements TmdbProvider {
     signal?: AbortSignal,
   ): Promise<ExternalIds> {
     const r = await this.#get(`/tv/${id}/external_ids`, {}, signal);
-    return { tvdbId: positive(r.tvdb_id), imdbId: textOrNull(r.imdb_id) };
+    return {
+      tvdbId: this.#links?.tvdbOf(id) ?? positive(r.tvdb_id),
+      imdbId: textOrNull(r.imdb_id),
+    };
   }
 
   async brief(kind: Kind, id: number, signal?: AbortSignal): Promise<Brief> {

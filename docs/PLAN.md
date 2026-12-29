@@ -23,7 +23,6 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
 ## Wanted, not built yet
 
 - Free up space: propose what to delete from watch history (#675).
-- Search by TMDB, TheTVDB or IMDb id, and set a Series' TheTVDB id by hand (#570).
 
 ## Deferred
 

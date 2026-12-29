@@ -220,6 +220,10 @@ Choose **+** at the top of the Library (on a phone, the **Search** tab), or pres
   <img alt="The command menu searching for Paddington, with results for three Movies and a Series" src="images/05-add-title-light.png">
 </picture>
 
+When a name doesn't find it, type or paste an id or a link instead: from TMDB (`tmdb:1396` or a themoviedb.org link), TheTVDB (`tvdb:81189` or a thetvdb.com link, Series only) or IMDb (`tt0903747` or an imdb.com link). A TheTVDB id finds a Series only when TMDB lists that id too; if nothing comes up, use the TMDB or IMDb one. The same works where you pick a match while [adopting](moving-from-radarr-and-sonarr.md).
+
+A Series marked **Not Found on TheTVDB** is one whose episodes Kestrel can't look up by itself. Choose it and paste its TheTVDB link or id; once saved, you can add it. Kestrel remembers it, also for a later Request. If you entered the wrong one, open the result again and paste the right one.
+
 Choose a result (<kbd>↵</kbd>) and its page opens inside the menu, with its poster, facts and overview over the choices. They start from your defaults, and a choice you change says **Changed**. Each choice opens its own list: choose one (<kbd>↵</kbd>) to pick it and return, and <kbd>Esc</kbd> goes back one step (at the first step it closes the menu).
 
 - **HD** and **4K:** one row each. A row's list holds **Off** (no Version) and the Profiles of that resolution; each row you switch on gets its own file, under the Profile you pick. At least one has to be on.

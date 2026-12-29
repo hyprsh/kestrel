@@ -7,6 +7,8 @@ import { handle, type Handler } from "../api/router.ts";
 import { bridgeLookup, tvdbIdOf } from "../metadata/bridge.ts";
 import { MetadataError } from "../metadata/error.ts";
 import { find } from "../metadata/find.ts";
+import { providerId } from "../metadata/ids.ts";
+import type { Links } from "../metadata/links.ts";
 import type { Posters } from "../metadata/posters.ts";
 import { certificationFor } from "../metadata/release-dates.ts";
 import type { Tmdb } from "../metadata/tmdb.ts";
@@ -29,6 +31,7 @@ export interface LibraryRoutesDeps {
   dataDir: string;
   tmdb: Tmdb;
   tvdb: TvdbProvider;
+  links: Links;
   posters: Posters;
   refresher: Refresher;
   upcoming: UpcomingViews;
@@ -42,6 +45,13 @@ export interface LibraryRoutesDeps {
   /** Wakes the sweep. */
   kickSearch: () => void;
 }
+
+const notOnTvdb = () =>
+  new Problem(
+    404,
+    "not_on_tvdb",
+    "Kestrel could not find this Series on TheTVDB",
+  );
 
 /** A change to episodes: at least one of the two. */
 function episodeChange({
@@ -91,6 +101,7 @@ export function libraryHandlers({
   dataDir,
   tmdb,
   tvdb,
+  links,
   posters,
   refresher,
   upcoming,
@@ -190,7 +201,7 @@ export function libraryHandlers({
           { field: "q", code: "required", message: "Say what to search for" },
         ]);
       const { results, didYouMean } = await provider(
-        find(tmdb, q, (r) => !query.kind || r.kind === query.kind),
+        find(tmdb, tvdb, q, (r) => !query.kind || r.kind === query.kind),
       );
       const idsOf = (kind: "movie" | "series") =>
         results.filter((r) => r.kind === kind).map((r) => r.tmdbId);
@@ -248,19 +259,47 @@ export function libraryHandlers({
         versions: profiles.defaults()[kind],
       };
     }),
+    handle(contract.linkSeries, async ({ params, body }) => {
+      const refuse = (message: string) =>
+        invalidFields([{ field: "tvdb", code: "invalid", message }]);
+      const typed = body.tvdb.trim();
+      // Here a bare number can only be a TheTVDB id.
+      const named = providerId(/^\d+$/.test(typed) ? `tvdb:${typed}` : typed);
+      if (named?.source !== "tvdb")
+        throw refuse("Enter a TheTVDB id, or a link to the Series on TheTVDB");
+      const tvdbId =
+        "id" in named
+          ? named.id
+          : await provider(tvdb.seriesBySlug(named.slug));
+      let series;
+      try {
+        series = tvdbId ? await tvdb.series(tvdbId) : null;
+      } catch (error) {
+        if (!(error instanceof MetadataError && error.code === "not_found"))
+          return provider(Promise.reject(error));
+      }
+      if (!series) throw refuse("TheTVDB has no such Series");
+      await provider(tmdb.series(params.tmdb_id));
+      links.set(params.tmdb_id, series.id);
+      return { tvdb_id: series.id, name: series.name };
+    }),
     handle(contract.lookupSeriesOverview, async ({ params }) => {
       const d = await provider(tmdb.series(params.tmdb_id));
       const tvdbId = await provider(tvdbIdOf(tvdb, d));
-      if (!tvdbId)
-        throw new Problem(
-          404,
-          "not_on_tvdb",
-          "Kestrel could not find this Series on TheTVDB",
-        );
-      const series = await provider(tvdb.series(tvdbId));
+      if (!tvdbId) throw notOnTvdb();
+      let series;
+      try {
+        series = await tvdb.series(tvdbId);
+      } catch (error) {
+        // An id TheTVDB has dropped: the same dead end as none, with the same way out.
+        if (error instanceof MetadataError && error.code === "not_found")
+          throw notOnTvdb();
+        return provider(Promise.reject(error));
+      }
       return {
         status: series.status,
         network: d.network,
+        by_hand: links.tvdbOf(params.tmdb_id) ?? undefined,
         ...summariseSeasons(series.episodes, Date.now()),
       };
     }),
