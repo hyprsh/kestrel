@@ -84,10 +84,26 @@ export const titlesOf = (p: ParsedRelease): string[] => [
   ...(p.series?.titleWithoutYear ? [p.series.titleWithoutYear] : []),
 ];
 
+const words = (name: string) => normalize(name).split(" ");
+
+/**
+ * Whether a name is another one altogether: it shares no word of four letters or more with the Series' own names, and neither
+ * holds the other. Never so for a Series with an original title outside the Latin script, whose releases are named by a
+ * romanisation that only the aliases have.
+ */
+function unrelated(name: string, subject: Subject): boolean {
+  if (/(?!\p{Script=Latin})\p{L}/u.test(subject.title.original_title))
+    return false;
+  const long = new Set(words(name).filter((w) => w.length > 3));
+  return ![...subject.ownNames].some(
+    (own) => similar(name, own) || words(own).some((w) => long.has(w)),
+  );
+}
+
 /**
  * Why a Release found for the Series is probably another show. `orig` is the name as parsed and `p` the same with a daily
- * episode resolved. A hit by ID is trusted for who it is (only its year is checked); a text hit is also judged on its
- * alias and episode title.
+ * episode resolved. A text hit is judged on its year, episode title and alias. A hit by ID is trusted for who it is,
+ * unless its name has nothing in common with the Series': indexers match names to IDs themselves, and get it wrong.
  */
 export function wrongShow(
   subject: Subject,
@@ -118,17 +134,17 @@ export function wrongShow(
 
   const out: Rejection[] = [];
   if (yearNamed && !inRun) out.push("year_outside_run");
-  if (byId) return out;
   const heard = episodeTitle(orig, p, subject);
-  if (heard === "differs") out.push("episode_title_mismatch");
+  if (!byId && heard === "differs") out.push("episode_title_mismatch");
   const known = (names: Set<string>) =>
-    titlesOf(orig).some((t) => names.has(normalize(t)));
-  if (
-    !known(subject.ownNames) &&
-    known(subject.names) &&
-    !inRun &&
-    heard !== "matched"
-  )
-    out.push("alias_only");
+    titlesOf(orig).filter((t) => names.has(normalize(t)));
+  const aliases = known(subject.names);
+  if (!known(subject.ownNames).length && aliases.length) {
+    // A name with nothing in common needs the year its show began, which tells two shows of one name apart.
+    const vouched = aliases.every((a) => unrelated(a, subject))
+      ? !!orig.year && !!title.year && Math.abs(orig.year - title.year) <= 1
+      : byId || inRun;
+    if (!vouched && heard !== "matched") out.push("alias_only");
+  }
   return out;
 }

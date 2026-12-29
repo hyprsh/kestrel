@@ -45,6 +45,8 @@ export interface SubjectVersion {
 export interface Cell {
   state: VersionState;
   file: HeldFile | null;
+  /** A season pack was grabbed for it and held no file of it. */
+  notInPacks: boolean;
 }
 
 export interface SubjectEpisode extends EpisodeRecord {
@@ -162,6 +164,15 @@ export function createSubjects({
         .all(titleId);
       const { held, filed } = holdings(db, { titleId });
       const released = releasedOf(records, filed, clockOf(title));
+      const unheld = new Set(
+        db
+          .query<{ version_id: number; episode_id: number }, [number]>(
+            `SELECT g.version_id, ge.episode_id FROM grabs g JOIN grab_episodes ge ON ge.grab_id = g.id
+             WHERE g.title_id = ? AND ge.not_in_pack = 1`,
+          )
+          .all(titleId)
+          .map((r) => `${r.version_id}:${r.episode_id}`),
+      );
       const byCell = new Map(
         files.map((f) => [`${f.version_id}:${f.episode_id}`, f]),
       );
@@ -179,6 +190,7 @@ export function createSubjects({
           cells[v.resolution] = {
             state: stateAt(unit, at).state,
             file: file ? heldFile(file) : null,
+            notInPacks: unheld.has(key),
           };
         }
         return { ...e, released: released.get(e.id) ?? null, cells };

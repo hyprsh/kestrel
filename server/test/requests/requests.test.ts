@@ -49,6 +49,21 @@ const series = {
 };
 
 describe("requests", () => {
+  test("asking again after the Title was removed adds it again", async () => {
+    const { call } = await start();
+    const first = (await call("POST", "/requests", movie)).body;
+    await call("DELETE", `/titles/${first.title_id}`);
+
+    const again = await call("POST", "/requests", movie);
+    expect(again.status).toBe(201);
+    expect(again.body.resolutions).toMatchObject([
+      { resolution: "hd", status: "queued" },
+    ]);
+    const retry = await call("POST", "/requests", movie);
+    expect([retry.status, retry.body.id]).toEqual([200, again.body.id]);
+    expect((await call("GET", "/requests")).body.total).toBe(1);
+  });
+
   test("a Movie is added and searched for, and a retry answers with the stored Request", async () => {
     const { call } = await start();
     const made = await call("POST", "/requests", movie);

@@ -407,9 +407,14 @@ export function createRequests({
     watchAhead: boolean;
   }
 
+  /** Whether something an accepted Request asked for has since been removed: asking again then starts it over. */
+  const removed = (row: Row) =>
+    row.outcome === "accepted" &&
+    view(row).resolutions.some((v) => v.status === "failed");
+
   /**
    * Writes the Request. A stored rejection stands while the Request is rejected again, and gives way to an accepted
-   * one; a retry that raced this one finds the stored Request.
+   * one, as does an accepted one that was removed; a retry that raced this one finds the stored Request.
    */
   function store({
     body,
@@ -421,7 +426,7 @@ export function createRequests({
     watchAhead,
   }: Stored): { request: RequestView; created: boolean } {
     const prior = bySource(body.source, body.source_request_id);
-    if (prior && (prior.outcome === "accepted" || rejected))
+    if (prior && !removed(prior) && (prior.outcome === "accepted" || rejected))
       return { request: view(prior), created: false };
     const id = db.transaction(() => {
       if (prior) db.query("DELETE FROM requests WHERE id = ?").run(prior.id);
@@ -468,7 +473,7 @@ export function createRequests({
     return { request: get(id), created: true };
   }
 
-  /** A new Request, or the one stored under this source and source_request_id. `watchAhead` is what was asked, or the source's default. */
+  /** A new Request, or the standing one stored under this source and source_request_id. `watchAhead` is what was asked, or the source's default. */
   async function submit(
     sent: Create,
     watchAhead: boolean,
@@ -479,7 +484,7 @@ export function createRequests({
       seasons: sent.seasons?.length ? sent.seasons : undefined,
     };
     const prior = bySource(body.source, body.source_request_id);
-    if (prior?.outcome === "accepted")
+    if (prior?.outcome === "accepted" && !removed(prior))
       return { request: view(prior), created: false };
     validate(body);
     const { kind, tmdb_id, tvdb_id } = body.title;

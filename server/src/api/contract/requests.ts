@@ -72,7 +72,7 @@ export const createRequest = route({
   path: "/requests",
   operationId: "createRequest",
   summary:
-    "Ask for a Title: 201 for a new Request, 200 for one already stored under this source and source_request_id",
+    "Ask for a Title: 201 for a new Request, 200 for one already stored under this source and source_request_id, unless what it asked for has been removed",
   body: s.object({
     /** The asking application's lower-case key, such as "silo". */
     source: s.string(),

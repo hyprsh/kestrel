@@ -94,7 +94,7 @@ Other searches fit in like this:
 
 - Any search that completes counts as the Version's search, whatever started it: **Search Now**, a bulk Search, a retry or the schedule. The next scheduled search is counted from it.
 - A search that cannot finish (an indexer fails, a Grab cannot be sent) is tried again after 15 minutes, then 30 minutes, 1 hour and so on, but never later than the next scheduled search. A search that completes ends the backoff.
-- When an Import is rejected, or you cancel a Grab and blocklist it, Kestrel looks for the next best Release at once, and only for the season or episodes that Grab was for. If the same Version is rejected or blocklisted again, the next such retry waits 15 minutes, then 30 minutes, 1 hour and so on up to 24 hours. A successful Import ends the waiting. The scheduled search makes the retry that had to wait.
+- When an Import is rejected, or you cancel a Grab and blocklist it, Kestrel looks for the next best Release at once, and only for the season or episodes that Grab was for. If the same Version is rejected or blocklisted again, the next such retry waits 15 minutes, then 30 minutes, 1 hour and so on up to 24 hours. A successful Import ends the waiting. The scheduled search makes the retry that had to wait. Where a season pack turns out to hold no file of an episode it was grabbed for, such as half a season posted as the whole, only a Release that names the episode is taken for it from then on; you can still grab a pack by hand.
 - A failed download is followed by another search at once, too.
 - A Version that already has a file is searched for an Upgrade every 30 days.
 - **Search Now** always runs at once.
@@ -142,4 +142,4 @@ A **Member** is a person of the household, learned from their Silo profile. A **
 
 ## Requests
 
-An ask from someone other than the admin, such as a person who shares your Plex server or a Silo user, for a Title in HD, 4K or both, sent by Silo or by a script with the API key. A Request adds the Title or its missing Versions, and never changes existing ones. It carries who asked. You adding a Title yourself is not a Request. [Configuration](configuration.md#silo-requests) explains the Silo side.
+An ask from someone other than the admin, such as a person who shares your Plex server or a Silo user, for a Title in HD, 4K or both, sent by Silo or by a script with the API key. A Request adds the Title or its missing Versions, and never changes existing ones. It carries who asked. Asking again for one you have since removed adds it again. You adding a Title yourself is not a Request. [Configuration](configuration.md#silo-requests) explains the Silo side.
