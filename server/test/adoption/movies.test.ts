@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, symlinkSync } from "node:fs";
+import { existsSync, renameSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { files, write } from "../imports/harness.ts";
 import { start } from "./harness.ts";
@@ -412,4 +412,20 @@ test("a dead link does not stop the scan, and nothing is retried while a plan is
   await h.call("POST", "/adoption/reopen");
   expect((await h.call("POST", "/adoption/retry")).status).toBe(409);
   expect((await h.call("POST", "/adoption/reopen")).status).toBe(409);
+});
+
+test("a scan leaves alone what is held under another spelling", async () => {
+  const h = await start();
+  h.movie("Paddington {tmdb-116149}/film.mkv");
+  await h.scan();
+  await h.commit();
+  // As a disk that ignores case has it: the recorded name opens the folder, the listing spells it differently.
+  const recorded = join(h.movies, folder);
+  const listed = join(h.movies, folder.toUpperCase());
+  renameSync(recorded, listed);
+  symlinkSync(listed, recorded);
+
+  await h.scan();
+  // Only the folder the file came out of is left to skip.
+  expect((await h.rows()).map((r) => r.skip_reason)).toEqual(["no_video"]);
 });

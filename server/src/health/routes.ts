@@ -107,6 +107,7 @@ const actions: Record<string, (row: IssueRow) => Action[]> = {
   trash_update_rejected: () => [
     action("update_trash", "Update from TRaSH", "POST", "/trash/update"),
   ],
+  unmanaged_folders: () => [open("/adoption", "Open Adoption")],
   clock_drift: () => [log],
   untrusted_proxy_header: () => [open("/settings/security", "Open Security")],
 };

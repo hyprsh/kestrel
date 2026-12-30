@@ -17,7 +17,7 @@ import { basename, dirname, join } from "node:path";
 import { conflict, invalidFields, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
-import { extension, isInside } from "../imports/files.ts";
+import { extension, isInside, recordedPaths } from "../imports/files.ts";
 import { seasonFolder } from "../imports/naming.ts";
 import { pickRootFolder, type RootFolders } from "../settings/root-folders.ts";
 import {
@@ -909,7 +909,25 @@ export function createYoutube(deps: YoutubeDeps) {
 
   /** The folders of the series Root folders that no Series and no channel has, and that hold no Root folder. */
   function folders() {
+    // "Title (Year)" or an id tag names a Movie or Series, which Adoption takes in, not a channel.
+    const titled = /\((19|20)\d\d\)|[[{](tmdb|tvdb|imdb)(id)?[-=]/i;
     const { movies, series } = deps.roots();
+    const filed = recordedPaths(
+      db
+        .query<{ root_folder: string; folder: string }, []>(
+          "SELECT root_folder, folder FROM youtube_channels UNION ALL SELECT root_folder, folder FROM titles WHERE folder IS NOT NULL",
+        )
+        .all()
+        .map((r) => join(r.root_folder, r.folder)),
+    );
+    const roots = [...movies, ...series];
+    const rootsOpened = recordedPaths(roots);
+    const held = recordedPaths(
+      db
+        .query<{ path: string }, []>("SELECT path FROM files")
+        .all()
+        .map((r) => r.path),
+    );
     return series.flatMap((root) => {
       let entries;
       try {
@@ -924,23 +942,19 @@ export function createYoutube(deps: YoutubeDeps) {
             d.isDirectory() &&
             !/^[.@#]/.test(d.name) &&
             d.name !== "lost+found" &&
-            ![...movies, ...series].some(
-              (r) => r === path || isInside(r, path),
-            ) &&
-            !db
-              .query(
-                "SELECT 1 FROM youtube_channels WHERE root_folder = ?1 AND folder = ?2 UNION ALL SELECT 1 FROM titles WHERE root_folder = ?1 AND folder = ?2",
-              )
-              .get(root, d.name)
+            !titled.test(d.name) &&
+            !rootsOpened.has(path) &&
+            !roots.some((r) => isInside(r, path)) &&
+            !filed.has(path)
           );
         })
-        .map((d) => ({
-          root,
-          name: d.name,
-          path: join(root, d.name),
-          videos: videoFiles(join(root, d.name)).length,
-        }))
-        .filter((f) => f.videos > 0)
+        .flatMap((d) => {
+          const path = join(root, d.name);
+          const videos = videoFiles(path);
+          // Matching moves every video: a folder with one a Version holds is left alone.
+          if (!videos.length || videos.some((v) => held.has(v))) return [];
+          return [{ root, name: d.name, path, videos: videos.length }];
+        })
         .sort((a, b) => a.name.localeCompare(b.name));
     });
   }

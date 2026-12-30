@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { createCleanup } from "../../src/imports/cleanup.ts";
 import { clip, files, harness, write } from "./harness.ts";
@@ -64,4 +64,26 @@ test("only Unmanaged files are listed and deleted, by category, and only once", 
   expect(existsSync(folder)).toBe(true);
   expect(existsSync(join(h.root, "not a Title", "info.nfo"))).toBe(true);
   expect(() => cleanup.run(preview, ticked)).toThrow("preview again");
+});
+
+// A disk that ignores case answers to the recorded name and lists another. A symlink does the same here.
+test("a held file listed under another spelling is not Unmanaged, nor deleted", async () => {
+  const h = harness();
+  const id = h.movie();
+  await h.importer.import(
+    h.job(id, "Paddington.2014.1080p.BluRay.x264-GRP", {
+      "m.mkv": clip(),
+    }),
+  );
+  const folder = join(h.root, "Paddington (2014) {tmdb-116149}");
+  const [held] = files(folder);
+  const listed = join(folder, held!.toUpperCase());
+  renameSync(join(folder, held!), listed);
+  symlinkSync(listed, join(folder, held!));
+
+  const cleanup = createCleanup(h.context);
+  const { id: preview, categories } = cleanup.preview();
+  expect(categories.flatMap((c) => c.files)).toEqual([]);
+  h.byHand(() => cleanup.run(preview, ["unmanaged_videos"]));
+  expect(existsSync(listed)).toBe(true);
 });

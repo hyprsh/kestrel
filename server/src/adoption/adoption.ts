@@ -4,7 +4,12 @@ import { resolutionName } from "../history/history.ts";
 import { mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { conflict, invalidFields, notFound } from "../api/problem.ts";
-import { exists, removeWithSidecars, stemOf } from "../imports/files.ts";
+import {
+  exists,
+  removeWithSidecars,
+  stemOf,
+  recordedPaths,
+} from "../imports/files.ts";
 import { NotInstalled } from "../probe/probe.ts";
 import { seasonFolder } from "../imports/naming.ts";
 import type { NewFile } from "../imports/records.ts";
@@ -343,7 +348,7 @@ export function createAdoption(deps: AdoptionDeps) {
       })();
       background("adoption scan", async () => {
         // A YouTube channel's folder is not a Title, whatever its name matches.
-        const channels = new Set(
+        const channels = recordedPaths(
           store.db
             .query<{ root_folder: string; folder: string }, []>(
               "SELECT root_folder, folder FROM youtube_channels",

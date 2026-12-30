@@ -7,6 +7,7 @@ import {
   readFileSync,
   renameSync,
   writeFileSync,
+  symlinkSync,
 } from "node:fs";
 import { join } from "node:path";
 import { episodeStem, safeName, withMissing } from "../../src/youtube/files.ts";
@@ -289,6 +290,43 @@ describe("downloads", () => {
       `Test Kids (YouTube) - S01E02 - Second song [${ids.two}].de.srt`,
     );
     expect((await call("GET", "/youtube/folders")).body.folders).toEqual([]);
+  });
+
+  test("the matcher leaves out folders named like a Movie or Series", async () => {
+    for (const name of ["Heidi (1974)", "Some Show {tvdb-1}", "Kids old"]) {
+      mkdirSync(join(shows, name));
+      writeFileSync(join(shows, name, "one.mkv"), "1");
+    }
+    expect((await call("GET", "/youtube/folders")).body.folders).toEqual([
+      { path: join(shows, "Kids old"), name: "Kids old", videos: 1 },
+    ]);
+  });
+
+  test("the matcher leaves out a channel's folder listed under another spelling", async () => {
+    await fetchLink("https://www.youtube.com/@TestKids");
+    const [{ folder }] = await channels();
+    const listed = join(shows, folder.toUpperCase());
+    renameSync(join(shows, folder), listed);
+    symlinkSync(listed, join(shows, folder));
+    expect((await call("GET", "/youtube/folders")).body.folders).toEqual([]);
+  });
+
+  test("the matcher leaves out a folder with a video a Version holds", async () => {
+    const kids = join(shows, "Kids old");
+    mkdirSync(join(kids, "inner"), { recursive: true });
+    writeFileSync(join(kids, "inner", "one.mkv"), "1");
+    // The row alone: which Version holds it does not matter here.
+    server.store.db.run("PRAGMA foreign_keys = OFF");
+    server.store.db.run(
+      "INSERT INTO files (version_id, path, size, release_name, imported_at) VALUES (1, ?, 1, 'one', 0)",
+      [join(kids, "inner", "one.mkv")],
+    );
+    expect((await call("GET", "/youtube/folders")).body.folders).toEqual([]);
+    const res = await call("POST", "/youtube/match", {
+      path: kids,
+      url: "https://www.youtube.com/@TestKids",
+    });
+    expect(res.status).toBe(404);
   });
 
   const describeAll = () => server.app.jobs.pass("youtube-details");

@@ -1,4 +1,5 @@
 // The rows Import reads and the file rows it writes.
+import { recordedPaths } from "./files.ts";
 import type { Store } from "../db/store.ts";
 import type { TitleRecord, VersionRecord } from "../library/records.ts";
 
@@ -321,7 +322,7 @@ export function createRecords({ db }: Store, now: () => number) {
         "SELECT id, root_folder AS root, folder, original_language AS originalLanguage FROM titles WHERE folder IS NOT NULL ORDER BY id",
       ),
     heldPaths: () =>
-      new Set(
+      recordedPaths(
         all<{ path: string }>("SELECT path FROM files").map((f) => f.path),
       ),
   };

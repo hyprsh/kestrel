@@ -63,6 +63,8 @@ Adoption renames files into Kestrel's scheme and moves them into the Title's fol
 4. **Adopt.** Choose **Adopt N Titles**. A Title either adopts completely or not at all: if one rename fails, the others for that Title are undone. The rows stay, with each outcome, until the next scan. **Try Again** puts failed ones back under review.
 5. **Clean up.** Files under a root folder that no Version holds are called _unmanaged_. **Clean Up Unmanaged Files** in the Library's **...** menu lists them, and can delete the ones you don't want.
 
+Later on, when a folder or file with videos in a root folder belongs to no Title or channel, a warning under Health names it and opens Adoption. Dismiss the warning to leave those where they are; it comes back when the list changes.
+
 Kestrel matches best when a folder or file name carries an ID, such as `{tmdb-116149}`, `[tmdbid-116149]` or `[imdbid-tt1109624]`, which Radarr and Sonarr can add. It takes an ID as certain.
 
 Whether a file is the HD or the 4K Version is read from the file itself, not its name. It gets the Profile your [Version defaults](getting-started.md#6-version-defaults-required) name for that resolution, or an Any Profile when the default wouldn't accept it, such as a 576p one. A file of a resolution that has no enabled Profile stays where it is. Of two files for one Version the higher Score wins, and the other stays where it is. A file that would replace one a Version already holds starts unticked. Check a few Titles afterwards. You can switch a Version's Profile at any time.

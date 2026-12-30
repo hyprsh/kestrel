@@ -1,6 +1,6 @@
 // What a scan makes of each entry of a Root folder: which Movie or Series it is, what each of its videos becomes and
 // what is left where it is. It only reads.
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync, existsSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { Store } from "../db/store.ts";
 import type { Context } from "../imports/context.ts";
@@ -9,11 +9,15 @@ import {
   extension,
   extraDirs,
   isExtra,
+  isInside,
   multiPart,
   sampleRx,
   stemOf,
   subtitleOf,
   videoExts,
+  type RecordedPaths,
+  fileOf,
+  recordedPaths,
 } from "../imports/files.ts";
 import { fitOf, originalCode, score, takesClass } from "../imports/fit.ts";
 import {
@@ -140,7 +144,7 @@ export function entriesOf(roots: {
 /** The entry's videos no Version holds, without samples, extras and partial files; `anyHeld` when a Version holds one. */
 function findVideos(
   entry: Entry,
-  held: Set<string>,
+  held: RecordedPaths,
 ): { videos: string[]; anyHeld: boolean } {
   if (!entry.isDir)
     return held.has(entry.path)
@@ -173,6 +177,46 @@ function findVideos(
   };
   walk(entry.path);
   return { videos: videos.sort(), anyHeld };
+}
+
+/**
+ * The folders and loose files of the Root folders that hold videos and are no Series', Movie's or channel's: what
+ * nothing manages yet. Null while a Root folder cannot be read (the Root folder check reports it): what is under it
+ * is unknown, not gone.
+ */
+export function unmanagedEntries(
+  roots: { movies: string[]; series: string[] },
+  folders: RecordedPaths,
+  held: RecordedPaths,
+): string[] | null {
+  const all = [...roots.movies, ...roots.series];
+  const opened = recordedPaths(all);
+  let listed: Entry[];
+  try {
+    listed = entriesOf(roots);
+  } catch {
+    return null;
+  }
+  return [
+    ...new Set(
+      listed.flatMap((entry) => {
+        if (
+          folders.has(entry.path) ||
+          opened.has(entry.path) ||
+          all.some((r) => isInside(r, entry.path))
+        )
+          return [];
+        try {
+          // A dead link is listed and is no video.
+          return findVideos(entry, held).videos.some((v) => existsSync(v))
+            ? [entry.path]
+            : [];
+        } catch {
+          return [];
+        }
+      }),
+    ),
+  ];
 }
 
 /** A folder name with its tags removed and dots read as spaces. */
@@ -281,6 +325,13 @@ export function createPlanner(
     tracked.flatMap((t) =>
       t.folder ? [[join(t.root_folder, t.folder), t] as const] : [],
     ),
+  );
+  // A disk that ignores case can list a Title's folder under another spelling than the recorded one.
+  const byFile = new Map(
+    [...byFolder].flatMap(([path, t]) => {
+      const file = fileOf(path);
+      return file ? [[file, t] as const] : [];
+    }),
   );
   const list = profiles.list();
   const defaults = profiles.defaults();
@@ -772,7 +823,8 @@ export function createPlanner(
       ticked: false,
       files: [],
     });
-    const found = byFolder.get(entry.path);
+    const found =
+      byFolder.get(entry.path) ?? byFile.get(fileOf(entry.path) ?? "");
     const own = found?.kind === entry.kind ? found : undefined;
 
     const { videos, anyHeld } = findVideos(entry, held);

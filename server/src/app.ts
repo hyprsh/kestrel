@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { recordedPaths } from "./imports/files.ts";
 import { createAdoption } from "./adoption/adoption.ts";
 import { adoptionHandlers } from "./adoption/routes.ts";
 import { apiRoot, type Resource } from "./api/contract/route.ts";
@@ -30,6 +32,7 @@ import type { Config } from "./config.ts";
 import type { Store } from "./db/store.ts";
 import { createDownloads } from "./downloads/downloads.ts";
 import { createCleanup } from "./imports/cleanup.ts";
+import { unmanagedEntries } from "./adoption/planner.ts";
 import { createContext } from "./imports/context.ts";
 import { createFolderFeed } from "./imports/folder-feed.ts";
 import { createImporter } from "./imports/import.ts";
@@ -333,6 +336,19 @@ export function createApp({
       await instances.test(plugin, connection, true);
     },
     probes,
+    unmanaged: () => {
+      const folders = store.db
+        .query<{ path: string }, []>(
+          "SELECT root_folder || '/' || folder AS path FROM titles WHERE folder IS NOT NULL UNION ALL SELECT root_folder || '/' || folder FROM youtube_channels",
+        )
+        .all()
+        .map((row) => join(row.path));
+      return unmanagedEntries(
+        rootFolders(documents, dataDir),
+        recordedPaths(folders),
+        imports.records.heldPaths(),
+      );
+    },
     strayProxies: () => {
       const proxy = reverseProxy(documents);
       if (!proxy.enabled) return [];
