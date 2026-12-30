@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.22.0](https://github.com/hyprsh/kestrel/compare/v0.21.0...v0.22.0) (2026-12-30)
+
+> Free up space now ranks everything by size and time unwatched, and counts what was marked as watched or imported in Silo. Health warns about folders that are not in the Library.
+
+### Upgrade Steps
+
+Update as usual from 0.21.0. Coming from an older version, read the notes of [0.20.0](https://hyprsh.github.io/kestrel/changelog/#0200-2026-12-29) and before too.
+
+* The database is upgraded at start, after a copy is saved in `/config/backups`. Older versions refuse the upgraded database, so going back means restoring that copy.
+* **Free up space** stays empty until Kestrel has read Silo's history, marks and imports again. The first read can take a while.
+
+### Breaking Changes
+
+* The two Free up space rules and their switches are gone, and so is `PATCH /api/v2/space/rules`.
+
+### New Features
+
+* **Free up space** lists every Movie and season that is not protected, the largest and longest unwatched first, with an All, Movies and Series filter. What was watched or downloaded in the last 30 days, a partly watched season for a year and a series being watched are left out. Nothing is deleted until you tick and confirm it ([Free up space](https://hyprsh.github.io/kestrel/guide/configuration#free-up-space)) ([#693](https://github.com/hyprsh/kestrel/pull/693))
+* What the profiles of the API key's Silo account marked as watched or imported now counts as watched in Free up space. Silo does not give this for other accounts ([#694](https://github.com/hyprsh/kestrel/pull/694))
+* A warning under Health names folders and files with videos that belong to no Title or channel, and opens Adoption ([#692](https://github.com/hyprsh/kestrel/pull/692))
+
+### Bug Fixes
+
+* The YouTube matcher no longer lists folders of films and series ([#692](https://github.com/hyprsh/kestrel/pull/692))
+* On a disk that ignores case, a folder spelled differently from the database is recognised ([#692](https://github.com/hyprsh/kestrel/pull/692))
+
 ## [0.21.0](https://github.com/hyprsh/kestrel/compare/v0.20.0...v0.21.0) (2026-12-30)
 
 > YouTube shows can be renamed, and a rating you take away now reaches Silo.
