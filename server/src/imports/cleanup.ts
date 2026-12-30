@@ -15,6 +15,7 @@ import {
   subtitleOf,
   textSubExts,
   videoExts,
+  type RecordedPaths,
 } from "./files.ts";
 import { codeOfIso } from "./languages.ts";
 
@@ -64,7 +65,7 @@ export interface CleanupCategory {
 /** The Unmanaged files and empty folders under a Title folder, each with its category. */
 function scan(
   root: string,
-  held: Set<string>,
+  held: RecordedPaths,
   wanted: string[],
 ): [Category, string][] {
   const files: string[] = [];

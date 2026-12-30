@@ -156,6 +156,8 @@ export function createIssues(
   return {
     raise,
     clear,
+    /** Whether there is a row of this key, dismissed or not. */
+    has: (key: string): boolean => stored(key) !== null,
 
     /** Clears every row of a kind whose key is not in `keep`: how a check retires rows whose subject is gone. */
     clearExcept(kind: string, keep: string[] = []): void {

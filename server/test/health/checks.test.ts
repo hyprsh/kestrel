@@ -31,6 +31,7 @@ function rig() {
     tested: [] as number[],
     probed: 0,
     stray: [] as string[],
+    unmanaged: [] as string[],
   };
   const checks = createChecks({
     issues,
@@ -45,6 +46,7 @@ function rig() {
     testMediaServer: async ({ id }) => void world.tested.push(id),
     probes: { TMDB: async () => void world.probed++ },
     strayProxies: () => world.stray,
+    unmanaged: () => world.unmanaged,
     now: () => clock.now,
   });
   const keys = () => issues.list().map((r) => r.key);
@@ -312,5 +314,33 @@ describe("folders, disks and the proxy header", () => {
     world.stray = ["10.0.0.9"];
     await expect(checks.run()).rejects.toThrow("root folders: boom");
     expect(keys()).toEqual(["untrusted_proxy:10.0.0.9"]);
+  });
+});
+
+describe("folders that are not in the Library", () => {
+  test("are one warning that stays dismissed until the list changes", async () => {
+    const { checks, issues, world } = rig();
+    world.unmanaged = ["/tv/A", "/tv/B", "/tv/C", "/films/D.mkv"];
+    await checks.run();
+    expect(issues.list()).toMatchObject([
+      {
+        kind: "unmanaged_folders",
+        severity: "warning",
+        dismissible: true,
+        message:
+          "4 folders or files with videos are not in the Library: D.mkv, A, B and 1 more",
+      },
+    ]);
+    issues.dismiss(issues.list()[0]!.id);
+    await checks.run();
+    expect(issues.list()).toEqual([]);
+    world.unmanaged = ["/tv/A"];
+    await checks.run();
+    expect(issues.list()).toMatchObject([
+      { message: "1 folder or file with videos is not in the Library: A" },
+    ]);
+    world.unmanaged = [];
+    await checks.run();
+    expect(issues.list()).toEqual([]);
   });
 });

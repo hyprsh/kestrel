@@ -277,3 +277,32 @@ export const isInside = (path: string, dir: string) => {
   const rel = relative(dir, path);
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`);
 };
+
+/** The device and file number of what a path opens, or null when it opens nothing. */
+export function fileOf(path: string): string | null {
+  try {
+    const { dev, ino } = statSync(path, { bigint: true });
+    return `${dev}:${ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Paths recorded in the database, to ask whether a path listed on disk is one of them. A disk that ignores case can
+ * list another spelling than the one recorded, so a path that differs as text is compared as the file it opens.
+ */
+export function recordedPaths(paths: Iterable<string>) {
+  const exact = new Set(paths);
+  let opened: Set<string | null> | undefined;
+  return {
+    has(path: string): boolean {
+      if (exact.has(path)) return true;
+      opened ??= new Set([...exact].map(fileOf));
+      const file = fileOf(path);
+      return file !== null && opened.has(file);
+    },
+  };
+}
+
+export type RecordedPaths = ReturnType<typeof recordedPaths>;

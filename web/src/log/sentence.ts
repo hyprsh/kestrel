@@ -627,6 +627,7 @@ const healthPlaces: Record<string, { label: string; path: string }> = {
     label: "Open Media Servers",
     path: "/settings/media-servers",
   },
+  unmanaged_folders: { label: "Open Adoption", path: "/adoption" },
 };
 
 /** The one action an event offers, or none: its Health place, else its Title. */

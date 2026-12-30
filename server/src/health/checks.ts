@@ -1,6 +1,7 @@
 // What raises and clears the rows: the outcomes of calls to the download client, the indexers, the media servers and
 // the metadata providers, and the checks that look on a timer.
 import { statSync } from "node:fs";
+import { basename } from "node:path";
 import { MetadataError } from "../metadata/error.ts";
 import { checkFolder } from "../settings/root-folders.ts";
 import { type ClockSample, drifting, offsetWords } from "./clock.ts";
@@ -65,6 +66,8 @@ export interface ChecksDeps {
   probes: Record<string, () => Promise<unknown>>;
   /** Addresses that keep sending the login header without being trusted proxies. */
   strayProxies: () => string[];
+  /** The folders and files with videos in the Root folders that nothing manages. */
+  unmanaged: () => string[] | null;
   now?: () => number;
 }
 
@@ -112,6 +115,7 @@ export function createChecks({
   testMediaServer,
   probes,
   strayProxies,
+  unmanaged,
   now = Date.now,
 }: ChecksDeps) {
   let client: (Watch & { id: number }) | undefined;
@@ -383,6 +387,30 @@ export function createChecks({
       await testMediaServer(ref).catch(() => {});
   }
 
+  // Raised once per list, so that a dismissed warning stays away until another folder turns up.
+  function checkUnmanaged(): void {
+    const found = setupDone() ? unmanaged() : [];
+    // What cannot be read is not known to be gone: the warning stays as it is, dismissed or not.
+    if (!found) return;
+    const paths = found.sort();
+    const key = `unmanaged_folders:${Bun.hash(paths.join("\n"))}`;
+    issues.clearExcept("unmanaged_folders", paths.length ? [key] : []);
+    if (!paths.length || issues.has(key)) return;
+    const names = paths.slice(0, 3).map((path) => basename(path));
+    const more = paths.length - names.length;
+    const what =
+      paths.length === 1
+        ? "1 folder or file with videos is"
+        : `${paths.length} folders or files with videos are`;
+    issues.raise({
+      key,
+      kind: "unmanaged_folders",
+      severity: "warning",
+      dismissible: true,
+      message: `${what} not in the Library: ${names.join(", ")}${more ? ` and ${more} more` : ""}`,
+    });
+  }
+
   function checkProxy(): void {
     const stray = strayProxies();
     for (const ip of stray) {
@@ -421,6 +449,7 @@ export function createChecks({
     ],
     ["root folders", checkRootFolders],
     ["disk space", checkDisk],
+    ["unmanaged folders", checkUnmanaged],
     [
       "media servers",
       async () => {
