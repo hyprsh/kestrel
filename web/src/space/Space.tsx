@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   useFreeSpace,
   useSetKeep,
-  useSetRules,
   useSpace,
   type Freed,
   type Proposal,
@@ -16,7 +15,8 @@ import { DestructiveActionModal } from "../components/DestructiveActionModal";
 import { EmptyState } from "../components/EmptyState";
 import { Entity } from "../components/Entity";
 import { Note } from "../components/Note";
-import { Toggle } from "../components/Toggle";
+import { ShowMore } from "../components/ShowMore";
+import { Tabs } from "../components/Tabs";
 import { bytesText } from "../format";
 import { PanelContent, SidePanel } from "../layout/SidePanel";
 import { PageSkeleton } from "../loading";
@@ -33,10 +33,29 @@ const day = (instant: string) =>
     day: "numeric",
   });
 
-const why = (p: Proposal) =>
-  p.rule === "never_played"
-    ? `never played, here since ${day(p.arrived_at)}`
-    : `last played ${day(p.last_played_at!)}`;
+const month = (instant: string) =>
+  new Date(instant).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+  });
+
+const why = (p: Proposal) => {
+  if (p.watched === "never")
+    return `no play found, since ${month(p.arrived_at)}`;
+  const last = day(p.last_played_at!);
+  return p.watched === "partly"
+    ? `partly watched, ${last}`
+    : `last watched ${last}`;
+};
+
+const kinds = [
+  { value: "all", title: "All" },
+  { value: "movies", title: "Movies" },
+  { value: "series", title: "Series" },
+];
+
+/** How many rows are shown at first, and how many more each time. */
+const page = 50;
 
 export function Space() {
   const { data, error } = useSpace();
@@ -59,46 +78,33 @@ export function Space() {
 }
 
 function Loaded({ data }: { data: Overview }) {
-  const rules = useSetRules();
   const keep = useSetKeep();
   const free = useFreeSpace();
   const [ticked, setTicked] = useState(() => new Set<string>());
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Freed | null>(null);
-  // Only what is listed now: a row can drop out while it is ticked.
-  const chosen = data.proposals.filter((p) => ticked.has(keyOf(p)));
+  const [kind, setKind] = useState("all");
+  const [limit, setLimit] = useState(page);
+  const listed = data.proposals.filter(
+    (p) => kind === "all" || (kind === "movies") === (p.season === null),
+  );
+  const shown = listed.slice(0, limit);
+  // Only what is on screen: a row can drop out, or be filtered away, while it is ticked.
+  const chosen = shown.filter((p) => ticked.has(keyOf(p)));
   const bytes = chosen.reduce((n, p) => n + p.size, 0);
-  const total = data.proposals.reduce((n, p) => n + p.size, 0);
-  const failed = rules.error ?? keep.error;
+  const total = listed.reduce((n, p) => n + p.size, 0);
+  const failed = keep.error;
   const count = `${chosen.length} ${chosen.length === 1 ? "item" : "items"}`;
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Movies and seasons nobody has watched for a long time; a season only
-        once it has aired and every episode was watched. Deleting is permanent:
-        the files go and Kestrel stops monitoring them. Nothing is deleted until
-        you confirm. Titles requested in the last year are left out, and so are
-        YouTube channels.
+        What takes the most room and has gone unwatched the longest comes first.
+        Deleting is permanent: the files go and Kestrel stops monitoring them.
+        Nothing is deleted until you confirm. Titles requested in the last year,
+        anything watched or downloaded in the last 30 days, and every season of
+        a series being watched are left out, and so are YouTube channels.
       </p>
-      <div className="flex flex-col items-start gap-2">
-        <Toggle
-          size="small"
-          switchFirst
-          checked={data.rules.never_played}
-          onChange={(never_played) => rules.mutate({ never_played })}
-        >
-          Movies never played, 180 days after they arrived
-        </Toggle>
-        <Toggle
-          size="small"
-          switchFirst
-          checked={data.rules.not_played_lately}
-          onChange={(not_played_lately) => rules.mutate({ not_played_lately })}
-        >
-          Not played for 365 days
-        </Toggle>
-      </div>
       {failed instanceof ApiError && (
         <Note variant="error" size="small">
           {failed.message}
@@ -143,29 +149,39 @@ function Loaded({ data }: { data: Overview }) {
           title="Nothing to Suggest"
           description={
             data.history_since
-              ? `The watch history goes back to ${day(data.history_since)}. Nothing has gone unwatched long enough.`
+              ? "Everything here is kept, requested, still airing, or was watched or downloaded lately."
               : "Silo has no plays yet."
           }
         />
       ) : (
         <div className="flex flex-col gap-3">
+          <Tabs
+            aria-label="Show"
+            tabs={kinds}
+            selected={kind}
+            onChange={(value) => {
+              setKind(value);
+              setLimit(page);
+            }}
+          />
           <div className="flex items-center justify-between gap-2 text-sm">
             <div className="px-3">
               <Checkbox
-                checked={chosen.length === data.proposals.length}
+                disabled={shown.length === 0}
+                checked={shown.length > 0 && chosen.length === shown.length}
                 onChange={() =>
                   setTicked(
-                    chosen.length === data.proposals.length
+                    chosen.length === shown.length
                       ? new Set()
-                      : new Set(data.proposals.map(keyOf)),
+                      : new Set(shown.map(keyOf)),
                   )
                 }
               >
-                Tick all
+                Tick all shown
               </Checkbox>
             </div>
             <span className="text-muted-foreground">
-              {data.proposals.length} suggested, {bytesText(total)}
+              {listed.length} listed, {bytesText(total)}
             </span>
           </div>
           {data.history_since && (
@@ -173,8 +189,13 @@ function Loaded({ data }: { data: Overview }) {
               The watch history goes back to {day(data.history_since)}.
             </p>
           )}
+          {listed.length === 0 && (
+            <p className="px-3 text-sm text-muted-foreground">
+              Nothing to suggest here.
+            </p>
+          )}
           <Entity.List aria-label="Suggested to delete">
-            {data.proposals.map((p) => (
+            {shown.map((p) => (
               <Entity
                 key={keyOf(p)}
                 left={
@@ -213,6 +234,14 @@ function Loaded({ data }: { data: Overview }) {
               </Entity>
             ))}
           </Entity.List>
+          {listed.length > shown.length && (
+            <ShowMore
+              expanded={false}
+              moreLabel="Show More"
+              lessLabel="Show Less"
+              onClick={() => setLimit(limit + page)}
+            />
+          )}
           <div className="flex justify-end max-sm:flex-col">
             <Button
               variant="error"

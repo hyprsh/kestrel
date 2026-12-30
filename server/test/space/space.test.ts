@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, linkSync, renameSync } from "node:fs";
+import { existsSync, linkSync, renameSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { createInstances } from "../../src/plugins/instances.ts";
 import { createRegistry, type Plugin } from "../../src/plugins/plugin.ts";
-import { createDocuments } from "../../src/settings/documents.ts";
 import { createSpace } from "../../src/space/space.ts";
 import { harness, write } from "../imports/harness.ts";
 
@@ -49,7 +48,6 @@ function setup() {
   };
   const space = createSpace({
     store: h.store,
-    documents: createDocuments(h.store),
     library: h.library,
     organiser: h.organiser,
     imports: h.context,
@@ -91,6 +89,7 @@ function setup() {
     episodeId?: number,
   ) => {
     write(path, "video");
+    utimesSync(path, new Date(ago(days)), new Date(ago(days)));
     const { id } = h.one<{ id: number }>(
       "INSERT INTO files (version_id, path, size, release_name, imported_at) VALUES (?, ?, 5, 'r', ?) RETURNING id",
       h.versionOf(titleId),
@@ -111,43 +110,63 @@ function setup() {
     return { id, path };
   };
   const suggested = () =>
-    space
-      .overview()
-      .proposals.map((p) => [p.titleId, p.season, p.rule])
-      .sort();
+    space.overview().proposals.map((p) => [p.titleId, p.season, p.watched]);
   return { ...h, space, played, file, movie, suggested, read, failReads };
 }
 
 describe("free up space", () => {
-  test("a Movie nobody played for 180 days, or not for 365, is suggested", () => {
+  test("what has gone unwatched longest comes first, never watched or not", () => {
     const h = setup();
-    const unplayed = h.movie(1, 200);
-    h.movie(2, 100); // Unplayed, but only just arrived
-    const old = h.movie(3, 500);
+    const unplayed = h.movie(1, 100);
+    const old = h.movie(2, 500);
+    h.played({ tmdb: 2 }, 400);
+    h.movie(3, 500);
     h.played({ tmdb: 3 }, 400);
-    h.movie(4, 500);
-    h.played({ tmdb: 4 }, 400);
-    h.played({ tmdb: 4 }, 30, undefined, false); // Somebody started it lately
-    // Found on disk not long ago, but played over a year ago: it was there then.
-    const adopted = h.movie(5, 10);
-    h.played({ tmdb: 5 }, 700);
+    h.played({ tmdb: 3 }, 20, undefined, false); // Started lately
+    // Adopted just now, but the file itself is two years old.
+    const adopted = h.movie(4, 0);
+    utimesSync(adopted.path, new Date(ago(700)), new Date(ago(700)));
     expect(h.suggested()).toEqual([
-      [unplayed.id, null, "never_played"],
-      [old.id, null, "not_played_lately"],
-      [adopted.id, null, "not_played_lately"],
+      [adopted.id, null, "never"],
+      [old.id, null, "all"],
+      [unplayed.id, null, "never"],
     ]);
-    h.space.setRules({ never_played: false });
-    expect(h.suggested()).toHaveLength(2);
   });
 
-  test("nothing is called never played on less history than the rule's window", () => {
+  test("a download is left alone for 30 days, however it got here", () => {
     const h = setup();
-    h.movie(1, 200);
-    h.movie(2, 200);
-    expect(h.suggested()).toEqual([]); // No history at all
-    h.played({ tmdb: 2 }, 20);
+    h.played({ tmdb: 99 }, 100);
+    h.movie(1, 5); // Downloaded before the Adoption
+    const adopted = h.movie(3, 0);
+    utimesSync(adopted.path, new Date(ago(40)), new Date(ago(40)));
+    const grabbed = h.movie(2, 40);
+    h.db.run("UPDATE files SET imported_at = ? WHERE path = ?", [
+      ago(5),
+      grabbed.path,
+    ]);
+    h.db.run(
+      "INSERT INTO grabs (id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_job_id, state, created_at, updated_at) VALUES (9, 'g', 'n', 'i', 1, 0, 0, '{}', '{}', 'j', 'imported', 0, 0)",
+    );
+    h.db.query("UPDATE files SET grab_id = 9 WHERE path = ?").run(grabbed.path);
+    expect(h.suggested()).toEqual([[adopted.id, null, "never"]]);
+  });
+
+  test("a season counts every play in it, and a series being watched is left alone", async () => {
+    const h = setup();
+    const id = (await h.series(3)) as unknown as number;
+    for (const [i, episode] of h.episodeIds(id).entries())
+      h.file(id, join(h.tv, "Dark", `e${i + 1}.mkv`), 900, episode);
+    h.played({ tvdb: 334824 }, 400, 14); // Numbered differently by the server
+    expect(h.suggested()).toEqual([[id, 1, "partly"]]);
+    h.db.run("UPDATE plays SET season = 2, ended_at = ?", [ago(2)]);
     expect(h.suggested()).toEqual([]);
-    h.played({ tmdb: 2 }, 181);
+  });
+
+  test("nothing is listed before there is any history", () => {
+    const h = setup();
+    h.movie(1, 800);
+    expect(h.suggested()).toEqual([]);
+    h.played({ tmdb: 99 }, 1);
     expect(h.suggested()).toHaveLength(1);
   });
 
@@ -167,10 +186,12 @@ describe("free up space", () => {
         "INSERT INTO grabs (title_id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_job_id, state, created_at, updated_at) VALUES (?, 'g', 'n', 'i', 1, 0, 0, '{}', '{}', 'j', 'downloading', 0, 0)",
       )
       .run(movies[3]!.id);
-    expect(h.suggested()).toEqual([
-      [movies[2]!.id, null, "never_played"],
-      [movies[4]!.id, null, "never_played"],
-    ]);
+    expect(
+      h
+        .suggested()
+        .map((p) => p[0])
+        .sort(),
+    ).toEqual([movies[2]!.id, movies[4]!.id].sort());
     expect(h.space.overview().kept.map((t) => t.title_id)).toEqual([
       movies[0]!.id,
     ]);
@@ -181,7 +202,7 @@ describe("free up space", () => {
     });
   });
 
-  test("a season is suggested only when it is over and every episode held was watched", async () => {
+  test("a season is listed once it is over, and a half-watched one only after a year", async () => {
     const h = setup();
     const id = (await h.series(3)) as unknown as number;
     const paths = h
@@ -189,12 +210,18 @@ describe("free up space", () => {
       .map((episode, i) =>
         h.file(id, join(h.tv, "Dark", `e${i + 1}.mkv`), 900, episode),
       );
-    h.played({ tvdb: 334824 }, 500, 1);
-    h.played({ tvdb: 334824 }, 500, 2);
-    h.played({ tvdb: 334824 }, 500, 3, false);
+    h.played({ tmdb: 99 }, 900);
+    expect(h.suggested()).toEqual([[id, 1, "never"]]);
+    h.played({ tvdb: 334824 }, 200, 1);
+    h.played({ tvdb: 334824 }, 200, 2, false);
     expect(h.suggested()).toEqual([]);
-    h.played({ tvdb: 334824 }, 450, 3);
-    expect(h.suggested()).toEqual([[id, 1, "not_played_lately"]]);
+    h.db.run("UPDATE plays SET ended_at = ? WHERE kind = 'episode'", [
+      ago(400),
+    ]);
+    expect(h.suggested()).toEqual([[id, 1, "partly"]]);
+    h.played({ tvdb: 334824 }, 400, 2);
+    h.played({ tvdb: 334824 }, 40, 3);
+    expect(h.suggested()).toEqual([[id, 1, "all"]]);
     h.db.run("UPDATE episodes SET air_date = '2031-01-01' WHERE number = 3");
     expect(h.suggested()).toEqual([]);
     h.db.run("UPDATE episodes SET air_date = '2020-01-03' WHERE number = 3");
@@ -247,14 +274,6 @@ describe("free up space", () => {
       kind: "delete",
       reason: "deleted to free up space",
     });
-  });
-
-  test("an episode nobody has seen keeps its season, held or not", async () => {
-    const h = setup();
-    const id = (await h.series(2)) as unknown as number;
-    h.file(id, join(h.tv, "Dark", "e1.mkv"), 900, h.episodeIds(id)[0]);
-    h.played({ tvdb: 334824 }, 500, 1);
-    expect(h.suggested()).toEqual([]);
   });
 
   test("nothing goes when the history cannot be read or the disk is away", async () => {

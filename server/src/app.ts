@@ -456,7 +456,6 @@ export function createApp({
   const cleanup = createCleanup(imports);
   const space = createSpace({
     store,
-    documents,
     library,
     organiser,
     imports,

@@ -25,7 +25,7 @@ export function spaceHandlers(space: Space): Handler[] {
           season: p.season,
           title: p.title,
           year: p.year,
-          rule: p.rule,
+          watched: p.watched,
           size: p.size,
           files: p.files,
           last_played_at: iso(p.lastPlayedAt),
@@ -33,7 +33,6 @@ export function spaceHandlers(space: Space): Handler[] {
         })),
       };
     }),
-    handle(contract.setSpaceRules, ({ body }) => space.setRules(body)),
     handle(contract.setKeep, ({ params, body }) =>
       space.setKeep(params.id, body.keep),
     ),
