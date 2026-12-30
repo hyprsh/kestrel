@@ -377,25 +377,22 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 
 ## Free up space
 
-**More > Free up space** lists Movies and seasons nobody has watched for a long time, with what deleting each frees. It only suggests: tick what should go, then confirm. **Deleting is permanent.** Both Versions' files and their subtitles are deleted, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
-
-There are two rules, each with a switch:
-
-| Rule                    | Lists                                                                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Never played            | A Movie nobody has played since it arrived, at least 180 days ago. The watch history has to reach back that far too.                                                     |
-| Not played for 365 days | A Movie whose last play, finished or not, is that old. A season only once it has aired, every one of its episodes was watched to the end, and its last play is that old. |
+**More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. Show all, only Movies or only Series. It only suggests: tick what should go, then confirm. **Deleting is permanent.** Both Versions' files and their subtitles are deleted, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
 
 Never listed:
 
 - What you **Keep** with the button on its row (undo it under **Kept**, at the foot of the screen).
 - A Title requested in the last 365 days or being downloaded.
+- What was watched or downloaded in the last 30 days, and a partly watched season for a year after its last play.
+- Every season of a series with an episode watched in the last 30 days.
 - A season with episodes still to air, and Specials.
 - YouTube channels. They are not Titles, and a video deleted here might not be on YouTube any more.
 
+How long something has been here comes from its download, or for an adopted file from the file's own date on disk. A row saying "no play found" means Kestrel saw none in the history it reads, not that nobody ever watched it.
+
 **Only Silo's history counts.** What is watched on Plex or Jellyfin does not, and the screen says so while one is switched on.
 
-The list is empty until Kestrel has read Silo's history within the last day, and it reads it again before it deletes. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never played. A file also hardlinked from elsewhere frees nothing.
+The list is empty until Kestrel has read Silo's history within the last day and it holds at least one play, and Kestrel reads it again before it deletes. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never watched. A file also hardlinked from elsewhere frees nothing.
 
 ## Watch-ahead for Silo
 

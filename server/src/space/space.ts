@@ -1,37 +1,27 @@
-// Free up space: suggests Movies and seasons to delete, from what the household has played. It only ever suggests; a
-// person picks what goes. Whatever cannot be told from the history is left alone. YouTube channels are not Titles, so
-// they are never suggested.
+// Free up space: ranks Movies and seasons by how much room they take and how long nobody has watched them. It only
+// ever suggests; a person picks what goes. YouTube channels are not Titles, so they are never listed.
 import { statSync } from "node:fs";
 import { notFound } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import { historyServers } from "../history/plays.ts";
 import type { Context } from "../imports/context.ts";
-import { sidecarsOf } from "../imports/files.ts";
 import type { createOrganiser } from "../imports/organise.ts";
 import type { Library } from "../library/service.ts";
 import type { createInstances } from "../plugins/instances.ts";
-import type { Documents } from "../settings/documents.ts";
 
 const day = 24 * 60 * 60 * 1000;
-/** How long after arriving a Movie nobody played is left alone. */
-const neverDays = 180;
-/** How long after its last play something is left alone, and a Title after someone requested it. */
-const latelyDays = 365;
+/** How long something just watched or downloaded is left alone. */
+const recentDays = 30;
+/** How long a half-watched season, or a requested Title, is left alone. */
+const longDays = 365;
 /** A history read longer ago than this is too old to delete by. */
 const freshMs = day;
-const settingsKey = "space";
-
-export interface Rules {
-  never_played: boolean;
-  not_played_lately: boolean;
-}
-
 export interface Proposal {
   titleId: number;
   season: number | null;
   title: string;
   year: number | null;
-  rule: keyof Rules;
+  watched: "never" | "partly" | "all";
   size: number;
   files: number;
   lastPlayedAt: number | null;
@@ -45,7 +35,6 @@ export interface Item {
 
 export interface SpaceDeps {
   store: Store;
-  documents: Documents;
   library: Library;
   organiser: Pick<ReturnType<typeof createOrganiser>, "deleteFiles">;
   imports: Pick<Context, "importing" | "rootUsable">;
@@ -77,21 +66,23 @@ interface Played {
   completed: number;
 }
 
+type Disk = ReturnType<typeof statSync> | null;
+
 /** What deleting these files gives back: a file with a link elsewhere stays on the disk. */
-function freed(files: FileRow[]): number {
+function freed(files: FileRow[], disk: (path: string) => Disk): number {
   const links = new Map<string, { size: number; here: number; all: number }>();
-  for (const path of new Set(
-    files.flatMap((f) => [f.path, ...sidecarsOf(f.path)]),
-  )) {
-    try {
-      const stat = statSync(path);
-      const inode = `${stat.dev}:${stat.ino}`;
-      const found = links.get(inode);
-      if (found) found.here++;
-      else links.set(inode, { size: stat.size, here: 1, all: stat.nlink });
-    } catch {
-      // Already gone: nothing to give back.
-    }
+  for (const { path } of files) {
+    const stat = disk(path);
+    if (!stat) continue; // Already gone: nothing to give back
+    const inode = `${stat.dev}:${stat.ino}`;
+    const found = links.get(inode);
+    if (found) found.here++;
+    else
+      links.set(inode, {
+        size: Number(stat.size),
+        here: 1,
+        all: Number(stat.nlink),
+      });
   }
   return [...links.values()].reduce(
     (sum, l) => sum + (l.here >= l.all ? l.size : 0),
@@ -100,15 +91,9 @@ function freed(files: FileRow[]): number {
 }
 
 export function createSpace(deps: SpaceDeps) {
-  const { store, documents, library, organiser, instances } = deps;
+  const { store, library, organiser, instances } = deps;
   const { db } = store;
   const now = deps.now ?? Date.now;
-
-  const rules = (): Rules =>
-    documents.get<Rules>(settingsKey) ?? {
-      never_played: true,
-      not_played_lately: true,
-    };
 
   function state(): "no_server" | "reading" | "ready" {
     const servers = historyServers(instances, deps.watchAheadInstance());
@@ -128,11 +113,23 @@ export function createSpace(deps: SpaceDeps) {
 
   /** The suggestions, of one Title or of all. */
   function propose(titleId: number | null = null): Proposal[] {
-    const on = rules();
-    const since = historySince();
-    if (state() !== "ready" || since === null) return [];
-    const lately = now() - latelyDays * day;
-    const never = now() - neverDays * day;
+    // With no play at all there is nothing to tell watched from unwatched by.
+    if (state() !== "ready" || historySince() === null) return [];
+    const recent = now() - recentDays * day;
+    const long = now() - longDays * day;
+    const stats = new Map<string, Disk>();
+    const disk = (path: string): Disk => {
+      let found = stats.get(path);
+      if (found === undefined) {
+        try {
+          found = statSync(path);
+        } catch {
+          found = null;
+        }
+        stats.set(path, found);
+      }
+      return found;
+    };
     // Kept, being downloaded or asked for in the last year: never suggested.
     const files = db
       .query<FileRow, [number | null, number]>(
@@ -147,7 +144,7 @@ export function createSpace(deps: SpaceDeps) {
            AND t.id NOT IN (SELECT title_id FROM grabs WHERE title_id IS NOT NULL AND state IN ('sent', 'downloading', 'completed', 'importing'))
            AND t.id NOT IN (SELECT title_id FROM requests WHERE title_id IS NOT NULL AND outcome = 'accepted' AND created_at > ?2)`,
       )
-      .all(titleId, lately);
+      .all(titleId, long);
 
     const movies = new Map(
       db
@@ -172,6 +169,15 @@ export function createSpace(deps: SpaceDeps) {
         .all(titleId)
         .map((p) => [`${p.titleId}:${p.season}:${p.episode}`, p]),
     );
+    // Plays by season, whatever episode number the server gave them, and the Series somebody is watching now.
+    const seasons = new Map<string, Played[]>();
+    const current = new Set<number>();
+    for (const p of episodes.values()) {
+      const unit = `${p.titleId}:${p.season}`;
+      if (!seasons.has(unit)) seasons.set(unit, []);
+      seasons.get(unit)!.push(p);
+      if (p.last > recent) current.add(p.titleId);
+    }
     // A season with an episode still to air, or with no date for one, is not over.
     const airing = new Set(
       db
@@ -203,63 +209,75 @@ export function createSpace(deps: SpaceDeps) {
       seasonsOfFile.get(file.id)!.add(file.season);
     }
 
-    const out: Proposal[] = [];
+    const out: (Proposal & { rank: number })[] = [];
     for (const [unit, rows] of units) {
       const { titleId, kind, title, year, season } = rows[0]!;
-      let rule: keyof Rules;
+      let watched: Proposal["watched"];
       let first: number | null = null;
       let last: number | null = null;
       if (kind === "movie") {
         const played = movies.get(titleId);
         first = played?.first ?? null;
         last = played?.last ?? null;
-        rule = played ? "not_played_lately" : "never_played";
+        watched = !played ? "never" : played.completed ? "all" : "partly";
       } else {
         if (!season || airing.has(unit)) continue; // Specials are never over
         if (rows.some((r) => seasonsOfFile.get(r.id)!.size > 1)) continue;
-        // Every episode, a missing one too: it would be unmonitored without anybody having seen it.
-        const played = listed
-          .get(unit)!
-          .map((n) => episodes.get(`${titleId}:${season}:${n}`));
-        if (!played.every((p) => p?.completed)) continue;
-        first = Math.min(...played.map((p) => p!.first));
-        last = Math.max(...played.map((p) => p!.last));
-        rule = "not_played_lately";
+        if (current.has(titleId)) continue;
+        const played = seasons.get(unit) ?? [];
+        if (played.length) {
+          first = Math.min(...played.map((p) => p.first));
+          last = Math.max(...played.map((p) => p.last));
+        }
+        watched = !played.length
+          ? "never"
+          : listed
+                .get(unit)!
+                .every((n) => episodes.get(`${unit}:${n}`)?.completed)
+            ? "all"
+            : "partly";
       }
-      // A file a Grab brought arrived when it was imported. One found on disk was there by its first play at the latest.
-      const arrivedAt = Math.max(
-        ...rows.map((r) =>
-          r.grabbed || first === null
-            ? r.importedAt
-            : Math.min(r.importedAt, first),
-        ),
-      );
-      if (!on[rule]) continue;
-      if (rule === "never_played") {
-        // With less history than that, nobody knows that it was not played.
-        if (arrivedAt > never || since > never) continue;
-      } else if (arrivedAt > lately || last! > lately) continue;
+      const half = kind === "series" && watched === "partly";
+      if (last !== null && last > (half ? long : recent)) continue;
+      // A file a Grab brought arrived when it was imported. One found on disk is as old as the file itself says:
+      // Adoption dates everything to the day it ran.
+      const arrived = (r: FileRow) =>
+        r.grabbed
+          ? r.importedAt
+          : Math.min(
+              r.importedAt,
+              Math.round(Number(disk(r.path)?.mtimeMs ?? r.importedAt)),
+            );
+      const newest = Math.max(...rows.map(arrived));
+      if (newest > recent) continue;
+      // It was there by its first play at the latest, whatever the files say.
+      const arrivedAt = Math.min(newest, first ?? newest);
       const own = [...new Map(rows.map((r) => [r.id, r])).values()];
+      const size = freed(own, disk);
+      const idle = (now() - (last ?? arrivedAt)) / day;
       out.push({
         titleId,
         season,
         title,
         year,
-        rule,
-        size: freed(own),
+        watched,
+        size,
         files: own.length,
         lastPlayedAt: last,
         arrivedAt,
+        // A day at least, so that what has only just arrived is still ordered by size.
+        rank: size * Math.max(1, idle),
       });
     }
-    return out.sort((a, b) => b.size - a.size);
+    return out
+      .sort((a, b) => b.rank - a.rank)
+      .map(({ rank: _, ...proposal }) => proposal);
   }
 
   return {
     overview() {
       return {
         state: state(),
-        rules: rules(),
         historySince: historySince(),
         // Switched-on media servers whose history Kestrel cannot read: what is watched there does not count.
         unreadServers: instances
@@ -284,10 +302,6 @@ export function createSpace(deps: SpaceDeps) {
           )
           .all(),
       };
-    },
-
-    setRules(change: Partial<Rules>): void {
-      documents.put(settingsKey, { ...rules(), ...change });
     },
 
     setKeep(titleId: number, keep: boolean): void {
