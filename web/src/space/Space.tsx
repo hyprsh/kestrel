@@ -103,7 +103,9 @@ function Loaded({ data }: { data: Overview }) {
         Deleting is permanent: the files go and Kestrel stops monitoring them.
         Nothing is deleted until you confirm. Titles requested in the last year,
         anything watched or downloaded in the last 30 days, and every season of
-        a series being watched are left out, and so are YouTube channels.
+        a series being watched are left out, and so are YouTube channels. Silo
+        keeps what other accounts marked or imported to itself, so check before
+        you delete.
       </p>
       {failed instanceof ApiError && (
         <Note variant="error" size="small">

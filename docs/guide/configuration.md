@@ -373,7 +373,7 @@ The plugin's Kestrel connection takes Kestrel's address and an API key. Each of 
 
 ## Watch history from Silo
 
-Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. [Watch-ahead](#watch-ahead-for-silo) counts them, and [Free up space](#free-up-space) goes by them.
+Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It also reads what the profiles of the API key's own account marked as watched or imported; Silo does not give that for other accounts. A mark counts as watched when Silo last changed it. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. [Watch-ahead](#watch-ahead-for-silo) counts what was played, not marks or imports, and [Free up space](#free-up-space) goes by them.
 
 ## Free up space
 
@@ -390,7 +390,7 @@ Never listed:
 
 How long something has been here comes from its download, or for an adopted file from the file's own date on disk. A row saying "no play found" means Kestrel saw none in the history it reads, not that nobody ever watched it.
 
-**Only Silo's history counts.** What is watched on Plex or Jellyfin does not, and the screen says so while one is switched on.
+**Only Silo's history counts**: what was played there, and what the profiles of the API key's own account marked as watched or imported. Silo does not give the marks and imports of other accounts. What is watched on Plex or Jellyfin does not, and the screen says so while one is switched on.
 
 The list is empty until Kestrel has read Silo's history within the last day and it holds at least one play, and Kestrel reads it again before it deletes. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never watched. A file also hardlinked from elsewhere frees nothing.
 

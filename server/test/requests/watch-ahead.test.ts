@@ -2,7 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createHistory } from "../../src/history/history.ts";
 import { createPlays } from "../../src/history/plays.ts";
 import { createInstances } from "../../src/plugins/instances.ts";
-import type { Play, PlayHistory } from "../../src/plugins/media-server.ts";
+import type {
+  Mark,
+  Play,
+  PlayHistory,
+} from "../../src/plugins/media-server.ts";
 import { createRegistry, type Plugin } from "../../src/plugins/plugin.ts";
 import { createWatchAhead } from "../../src/requests/watch-ahead.ts";
 import { testStore } from "../fakes.ts";
@@ -31,7 +35,7 @@ const play = (ref: string, over: Partial<Play> = {}): Play => ({
 });
 
 /** A store with one fake media server whose history is `plays`, and whose catalog knows a show and a movie. */
-function setup(plays: Play[]) {
+function setup(plays: Play[], marks: Mark[] = []) {
   const store = testStore();
   stores.push(store);
   const since: number[] = [];
@@ -53,13 +57,22 @@ function setup(plays: Play[]) {
         through: Math.max(0, ...plays.map((p) => p.endedAt)),
       };
     },
+    marks: async () => marks,
     catalog: () => async (key: string) => {
       asked.push(key);
       if (key.startsWith("ep-"))
-        return { showKey: "show", tmdbId: null, tvdbId: 1 };
-      if (key === "show") return { showKey: null, tmdbId: 7, tvdbId: 81189 };
+        return {
+          showKey: "show",
+          tmdbId: null,
+          tvdbId: 1,
+          kind: "episode",
+          season: 1,
+          episode: Number(key.slice(3)),
+        };
+      if (key === "show")
+        return { showKey: null, tmdbId: 7, tvdbId: 81189, kind: null };
       if (key === "movie")
-        return { showKey: null, tmdbId: 438631, tvdbId: null };
+        return { showKey: null, tmdbId: 438631, tvdbId: null, kind: "movie" };
       return null;
     },
   } as unknown as PlayHistory;
@@ -155,6 +168,54 @@ describe("play history", () => {
   });
 });
 
+const mark = (itemKey: string, over: Partial<Mark> = {}): Mark => ({
+  ref: `mark:p1:${itemKey}`,
+  at: 9000,
+  profile: "p1",
+  profileName: "",
+  itemKey,
+  completed: true,
+  playedSeconds: 0,
+  durationSeconds: 2700,
+  ...over,
+});
+
+describe("marks", () => {
+  test("are stored once, for the same Member, and asked for once", async () => {
+    const marks = [mark("movie"), mark("ep-4"), mark("gone")];
+    const { store, asked, read } = setup([play("s1")], marks);
+    expect(await read()).toBe(3);
+    const before = asked.length;
+    expect(await read()).toBe(0);
+    expect(asked.length).toBe(before);
+    expect(
+      rows(
+        store,
+        "SELECT kind, tmdb_id, season, episode FROM plays WHERE ref LIKE 'mark:%' ORDER BY ref",
+      ),
+    ).toEqual([
+      { kind: "episode", tmdb_id: 7, season: 1, episode: 4 },
+      { kind: "movie", tmdb_id: 438631, season: null, episode: null },
+    ]);
+    expect(rows(store, "SELECT name FROM members")).toEqual([{ name: "Ann" }]);
+  });
+
+  test("that cannot be read leave the plays stored and the server unread", async () => {
+    const marks = [mark("movie")];
+    const { store, read } = setup([play("s1")], marks);
+    Object.defineProperty(marks, Symbol.iterator, {
+      value: () => {
+        throw new Error("no marks");
+      },
+    });
+    await expect(read()).rejects.toThrow("no marks");
+    expect(rows(store, "SELECT ref FROM plays")).toEqual([{ ref: "s1" }]);
+    expect(rows(store, "SELECT read_at FROM play_positions")).toEqual([
+      { read_at: 0 },
+    ]);
+  });
+});
+
 describe("watch-ahead", () => {
   test("two episodes of the newest season played add the next one", async () => {
     const plays = [
@@ -164,7 +225,8 @@ describe("watch-ahead", () => {
       play("a", { endedAt: 5001 }),
       play("b", { endedAt: 5002, profile: "p2" }),
     ];
-    const { store, instances, read } = setup(plays);
+    // Marked as watched is not played.
+    const { store, instances, read } = setup(plays, [mark("ep-7")]);
     store.db.run(
       "INSERT INTO titles (id, kind, tvdb_id, title, original_title, primary_title, root_folder, added_at, refreshed_at) VALUES (1, 'series', 81189, 't', 't', 't', '/tv', 0, 0)",
     );

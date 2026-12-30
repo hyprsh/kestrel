@@ -211,6 +211,44 @@ describe("silo", () => {
     expect(calls[0]!.query.ended_after).toBeUndefined();
   });
 
+  test("lists what each profile of the key's account marked or imported", async () => {
+    const row = (media_item_id: string) => ({
+      media_item_id,
+      updated_at: "2026-02-01T00:00:00Z",
+      completed: true,
+    });
+    serving((call) => {
+      if (call.path === "/api/v2/profiles")
+        return Response.json({
+          items: [{ id: "a", name: "Ann" }, { id: "b" }],
+        });
+      return Response.json(
+        call.query.cursor
+          ? { items: [row("older")] }
+          : {
+              items: [
+                row("film"),
+                { media_item_id: "unseen", updated_at: "2026-02-01T00:00:00Z" },
+              ],
+              page: { has_more: true, next_cursor: "2" },
+            },
+      );
+    });
+    const marks = await silo.marks(c);
+    expect(marks.map((m) => m.ref)).toEqual([
+      "mark:a:film",
+      "mark:a:older",
+      "mark:b:film",
+      "mark:b:older",
+    ]);
+    expect(marks[0]).toMatchObject({ profileName: "Ann", completed: true });
+    expect(
+      calls
+        .filter((call) => call.path === "/api/v2/progress")
+        .map((call) => call.headers.get("X-Profile-Id")),
+    ).toEqual(["a", "a", "b", "b"]);
+  });
+
   test("looks items up as a profile that sees everything", async () => {
     serving(history({ items: [{ id: "kid", is_child: true }, { id: "all" }] }));
     await silo.catalog(c)("show-1");
