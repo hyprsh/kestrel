@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.21.0](https://github.com/hyprsh/kestrel/compare/v0.20.0...v0.21.0) (2026-12-30)
+
+> YouTube shows can be renamed, and a rating you take away now reaches Silo.
+
+### Upgrade Steps
+
+Update as usual from 0.20.0, the database does not change. Coming from an older version, read the notes of [0.20.0](https://hyprsh.github.io/kestrel/changelog/#0200-2026-12-29) and before too.
+
+### New Features
+
+* **Rename** on a YouTube show's page gives it another name: its folder, files and NFOs follow, and it keeps its channel, rating and videos. Your media server takes it for a new show, without what was watched ([#689](https://github.com/hyprsh/kestrel/pull/689))
+
+### Bug Fixes
+
+* A rating taken away is written as `NR`, so Silo no longer keeps the old one. Refresh the show's metadata in Silo afterwards ([#689](https://github.com/hyprsh/kestrel/pull/689))
+* A few videos whose "made for kids" mark could not be read no longer keep the others, and their shows, from getting a rating ([#690](https://github.com/hyprsh/kestrel/pull/690))
+
 ## [0.20.0](https://github.com/hyprsh/kestrel/compare/v0.19.0...v0.20.0) (2026-12-29)
 
 > A new Free up space screen lists what nobody has watched for a long time and deletes what you confirm. YouTube channels get their own page, pictures and descriptions, you choose which show a video goes into, and shows can be rated for kids.
