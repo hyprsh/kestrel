@@ -1,3 +1,4 @@
+import { markRef } from "../plugins/media-server.ts";
 // Watch-ahead: a Series Request asks for one season at a time. Once anyone on the household's Silo has played 2
 // episodes of the newest season it holds, the next season is added. Every pass decides from the Request's seasons and
 // the plays stored, so a pass that missed or failed loses nothing.
@@ -35,7 +36,7 @@ export function createWatchAhead({
       const played = db
         .query<{ n: number }, [number, number, string]>(
           // Plays from before the first Watch-ahead Request there ever was do not count.
-          "SELECT count(DISTINCT p.episode) AS n FROM plays p JOIN titles t ON t.tvdb_id = p.tvdb_id WHERE t.id = ? AND p.kind = 'episode' AND p.season = ? AND p.completed = 1 AND p.ended_at >= (SELECT min(created_at) FROM requests WHERE watch_ahead = 1) AND p.instance_id = (SELECT id FROM plugin_instances WHERE name = ?)",
+          `SELECT count(DISTINCT p.episode) AS n FROM plays p JOIN titles t ON t.tvdb_id = p.tvdb_id WHERE t.id = ? AND p.kind = 'episode' AND p.season = ? AND p.completed = 1 AND p.ref NOT LIKE '${markRef}%' AND p.ended_at >= (SELECT min(created_at) FROM requests WHERE watch_ahead = 1) AND p.instance_id = (SELECT id FROM plugin_instances WHERE name = ?)`,
         )
         .get(titleId, newest, name)!.n;
       if (played < watched) break;

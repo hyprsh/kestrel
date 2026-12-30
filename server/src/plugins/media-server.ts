@@ -31,6 +31,26 @@ export interface Play {
   resolution: string | null;
 }
 
+/**
+ * An item a profile marked as watched, or imported from elsewhere, or played: the server keeps one per profile and
+ * item, without saying what kind of item it is.
+ */
+export interface Mark {
+  /** The same for every read of this profile and item. */
+  ref: string;
+  /** When it was last marked or played. */
+  at: number;
+  profile: string;
+  profileName: string;
+  itemKey: string;
+  completed: boolean;
+  playedSeconds: number | null;
+  durationSeconds: number | null;
+}
+
+/** Starts the `ref` of a mark, which is stored as a play but is not a viewing the server watched happen. */
+export const markRef = "mark:";
+
 export interface Plays {
   /** Oldest first. */
   items: Play[];
@@ -43,6 +63,11 @@ export interface CatalogEntry {
   showKey: string | null;
   tmdbId: number | null;
   tvdbId: number | null;
+  /** Null for a show, and for anything else that is not played by itself. */
+  kind: "movie" | "episode" | null;
+  /** Null for all but an episode. */
+  season: number | null;
+  episode: number | null;
 }
 
 export interface MediaServer extends Plugin {
@@ -58,6 +83,8 @@ export interface MediaServer extends Plugin {
 export interface PlayHistory extends MediaServer {
   /** The plays since `since` (0: from the oldest). */
   plays(conn: Connection, since: number, signal?: AbortSignal): Promise<Plays>;
+  /** Every profile's marks, of those the server gives. */
+  marks(conn: Connection, signal?: AbortSignal): Promise<Mark[]>;
   /** Looks items up by their key; null for one the server no longer has. */
   catalog(
     conn: Connection,

@@ -17,7 +17,7 @@ Kestrel holds the admin's password, API keys for indexers, download clients and 
 
 ## Watch history
 
-Kestrel keeps who watched what for every profile on the household's Silo. It is in the database, so also in its backups. It stores profile names, not account names.
+Kestrel keeps who watched what for every profile on the household's Silo. It is in the database, so also in its backups. It stores profile names, not account names. That includes what the profiles of the API key's own account marked as watched or imported.
 
 ## Outside input
 

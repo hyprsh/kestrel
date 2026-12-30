@@ -1,11 +1,16 @@
 /**
  * Silo: one POST /api/v2/scan per changed folder, with an admin API key, which also reads every account's playback
- * history. Silo documents no cheap authenticated check, so `test` scans a path that is in no library:
+ * history, and what the key's own profiles marked or imported. Silo documents no cheap authenticated check, so `test` scans a path that is in no library:
  * Silo checks the key first, so any answer but a 401 or 403 proves the key works.
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import { baseUrl, json, sendMedia } from "../http.ts";
-import type { Play, PlayHistory } from "../media-server.ts";
+import {
+  type Mark,
+  markRef,
+  type Play,
+  type PlayHistory,
+} from "../media-server.ts";
 import {
   asPluginError,
   type Connection,
@@ -99,18 +104,42 @@ interface HistoryEntry {
 }
 
 interface CatalogItem {
+  type?: string;
+  season_number?: number;
+  episode_number?: number;
   series_id?: string;
   tvdb_id?: string;
   tmdb_id?: string;
 }
 
+interface ProgressEntry {
+  media_item_id?: string;
+  position_seconds?: number;
+  duration_seconds?: number;
+  completed?: boolean;
+  updated_at?: string;
+}
+
 interface Profile {
   id?: string;
+  name?: string;
   is_primary?: boolean;
   is_child?: boolean;
   has_pin?: boolean;
   library_restrictions_enabled?: boolean;
   max_content_rating?: string;
+}
+
+async function profiles(
+  conn: Connection,
+  signal?: AbortSignal,
+): Promise<Profile[]> {
+  return (
+    json<{ items?: Profile[] }>(
+      await read(conn, "/api/v2/profiles", { signal }),
+      notSilo,
+    ).items ?? []
+  );
 }
 
 // The profile catalog lookups act as. Silo's catalog answers only for a profile of the key's account: its primary
@@ -119,10 +148,7 @@ async function profileOf(
   conn: Connection,
   signal?: AbortSignal,
 ): Promise<string> {
-  const { items = [] } = json<{ items?: Profile[] }>(
-    await read(conn, "/api/v2/profiles", { signal }),
-    notSilo,
-  );
+  const items = await profiles(conn, signal);
   const profile =
     items.find((p) => p.is_primary && p.id) ??
     items.find(
@@ -180,7 +206,7 @@ export const silo: PlayHistory = {
         label: "Admin API key",
         type: "secret",
         required: true,
-        help: "A Silo admin API key (starts with sa_). It scans folders and reads every profile's playback history.",
+        help: "A Silo admin API key (starts with sa_). It scans folders and reads every profile's playback history, and what the profiles of its own account marked as watched.",
       },
     ],
   },
@@ -263,6 +289,48 @@ export const silo: PlayHistory = {
     return { items: newestFirst.reverse(), through };
   },
 
+  // What a profile has marked as watched or imported is not in the playback history. Silo gives it only for the
+  // profiles of the API key's own account. All of it is read each time: an import can carry old dates.
+  async marks(conn, signal) {
+    const marks: Mark[] = [];
+    for (const profile of await profiles(conn, signal)) {
+      if (!profile.id) continue;
+      let cursor = "";
+      do {
+        const query = new URLSearchParams({ limit: String(historyPage) });
+        if (cursor) query.set("cursor", cursor);
+        const body = json<{
+          items?: ProgressEntry[];
+          page?: { has_more?: boolean; next_cursor?: string };
+        }>(
+          await read(conn, `/api/v2/progress?${query}`, {
+            signal,
+            profile: profile.id,
+          }),
+          notSilo,
+        );
+        for (const entry of body.items ?? []) {
+          const at = Date.parse(entry.updated_at ?? "");
+          const itemKey = entry.media_item_id;
+          if (Number.isNaN(at) || !itemKey) continue;
+          if (!entry.completed && !entry.position_seconds) continue;
+          marks.push({
+            ref: `${markRef}${profile.id}:${itemKey}`,
+            at,
+            profile: profile.id,
+            profileName: profile.name ?? "",
+            itemKey,
+            completed: entry.completed === true,
+            playedSeconds: entry.position_seconds ?? null,
+            durationSeconds: entry.duration_seconds ?? null,
+          });
+        }
+        cursor = body.page?.has_more ? (body.page.next_cursor ?? "") : "";
+      } while (cursor);
+    }
+    return marks;
+  },
+
   catalog(conn, signal) {
     let profile = "";
     return async (key) => {
@@ -273,6 +341,12 @@ export const silo: PlayHistory = {
           showKey: found.series_id || null,
           tmdbId: Number(found.tmdb_id) || null,
           tvdbId: Number(found.tvdb_id) || null,
+          kind:
+            found.type === "movie" || found.type === "episode"
+              ? found.type
+              : null,
+          season: found.season_number ?? null,
+          episode: found.episode_number ?? null,
         }
       );
     };

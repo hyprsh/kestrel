@@ -6,6 +6,7 @@ import type { createInstances } from "../plugins/instances.ts";
 import {
   type CatalogEntry,
   hasPlayHistory,
+  type Mark,
   type Play,
   type PlayHistory,
 } from "../plugins/media-server.ts";
@@ -29,6 +30,26 @@ export function createPlays({
   also = () => null,
   now = Date.now,
 }: PlaysDeps) {
+  function remember(
+    instanceId: number,
+    key: string,
+    entry: CatalogEntry | null,
+  ) {
+    db.query(
+      "INSERT OR REPLACE INTO play_items (instance_id, item_key, show_key, tmdb_id, tvdb_id, kind, season, episode, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run(
+      instanceId,
+      key,
+      entry?.showKey ?? null,
+      entry?.tmdbId ?? null,
+      entry?.tvdbId ?? null,
+      entry?.kind ?? null,
+      entry?.season ?? null,
+      entry?.episode ?? null,
+      now(),
+    );
+  }
+
   /** An item's ids, remembered for a day. An item without any is not remembered. */
   function itemsOf(
     instanceId: number,
@@ -40,23 +61,14 @@ export function createPlays({
       if (seen !== undefined) return seen;
       let entry = db
         .query<CatalogEntry, [number, string, number]>(
-          "SELECT show_key AS showKey, tmdb_id AS tmdbId, tvdb_id AS tvdbId FROM play_items WHERE instance_id = ? AND item_key = ? AND resolved_at > ?",
+          "SELECT show_key AS showKey, tmdb_id AS tmdbId, tvdb_id AS tvdbId, kind, season, episode FROM play_items WHERE instance_id = ? AND item_key = ? AND resolved_at > ?",
         )
         .get(instanceId, key, now() - itemFreshMs);
       if (!entry) {
         entry = await lookup(key);
         // Written at once, so a backfill that fails part way does not ask again.
         if (entry && (entry.showKey || entry.tmdbId || entry.tvdbId))
-          db.query(
-            "INSERT OR REPLACE INTO play_items (instance_id, item_key, show_key, tmdb_id, tvdb_id, resolved_at) VALUES (?, ?, ?, ?, ?, ?)",
-          ).run(
-            instanceId,
-            key,
-            entry.showKey,
-            entry.tmdbId,
-            entry.tvdbId,
-            now(),
-          );
+          remember(instanceId, key, entry);
       }
       asked.set(key, entry);
       return entry;
@@ -66,16 +78,18 @@ export function createPlays({
   /** The row of the identity that played, made with its Member when first seen. */
   function identityOf(source: string, play: Play): number {
     const name = play.profileName || play.profile || "Unknown";
+    // A mark does not say whose account its profile is in, so it is the profile's, whichever that is.
     const known = db
-      .query<{ id: number }, [string, string, string]>(
-        "SELECT id FROM member_identities WHERE source = ? AND account_key = ? AND profile_key = ?",
+      .query<{ id: number }, [string, string, string, string]>(
+        "SELECT id FROM member_identities WHERE source = ? AND profile_key = ? AND (account_key = ? OR ? = '')",
       )
-      .get(source, play.account, play.profile);
+      .get(source, play.profile, play.account, play.account);
     if (known) {
-      db.query("UPDATE member_identities SET name = ? WHERE id = ?").run(
-        name,
-        known.id,
-      );
+      if (play.profileName)
+        db.query("UPDATE member_identities SET name = ? WHERE id = ?").run(
+          name,
+          known.id,
+        );
       return known.id;
     }
     const member = db
@@ -122,14 +136,17 @@ export function createPlays({
         entry = entry?.showKey ? await item(entry.showKey) : null;
       found.push([play, entry]);
     }
-    const count = () =>
-      db.query<{ n: number }, []>("SELECT count(*) AS n FROM plays").get()!.n;
-    return db.transaction(() => {
-      const before = count();
-      for (const [play, ids] of found)
-        db.query(
-          // A viewing named again only gains: the server drops what it knew of a file that is gone.
-          `INSERT INTO plays (source, instance_id, ref, identity_id, kind, item_key, tmdb_id, tvdb_id, season, episode, ended_at, completed, played_seconds, duration_seconds, file_key, resolution)
+    /** Stores what was found and does `then` in the same write. Returns how many plays are new. */
+    const store = (plays: typeof found, then: () => void) =>
+      db.transaction(() => {
+        const count = () =>
+          db.query<{ n: number }, []>("SELECT count(*) AS n FROM plays").get()!
+            .n;
+        const before = count();
+        for (const [play, ids] of plays)
+          db.query(
+            // A viewing named again only gains: the server drops what it knew of a file that is gone.
+            `INSERT INTO plays (source, instance_id, ref, identity_id, kind, item_key, tmdb_id, tvdb_id, season, episode, ended_at, completed, played_seconds, duration_seconds, file_key, resolution)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (source, ref) DO UPDATE SET
              instance_id = excluded.instance_id,
@@ -141,29 +158,83 @@ export function createPlays({
              duration_seconds = coalesce(excluded.duration_seconds, duration_seconds),
              file_key = coalesce(excluded.file_key, file_key),
              resolution = coalesce(excluded.resolution, resolution)`,
-        ).run(
-          source,
-          instanceId,
-          play.ref,
-          identityOf(source, play),
-          play.kind,
-          play.itemKey,
-          ids?.tmdbId ?? null,
-          ids?.tvdbId ?? null,
-          play.season,
-          play.episode,
-          play.endedAt,
-          play.completed,
-          play.playedSeconds,
-          play.durationSeconds,
-          play.fileKey,
-          play.resolution,
-        );
-      db.query(
-        "INSERT INTO play_positions (instance_id, through, read_at) VALUES (?, ?, ?) ON CONFLICT (instance_id) DO UPDATE SET through = max(through, excluded.through), read_at = excluded.read_at",
-      ).run(instanceId, through, now());
-      return count() - before;
-    })();
+          ).run(
+            source,
+            instanceId,
+            play.ref,
+            identityOf(source, play),
+            play.kind,
+            play.itemKey,
+            ids?.tmdbId ?? null,
+            ids?.tvdbId ?? null,
+            play.season,
+            play.episode,
+            play.endedAt,
+            play.completed,
+            play.playedSeconds,
+            play.durationSeconds,
+            play.fileKey,
+            play.resolution,
+          );
+        then();
+        return count() - before;
+      })();
+    // The history first, so that a failure among the marks does not hold back what was played.
+    let added = store(found, () =>
+      db
+        .query(
+          "INSERT INTO play_positions (instance_id, through) VALUES (?, ?) ON CONFLICT (instance_id) DO UPDATE SET through = max(through, excluded.through)",
+        )
+        .run(instanceId, through),
+    );
+    const marked = await unstored(await server.marks(connection, signal));
+    // Only now is the server read: nothing is suggested for deleting from half of what it knows.
+    added += store(marked, () =>
+      db
+        .query("UPDATE play_positions SET read_at = ? WHERE instance_id = ?")
+        .run(now(), instanceId),
+    );
+    return added;
+
+    /** The marks not stored yet, as plays. */
+    async function unstored(all: Mark[]) {
+      const stored = db.query<unknown, [string, string, number, boolean]>(
+        "SELECT 1 FROM plays WHERE source = ? AND ref = ? AND ended_at = ? AND completed >= ?",
+      );
+      const plays: typeof found = [];
+      for (const { at, ...mark } of all) {
+        if (stored.get(source, mark.ref, at, mark.completed)) continue;
+        const entry = await item(mark.itemKey);
+        // Asked once a day, not on every pass, for an item the server no longer has.
+        if (!entry) remember(instanceId, mark.itemKey, null);
+        if (!entry?.kind) continue;
+        const ids =
+          entry.kind === "movie"
+            ? entry
+            : entry.showKey
+              ? await item(entry.showKey)
+              : null;
+        if (
+          entry.kind === "episode" &&
+          (entry.season === null || entry.episode === null)
+        )
+          continue;
+        plays.push([
+          {
+            ...mark,
+            endedAt: at,
+            account: "",
+            kind: entry.kind,
+            season: entry.kind === "episode" ? entry.season : null,
+            episode: entry.kind === "episode" ? entry.episode : null,
+            fileKey: null,
+            resolution: null,
+          },
+          ids,
+        ]);
+      }
+      return plays;
+    }
   }
 
   /** One pass, saying how many new plays it stored. A server that cannot be read does not stop the others. */

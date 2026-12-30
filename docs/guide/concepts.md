@@ -142,7 +142,7 @@ Example: in the Log, choose the **Errors** View for failures only, then tick **V
 
 ## Member and Play
 
-A **Member** is a person of the household, learned from their Silo profile. A **Play** is one viewing of a movie or an episode by a Member. Kestrel [records them from Silo](configuration.md#watch-history-from-silo).
+A **Member** is a person of the household, learned from their Silo profile. A **Play** is one viewing of a movie or an episode by a Member, or their mark that they watched it. Kestrel [records them from Silo](configuration.md#watch-history-from-silo).
 
 ## Requests
 
