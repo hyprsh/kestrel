@@ -7,6 +7,8 @@ import type {
   Indexers,
   Result,
 } from "../indexers/indexers.ts";
+import { resolutionName } from "../history/history.ts";
+import { debug } from "../log.ts";
 import type { Resolution } from "../profiles/service.ts";
 import { needsNoUpgrade } from "../scoring/profile.ts";
 import {
@@ -134,6 +136,20 @@ export interface Outcome {
 }
 
 const refKey = (r: EpisodeRef) => `${r.season}:${r.episode}`;
+
+const nameOf = ({ title }: Subject) =>
+  title.year ? `${title.title} (${title.year})` : title.title;
+
+/** How many Releases a search saw and how many each reason rejected, from the reasons per Release. */
+function tally(rejected: string[][]): string {
+  const counts = new Map<string, number>();
+  for (const code of rejected.flat())
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  const reasons = [...counts]
+    .sort(([, a], [, b]) => b - a)
+    .map(([code, n]) => `${code} ${n}`);
+  return `${rejected.length} Releases, ${rejected.filter((r) => r.length).length} rejected${reasons.length ? ` (${reasons.join(", ")})` : ""}`;
+}
 
 /** A file as `decide` sees it. */
 export function heldOf(
@@ -400,6 +416,41 @@ export function createSearch({
     return { grabbed, sent, failed };
   }
 
+  /** Says at debug why a search picked what it did for each Version. */
+  function logDecision(
+    subject: Subject,
+    versions: Version[],
+    weighed: Candidate[],
+    picked: Plan[],
+    failed: { plan: Plan; error: unknown }[],
+    seen: Map<string, Entry>,
+    paused: boolean,
+  ): void {
+    for (const { resolution } of versions)
+      debug(() => {
+        const reasons = weighed.map((c) => {
+          const codes: string[] = rejections(resolution, c);
+          return codes.length || !c.indexerGrabsPaused
+            ? codes
+            : ["indexer_grabs_paused"];
+        });
+        const picks = picked
+          .filter((p) => p.resolution === resolution)
+          .map((p) => {
+            const name = seen.get(releaseKey(p.candidate))?.release.title;
+            const error = failed.find((f) => f.plan === p)?.error;
+            return `${name} (Score ${p.candidate.verdicts[resolution]?.score})${
+              error === undefined
+                ? ""
+                : ` but could not grab it: ${error instanceof Error ? error.message : error}`
+            }`;
+          });
+        return `search: ${nameOf(subject)} in ${resolutionName(resolution)}: ${tally(reasons)}; picked ${picks.join(", ") || "none"}${
+          paused && picks.length ? ", not grabbed as Grabs are paused" : ""
+        }`;
+      });
+  }
+
   /**
    * The automatic search for some of a Title's Versions: each group of indexers is asked only while the earlier ones
    * left something with nothing to grab, and what `decide` plans from each is grabbed at once.
@@ -450,6 +501,8 @@ export function createSearch({
     count([]);
     const sent: Pick<Plan, "resolution" | "covers">[] = [];
     const failed: { plan: Plan; error: unknown }[] = [];
+    const weighed: Candidate[] = [];
+    const picked: Plan[] = [];
     let left = versions;
     // Read once, before the first Grab.
     const paused = grabsPaused();
@@ -502,7 +555,10 @@ export function createSearch({
               ),
           );
       }
-      const plans = decide(unpaused(round));
+      const input = unpaused(round);
+      const plans = decide(input);
+      weighed.push(...input.candidates);
+      picked.push(...plans);
       // While Grabs are paused nothing is sent, and what would be grabbed still counts as covered.
       if (paused) sent.push(...plans);
       else {
@@ -522,6 +578,7 @@ export function createSearch({
       left = leftover(left, sent);
       if (!left.length) break;
     }
+    logDecision(subject, versions, weighed, picked, failed, seen, paused);
     out.entries = [...seen.values()];
     const after = subjectOf(titleId);
     if (!after) return out;
@@ -746,6 +803,10 @@ export function createSearch({
         ...unlistedReasons(subject, entry.candidate.parsed, now()),
       ],
     }));
+    debug(
+      () =>
+        `search by hand: ${nameOf(subject)} in ${resolutionName(resolution)}: ${tally(items.map((i) => i.rejections))}`,
+    );
     items.sort(
       (a, b) =>
         Number(a.rejections.length > 0) - Number(b.rejections.length > 0) ||

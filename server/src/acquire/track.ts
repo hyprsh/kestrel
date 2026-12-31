@@ -2,6 +2,7 @@
 import type { Store } from "../db/store.ts";
 import type { Downloads } from "../downloads/downloads.ts";
 import type { History } from "../history/history.ts";
+import { debug } from "../log.ts";
 import type { Failure, Item } from "../plugins/download-client.ts";
 import { PluginError } from "../plugins/plugin.ts";
 
@@ -112,6 +113,12 @@ export function createTracking({
     });
   }
 
+  const logMove = (g: Tracked, to: string) =>
+    debug(
+      () =>
+        `downloads: Grab ${g.id} went from ${g.state} to ${to}: ${g.release_name}`,
+    );
+
   /**
    * A Grab that failed through no fault of the Version: its Release is blocklisted when it was the Release's fault, the
    * job leaves the client unless the client lost it, and the next best Release is grabbed.
@@ -126,6 +133,7 @@ export function createTracking({
     db.query(
       "UPDATE grabs SET state = 'failed', failure = ?, failure_message = ?, updated_at = ? WHERE id = ?",
     ).run(failure, message || null, now(), g.id);
+    logMove(g, `failed (${failure})`);
     live.delete(g.id);
     history.record({
       kind: "grab_failed",
@@ -146,6 +154,7 @@ export function createTracking({
     db.query(
       `UPDATE grabs SET state = ?, ${stamp} = coalesce(${stamp}, ?), updated_at = ? WHERE id = ?`,
     ).run(state, now(), now(), g.id);
+    logMove(g, state);
     history.record({
       kind: state === "downloading" ? "grab_downloading" : "grab_completed",
       titleId: g.title_id ?? undefined,

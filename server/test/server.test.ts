@@ -40,6 +40,7 @@ test("reads the environment", () => {
     tmdbImageUrl: "",
     tvdbApiUrl: "",
     umask: 2,
+    logLevel: "info",
   });
   expect(() => loadConfig({ KESTREL_API_KEY: "secret-value" })).toThrow(
     /^KESTREL_API_KEY: not a Kestrel API key, which/,
@@ -51,4 +52,8 @@ test("reads the environment", () => {
     loadConfig({ KESTREL_BASE_URL: "/k/", KESTREL_PORT: "8080" }),
   ).toMatchObject({ port: 8080, baseUrl: "/k" });
   expect(() => loadConfig({ KESTREL_PORT: "http" })).toThrow("KESTREL_PORT");
+  expect(loadConfig({ KESTREL_LOG_LEVEL: "warn" }).logLevel).toBe("warn");
+  expect(() => loadConfig({ KESTREL_LOG_LEVEL: "verbose" })).toThrow(
+    'KESTREL_LOG_LEVEL: "verbose" is not one of debug, info, warn, error',
+  );
 });

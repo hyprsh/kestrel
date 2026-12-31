@@ -2,6 +2,7 @@ import { createApp } from "./app.ts";
 import { resetPassword } from "./auth/reset-password.ts";
 import { loadConfig } from "./config.ts";
 import { openStore } from "./db/store.ts";
+import { setLogLevel } from "./log.ts";
 import { github } from "./scoring/github.ts";
 import { githubApi } from "./updates/releases.ts";
 import { webDir } from "./web.ts";
@@ -18,6 +19,7 @@ try {
     console.log("Password reset. Every session was logged out.");
     process.exit(0);
   }
+  setLogLevel(config.logLevel);
   const store = openStore(config.configDir);
   const version =
     typeof KESTREL_VERSION === "string" ? KESTREL_VERSION : undefined;

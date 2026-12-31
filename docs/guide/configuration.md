@@ -46,6 +46,7 @@ The naming scheme, Custom Formats and their Scores, the download client (SABnzbd
 | `TZ`                   | `UTC`     | Your time zone. Release days and daily limits go by UTC.                           |
 | `KESTREL_PORT`         | `7676`    | The port Kestrel listens on.                                                       |
 | `KESTREL_BASE_URL`     | empty     | A path prefix such as `/kestrel`, for a reverse proxy. [Notes](#kestrel_base_url). |
+| `KESTREL_LOG_LEVEL`    | `info`    | `debug`, `info`, `warn` or `error`. [Notes](#kestrel_log_level).                   |
 | `KESTREL_CONFIG_DIR`   | `/config` | Holds the database, its backups and the poster cache.                              |
 | `KESTREL_DATA_DIR`     | `/data`   | Prefills the root folders, and is the mount the disk-space checks watch.           |
 | `KESTREL_TMDB_API_KEY` | empty     | Your own TMDB key. [Notes](#provider-keys).                                        |
@@ -61,9 +62,16 @@ The container starts as root, takes ownership of `/config` (never `/data`) and t
 
 The prefix goes in front of every route, including `/ping` and the API. With `KESTREL_BASE_URL=/kestrel`, Kestrel answers at `http://host:7676/kestrel/`. The image's health check calls the unauthenticated `GET {base}/ping`.
 
-### Logs
+### KESTREL_LOG_LEVEL
 
-Logs are text: what failed goes to stderr, and to stdout the events Kestrel adds to the Log, apart from routine ones such as searches.
+Logs are text. Errors and warnings go to stderr, the rest to stdout. Each level shows what the one above it shows, and more:
+
+- `error`: what failed, such as a background job or a download.
+- `warn`: also what wants a look, such as a stalled Import.
+- `info`: also the events Kestrel adds to the Log, apart from routine ones such as searches.
+- `debug`: also each indexer query, with what was asked, how many Releases came back and how long it took; for each search, how many Releases each reason rejected and which one Kestrel picked; and each Grab that moved on in the download client.
+
+Any other value stops startup. No level shows API keys, passwords or an indexer's download links.
 
 ### Provider keys
 
