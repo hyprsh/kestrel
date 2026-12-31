@@ -1,3 +1,5 @@
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import {
   apiRoot,
   type Body,
@@ -10,6 +12,7 @@ import {
 import type { Issue, Schema } from "./contract/schema.ts";
 import { invalidFields, notFound, Problem } from "./problem.ts";
 import { type Trigger, withTrigger } from "../history/trigger.ts";
+import { acceptsGzip } from "../web.ts";
 
 /** Who is calling. */
 export type Principal = {
@@ -197,7 +200,33 @@ async function answer(
   if (result instanceof Response) return result;
   const status = context.status ?? route.status ?? (route.response ? 200 : 204);
   if (!route.response) return new Response(null, { status });
-  return Response.json(result, { status });
+  if (route.method !== "GET") return Response.json(result, { status });
+  return readAnswer(request, result, status);
+}
+
+const gzipAsync = promisify(gzip);
+/** Smaller answers fit in a packet or so as they are. */
+const gzipFrom = 1024;
+
+/**
+ * Only what a GET reads is gzipped. The size of a gzipped answer can give away a secret in it (BREACH), and no GET
+ * returns one: what does, such as a new API key, answers a write.
+ */
+async function readAnswer(
+  request: Request,
+  result: unknown,
+  status: number,
+): Promise<Response> {
+  const json = Buffer.from(JSON.stringify(result));
+  const headers = new Headers({
+    "Content-Type": "application/json;charset=utf-8",
+  });
+  if (json.length < gzipFrom) return new Response(json, { status, headers });
+  headers.set("Vary", "Accept-Encoding");
+  if (!acceptsGzip(request)) return new Response(json, { status, headers });
+  headers.set("Content-Encoding", "gzip");
+  // Off the main thread. Above level 3 the whole library shrinks little more and takes half as long again.
+  return new Response(await gzipAsync(json, { level: 3 }), { status, headers });
 }
 
 // Writes must be JSON and, from a browser, from this origin: Origin's host[:port] must equal Host. The scheme is

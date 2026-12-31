@@ -13,6 +13,7 @@ Kestrel holds the admin's password, API keys for indexers, download clients and 
 
 - A plugin's secrets never leave through the API, which only says which are set.
 - Adapters strip the key from errors before they are logged or shown.
+- A `GET` never returns a secret, because its JSON is gzipped and the size could give one away (BREACH). What must show one, such as a new API key, answers a `POST`, which is never gzipped.
 - No real names, keys or household details in the repo, tests included.
 
 ## Watch history
