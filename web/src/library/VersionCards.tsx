@@ -19,13 +19,14 @@ import {
   type Version,
   type VersionProps,
 } from "./VersionActions";
-import { lastSearchText } from "./WantedLine";
+import { cutoffText, lastSearchText, nextSearchText } from "./WantedLine";
 import { Popover } from "../components/Popover";
 
-/** A Series Version's episodes in words: what it is downloading, or "6 Wanted". Empty for a Version that has everything. */
+/** A Series Version's episodes in words: what it is downloading, "6 Wanted · next search in 4 h" or "At Cutoff". Empty for one that has everything and no Cutoff. */
 function seriesState(
   v: Version,
   dl: SlotDownloads | null,
+  now: number,
 ): { text: string; tone: string } {
   const c = v.coverage;
   if (dl) {
@@ -48,6 +49,10 @@ function seriesState(
   const parts = [
     c.wanted > 0 ? `${c.wanted} Wanted` : null,
     c.long_missing > 0 ? `${c.long_missing} Long Missing` : null,
+    c.wanted > 0 && v.next_search_at
+      ? nextSearchText(v.next_search_at, now)
+      : null,
+    cutoffText(v),
     c.unmonitored > 0
       ? `${c.unmonitored} ${v.slot === "uhd" ? "not wanted in 4K" : "not monitored"}`
       : null,
@@ -212,7 +217,7 @@ export function VersionCard({
   const slots = useSlotNames();
   const phone = usePhone();
   const name = slots.name(v.slot);
-  const line = seriesState(v, downloads);
+  const line = seriesState(v, downloads, now);
   const count = coverageCount(v);
   const why = downloads ? null : lastSearchText(v, now);
   return (

@@ -49,6 +49,8 @@ const rowVersions = (slots: FixtureRow["slots"]): TitleRow["versions"] => {
           state: s.state,
           long_missing: s.long_missing,
           wanted_since: null,
+          next_search_at: null,
+          cutoff: null,
           episodes_have: null,
           episodes_aired: null,
         }
@@ -95,6 +97,8 @@ export const version = (
   state,
   long_missing: false,
   wanted_since: null,
+  next_search_at: null,
+  cutoff: null,
   added_at: "2026-10-17T12:00:00Z",
   file: null,
   coverage: null,

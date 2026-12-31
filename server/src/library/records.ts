@@ -96,7 +96,7 @@ export const episodeUnit = (
   e: EpisodeRecord,
   v: VersionRecord,
   released: Map<number, number>,
-  held: Set<string>,
+  held: ReadonlyMap<string, number>,
 ): Unit => ({
   monitored: wants(e, v.resolution),
   hasFile: held.has(`${v.id}:${e.id}`),
@@ -106,8 +106,8 @@ export const episodeUnit = (
 });
 
 /**
- * The episodes each Version holds a fitting file for (`held`, as `version:episode`), and each episode's earliest import:
- * a misfit proves it is out too. Of one Title, of the named episodes, or of everything.
+ * The episodes each Version holds a fitting file for (`held`, that file's id by `version:episode`), and each episode's
+ * earliest import: a misfit proves it is out too. Of one Title, of the named episodes, or of everything.
  */
 export function holdings(
   db: Database,
@@ -130,18 +130,19 @@ export function holdings(
       {
         version_id: number;
         episode_id: number;
+        file_id: number;
         imported_at: number;
         misfit: number;
       },
       (string | number)[]
     >(
-      `SELECT fe.version_id, fe.episode_id, f.imported_at, f.misfit FROM file_episodes fe JOIN files f ON f.id = fe.file_id ${where}`,
+      `SELECT fe.version_id, fe.episode_id, fe.file_id, f.imported_at, f.misfit FROM file_episodes fe JOIN files f ON f.id = fe.file_id ${where}`,
     )
     .all(...args);
-  const held = new Set<string>();
+  const held = new Map<string, number>();
   const filed = new Map<number, number>();
   for (const r of rows) {
-    if (!r.misfit) held.add(`${r.version_id}:${r.episode_id}`);
+    if (!r.misfit) held.set(`${r.version_id}:${r.episode_id}`, r.file_id);
     filed.set(
       r.episode_id,
       Math.min(filed.get(r.episode_id) ?? r.imported_at, r.imported_at),

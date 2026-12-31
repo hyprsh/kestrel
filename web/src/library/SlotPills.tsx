@@ -31,14 +31,13 @@ export type ChipData = {
   wrap?: (trigger: ReactElement) => ReactElement;
 };
 
-/** The dot's state for each of the Slot's seven states: Upgrade wanted is a Have; Not out yet and Not monitored are both gray, told apart by `pillVariant`. */
-const pillStatus: Record<SlotDotState, DotState> = {
+/** The dot's state for each of the Slot's states but Upgrade wanted, which draws its own; Not out yet and Not monitored are both gray, told apart by `pillVariant`. */
+const pillStatus: Record<Exclude<SlotDotState, "upgrade">, DotState> = {
   filled: "success",
   downloading: "info",
   wanted: "warning",
   long_missing: "error",
   unreleased: "neutral",
-  upgrade: "success",
   unmonitored: "neutral",
 };
 
@@ -50,13 +49,19 @@ const pillVariant: Partial<Record<SlotDotState, DotVariant>> = {
 /** One chip: a Pill with the state's dot, the Slot's label and `text` after it ("40%", "Wanted"). */
 function SlotPill({ chip, tabIndex }: { chip: ChipData; tabIndex?: number }) {
   const state =
-    chip.state && chip.state in pillStatus
-      ? (chip.state as SlotDotState)
-      : null;
+    chip.state && chip.state in stateName ? (chip.state as SlotDotState) : null;
   const pill = (
     <Pill
       size="sm"
-      status={state ? pillStatus[state] : "neutral"}
+      // Upgrade wanted has its own dot, a Have one with a ring, where the others are the Pill's.
+      status={
+        state === "upgrade" ? undefined : state ? pillStatus[state] : "neutral"
+      }
+      icon={
+        state === "upgrade" && (
+          <StateDot state={state} className="mx-[3px] size-1.5" />
+        )
+      }
       statusVariant={state ? pillVariant[state] : undefined}
       trailing={chip.text}
       title={chip.tip}

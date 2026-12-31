@@ -2,7 +2,7 @@
 import type { Store } from "../db/store.ts";
 import type { Failure, How, Indexers } from "../indexers/indexers.ts";
 import type { Resolution } from "../profiles/service.ts";
-import { atCutoff } from "../scoring/profile.ts";
+import { needsNoUpgrade } from "../scoring/profile.ts";
 import {
   type Candidate,
   decide,
@@ -109,11 +109,7 @@ export function heldOf(
   kind: "movie" | "series",
 ): Held {
   const fits = !file.misfit;
-  const done =
-    fits &&
-    !file.original &&
-    file.score !== null &&
-    atCutoff(version.profile, kind, file.quality, file.score);
+  const done = fits && needsNoUpgrade(version.profile, kind, file);
   return { fits, original: file.original, score: file.score ?? 0, done };
 }
 

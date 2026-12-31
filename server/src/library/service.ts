@@ -17,6 +17,8 @@ import {
   titleIn,
 } from "../metadata/types.ts";
 import type { Profiles, Resolution } from "../profiles/service.ts";
+import { type CutoffState, cutoffState } from "../scoring/profile.ts";
+import { nextSearch } from "./due.ts";
 import {
   coverageOf,
   dayOf,
@@ -28,6 +30,7 @@ import {
   seriesState,
   type SeriesMonitor,
   stateAt,
+  type Unit,
   type VersionState,
 } from "./rules.ts";
 import {
@@ -149,8 +152,17 @@ function why(
   return `${trigger.kind}: ${trigger.via ?? trigger.kind}, ${what}`;
 }
 
-interface StoredFile {
+/** What a file's standing to the Cutoff is judged by, read with `judgedColumns` from `files f`. */
+interface JudgedFile {
   id: number;
+  score: number | null;
+  original_only: number;
+  quality: string | null;
+}
+const judgedColumns =
+  "f.id, f.score, f.original_only, json_extract(f.parsed_release, '$.quality.quality.name') AS quality";
+
+interface StoredFile extends JudgedFile {
   release_name: string;
   parsed_release: string | null;
   probe: string | null;
@@ -244,6 +256,77 @@ export function createLibrary({
     };
   }
 
+  /** The rows of `search_state` by Version, of one Title or of all. */
+  const searchStates = (titleId?: number) =>
+    group(
+      all<{
+        version_id: number;
+        season: number | null;
+        next_missing_at: number | null;
+        last_missing_at: number | null;
+        last_upgrade_at: number | null;
+      }>(
+        `SELECT version_id, season, next_missing_at, last_missing_at, last_upgrade_at FROM search_state${titleId === undefined ? "" : " WHERE version_id IN (SELECT id FROM versions WHERE title_id = ?)"}`,
+        ...(titleId === undefined ? [] : [titleId]),
+      ),
+      (s) => s.version_id,
+    );
+
+  /**
+   * Says where the file a Version holds for a Unit stands to its Profile's Cutoff, as an Upgrade search would find it.
+   * The Profiles and the open Reports are read once.
+   */
+  function cutoffs() {
+    const resolved = new Map(
+      profiles.list().flatMap((p) => {
+        const profile = profiles.resolve(p);
+        return profile ? [[p.key, profile] as const] : [];
+      }),
+    );
+    const reported = new Set(
+      all<{ file_id: number; episode_id: number | null }>(
+        "SELECT u.file_id, u.episode_id FROM report_units u JOIN reports r ON r.id = u.report_id WHERE r.status = 'open' AND u.file_id IS NOT NULL",
+      ).map((u) => `${u.file_id}:${u.episode_id}`),
+    );
+    return (
+      kind: Kind,
+      v: VersionRecord,
+      unit: Unit,
+      file: JudgedFile | undefined,
+      episodeId: number | null = null,
+    ): CutoffState | null => {
+      const profile = resolved.get(v.profile_key);
+      // No Upgrade search is made for what is not monitored, nor for a Special.
+      if (!profile || !file || !unit.hasFile || !unit.monitored || unit.special)
+        return null;
+      return cutoffState(profile, kind, {
+        score: file.score,
+        original:
+          file.original_only === 1 || reported.has(`${file.id}:${episodeId}`),
+        quality: file.quality ?? "",
+      });
+    };
+  }
+
+  /** Where a Series Version's files stand together: below the Cutoff while any of them is. */
+  function seriesCutoff(
+    cutoffOf: ReturnType<typeof cutoffs>,
+    v: VersionRecord,
+    episodes: EpisodeRecord[],
+    units: Unit[],
+    held: ReadonlyMap<string, number>,
+    files: ReadonlyMap<number, JudgedFile>,
+  ): CutoffState | null {
+    let out: CutoffState | null = null;
+    for (const [i, { id }] of episodes.entries()) {
+      const file = files.get(held.get(`${v.id}:${id}`)!);
+      const state = cutoffOf("series", v, units[i]!, file, id);
+      if (state === "below") return state;
+      out ??= state;
+    }
+    return out;
+  }
+
   /** What the last searches of a Title's Versions found, by `version` or `version:episode`. */
   function lastSearches(
     titleId: number,
@@ -327,20 +410,20 @@ export function createLibrary({
       ),
       (d) => d.title_id,
     );
-    const files = all<{ version_id: number; size: number; misfit: number }>(
-      "SELECT version_id, size, misfit FROM files",
+    const files = all<
+      JudgedFile & { version_id: number; size: number; misfit: number }
+    >(
+      `SELECT ${judgedColumns}, f.version_id, f.size, f.misfit FROM files f ORDER BY f.id`,
     );
+    const filesById = new Map(files.map((f) => [f.id, f]));
     const sizes = new Map<number, number>();
-    const fitting = new Set<number>();
+    const fitting = new Map<number, JudgedFile>();
     for (const f of files) {
       sizes.set(f.version_id, (sizes.get(f.version_id) ?? 0) + f.size);
-      if (!f.misfit) fitting.add(f.version_id);
+      if (!f.misfit) fitting.set(f.version_id, f);
     }
-    const searched = new Map(
-      all<{ version_id: number; at: number }>(
-        "SELECT version_id, max(max(coalesce(last_missing_at, 0), coalesce(last_upgrade_at, 0))) AS at FROM search_state GROUP BY version_id HAVING at > 0",
-      ).map((r) => [r.version_id, r.at]),
-    );
+    const searches = searchStates();
+    const cutoffOf = cutoffs();
     const { held, filed } = holdings(db);
     const fetching = grabbed();
 
@@ -356,17 +439,25 @@ export function createLibrary({
       let since: number | null = null;
       for (const v of versions.get(t.id) ?? []) {
         size += sizes.get(v.id) ?? 0;
-        const last = searched.get(v.id);
-        if (last !== undefined) searchedAt = Math.max(searchedAt ?? last, last);
+        const states = searches.get(v.id) ?? [];
+        for (const s of states)
+          for (const last of [s.last_missing_at, s.last_upgrade_at])
+            if (last) searchedAt = Math.max(searchedAt ?? last, last);
+        let next: number | null = null;
+        let cutoff: CutoffState | null = null;
         let state: { state: VersionState; since: number | null };
         let long: boolean;
         let totals: { have: number; aired: number } | null = null;
         if (released) {
           const units = eps.map((e) => ({
             ...episodeUnit(e, v, released, held),
+            season: e.season,
             grabbing: fetching.episodes.has(`${v.id}:${e.id}`),
           }));
           state = seriesState(units, at);
+          next = nextSearch(states, units, at);
+          if (state.state === "filled")
+            cutoff = seriesCutoff(cutoffOf, v, eps, units, held, filesById);
           long = units.some((u) => isLongMissing(u, at));
           totals = episodeTotals(units, at);
           units.forEach((u, i) => {
@@ -388,11 +479,14 @@ export function createLibrary({
             ),
           );
           state = stateAt(unit, at);
+          cutoff = cutoffOf(t.kind, v, unit, fitting.get(v.id));
           long = isLongMissing(unit, at);
           if (state.state === "wanted" && fetching.versions.has(v.id)) {
             state = { state: "downloading", since: null };
             long = false;
           }
+          if (state.state === "wanted")
+            next = nextSearch(states, [{ ...unit, season: null }], at);
         }
         if (state.since !== null)
           since = Math.min(since ?? state.since, state.since);
@@ -402,6 +496,8 @@ export function createLibrary({
           state: state.state,
           long_missing: long,
           wanted_since: isoOrNull(state.since),
+          next_search_at: isoOrNull(next),
+          cutoff,
           episodes_have: totals?.have ?? null,
           episodes_aired: totals?.aired ?? null,
         };
@@ -464,14 +560,14 @@ export function createLibrary({
         version_id: number;
         path: string;
         size: number;
-        score: number | null;
         imported_at: number;
         misfit: number;
       }
     >(
-      "SELECT f.id, f.version_id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.score, f.imported_at, f.misfit FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id",
+      `SELECT ${judgedColumns}, f.version_id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.imported_at, f.misfit FROM files f JOIN versions v ON v.id = f.version_id WHERE v.title_id = ? ORDER BY f.id`,
       id,
     );
+    const filesById = new Map(files.map((f) => [f.id, f]));
     const movieRelease =
       t.kind === "movie"
         ? movieReleased(
@@ -481,19 +577,28 @@ export function createLibrary({
           )
         : null;
     const reports = reportsOf?.(id) ?? [];
+    const searches = searchStates(id);
+    const cutoffOf = cutoffs();
     const out: TitleDetail["versions"] = { hd: null, uhd: null };
     for (const v of versions) {
       const own = files.filter((f) => f.version_id === v.id);
       let state: { state: VersionState; since: number | null };
       let long: boolean;
+      const states = searches.get(v.id) ?? [];
+      let next: number | null = null;
+      let cutoff: CutoffState | null = null;
       let coverage: VersionDetail["coverage"] = null;
       let file: VersionDetail["file"] = null;
       if (t.kind === "series") {
         const units = eps.map((e) => ({
           ...episodeUnit(e, v, released, held),
+          season: e.season,
           grabbing: fetching.episodes.has(`${v.id}:${e.id}`),
         }));
         state = seriesState(units, at);
+        next = nextSearch(states, units, at);
+        if (state.state === "filled")
+          cutoff = seriesCutoff(cutoffOf, v, eps, units, held, filesById);
         long = units.some((u) => isLongMissing(u, at));
         coverage = coverageOf(
           units,
@@ -504,11 +609,14 @@ export function createLibrary({
         const last = own.at(-1);
         const unit = movieUnit(t, v, !!last && !last.misfit, movieRelease);
         state = stateAt(unit, at);
+        cutoff = cutoffOf(t.kind, v, unit, last);
         long = isLongMissing(unit, at);
         if (state.state === "wanted" && fetching.versions.has(v.id)) {
           state = { state: "downloading", since: null };
           long = false;
         }
+        if (state.state === "wanted")
+          next = nextSearch(states, [{ ...unit, season: null }], at);
         if (last) {
           const { path, size, release_name, score } = last;
           file = {
@@ -530,6 +638,8 @@ export function createLibrary({
         state: state.state,
         long_missing: long,
         wanted_since: isoOrNull(state.since),
+        next_search_at: isoOrNull(next),
+        cutoff,
         added_at: iso(v.added_at),
         file,
         coverage,
@@ -601,6 +711,7 @@ export function createLibrary({
     const released = releasedOf(eps, filed, clockOf(t));
     const fetching = grabbed(id);
     const searched = lastSearches(id);
+    const cutoffOf = cutoffs();
     // A file holding several episodes is shared by their cells.
     const order = new Map(eps.map((e, i) => [e.id, i]));
     const files = new Map<
@@ -613,6 +724,7 @@ export function createLibrary({
       number,
       NonNullable<typeof files extends Map<string, infer F> ? F : never>
     >();
+    const judged = new Map<number, JudgedFile>();
     const matched = formats?.(id);
     for (const r of all<
       StoredFile & {
@@ -620,11 +732,10 @@ export function createLibrary({
         episode_id: number;
         path: string;
         size: number;
-        score: number | null;
         imported_at: number;
       }
     >(
-      `SELECT fe.version_id, fe.episode_id, f.id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.score, f.imported_at
+      `SELECT ${judgedColumns}, fe.version_id, fe.episode_id, f.path, f.size, f.release_name, f.parsed_release, f.probe, f.imported_at
        FROM file_episodes fe JOIN files f ON f.id = fe.file_id JOIN versions v ON v.id = f.version_id WHERE v.title_id = ?`,
       id,
     )) {
@@ -642,6 +753,7 @@ export function createLibrary({
           custom_formats: matched?.get(r.id) ?? [],
         };
         shared.set(r.id, file);
+        judged.set(r.id, r);
       }
       file.episode_ids.push(r.episode_id);
       files.set(`${r.version_id}:${r.episode_id}`, file);
@@ -666,6 +778,7 @@ export function createLibrary({
         cells[v.resolution] = {
           state,
           score: unit.hasFile ? (found?.score ?? null) : null,
+          cutoff: cutoffOf(t.kind, v, unit, judged.get(found?.id ?? 0), e.id),
           long_missing: !downloading && isLongMissing(unit, at),
           file,
           last_search: searched.get(`${v.id}:${e.id}`) ?? null,

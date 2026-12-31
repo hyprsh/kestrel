@@ -21,7 +21,7 @@ import type { ManualSearchTarget } from "./TitleDetail";
 import { useTitleDownloads, type SlotDownloads } from "./TitleDownloads";
 import { OriginalOfferTag, ReportTag } from "./VersionCards";
 import { VersionActions, type Version } from "./VersionActions";
-import { lastSearchText } from "./WantedLine";
+import { cutoffText, lastSearchText, nextSearchText } from "./WantedLine";
 import { Button } from "../components/Button";
 
 /** Whole days since an instant (0 when there is none). */
@@ -54,7 +54,7 @@ function stateLine(
   if (state === "wanted" || state === "long_missing") {
     const d = days(v.wanted_since, now);
     const what = state === "long_missing" ? "Long Missing" : "Wanted";
-    const text = `${what}${d >= 1 ? ` ${plural(d, "day")}` : ""}`;
+    const text = `${what}${d >= 1 ? ` ${plural(d, "day")}` : ""}${v.next_search_at ? ` · ${nextSearchText(v.next_search_at, now)}` : ""}`;
     return {
       text,
       tone:
@@ -177,6 +177,7 @@ function VersionCard({
     : grab
       ? grab.release_name
       : (lastSearchText(v, now) ?? "No file yet");
+  const cutoff = downloads ? null : cutoffText(v);
   const [deleting, setDeleting] = useState(false);
   const [details, setDetails] = useState(false);
   return (
@@ -202,6 +203,11 @@ function VersionCard({
       </span>
       <span className={`text-sm max-sm:text-[13px]/4 ${line.tone}`}>
         {summary}
+        {cutoff && (
+          <span className="block text-[13px]/4 text-muted-foreground">
+            {cutoff}
+          </span>
+        )}
       </span>
       {!phone && (
         <span

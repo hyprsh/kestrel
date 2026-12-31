@@ -53,6 +53,67 @@ export function nextMissing(
   );
 }
 
+/** Since when a row's units are Wanted, the latest of them; null when none is. */
+function wantedSince(units: Unit[], at: number): number | null {
+  let since: number | null = null;
+  for (const u of units) {
+    const unit = stateAt(u, at);
+    if (unit.state === "wanted") since = Math.max(since ?? 0, unit.since!);
+  }
+  return since;
+}
+
+/** When a row is next searched, null for never. A Wanted episode that aired after the last search restarts the early cadence. */
+function dueAt({
+  state,
+  since,
+  dateless,
+}: {
+  state: Pick<State, "next_missing_at" | "last_missing_at">;
+  since: number | null;
+  dateless: boolean;
+}): number | null {
+  if ((since === null && !dateless) || state.next_missing_at === null)
+    return null;
+  if (
+    since !== null &&
+    state.last_missing_at !== null &&
+    since > state.last_missing_at
+  )
+    return Math.min(state.next_missing_at, since + day);
+  return state.next_missing_at;
+}
+
+/**
+ * When a Version is next searched for what it is missing, from its `search_state` rows and its Units; a time that has
+ * passed is due now. Any row that comes due searches for all the Version wants. Null when that is nothing: a Grab in
+ * flight is fetching it, or only Specials are Wanted, which are never searched on their own.
+ */
+export function nextSearch(
+  states: Pick<State, "season" | "next_missing_at" | "last_missing_at">[],
+  units: (Unit & { season: number | null })[],
+  at: number,
+): number | null {
+  if (
+    !units.some(
+      (u) => !u.special && !u.grabbing && stateAt(u, at).state === "wanted",
+    )
+  )
+    return null;
+  const times = states.flatMap(
+    (state) =>
+      dueAt({
+        state,
+        since: wantedSince(
+          units.filter((u) => u.season === state.season),
+          at,
+        ),
+        dateless: false,
+      }) ?? [],
+  );
+  return times.length ? Math.min(...times) : null;
+}
+
 export interface Due {
   versionId: number;
   titleId: number;
@@ -170,17 +231,14 @@ export function createDue({
         const wanted = units.some((u) => stateAt(u, at).state === "wanted");
         const filled = !wanted && units.some((u) => u.hasFile);
         for (const s of states) {
-          let since: number | null = null;
+          const own = units.filter((u) => u.season === s.season);
+          const since = wantedSince(own, at);
           let aired = 0;
           let episodes = 0;
-          for (const u of units.filter((u) => u.season === s.season)) {
+          for (const u of own) {
             if (u.released !== null && u.released <= at)
               aired = Math.max(aired, u.released);
-            const unit = stateAt(u, at);
-            if (unit.state === "wanted") {
-              since = Math.max(since ?? 0, unit.since!);
-              episodes++;
-            }
+            if (stateAt(u, at).state === "wanted") episodes++;
           }
           out.push({
             state: s,
@@ -195,19 +253,6 @@ export function createDue({
       }
     }
     return out;
-  }
-
-  /** A Wanted episode that aired after the last search restarts the early cadence. */
-  function dueAt({ state, since, dateless }: Row): number | null {
-    if ((since === null && !dateless) || state.next_missing_at === null)
-      return null;
-    if (
-      since !== null &&
-      state.last_missing_at !== null &&
-      since > state.last_missing_at
-    )
-      return Math.min(state.next_missing_at, since + day);
-    return state.next_missing_at;
   }
 
   /** The Versions due a search for what they are missing, the most recently released first. */

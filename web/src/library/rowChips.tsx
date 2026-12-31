@@ -11,6 +11,7 @@ import type { ChipData } from "./SlotPills";
 import { RowSlotPopover, type RowSlotInfo } from "./RowSlotPopover";
 import { shownSlots } from "./rowState";
 import { slotNames } from "./slots";
+import { nextSearchText } from "./WantedLine";
 
 type Entry = ReturnType<typeof shownSlots>[number];
 
@@ -35,7 +36,7 @@ function slotInfo(
   profileName: string,
   now: number,
 ): RowSlotInfo {
-  const state = dotState(v.state, v.long_missing);
+  const state = dotState(v.state, v.long_missing, v.cutoff);
   const pct =
     state === "downloading" && grab
       ? percent(grab.bytes_total, grab.bytes_left)
@@ -46,7 +47,7 @@ function slotInfo(
     text = `${pct !== null ? `Downloading ${pct}%` : "Downloading"}${grab?.eta ? ` · ${span(grab.eta * 1000)} left` : ""}`;
     if (grab?.release_name) lines.push(grab.release_name);
   } else if (state === "wanted" || state === "long_missing") {
-    text = `${state === "long_missing" ? "Long Missing" : "Wanted"}${v.wanted_since ? ` ${wantedFor(v.wanted_since, now)}` : ""}`;
+    text = `${state === "long_missing" ? "Long Missing" : "Wanted"}${v.wanted_since ? ` ${wantedFor(v.wanted_since, now)}` : ""}${v.next_search_at ? ` · ${nextSearchText(v.next_search_at, now)}` : ""}`;
   }
   if (v.episodes_aired != null && v.episodes_have != null) {
     lines.push(
@@ -74,7 +75,7 @@ export function rowChips(
 ): ChipData[] {
   const now = opts.now ?? Date.now();
   return shownSlots(r, grabs).map((v) => {
-    const state = dotState(v.state, v.long_missing);
+    const state = dotState(v.state, v.long_missing, v.cutoff);
     const label = slotNames.name(v.slot);
     const grab = grabs.find((g) => g.slot === v.slot && !g.is_upgrade);
     const info = slotInfo(

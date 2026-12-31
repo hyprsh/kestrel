@@ -103,7 +103,7 @@ Other searches fit in like this:
 - A Version that already has a file is searched for an Upgrade every 30 days.
 - **Search Now** always runs at once.
 
-The Title page shows the **Last search** of a Wanted Version.
+The Title page shows the **Last search** of a Wanted Version and when the next one comes, such as "next search in 4 h". "Search due now" means its time has come and the next pass takes it. No time is shown where no search will come, such as while a Grab is fetching all that is Wanted.
 
 ## Long Missing
 
@@ -128,6 +128,8 @@ Adopting files that are already in your library is a different thing, called **A
 ## Upgrade
 
 Replacing a Version's file with a better-scoring Release. A monitored Version keeps upgrading until its file reaches its Profile's **Cutoff**, and a Profile with no Cutoff never stops. You set a Cutoff in Settings > Profiles, on a Profile's sheet: **Good enough at** names a quality, and **Upgrade until Score** a Score. A file has reached the Cutoff when its quality is that one or a better one and its Score is at least the Upgrade-until Score. Whichever of the two you leave empty isn't checked. A file that has reached it is left alone. A file below the Cutoff isn't Wanted, it only waits for an Upgrade. An unmonitored Title, or an unmonitored episode of a Series, is not upgraded.
+
+The Title page says **Upgrading to Cutoff** or **At Cutoff** for a Version that has everything it wants, and its chip in a Library row says **Upgrade wanted** while a file is below the Cutoff. Neither says anything of a Cutoff where it does not apply: a Profile with no Cutoff, or a Title that is not monitored.
 
 Example: you import a 1080p WEB-DL of a new film. Weeks later a BluRay Release with a higher Score appears, and Kestrel grabs it and replaces the file.
 

@@ -339,12 +339,16 @@ export function usePatchProfile() {
   });
 }
 
-/** A Profile changed, was made or went: the list, the details with their counts, and the Overview's cutoff count. */
+/** A Profile changed, was made or went: the list, the details with their counts, the Overview's cutoff count, and the Titles, whose files its Cutoff judges. */
 const invalidateProfiles = (qc: QueryClient) =>
   Promise.all(
-    ["profiles", "profile-details", "profile-suggestions", "stats"].map((key) =>
-      qc.invalidateQueries({ queryKey: [key] }),
-    ),
+    [
+      "profiles",
+      "profile-details",
+      "profile-suggestions",
+      "stats",
+      "titles",
+    ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
   );
 
 /** Makes a custom Profile as a copy of another. */
