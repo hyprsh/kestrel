@@ -12,8 +12,8 @@ import {
   isInside,
   sampleRx,
   stemOf,
+  subtitleExts,
   subtitleOf,
-  textSubExts,
   trashFolder,
   videoExts,
   type RecordedPaths,
@@ -45,8 +45,6 @@ const junkNames = new Set(["thumbs.db", ".ds_store"]);
 const imageExts = new Set([".jpg", ".jpeg", ".png", ".webp", ".tbn"]);
 const artworkRx =
   /(^|[-_. ])(poster|fanart|folder|banner|logo|clearart|clearlogo|landscape|thumb|backdrop|background|cover|disc|keyart)$|^season[-0-9a-z ]*$/i;
-/** Image subtitles count too: Import does not keep them, but they are there. */
-const subtitleExts = new Set([...textSubExts, ".sub", ".idx", ".sup"]);
 const previewTtlMs = 3_600_000;
 const maxPreviews = 8;
 

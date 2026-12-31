@@ -73,7 +73,7 @@ export function Trash({
           </div>
           <p className="text-sm text-muted-foreground">
             These files still take up their space. Deleting them for good frees{" "}
-            {sum(entries)}, on the days shown or when you delete them now.
+            {sum(reachable)}, on the days shown or when you delete them now.
           </p>
           <Entity.List aria-label="In the trash">
             {entries.slice(0, all ? undefined : few).map((e) => (
@@ -104,6 +104,7 @@ export function Trash({
                       variant="tertiary"
                       size="small"
                       aria-label={`Delete ${nameOf(e)} now`}
+                      disabled={!e.reachable}
                       onClick={() => ask([e])}
                     >
                       Delete Now

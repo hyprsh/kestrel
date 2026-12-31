@@ -87,6 +87,7 @@ function setup(options: HarnessOptions = {}) {
     const dir = join(h.root, folder);
     const path = file(hd!.id, join(dir, "film.mkv"), { grabId: 7 });
     write(join(dir, "film.en.srt"), "subtitle");
+    write(join(dir, "film.de.sup"), "image subtitle");
     write(join(dir, "poster.jpg"), "poster");
     file(uhd!.id, join(dir, "4K", "film.mkv"));
     return { id, dir, path, hd: hd!.id, uhd: uhd!.id };
@@ -149,7 +150,7 @@ describe("the trash", () => {
     const [known, media] = [h.known(), h.media()];
     expect(await h.put(id)).toEqual({ moved: 2, left: [] });
     expect(files(dir)).toEqual(["poster.jpg"]);
-    expect(h.trashed()).toHaveLength(3);
+    expect(h.trashed()).toHaveLength(4);
     expect(h.known()).toMatchObject({ files: [], titles: [{ monitored: 0 }] });
     expect(h.trash.list()).toMatchObject([
       { title: "Paddington", season: null, files: 2, reachable: true },
@@ -199,7 +200,7 @@ describe("the trash", () => {
     const { id, episodes } = await h.season();
     h.db
       .query(
-        "UPDATE episodes SET tvdb_id = NULL, placeholder_at = 1 WHERE id = ?",
+        "UPDATE episodes SET tvdb_id = NULL, placeholder_at = 1, uhd = 0 WHERE id = ?",
       )
       .run(episodes[2]!);
     await h.put(id, 1);
@@ -208,12 +209,12 @@ describe("the trash", () => {
     await h.undo();
     expect(
       h.all(
-        "SELECT f.path, e.number, e.monitored FROM files f JOIN file_episodes fe ON fe.file_id = f.id JOIN episodes e ON e.id = fe.episode_id ORDER BY f.path",
+        "SELECT f.path, e.number, e.monitored, e.uhd FROM files f JOIN file_episodes fe ON fe.file_id = f.id JOIN episodes e ON e.id = fe.episode_id ORDER BY f.path",
       ),
     ).toMatchObject([
       { number: 9, monitored: 1 },
       { number: 2, monitored: 1 },
-      { number: 3, monitored: 0 },
+      { number: 3, monitored: 0, uhd: 0 },
     ]);
   });
 
@@ -262,7 +263,7 @@ describe("the trash", () => {
     h.byHand(() => h.library.removeTitle(id));
     await expect(h.undo()).rejects.toThrow("no longer in the Library");
     // Removing the Title does not touch what waits in the trash.
-    expect(h.trashed()).toHaveLength(3);
+    expect(h.trashed()).toHaveLength(4);
     expect(h.deleteNow()).toMatchObject({ deleted: 1, failed: [] });
     expect(h.events().at(-1)!.message).toBe(
       "Deleted 2 files of Paddington for good",
@@ -315,6 +316,7 @@ describe("the trash", () => {
     await h.undo();
     expect(files(join(other, "Paddington Bear"))).toEqual([
       "4K/film.mkv",
+      "film.de.sup",
       "film.en.srt",
       "film.mkv",
     ]);
@@ -357,7 +359,7 @@ describe("the trash", () => {
     const { id: entry } = h.trash.list()[0]!;
     h.clock.now += 7 * day - 1;
     await h.byHand(() => h.trash.run());
-    expect(h.trashed()).toHaveLength(3);
+    expect(h.trashed()).toHaveLength(4);
     h.clock.now += 1;
     await h.byHand(() => h.trash.run());
     expect(h.trashed()).toEqual([]);
@@ -384,9 +386,10 @@ describe("the trash", () => {
       deleted: 0,
       failed: [{ title: "Paddington" }],
     });
-    // Not even with a trash of its own there.
+    // Not even with a trash of its own there, nor when a person says so.
     mkdirSync(join(h.root, ".kestrel-trash"));
     await h.byHand(() => h.trash.run());
+    expect(h.deleteNow()).toMatchObject({ deleted: 0 });
     expect(h.trash.list()).toHaveLength(1);
     rmSync(h.root, { recursive: true });
     renameSync(`${h.root}-away`, h.root);
@@ -407,7 +410,7 @@ describe("the trash", () => {
     h.clock.now += 30 * day;
     await h.byHand(() => h.trash.run());
     expect(h.deleteNow()).toMatchObject({ deleted: 0 });
-    expect(files(elsewhere)).toHaveLength(3);
+    expect(files(elsewhere)).toHaveLength(4);
     // A trashed file that is itself a link goes, what it points to stays.
     rmSync(real);
     renameSync(elsewhere, real);
@@ -436,10 +439,12 @@ describe("the trash", () => {
     linkSync(path, join(h.dir, "elsewhere.mkv"));
     const uhd = join(h.root, "Paddington (2014)", "4K", "film.mkv").length;
     await h.put(id);
-    expect(h.trash.list()).toMatchObject([{ size: uhd + "subtitle".length }]);
+    expect(h.trash.list()).toMatchObject([
+      { size: uhd + "subtitleimage subtitle".length },
+    ]);
     expect(h.deleteNow()).toEqual({
       deleted: 1,
-      bytes: uhd + "subtitle".length,
+      bytes: uhd + "subtitleimage subtitle".length,
       failed: [],
     });
     expect(existsSync(join(h.dir, "elsewhere.mkv"))).toBe(true);
@@ -457,6 +462,37 @@ describe("the trash", () => {
       { path: expect.stringContaining("4K/film.mkv") },
     ]);
     expect(existsSync(path)).toBe(true);
+  });
+
+  test("a folder that became a link does not make one file overwrite another", async () => {
+    const h = setup();
+    const { id, dir } = h.movie();
+    await h.put(id);
+    rmSync(join(dir, "4K"), { recursive: true });
+    symlinkSync(".", join(dir, "4K"));
+    await expect(h.undo()).rejects.toThrow("Another file is at");
+    rmSync(join(dir, "4K")); // The listing would follow it
+    expect(h.trashed()).toHaveLength(4);
+    expect(h.trash.list()).toMatchObject([{ files: 2 }]);
+  });
+
+  test("files that cannot be looked at do not count as gone", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    await h.put(id);
+    const folder = join(h.root, ".kestrel-trash", h.trash.list()[0]!.id);
+    h.clock.now += 30 * day;
+    chmodSync(folder, 0o600);
+    try {
+      await h.byHand(() => h.trash.run());
+      expect(h.deleteNow()).toMatchObject({ deleted: 0 });
+      expect(h.trash.list()).toMatchObject([{ files: 2, reachable: false }]);
+      await expect(h.undo()).rejects.toThrow("EACCES");
+    } finally {
+      chmodSync(folder, 0o700);
+    }
+    await h.undo();
+    expect(h.known().files).toHaveLength(2);
   });
 
   test("an entry that cannot be deleted stays, with the reason", async () => {
@@ -509,6 +545,7 @@ describe("a crash at any point", () => {
       h.db.query("VACUUM INTO ?").run(join(to, "kestrel.db"));
       cpSync(h.dir, join(to, "media"), {
         recursive: true,
+        preserveTimestamps: true,
         verbatimSymlinks: true,
       });
       taken.push(to);
@@ -521,7 +558,10 @@ describe("a crash at any point", () => {
   /** Kestrel started again on a snapshot, at the path it was taken at. */
   function restart(snapshot: string, dir: string) {
     rmSync(dir, { recursive: true });
-    cpSync(join(snapshot, "media"), dir, { recursive: true });
+    cpSync(join(snapshot, "media"), dir, {
+      recursive: true,
+      preserveTimestamps: true,
+    });
     const again = setup({ again: { store: openStore(snapshot), dir } });
     again.clock.now = start + 3 * day;
     return again;
@@ -643,6 +683,41 @@ describe("a crash at any point", () => {
       }
     });
   }
+
+  test("a file that took the place of one put back is never taken into the trash", async () => {
+    const h = setup();
+    const { id, hd, path } = h.movie();
+    await h.put(id);
+    const taken = await snapshots(h, () => h.undo());
+    // The plan and one rename: the HD file is back, the rest is not.
+    const again = restart(taken[1]!, h.dir);
+    expect(existsSync(path)).toBe(true);
+    again.file(hd, path);
+    write(path, "a better copy");
+    await again.byHand(() => again.trash.run());
+    again.clock.now += 30 * day;
+    await again.byHand(() => again.trash.run());
+    expect(readFileSync(path, "utf8")).toBe("a better copy");
+    expect(again.rows().map((r) => r.path)).toContain(path);
+  });
+
+  test("a move cut short is not decided by another disk in its place", async () => {
+    const h = setup();
+    const { id, path, dir } = h.movie();
+    const all = contents(h);
+    const taken = await snapshots(h, () => h.put(id));
+    const again = restart(taken[2]!, h.dir);
+    expect(existsSync(path)).toBe(false);
+    renameSync(h.root, `${h.root}-away`);
+    write(join(dir, "4K", "film.mkv"), "x");
+    mkdirSync(join(h.root, ".kestrel-trash"));
+    await again.byHand(() => again.trash.run());
+    rmSync(h.root, { recursive: true });
+    renameSync(`${h.root}-away`, h.root);
+    await again.byHand(() => again.trash.run());
+    consistent(again);
+    expect(contents(again)).toEqual(all);
+  });
 
   test("a move cut short is not decided while the disk is away", async () => {
     const h = setup();

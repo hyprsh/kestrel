@@ -33,6 +33,9 @@ export const trashFolder = ".kestrel-trash";
 /** The subtitle formats Import keeps; image subtitles (.sub/.idx, .sup) are not. */
 export const textSubExts = new Set([".srt", ".ass", ".ssa", ".vtt", ".smi"]);
 
+/** Image subtitles count too: Import does not keep them, but Adoption does. */
+export const subtitleExts = new Set([...textSubExts, ".sub", ".idx", ".sup"]);
+
 export const sampleRx = /(^|[^a-z0-9])samples?([^a-z0-9]|$)/i;
 const extraRx =
   /[-._ ](trailer|featurette|interview|behindthescenes|deleted)([-._ ]|$)/i;
@@ -189,15 +192,13 @@ export async function place(
   return { cross: true };
 }
 
-/** The subtitles named after a video. */
-export function sidecarsOf(video: string): string[] {
+/** The subtitles named after a video, of these formats. */
+export function sidecarsOf(video: string, exts = textSubExts): string[] {
   const dir = dirname(video);
   const prefix = `${stemOf(basename(video))}.`;
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter(
-      (name) => name.startsWith(prefix) && textSubExts.has(extension(name)),
-    )
+    .filter((name) => name.startsWith(prefix) && exts.has(extension(name)))
     .map((name) => join(dir, name));
 }
 

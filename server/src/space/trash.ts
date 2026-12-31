@@ -3,7 +3,7 @@
 // They only ever move by rename, so they stay on their disk and are never copied. What is about to move is committed
 // to the database first, and what did move is read back off the disk, never assumed. So a run that died at any point is
 // finished by the next pass:
-//   into the trash:  commit the plan and unmonitor, rename, then drop the `files` rows of what is in the trash;
+//   into the trash:  make the folder, commit the plan and unmonitor, rename, then drop the `files` rows of what is in the trash;
 //   out of it:       commit where each file goes, rename, then write the `files` rows and drop the entry;
 //   for good:        delete the files, then drop the entry, then its folder.
 // An entry's folder is there for as long as its row is. When it cannot be found the disk is away, and nothing is decided.
@@ -25,10 +25,10 @@ import { resolutionName } from "../history/history.ts";
 import type { Context } from "../imports/context.ts";
 import {
   codeOfError,
-  exists,
   extension,
   isInside,
   sidecarsOf,
+  subtitleExts,
   trashFolder,
 } from "../imports/files.ts";
 import type { FileRecord } from "../imports/records.ts";
@@ -56,7 +56,7 @@ type Stored = FileRecord & {
 /** `on` is the Movie's or the season's own switch. */
 interface Monitoring {
   on: number;
-  episodes: (EpisodeKey & { monitored: number })[];
+  episodes: (EpisodeKey & { monitored: number; uhd: number })[];
 }
 
 interface Entry {
@@ -78,6 +78,7 @@ interface TrashFile {
   path: string;
   target: string | null;
   size: number;
+  mtime: number;
   record: string | null;
 }
 
@@ -117,6 +118,24 @@ export function freed(paths: string[], disk: (path: string) => Disk): number {
 }
 
 const refuse = (detail: string) => new Problem(409, "cannot_undo", detail);
+
+/** Whether anything is at the path, a dangling link included. It throws when that cannot be told. */
+function isAt(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR"].includes(codeOfError(error)!)) return false;
+    throw error;
+  }
+}
+
+/** Whether the file at the path is this one, which a rename leaves as large and as old as it was. */
+function isSame(path: string, f: { size: number; mtime: number }): boolean {
+  if (!isAt(path)) return false;
+  const { size, mtimeMs } = lstatSync(path);
+  return size === f.size && Math.abs(mtimeMs - f.mtime) < 2;
+}
 
 const isFolder = (path: string) => {
   try {
@@ -221,10 +240,11 @@ export function createTrash(deps: TrashDeps) {
           season: number;
           number: number;
           monitored: number;
+          uhd: number;
         },
         [number]
       >(
-        "SELECT id, tvdb_id AS tvdbId, season, number, monitored FROM episodes WHERE title_id = ?",
+        "SELECT id, tvdb_id AS tvdbId, season, number, monitored, uhd FROM episodes WHERE title_id = ?",
       )
       .all(titleId);
 
@@ -256,8 +276,9 @@ export function createTrash(deps: TrashDeps) {
     for (const was of before.episodes) {
       const episode = match(episodes, was);
       if (episode)
-        db.query("UPDATE episodes SET monitored = ? WHERE id = ?").run(
+        db.query("UPDATE episodes SET monitored = ?, uhd = ? WHERE id = ?").run(
           was.monitored,
+          was.uhd,
           episode.id,
         );
     }
@@ -266,14 +287,14 @@ export function createTrash(deps: TrashDeps) {
     ).run(before.on, e.title_id, e.season);
   }
 
-  /** The trash and the entry's folder in it, made when missing. */
-  function makeFolder(e: Entry): void {
-    mkdirSync(trashOf(e), { recursive: true });
-    if (!isFolder(trashOf(e)))
-      throw new Error(`${trashOf(e)} is a link, not a folder`);
-    mkdirSync(folderOf(e));
-    flush(trashOf(e));
-    flush(e.root_folder);
+  /** An entry's folder, and the trash when there is none yet. It is on the disk before anything counts on it. */
+  function makeFolder(folder: string): void {
+    const trash = dirname(folder);
+    mkdirSync(trash, { recursive: true });
+    if (!isFolder(trash)) throw new Error(`${trash} is a link, not a folder`);
+    mkdirSync(folder);
+    flush(trash);
+    flush(dirname(trash));
   }
 
   /**
@@ -295,7 +316,13 @@ export function createTrash(deps: TrashDeps) {
       const names = new Set<string>();
       const plan = new Map<
         string,
-        { name: string; size: number; record: Stored | null; of: string }
+        {
+          name: string;
+          size: number;
+          mtime: number;
+          record: Stored | null;
+          of: string;
+        }
       >();
       const add = (path: string, record: Stored | null, of: string) => {
         if (plan.has(path)) return;
@@ -304,14 +331,15 @@ export function createTrash(deps: TrashDeps) {
         let name = basename(path);
         while (names.has(same(name))) name = randomUUID() + extension(path);
         names.add(same(name));
-        plan.set(path, { name, size: lstatSync(path).size, record, of });
+        const { size, mtimeMs } = lstatSync(path);
+        plan.set(path, { name, size, mtime: mtimeMs, record, of });
       };
       for (const version of records.versionsOf(titleId)) {
         for (const file of records.filesOfVersion(version.id)) {
           const held = byFile.get(file.id) ?? [];
           if (season !== null && !held.some((e) => e.season === season))
             continue;
-          if (!exists(file.path)) {
+          if (!isAt(file.path)) {
             left.push(`${basename(file.path)} is not on the disk`);
             continue;
           }
@@ -326,12 +354,19 @@ export function createTrash(deps: TrashDeps) {
             }),
           };
           add(file.path, record, file.path);
-          for (const sub of sidecarsOf(file.path)) add(sub, null, file.path);
+          for (const sub of sidecarsOf(file.path, subtitleExts))
+            add(sub, null, file.path);
         }
       }
       if (!plan.size) return { moved: 0, left };
 
       const id = randomUUID();
+      try {
+        makeFolder(join(t.root_folder, trashFolder, id));
+      } catch (error) {
+        return { moved: 0, left: [...left, reasonOf(error)] };
+      }
+      step();
       durably(() => {
         db.query(
           `INSERT INTO trash_entries (id, title_id, title, year, season, root_folder, folder, monitoring, state, expires_at)
@@ -349,23 +384,28 @@ export function createTrash(deps: TrashDeps) {
         );
         for (const [path, f] of plan)
           db.query(
-            "INSERT INTO trash_files (entry_id, name, path, size, record) VALUES (?, ?, ?, ?, ?)",
-          ).run(id, f.name, path, f.size, f.record && JSON.stringify(f.record));
+            "INSERT INTO trash_files (entry_id, name, path, size, mtime, record) VALUES (?, ?, ?, ?, ?, ?)",
+          ).run(
+            id,
+            f.name,
+            path,
+            f.size,
+            f.mtime,
+            f.record && JSON.stringify(f.record),
+          );
         if (season === null) library.patch(titleId, { monitored: false });
         else library.monitorSeason(titleId, season, { monitored: false });
       });
       step();
       const entry = entryOf(id)!;
       try {
-        makeFolder(entry);
-        step();
         const stayed = new Set<string>();
         for (const [path, f] of plan) {
           // A subtitle follows its video, and one that cannot does not hold it back.
           if (stayed.has(f.of)) continue;
           try {
             const to = join(folderOf(entry), f.name);
-            if (exists(to)) throw new Error("its name in the trash is taken");
+            if (isAt(to)) throw new Error("its name in the trash is taken");
             rename(path, to);
           } catch (error) {
             if (f.record) {
@@ -391,14 +431,11 @@ export function createTrash(deps: TrashDeps) {
    */
   function settle(entry: Entry, left: string[] = []): number | null {
     const files = filesOf(entry.id);
-    const there = isThere(entry);
-    if (!there && !files.some((f) => exists(f.path))) return null;
-    const moved = files.filter(
-      (f) => there && exists(join(folderOf(entry), f.name)),
-    );
-    if (there) flush(folderOf(entry));
+    if (!isThere(entry)) return null;
+    const moved = files.filter((f) => isAt(join(folderOf(entry), f.name)));
+    flush(folderOf(entry));
     for (const dir of new Set(moved.map((f) => dirname(f.path)))) flush(dir);
-    db.transaction(() => {
+    durably(() => {
       if (!moved.length) {
         restoreMonitoring(entry);
         drop(entry.id);
@@ -414,7 +451,7 @@ export function createTrash(deps: TrashDeps) {
           );
       }
       hold(entry.id);
-    })();
+    });
     step();
     const what = whatOf(entry, moved.length ? moved : files);
     const about = {
@@ -480,12 +517,12 @@ export function createTrash(deps: TrashDeps) {
           target: targetOf(entry, t, f.path),
         }));
       const present = files.filter((f) => {
-        const back = again && !exists(inTrash(f)) && exists(f.target!);
-        if (!back && !exists(inTrash(f))) {
+        const back = again && !isAt(inTrash(f)) && isSame(f.target!, f);
+        if (!back && !isAt(inTrash(f))) {
           missing.push(f.name);
           return false;
         }
-        if (!back && exists(f.target!))
+        if (!back && isAt(f.target!))
           throw refuse(`Another file is at ${f.target} now`);
         return true;
       });
@@ -530,8 +567,10 @@ export function createTrash(deps: TrashDeps) {
         step();
       }
       for (const f of present) {
-        if (!exists(inTrash(f))) continue; // Back since the run that died
+        if (!isAt(inTrash(f))) continue; // Back since the run that died
         mkdirSync(dirname(f.target!), { recursive: true });
+        // Asked again: a folder that is a link can make two places one.
+        if (isAt(f.target!)) throw refuse(`Another file is at ${f.target} now`);
         try {
           rename(inTrash(f), f.target!);
         } catch (error) {
@@ -545,12 +584,13 @@ export function createTrash(deps: TrashDeps) {
       }
       for (const dir of new Set(present.map((f) => dirname(f.target!))))
         flush(dir);
-      db.transaction(() => {
+      // On the disk before the folder goes, without which it could not be finished.
+      durably(() => {
         for (const { target, file, versionId } of videos)
           insert(t.id, versionId, target, file);
         restoreMonitoring(entry);
         drop(id);
-      })();
+      });
       step();
       removeEmpty(folderOf(entry));
       if (t.folder) context.folderChanged?.(join(t.root_folder, t.folder));
@@ -572,7 +612,7 @@ export function createTrash(deps: TrashDeps) {
       return missing;
     } catch (error) {
       if (entryOf(id)?.state === "returning") rollBack(id);
-      throw error;
+      throw error instanceof Problem ? error : refuse(reasonOf(error));
     }
   }
 
@@ -582,7 +622,8 @@ export function createTrash(deps: TrashDeps) {
     let whole = true;
     for (const f of filesOf(id)) {
       const there = join(folderOf(entry), f.name);
-      if (exists(there) || !exists(f.target!)) continue;
+      // Only what Undo put there: another file may have taken the place since a run that died.
+      if (isAt(there) || !isSame(f.target!, f)) continue;
       try {
         rename(f.target!, there);
       } catch (error) {
@@ -657,14 +698,13 @@ export function createTrash(deps: TrashDeps) {
   }
 
   /**
-   * Deletes an entry's files for good and says what that freed. It throws with the reason when some are left. An entry
-   * whose folder is gone from the trash is only forgotten when a person says so: another disk may be mounted there.
+   * Deletes an entry's files for good and says what that freed. It throws with the reason when some are left. One whose
+   * folder is not there is never forgotten, not even by hand: another disk may be mounted in its place.
    */
-  function purge(entry: Entry, reason: string, byHand: boolean): number {
-    if (!isThere(entry) && !(byHand && isFolder(trashOf(entry))))
+  function purge(entry: Entry, reason: string): number {
+    if (!isThere(entry))
       throw new Error(`the trash in ${entry.root_folder} cannot be reached`);
-    if (exists(folderOf(entry)) && !isFolder(folderOf(entry)))
-      throw new Error(`${folderOf(entry)} is a link, not a folder`);
+
     const files = filesOf(entry.id);
     const deleted: TrashFile[] = [];
     const left: string[] = [];
@@ -674,7 +714,7 @@ export function createTrash(deps: TrashDeps) {
         throw new Error(`${f.name} is not a name in the trash`);
       const path = join(folderOf(entry), f.name);
       try {
-        if (exists(path)) {
+        if (isAt(path)) {
           const { nlink, size } = lstatSync(path);
           unlinkSync(path); // Never what a link points to, and never a folder
           if (nlink === 1) bytes += size;
@@ -687,7 +727,7 @@ export function createTrash(deps: TrashDeps) {
       step();
     }
     if (!left.length) {
-      drop(entry.id);
+      durably(() => drop(entry.id));
       step();
       removeEmpty(folderOf(entry));
     }
@@ -713,7 +753,7 @@ export function createTrash(deps: TrashDeps) {
       const entry = entryOf(id);
       if (!entry || entry.state !== "held") continue; // Put back or deleted meanwhile
       try {
-        bytes += purge(entry, "deleted from the trash by hand", true);
+        bytes += purge(entry, "deleted from the trash by hand");
         deleted++;
       } catch (error) {
         failed.push({ title: nameOf(entry), reason: reasonOf(error) });
@@ -740,7 +780,7 @@ export function createTrash(deps: TrashDeps) {
     for (const entry of having("held")) {
       if (entry.expires_at > now()) continue;
       try {
-        purge(entry, `its ${trashDays} days in the trash were over`, false);
+        purge(entry, `its ${trashDays} days in the trash were over`);
       } catch (error) {
         console.warn(`emptying the trash: ${nameOf(entry)}:`, reasonOf(error));
       }
@@ -755,11 +795,15 @@ export function createTrash(deps: TrashDeps) {
       )
       .all()
       .flatMap((e) => {
-        const reachable = isThere(e);
         const all = filesOf(e.id);
-        const files = reachable
-          ? all.filter((f) => exists(join(folderOf(e), f.name)))
-          : all;
+        let files = all;
+        let reachable = isThere(e);
+        try {
+          if (reachable)
+            files = all.filter((f) => isAt(join(folderOf(e), f.name)));
+        } catch {
+          reachable = false;
+        }
         if (!files.length) return []; // Deleted by hand
         return [
           {

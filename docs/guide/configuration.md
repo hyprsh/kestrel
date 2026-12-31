@@ -384,7 +384,7 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 - **Undo** puts the files back where they were, with what Kestrel knew about them and the monitoring as it was. It never overwrites: if something else is there by now, or the Title, its Version or its disk is gone, it says so and the files stay in the trash. If the Title has moved, its files go to its new folder.
 - **Delete Now**, on one entry or on all, frees the space at once. This is permanent.
 
-The files wait in a hidden folder, `.kestrel-trash`, in their own Root folder. They are only ever renamed, never copied, so a file that is on another disk than its Root folder is not deleted, and the screen says so. While a disk is not mounted, what is in its trash stays listed and does not expire. Removing a Title does not empty its trash: the files stay until their day, but Undo needs the Title. If you restore an older copy of Kestrel's database, look in `.kestrel-trash` for files it no longer lists; Kestrel leaves those alone.
+The files wait in a hidden folder, `.kestrel-trash`, in their own Root folder. They are only ever renamed, never copied, so a file that is on another disk than its Root folder is not deleted, and the screen says so. While a disk is not mounted, what is in its trash stays listed, does not expire and cannot be deleted. Kestrel cannot tell a missing disk from an emptied trash, so do not delete folders in `.kestrel-trash` by hand. Removing a Title does not empty its trash: the files stay until their day, but Undo needs the Title. If you restore an older copy of Kestrel's database, look in `.kestrel-trash` for files it no longer lists; Kestrel leaves those alone.
 
 Only this screen uses the trash. Deleting files anywhere else is permanent.
 

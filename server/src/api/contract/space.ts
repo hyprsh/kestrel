@@ -26,7 +26,8 @@ const trashEntry = s.object({
   title: s.string(),
   year: s.nullable(s.int()),
   season: s.nullable(s.int()),
-  /** What deleting it for good frees: a file also linked from elsewhere counts nothing. */
+  /** What deleting it for good frees: a file also linked from elsewhere counts nothing. How large the files were while
+   * it is not `reachable`. */
   size: s.int(),
   files: s.int(),
   /** False while its disk is away: it can be neither put back nor deleted, and it does not expire. */
