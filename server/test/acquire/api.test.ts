@@ -425,8 +425,19 @@ describe("the acquire API", () => {
     );
     expect(await upgrade()).toMatchObject({ upgrade: true, outcome: "none" });
 
-    // Why it asked nobody is that there was nothing to upgrade, not that nobody could be asked.
-    store.db.run("DELETE FROM files");
+    // At its Cutoff, and with no indexer to ask: there was nothing to upgrade, which is no failure.
+    const limit = { min: null, max: null };
+    const unset = { qualities: null, cutoff: null };
+    await call("PATCH", "/profiles/hd-primary", {
+      overlay: {
+        min_score: null,
+        upgrade_until: 1000,
+        movies: unset,
+        series: unset,
+        movie_size: limit,
+        episode_size: limit,
+      },
+    });
     store.db.run(
       "UPDATE plugin_instances SET enabled = 0 WHERE plugin_id = 'newznab'",
     );

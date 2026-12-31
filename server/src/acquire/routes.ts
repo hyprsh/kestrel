@@ -427,7 +427,7 @@ export function acquireHandlers({
             upgrade,
             outcome,
             grabbed,
-            error: error ?? null,
+            error: outcome === "failed" ? (error ?? null) : null,
           };
           stream.send("search_finished", frame);
         },
