@@ -21,7 +21,7 @@ import type { ManualSearchTarget } from "./TitleDetail";
 import { useTitleDownloads, type SlotDownloads } from "./TitleDownloads";
 import { OriginalOfferTag, ReportTag } from "./VersionCards";
 import { VersionActions, type Version } from "./VersionActions";
-import { lastSearchText } from "./WantedLine";
+import { cutoffText, lastSearchText, nextSearchText } from "./WantedLine";
 import { Button } from "../components/Button";
 
 /** Whole days since an instant (0 when there is none). */
@@ -45,7 +45,8 @@ function stateLine(
       state: "downloading",
     };
   }
-  if (v.file)
+  // A misfit is still there while its Version is Wanted.
+  if (v.file && v.state !== "wanted")
     return {
       text: `Have${v.file.quality ? ` · ${qualityName(v.file.quality)}` : ""}`,
       tone: "",
@@ -54,7 +55,7 @@ function stateLine(
   if (state === "wanted" || state === "long_missing") {
     const d = days(v.wanted_since, now);
     const what = state === "long_missing" ? "Long Missing" : "Wanted";
-    const text = `${what}${d >= 1 ? ` ${plural(d, "day")}` : ""}`;
+    const text = `${what}${d >= 1 ? ` ${plural(d, "day")}` : ""}${v.next_search_at ? ` · ${nextSearchText(v.next_search_at, now)}` : ""}`;
     return {
       text,
       tone:
@@ -177,6 +178,8 @@ function VersionCard({
     : grab
       ? grab.release_name
       : (lastSearchText(v, now) ?? "No file yet");
+  const misfit = !!f && v.state === "wanted"; // the file's facts come first, then what is Wanted
+  const note = misfit ? line.text : downloads ? null : cutoffText(v);
   const [deleting, setDeleting] = useState(false);
   const [details, setDetails] = useState(false);
   return (
@@ -200,8 +203,17 @@ function VersionCard({
           </span>
         )}
       </span>
-      <span className={`text-sm max-sm:text-[13px]/4 ${line.tone}`}>
+      <span
+        className={`text-sm max-sm:text-[13px]/4 ${misfit ? "" : line.tone}`}
+      >
         {summary}
+        {note && (
+          <span
+            className={`block text-[13px]/4 ${misfit ? line.tone : "text-muted-foreground"}`}
+          >
+            {note}
+          </span>
+        )}
       </span>
       {!phone && (
         <span

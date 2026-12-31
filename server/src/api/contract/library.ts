@@ -12,6 +12,17 @@ const state = s.oneOf(
   "unreleased",
 );
 const seriesMonitor = s.oneOf("all", "future", "none");
+/**
+ * Whether Upgrades still look for a better file than the one held. Null where that does not apply: no fitting file, not
+ * monitored, a Special (never searched on its own), or a Profile with no Cutoff, whose Upgrades never stop.
+ */
+const cutoff = s.nullable(s.oneOf("below", "at"));
+const versionSearch = {
+  /** When a Version with something Wanted is next searched, due now if that has passed. Null when no search will come. */
+  next_search_at: s.nullable(s.instant()),
+  /** A Filled Version's: "below" while any of its files is. Null for any other, as what is Wanted is searched first. */
+  cutoff,
+};
 const id = s.object({ id: s.int() });
 const day = s.string();
 
@@ -39,6 +50,7 @@ const rowVersion = s.object({
   state,
   long_missing: s.boolean(),
   wanted_since: s.nullable(s.instant()),
+  ...versionSearch,
   /** A Series' regular episodes that hold a file and that have aired; null for a Movie. */
   episodes_have: s.nullable(s.int()),
   episodes_aired: s.nullable(s.int()),
@@ -105,6 +117,7 @@ export const versionDetail = s.object({
   state,
   long_missing: s.boolean(),
   wanted_since: s.nullable(s.instant()),
+  ...versionSearch,
   added_at: s.instant(),
   /** A Movie's file; a Series Version holds one per episode, which the episode list shows. */
   file: s.nullable(
@@ -193,6 +206,7 @@ export const titleDetail = s.object({
 const episodeCell = s.object({
   state,
   score: s.nullable(s.int()),
+  cutoff,
   long_missing: s.boolean(),
   last_search: s.nullable(lastSearch),
   file: s.nullable(

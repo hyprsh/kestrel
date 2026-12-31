@@ -24,18 +24,24 @@ const dots: Record<SlotDotState | "none", string> = {
   none: "opacity-40 shadow-[inset_0_0_0_1px_var(--border)]",
 };
 
-/** The state a Version is drawn in: Long Missing is a Wanted one that has been so for long. */
+/**
+ * The state a Version is drawn in: Long Missing is a Wanted one that has been so for long, Upgrade wanted a Have one below its
+ * Cutoff.
+ */
 export const dotState = (
   state: string | null,
   longMissing = false,
+  cutoff: "below" | "at" | null = null,
 ): SlotDotState | null =>
   state === null
     ? null
     : state === "wanted" && longMissing
       ? "long_missing"
-      : state in dots
-        ? (state as SlotDotState)
-        : "unmonitored";
+      : state === "filled" && cutoff === "below"
+        ? "upgrade"
+        : state in dots
+          ? (state as SlotDotState)
+          : "unmonitored";
 
 /**
  * The state a Version is shown in once the Title's monitoring is counted: a Title that is not monitored reads Not monitored

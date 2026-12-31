@@ -322,3 +322,32 @@ export function atCutoff(
   }
   return score >= (p.spec.overlay?.upgradeUntil ?? score);
 }
+
+/** A stored file that fits its Profile, as Upgrades judge it. */
+export interface StoredFile {
+  score: number | null;
+  /** Any acceptable Release replaces it: an Original Offer, or a file with an open Report. */
+  original: boolean;
+  /** "" when unknown. */
+  quality: string;
+}
+
+/** Whether Upgrade searches leave the file alone. */
+export const needsNoUpgrade = (p: Profile, kind: Kind, file: StoredFile) =>
+  !file.original &&
+  file.score !== null &&
+  atCutoff(p, kind, file.quality, file.score);
+
+export type CutoffState = "below" | "at";
+
+/** Where the file stands to the Cutoff; null under a Profile with none, whose Upgrades never stop. */
+export const cutoffState = (
+  p: Profile,
+  kind: Kind,
+  file: StoredFile,
+): CutoffState | null =>
+  !upgradesLimited(p, kind)
+    ? null
+    : needsNoUpgrade(p, kind, file)
+      ? "at"
+      : "below";

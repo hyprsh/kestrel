@@ -49,6 +49,7 @@ export const cell = (
 ): Cell => ({
   state,
   long_missing: false,
+  cutoff: null,
   score,
   file,
   last_search,

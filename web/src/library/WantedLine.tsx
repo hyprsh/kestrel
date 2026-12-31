@@ -2,7 +2,7 @@
 // 14 releases · none fit the Profile" (lastSearchLine). The facts are the Version's `last_search`.
 import type { TitleDetail } from "../api/queries";
 import { plural } from "../format";
-import { ago } from "../time";
+import { ago, until } from "../time";
 
 type LastSearch = NonNullable<
   NonNullable<TitleDetail["versions"]["hd"]>["last_search"]
@@ -78,6 +78,24 @@ export function lastSearchLine(ls: LastSearch, now: number): string {
     " · ",
   );
 }
+
+/** When a Wanted Version is next searched: "next search in 4 h", or "search due now" once that time has come. It never breaks across lines. */
+export const nextSearchText = (at: string, now: number): string =>
+  (Date.parse(at) <= now
+    ? "search due now"
+    : `next search ${until(at, now)}`
+  ).replaceAll(" ", "\u00a0");
+
+/** What a Have Version says of its Cutoff; null where Upgrades have none to reach. */
+export const cutoffText = (v: {
+  state: string;
+  cutoff: "below" | "at" | null;
+}): string | null =>
+  v.state !== "filled" || !v.cutoff
+    ? null
+    : v.cutoff === "below"
+      ? "Upgrading to Cutoff"
+      : "At Cutoff";
 
 /**
  * The gray line under a Wanted Version's state on its card: "Last search 2 h ago · 20 releases, none fit the Profile", or that it was

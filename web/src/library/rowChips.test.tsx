@@ -59,6 +59,8 @@ const version = (
   state,
   long_missing: false,
   wanted_since: null,
+  next_search_at: null,
+  cutoff: null,
   episodes_have: null,
   episodes_aired: null,
   ...over,
@@ -147,6 +149,96 @@ describe("Library rows: Version chips", () => {
     expect(await chip(/zodiac/i, "HD: Have")).toHaveTextContent(/^Have$/);
     expect(await chip(/mike/i, /^HD: Wanted/)).toHaveTextContent(/^5\/8$/);
   });
+
+  it("says Upgrade wanted for a Version that has a file below its Cutoff, and lets Wanted win", async () => {
+    fakeLibrary([
+      row(1, "Heat", "Heat", {
+        versions: versions(version("filled", { cutoff: "below" })),
+      }),
+      row(2, "Zodiac", "Zodiac", {
+        versions: versions(version("filled", { cutoff: "at" })),
+      }),
+      row(3, "Mike", "Mike", {
+        kind: "series",
+        versions: versions(
+          version("filled", {
+            cutoff: "below",
+            episodes_have: 8,
+            episodes_aired: 8,
+          }),
+        ),
+      }),
+      row(4, "Glass", "Glass", {
+        versions: versions(
+          version("wanted", { cutoff: "below", long_missing: true }),
+        ),
+      }),
+    ]);
+    const list = await openLibrary();
+    const chip = async (title: RegExp) =>
+      within(
+        await within(list).findByRole("option", { name: title }),
+      ).getByRole("button", { name: /^HD:/ });
+    const heat = await chip(/heat/i);
+    expect(heat).toHaveAccessibleName("HD: Upgrade wanted");
+    expect(heat).toHaveTextContent(/^Upgrade wanted$/);
+    expect(heat).toHaveAttribute("data-state", "upgrade");
+    expect(await chip(/zodiac/i)).toHaveAccessibleName("HD: Have");
+    expect(await chip(/mike/i)).toHaveAccessibleName(
+      "HD: Upgrade wanted · 8 of 8 aired episodes",
+    );
+    expect(await chip(/glass/i)).toHaveAccessibleName("HD: Long Missing");
+    await userEvent.click(heat);
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Upgrade wanted",
+    );
+  });
+
+  it("says Downloading, not Upgrade wanted, while a Grab upgrades a Version below its Cutoff", async () => {
+    fakeLibrary([
+      row(1, "Heat", "Heat", {
+        versions: versions(version("filled", { cutoff: "below" })),
+      }),
+    ]);
+    server.use(
+      on(listQueue, ({ response }) =>
+        response(200).json({
+          items: [rawQueueItem({ ...grab(1, "hd", 40), is_upgrade: true })],
+          stalled: [],
+        }),
+      ),
+    );
+    const list = await openLibrary();
+    expect(
+      await within(list).findByRole("button", { name: "HD: Downloading 40%" }),
+    ).toHaveAttribute("data-state", "downloading");
+  });
+
+  it.each([
+    [4 * 3_600_000 + 20_000, "Wanted 12 days · next search in 4 h"],
+    [-3_600_000, "Wanted 12 days · search due now"],
+  ])(
+    "says when a Wanted Version is next searched, %p ms from now",
+    async (away, words) => {
+      fakeLibrary([
+        row(1, "Heat", "Heat", {
+          versions: versions(
+            version("wanted", {
+              wanted_since: new Date(
+                Date.now() - 12 * 86_400_000,
+              ).toISOString(),
+              next_search_at: new Date(Date.now() + away).toISOString(),
+            }),
+          ),
+        }),
+      ]);
+      const list = await openLibrary();
+      await userEvent.click(
+        await within(list).findByRole("button", { name: "HD: Wanted" }),
+      );
+      expect(await screen.findByRole("dialog")).toHaveTextContent(words);
+    },
+  );
 
   it("says how far a Grab is in the Version's chip", async () => {
     fakeLibrary([row(1, "Heat", "Heat")]);
