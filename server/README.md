@@ -43,6 +43,8 @@ on writes. The guard is the accounts (`src/auth/accounts.ts`): a session cookie,
 proxy's login header.
 
 `history.record()` writes the Log and tells the open streams; a request or a loop's pass supplies the trigger.
+What a bulk change records for one Title goes into that Title's history only (`bulkKinds` in `history.ts`), and
+`nameTitles()` words the one entry the Log shows instead.
 `jobs.add()` registers a loop, `jobs.kick()` wakes it. There is no job queue: each loop works out what is due from the data itself. `stream.snapshot()` adds a live state to `/stream`.
 
 ## Logs

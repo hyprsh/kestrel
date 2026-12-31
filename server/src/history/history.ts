@@ -27,6 +27,36 @@ const warningKinds = [
   "trash_rejected",
 ];
 
+/**
+ * What a bulk change writes for each Title: kept for the Title's own history (`bulk_part` in its data) and left out of
+ * the Log, where the bulk change has one entry.
+ */
+const bulkKinds = new Set([
+  "monitoring",
+  "version_added",
+  "version_changed",
+  "version_removed",
+  "title_removed",
+  "file_misfit",
+  "file_rescored",
+]);
+// The kinds first, so that no other payload is parsed.
+const notBulkPart = `NOT (kind IN (${[...bulkKinds].map((kind) => `'${kind}'`).join(", ")}) AND json_extract(data, '$.bulk_part') IS 1)`;
+
+/** How many Titles an entry about several names in its message, and in its data. */
+const namedInMessage = 3;
+const namedInData = 500;
+
+/** The Titles of an entry about several: the first few for its message, and `count` and `titles` for its data. */
+export function nameTitles(titles: { id: number; name: string }[]) {
+  const more = titles.length - namedInMessage;
+  const names = titles.slice(0, namedInMessage).map((t) => t.name);
+  return {
+    text: `${names.join(", ")}${more > 0 ? ` and ${more} more` : ""}`,
+    data: { count: titles.length, titles: titles.slice(0, namedInData) },
+  };
+}
+
 /** A resolution as a message names it. */
 export const resolutionName = (resolution: "hd" | "uhd") =>
   resolution === "uhd" ? "4K" : "HD";
@@ -112,35 +142,40 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
         if (process.env.NODE_ENV === "test") throw new Error(bug);
         console.error(bug);
       }
+      const part = !!given?.bulk && bulkKinds.has(event.kind);
+      if (part) given!.bulk!.push(event);
       const trigger: Trigger = given ?? { kind: "job", actor: null, via: null };
       const log = errorKinds.includes(event.kind)
         ? console.error
         : warningKinds.includes(event.kind)
           ? console.warn
-          : routineKinds.has(event.kind)
+          : part || routineKinds.has(event.kind)
             ? null
             : console.log;
       log?.(`${event.kind}: ${event.message} (${event.reason})`);
+      const data = part ? { ...event.data, bulk_part: true } : event.data;
       try {
-        db.query(
-          `INSERT INTO events (at, kind, routine, title_id, version_id, episode_id, grab_id, request_id, trigger_kind, trigger_actor, trigger_via, reason, message, data)
+        // Without its Title, such an entry is in nobody's history.
+        if (!part || event.titleId)
+          db.query(
+            `INSERT INTO events (at, kind, routine, title_id, version_id, episode_id, grab_id, request_id, trigger_kind, trigger_actor, trigger_via, reason, message, data)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          now(),
-          event.kind,
-          routineKinds.has(event.kind),
-          event.titleId ?? null,
-          event.versionId ?? null,
-          event.episodeId ?? null,
-          event.grabId ?? null,
-          event.requestId ?? null,
-          trigger.kind,
-          trigger.actor,
-          trigger.via,
-          event.reason ?? "",
-          event.message,
-          event.data ? JSON.stringify(event.data) : null,
-        );
+          ).run(
+            now(),
+            event.kind,
+            routineKinds.has(event.kind),
+            event.titleId ?? null,
+            event.versionId ?? null,
+            event.episodeId ?? null,
+            event.grabId ?? null,
+            event.requestId ?? null,
+            trigger.kind,
+            trigger.actor,
+            trigger.via,
+            event.reason ?? "",
+            event.message,
+            data ? JSON.stringify(data) : null,
+          );
       } catch (error) {
         console.error(`recording a ${event.kind} event failed:`, error);
         return;
@@ -161,8 +196,9 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
         where.push(clause.replace("?", "(SELECT value FROM json_each(?))"));
         args.push(JSON.stringify(values));
       };
+      // An entry about several Titles names no Version, but its data has the resolution.
       const resolutionOf =
-        "(SELECT resolution FROM versions WHERE versions.id = events.version_id)";
+        "coalesce((SELECT resolution FROM versions WHERE versions.id = events.version_id), CASE WHEN title_id IS NULL THEN json_extract(data, '$.resolution') END)";
       list(filter.kinds, "kind IN ?");
       list(filter.excludeKinds, "kind NOT IN ?");
       list(filter.titleIds, "title_id IN ?");
@@ -171,6 +207,7 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
       list(filter.excludeResolutions, `coalesce(${resolutionOf}, '') NOT IN ?`);
       list(filter.triggers, "trigger_kind IN ?");
       list(filter.excludeTriggers, "trigger_kind NOT IN ?");
+      if (!filter.titleIds?.length) where.push(notBulkPart);
       if (!filter.routine) where.push("routine = 0");
       if (filter.before !== undefined) {
         where.push("id < ?");
@@ -205,7 +242,7 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
     summary() {
       const counts = db
         .query<{ kind: string; count: number }, []>(
-          "SELECT kind, count(*) AS count FROM events GROUP BY kind ORDER BY kind",
+          `SELECT kind, count(*) AS count FROM events WHERE ${notBulkPart} GROUP BY kind ORDER BY kind`,
         )
         .all();
       const { oldest } = db
@@ -234,7 +271,7 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
       }));
       const rows = db
         .query<{ bucket: number; kind: string; n: number }, [number, number]>(
-          "SELECT at / ? AS bucket, kind, count(*) AS n FROM events WHERE at >= ? GROUP BY 1, 2",
+          `SELECT at / ? AS bucket, kind, count(*) AS n FROM events WHERE at >= ? AND ${notBulkPart} GROUP BY 1, 2`,
         )
         .all(bucketMs, first * bucketMs);
       for (const row of rows) {

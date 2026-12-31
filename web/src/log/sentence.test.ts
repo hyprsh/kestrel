@@ -602,12 +602,17 @@ describe("the trigger and reason of an entry, in words", () => {
     );
     expect(cause({ kind: "", actor: null, via: null })).toBeNull();
     expect(
-      causeText({ trigger: { kind: "", actor: null, via: null }, reason: "" }),
+      causeText({
+        trigger: { kind: "", actor: null, via: null },
+        reason: "",
+        data: null,
+      }),
     ).toBeNull();
     expect(
       causeText({
         trigger: { kind: "sweep", actor: null, via: null },
         reason: "due: 3 days after it became Wanted",
+        data: null,
       }),
     ).toBe("The search sweep · due: 3 days after it became Wanted");
   });

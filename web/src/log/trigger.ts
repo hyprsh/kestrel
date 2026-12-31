@@ -48,12 +48,19 @@ export function triggerText(t: LogEvent["trigger"] | undefined): string | null {
 export const reasonText = (e: Pick<LogEvent, "reason">): string | null =>
   e.reason ? reasonWords(e.reason) : null;
 
+/** Whether a bulk change wrote the entry for this one Title: the Log then has one of its own for the whole change. */
+export const isBulkPart = (e: Pick<LogEvent, "data">): boolean =>
+  (e.data as Record<string, unknown> | null)?.bulk_part === true;
+
 /** "Navi · update settings · edited by hand" for a Title's history line; either part may be missing. */
 export function causeText(
-  e: Pick<LogEvent, "trigger" | "reason">,
+  e: Pick<LogEvent, "trigger" | "reason" | "data">,
 ): string | null {
-  const parts = [triggerText(e.trigger), reasonText(e)].filter(
-    (p): p is string => !!p,
-  );
+  const parts = [
+    ...(isBulkPart(e)
+      ? [triggerText({ ...e.trigger, via: null }), "part of a bulk change"]
+      : [triggerText(e.trigger)]),
+    reasonText(e),
+  ].filter((p): p is string => !!p);
   return parts.length > 0 ? parts.join(" · ") : null;
 }

@@ -246,6 +246,16 @@ const between = (message: string, prefix: RegExp, suffix?: RegExp) => {
   return cut >= 0 ? rest.slice(0, cut) : rest;
 };
 
+/** The Titles an entry about several of them names (a bulk change, skipped searches); null for any other. */
+export function titlesOf(
+  e: LogEvent,
+): { count: number; names: string[] } | null {
+  const { count, titles } = (e.data ?? {}) as Record<string, unknown>;
+  if (typeof count !== "number" || !Array.isArray(titles)) return null;
+  const names = titles.flatMap((t: { name?: unknown }) => str(t?.name) ?? []);
+  return names.length ? { count, names } : null;
+}
+
 /**
  * The sentence for `e`. `title` is the name of its Title, when the Library has it. Every kind the server records has a
  * case; a kind it does not know yet reads as its message.
@@ -270,6 +280,22 @@ export function sentence(
     severity,
     ...(withTitle && title ? { title } : {}),
   });
+
+  // "What was done to how many: the first Titles", in the message's own words.
+  const named = titlesOf(e);
+  const at = named ? m.indexOf(`: ${named.names[0]}`) : -1;
+  if (at > 0)
+    return make(
+      m.slice(0, at),
+      e.kind === "search_skipped"
+        ? "search"
+        : e.kind.endsWith("_removed")
+          ? "delete"
+          : "event",
+      details(m.slice(at + 2)),
+      "plain",
+      false,
+    );
 
   switch (e.kind) {
     case "grab": {

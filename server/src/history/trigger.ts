@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { NewEvent } from "./history.ts";
 
 /** Who or what started the action an event records. The set of kinds grows; clients tolerate unknown ones. */
 export interface Trigger {
@@ -17,6 +18,8 @@ export interface Trigger {
   actor: string | null;
   /** The API call an actor made, the Request's source, or the rule's or loop's name. */
   via: string | null;
+  /** While a bulk change runs: what it has recorded so far. Not stored. */
+  bulk?: NewEvent[];
 }
 
 const current = new AsyncLocalStorage<Trigger>();
