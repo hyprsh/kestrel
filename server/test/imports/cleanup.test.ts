@@ -3,7 +3,6 @@ import {
   existsSync,
   mkdirSync,
   renameSync,
-  statSync,
   symlinkSync,
   utimesSync,
 } from "node:fs";
@@ -105,6 +104,7 @@ async function renamedVideo() {
   const folder = join(h.root, "Paddington (2014) {tmdb-116149}");
   const video = join(folder, files(folder)[0]!);
   const sub = write(video.replace(/mkv$/, "en.srt"), "old");
+  utimesSync(sub, 1_000_000, 1_000_000); // Whole seconds, so that a test can set it again
   renameSync(video, `${video}.away`);
   const cleanup = createCleanup(h.context);
   const { id: preview, categories } = cleanup.preview();
@@ -125,14 +125,13 @@ test("an old preview leaves a subtitle that is a video's again, and says so", as
 
 test("an old preview leaves a file with another size or date than it showed, and says so", async () => {
   const larger = await renamedVideo();
-  const { atime, mtime } = statSync(larger.sub);
   write(larger.sub, "larger");
-  utimesSync(larger.sub, atime, mtime);
+  utimesSync(larger.sub, 1_000_000, 1_000_000);
   expect(larger.run()).toEqual({ deleted: 0, bytes: 0, failed: 1 });
   expect(existsSync(larger.sub)).toBe(true);
 
   const newer = await renamedVideo();
-  utimesSync(newer.sub, new Date(), new Date(Date.now() + 60_000));
+  utimesSync(newer.sub, 1_000_000, 1_000_060);
   expect(newer.run()).toEqual({ deleted: 0, bytes: 0, failed: 1 });
   expect(existsSync(newer.sub)).toBe(true);
 });
