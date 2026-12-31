@@ -64,9 +64,9 @@ export function readCases(source: string): Row[] {
     else if (token === "true" || token === "false") result = token === "true";
     else if (/^[A-Za-z_]/.test(token)) result = { ident: token };
     else fail("a value");
-    // A call on the value, such as .AsOsAgnostic(), is left to the tests.
-    while (accept(".")) {
-      at++;
+    // Left to the tests, which know what it does.
+    if (accept(".")) {
+      expect("AsOsAgnostic");
       expect("(");
       expect(")");
     }
@@ -121,6 +121,8 @@ export function readCases(source: string): Row[] {
       sources.push(typeof name === "string" ? name : (name as any).ident);
       if (nameof) expect(")");
       expect(")");
+    } else if (attribute && /\bTestCase/.test(token)) {
+      fail("TestCase or TestCaseSource");
     } else if (token === "void" && tokens[at + 1] === "(") {
       const method = tokens[at]!;
       for (const c of cases) rows.push({ method, ...c });
@@ -128,6 +130,8 @@ export function readCases(source: string): Row[] {
         for (const args of sourceRows(name)) rows.push({ method, args });
       cases = [];
       sources = [];
+    } else if (cases.length + sources.length && /[{;]/.test(token)) {
+      fail("a void method below the rows");
     }
   }
   if (cases.length || sources.length) fail("a method for the last rows");

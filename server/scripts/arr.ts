@@ -43,8 +43,8 @@ export async function start(app: App) {
     return stdout.toString().trim();
   };
 
-  const name = `kestrel-record-${app}-${process.pid}`;
   const key = randomUUID().replaceAll("-", "");
+  const name = `kestrel-record-${app}-${key}`;
   const env = app.toUpperCase();
   process.on("exit", () =>
     Bun.spawnSync([engine, "rm", "-f", "-v", name], { stderr: "ignore" }),

@@ -181,7 +181,11 @@ async function record(app: App) {
           name,
           languages: answer.languages,
           matched: answer.customFormats
-            .map((cf: any) => trashIds.get(cf.name))
+            .map((cf: any) => {
+              const id = trashIds.get(cf.name);
+              if (!id) throw new Error(`unknown Custom Format ${cf.name}`);
+              return id;
+            })
             .sort(),
           // What Sonarr's Custom Formats saw of the name.
           ...(app === "sonarr" && {

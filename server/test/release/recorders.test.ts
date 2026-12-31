@@ -73,12 +73,19 @@ test("what it cannot read is an error, not a wrong row", () => {
     "(int)1",
     "typeof(string)",
     "1.0f",
+    '"a".ToUpperInvariant()',
     'new DateTime(1), "a"',
     '"open',
   ])
     expect(() => args(list), list).toThrow();
   expect(() => readCases("[TestCaseSource(nameof(No))] void a() {}")).toThrow();
-  expect(() => readCases('[TestCase("a")] public Task a() {}')).toThrow();
+  for (const source of [
+    '[TestCase("a")] public Task a() {} [TestCase("b")] public void b() {}',
+    '[TestCase("a")] public Task a() => x; [TestCase("b")] public void b() {}',
+    '[TestCaseAttribute("a")] public void a() {}',
+    '[NUnit.Framework.TestCase("a")] public void a() {}',
+  ])
+    expect(() => readCases(source), source).toThrow();
 });
 
 test.each(["radarr", "sonarr"] as const)(
