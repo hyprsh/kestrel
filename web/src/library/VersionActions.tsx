@@ -42,8 +42,8 @@ type MainAction = {
 
 /**
  * A Version's main action: Open in Activity while a Movie downloads, or a Series with nothing else to search; Search Now while
- * something is Wanted; else Search for Upgrade where there is a file, and Search Now where there is not (disabled while the Title is
- * not monitored).
+ * something is Wanted; else Search for Upgrade where there is a file that fits, and Search Now where there is not (disabled while the
+ * Title is not monitored).
  */
 function useMainAction(
   title: TitleDetail,
@@ -60,9 +60,7 @@ function useMainAction(
     : v.state === "wanted";
   const activity = downloads && (movie || !left);
   const upgrade =
-    !activity &&
-    !left &&
-    (movie ? !!v.file || v.state === "filled" : !!c && c.filled > 0);
+    !activity && !left && (movie ? v.state === "filled" : !!c && c.filled > 0);
   if (activity)
     return {
       label: "Open in Activity",

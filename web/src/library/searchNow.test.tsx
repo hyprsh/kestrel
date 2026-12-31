@@ -239,6 +239,28 @@ describe("the Search button on the Title page", () => {
     ]);
   });
 
+  it("searches as usual for a Movie Version that is not Filled, though it holds a file that does not fit", async () => {
+    const r = row(1, "Paddington", "Paddington");
+    fakeLibrary([r]);
+    serveTitle(
+      detail(r, {
+        versions: {
+          hd: version(11, "hd-primary", "unreleased", {
+            file: movieFile({ misfit: true }),
+          }),
+          uhd: null,
+        },
+      }),
+    );
+    const sent = recordSearches();
+    const pane = await openPane(/paddington/i);
+
+    await pressOnCard(pane, "HD", "Search Now");
+
+    await findToast("Search started for Paddington");
+    expect(sent).toEqual([{ path: "search", version: 11, body: {} }]);
+  });
+
   it("searches a Movie Version for an Upgrade from its file in the header", async () => {
     filledMovie();
     const sent = recordSearches();
