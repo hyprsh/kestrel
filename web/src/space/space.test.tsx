@@ -127,7 +127,7 @@ describe("Free up space", () => {
             { status: 409 },
           );
         trash = trash.filter((e) => e.id !== params.id);
-        return response(200).json({ missing: [] });
+        return response(200).json({ missing: [], unlisted: ["e1.mkv"] });
       }),
     );
     const user = open();
@@ -146,7 +146,9 @@ describe("Free up space", () => {
       screen.getByRole("button", { name: "Undo deleting Paddington (2014)" }),
     );
     expect(
-      await screen.findByText("Paddington (2014) is back in the Library"),
+      await screen.findByText(
+        /Paddington \(2014\) is back in the Library\. e1\.mkv: on the disk but not in the Library/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Undo deleting Paddington (2014)" }),

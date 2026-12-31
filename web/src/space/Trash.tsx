@@ -95,9 +95,10 @@ export function Trash({
                       disabled={undo.isPending}
                       onClick={() =>
                         void report(undo.mutateAsync(e.id), {
-                          done: ({ missing }) =>
-                            `${nameOf(e)} is back in the Library${missing.length ? `, without ${missing.join(", ")}: no longer in the trash` : ""}`,
-                          warn: ({ missing }) => missing.length > 0,
+                          done: ({ missing, unlisted }) =>
+                            `${nameOf(e)} is back in the Library${missing.length ? `, without ${missing.join(", ")}: no longer in the trash` : ""}${unlisted.length ? `. ${unlisted.join(", ")}: on the disk but not in the Library, since TheTVDB gave the episode's place to another` : ""}`,
+                          warn: ({ missing, unlisted }) =>
+                            missing.length + unlisted.length > 0,
                           failed: `Could not put ${nameOf(e)} back`,
                         })
                       }

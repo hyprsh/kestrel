@@ -45,8 +45,9 @@ import type { Resolution } from "../profiles/service.ts";
 export const trashDays = 7;
 const waitMs = trashDays * 24 * 60 * 60 * 1000;
 
-/** An episode by what a refresh keeps it by: its TheTVDB id, else its place. */
+/** An episode as it was: its row, its TheTVDB id and its place, any of which a refresh may change or take away. */
 interface EpisodeKey {
+  id: number;
   tvdbId: number | null;
   season: number;
   number: number;
@@ -57,6 +58,11 @@ type Stored = FileRecord & {
   resolution: Resolution;
   episodes: EpisodeKey[];
 };
+
+interface PutBack {
+  missing: string[];
+  unlisted: string[];
+}
 
 /** `on` is the Movie's or the season's own switch. */
 interface Monitoring {
@@ -95,6 +101,8 @@ export interface TrashDeps {
   now?: () => number;
   /** A seam for tests: called wherever a crash would leave something half done. */
   step?: () => void;
+  /** Another: told each folder whose names were just written to the disk. */
+  synced?: (dir: string) => void;
 }
 
 export type Disk = ReturnType<typeof lstatSync> | null;
@@ -182,7 +190,7 @@ function reasonOf(error: unknown): string {
 }
 
 /** Writes a folder's names to the disk, and says whether this file system can. */
-function flush(dir: string): boolean {
+function sync(dir: string): boolean {
   try {
     const fd = openSync(dir, "r");
     try {
@@ -212,6 +220,10 @@ export function createTrash(deps: TrashDeps) {
   const now = deps.now ?? context.now;
   const rename = context.rename ?? renameSync;
   const step = () => deps.step?.();
+  const flush = (dir: string) => {
+    deps.synced?.(dir);
+    return sync(dir);
+  };
 
   const taken = () =>
     Object.assign(new Error("another file is there"), { code: "EEXIST" });
@@ -330,17 +342,42 @@ export function createTrash(deps: TrashDeps) {
       )
       .all(titleId);
 
-  const match = <T extends EpisodeKey>(episodes: T[], key: EpisodeKey) =>
-    (key.tvdbId !== null && episodes.find((e) => e.tvdbId === key.tvdbId)) ||
-    episodes.find((e) => e.season === key.season && e.number === key.number);
+  /**
+   * Which episodes an entry's are now, decided together: TheTVDB's ids first, so that a renumbered one is not taken by
+   * another that arrived at its old place. A place counts only for an episode nobody's id claims, and only if it is
+   * still the same row, which a refresh keeps when TheTVDB gives it a new id, or one of the two has no id. `free` are
+   * those whose place holds none, where a Placeholder Episode fits.
+   */
+  function matchAll<T extends EpisodeKey>(episodes: T[], keys: EpisodeKey[]) {
+    const now = new Map<number, T>();
+    const free = new Set<number>();
+    for (const key of keys) {
+      const same = episodes.find((e) => key.tvdbId && e.tvdbId === key.tvdbId);
+      if (same) now.set(key.id, same);
+    }
+    const claimed = new Set([...now.values()].map((e) => e.id));
+    for (const key of keys) {
+      if (now.has(key.id)) continue;
+      const there = episodes.find(
+        (e) => e.season === key.season && e.number === key.number,
+      );
+      if (!there) free.add(key.id);
+      else if (
+        !claimed.has(there.id) &&
+        (!key.tvdbId || !there.tvdbId || key.id === there.id)
+      )
+        now.set(key.id, there);
+    }
+    return { now, free };
+  }
+
+  const monitoredOf = (e: Entry) => JSON.parse(e.monitoring) as Monitoring;
 
   function monitoringOf(t: TitleRecord, season: number | null): Monitoring {
     if (season === null) return { on: t.monitored, episodes: [] };
     return {
       on: records.seasonsOf(t.id).find((s) => s.number === season)!.monitored,
-      episodes: episodesOf(t.id)
-        .filter((e) => e.season === season)
-        .map(({ id: _, ...e }) => e),
+      episodes: episodesOf(t.id).filter((e) => e.season === season),
     };
   }
 
@@ -349,18 +386,21 @@ export function createTrash(deps: TrashDeps) {
    * and somebody may have turned it on since. An episode that is not among the `known` was made again just now, and
    * gets exactly what it had.
    */
-  function restoreMonitoring(e: Entry, known?: Set<number>): void {
+  function restoreMonitoring(
+    e: Entry,
+    now: Map<number, { id: number }>,
+    known?: Set<number>,
+  ): void {
     if (e.title_id === null) return;
-    const before = JSON.parse(e.monitoring) as Monitoring;
+    const before = monitoredOf(e);
     if (e.season === null) {
       db.query(
         "UPDATE titles SET monitored = max(monitored, ?) WHERE id = ?",
       ).run(before.on, e.title_id);
       return;
     }
-    const episodes = episodesOf(e.title_id);
     for (const was of before.episodes) {
-      const episode = match(episodes, was);
+      const episode = now.get(was.id);
       if (episode)
         db.query(
           known && !known.has(episode.id)
@@ -429,7 +469,7 @@ export function createTrash(deps: TrashDeps) {
               const { tvdbId, season, number } = episodes.find(
                 (e) => e.id === id,
               )!;
-              return { tvdbId, season, number };
+              return { id, tvdbId, season, number };
             }),
           };
           add(file.path, record);
@@ -524,7 +564,12 @@ export function createTrash(deps: TrashDeps) {
     for (const dir of new Set(moved.map((f) => dirname(f.path)))) flush(dir);
     durably(() => {
       if (!moved.length) {
-        restoreMonitoring(entry);
+        if (entry.title_id !== null)
+          restoreMonitoring(
+            entry,
+            matchAll(episodesOf(entry.title_id), monitoredOf(entry).episodes)
+              .now,
+          );
         drop(entry.id);
         return;
       }
@@ -578,10 +623,11 @@ export function createTrash(deps: TrashDeps) {
   }
 
   /**
-   * Puts an entry's files back, or refuses and leaves it in the trash. Returns the names of those that somebody took
-   * out of the trash meanwhile. Run again on an entry it died on, it carries on from there.
+   * Puts an entry's files back, or refuses and leaves it in the trash. `missing` names those that somebody took out of
+   * the trash meanwhile. `unlisted` names those whose episode is gone and its place another's: as after a refresh, they
+   * are on the disk but not in the Library. Run again on an entry it died on, it carries on from there.
    */
-  function putBack(id: string): string[] {
+  function putBack(id: string): PutBack {
     const entry = entryOf(id);
     if (!entry || entry.state === "moving")
       throw notFound("It is no longer in the trash");
@@ -594,6 +640,7 @@ export function createTrash(deps: TrashDeps) {
     const placeOf = (f: TrashFile) => join(folderOf(entry), f.name);
     const targetFor = (f: TrashFile) => targetOf(entry, t, f.path);
     const missing: string[] = [];
+    const unlisted: string[] = [];
     /** The files this run gave their old name. */
     const given = new Set<number>();
     /** Those that had it already. */
@@ -626,15 +673,29 @@ export function createTrash(deps: TrashDeps) {
         throw refuse("Its files are no longer in the trash");
       const versions = records.versionsOf(t.id);
       const episodes = episodesOf(t.id);
+      const keys = [
+        ...monitoredOf(entry).episodes,
+        ...present.flatMap((f) =>
+          f.record ? (JSON.parse(f.record) as Stored).episodes : [],
+        ),
+      ];
+      const { now: found, free } = matchAll(episodes, keys);
       const videos = present.flatMap((f) => {
         if (!f.record) return [];
         const file = JSON.parse(f.record) as Stored;
+        const held = file.episodes.filter(
+          (e) => found.has(e.id) || free.has(e.id),
+        );
+        if (file.episodes.length && !held.length) {
+          unlisted.push(basename(f.path));
+          return [];
+        }
         const version = versions.find((v) => v.resolution === file.resolution);
         const copy = resolutionName(file.resolution);
         if (!version) throw refuse(`The Title has no ${copy} Version any more`);
-        const taken = file.episodes.length
-          ? file.episodes.some((key) => {
-              const episode = match(episodes, key);
+        const taken = held.length
+          ? held.some((e) => {
+              const episode = found.get(e.id);
               return episode && records.cell(version.id, episode.id);
             })
           : records.filesOfVersion(version.id).length > 0;
@@ -642,10 +703,11 @@ export function createTrash(deps: TrashDeps) {
           throw refuse(
             `The ${copy} Version already has another file in place of ${basename(f.path)}`,
           );
-        return [{ target: targetFor(f), file, versionId: version.id }];
+        return [{ target: targetFor(f), file, held, versionId: version.id }];
       });
 
       if (!again) {
+        flush(folderOf(entry)); // What is missing stays so
         durably(() => {
           // One that is gone is forgotten: whatever is in its old place is not Kestrel's to take back.
           db.query(
@@ -662,7 +724,9 @@ export function createTrash(deps: TrashDeps) {
         if (back.has(f.id)) continue;
         const had = isAt(target);
         try {
-          mkdirSync(dirname(target), { recursive: true });
+          const made = mkdirSync(dirname(target), { recursive: true });
+          for (let dir = dirname(target); made && isInside(dir, dirname(made));)
+            flush((dir = dirname(dir)));
           give(place, target, f);
         } catch (error) {
           throw refuse(
@@ -687,11 +751,26 @@ export function createTrash(deps: TrashDeps) {
         )
           throw refuse(`${basename(f.path)} changed while it was put back`);
       if (!isThere(entry)) throw refuse("The disk went away");
+      for (const dir of new Set(present.map((f) => dirname(targetFor(f)))))
+        flush(dir);
+      flush(folderOf(entry)); // Else a power cut could bring back names that nothing lists
       // On the disk before the folder goes, without which it could not be finished.
       durably(() => {
-        for (const { target, file, versionId } of videos)
-          insert(t.id, versionId, target, file);
-        restoreMonitoring(entry, new Set(episodes.map((e) => e.id)));
+        // A refresh deletes a Placeholder Episode that has no file.
+        const gone = videos.flatMap((v) =>
+          v.held.filter((e) => free.has(e.id)),
+        );
+        if (gone.length) context.placeholders(t.id, gone);
+        const { now } = matchAll(episodesOf(t.id), keys);
+        for (const { target, file, held, versionId } of videos)
+          insert(
+            t.id,
+            versionId,
+            target,
+            file,
+            held.map((e) => now.get(e.id)!.id),
+          );
+        restoreMonitoring(entry, now, new Set(episodes.map((e) => e.id)));
         drop(id);
       });
       step();
@@ -701,7 +780,7 @@ export function createTrash(deps: TrashDeps) {
         kind: "file_restored",
         titleId: t.id,
         trigger: context.trigger("trash"),
-        message: `Put ${whatOf(entry, present)} back from the trash${missing.length ? `; no longer there: ${missing.join(", ")}` : ""}`,
+        message: `Put ${whatOf(entry, present)} back from the trash${missing.length ? `; no longer there: ${missing.join(", ")}` : ""}${unlisted.length ? `; on the disk but not in the Library, since TheTVDB gave the place of its episode to another: ${unlisted.join(", ")}` : ""}`,
         reason: "undone by hand, with the monitoring as it was before",
         data: { paths: present.map(targetFor) },
       });
@@ -712,7 +791,7 @@ export function createTrash(deps: TrashDeps) {
           console.warn(`scoring what was put back failed:`, error);
         }
       }
-      return missing;
+      return { missing, unlisted };
     } catch (error) {
       if (entryOf(id)?.state === "returning") rollBack(entry, t, given);
       throw error instanceof Problem ? error : refuse(reasonOf(error));
@@ -744,18 +823,21 @@ export function createTrash(deps: TrashDeps) {
       }
       step();
     }
+    for (const f of filesOf(entry.id))
+      if (given.has(f.id)) flush(dirname(targetOf(entry, t, f.path)));
     // The next pass tries again.
     if (!whole || !isThere(entry) || (t && !context.rootUsable(t.root_folder)))
       return;
     hold(entry.id);
   }
 
-  /** The `files` row as it was, with its episodes and any open Report about it. */
+  /** The `files` row as it was, with the episodes it now holds and any open Report about it. */
   function insert(
     titleId: number,
     versionId: number,
     path: string,
     file: Stored,
+    held: number[],
   ): void {
     const { lastInsertRowid } = db
       .query(
@@ -778,12 +860,6 @@ export function createTrash(deps: TrashDeps) {
         file.imported_at,
       );
     const fileId = Number(lastInsertRowid);
-    // A refresh deletes a Placeholder Episode that has no file.
-    const have = episodesOf(titleId);
-    const gone = file.episodes.filter((key) => !match(have, key));
-    if (gone.length) context.placeholders(titleId, gone);
-    const episodes = episodesOf(titleId);
-    const held = file.episodes.map((key) => match(episodes, key)!.id);
     for (const episodeId of held)
       db.query(
         "INSERT INTO file_episodes (file_id, version_id, episode_id) VALUES (?, ?, ?)",
@@ -801,7 +877,7 @@ export function createTrash(deps: TrashDeps) {
       ? Promise.resolve().then(work)
       : context.locked(e.title_id, work);
 
-  async function undo(id: string): Promise<string[]> {
+  async function undo(id: string): Promise<PutBack> {
     const entry = entryOf(id);
     if (!entry || entry.state === "moving")
       throw notFound("It is no longer in the trash");
@@ -809,7 +885,9 @@ export function createTrash(deps: TrashDeps) {
       throw refuse("An Import into the Title is running");
     return lockedEntry(entry, () =>
       // Waiting for the Title finishes an Undo that a run died on.
-      entry.state === "returning" && !entryOf(id) ? [] : putBack(id),
+      entry.state === "returning" && !entryOf(id)
+        ? { missing: [], unlisted: [] }
+        : putBack(id),
     );
   }
 
@@ -826,6 +904,7 @@ export function createTrash(deps: TrashDeps) {
       return { bytes: 0, left: ["an Undo of it is not finished"] };
     if (!isThere(entry)) return { bytes: 0, left: [away] };
     const deleted: TrashFile[] = [];
+    const gone: number[] = [];
     const left: string[] = [];
     let bytes = 0;
     for (const f of filesOf(entry.id)) {
@@ -841,18 +920,22 @@ export function createTrash(deps: TrashDeps) {
           deleted.push(f);
         }
         if (!isThere(entry)) throw new Error(away);
-        db.query("DELETE FROM trash_files WHERE id = ?").run(f.id);
+        gone.push(f.id);
       } catch (error) {
         left.push(`${f.name}: ${reasonOf(error)}`);
       }
       step();
     }
     if (!left.length && !isThere(entry)) left.push(away);
-    if (!left.length) {
-      durably(() => drop(entry.id));
-      step();
-      removeEmpty(folderOf(entry));
-    }
+    // Nothing is forgotten before the disk has it, or a power cut could bring back names that nothing lists.
+    flush(folderOf(entry));
+    durably(() => {
+      for (const id of gone)
+        db.query("DELETE FROM trash_files WHERE id = ?").run(id);
+      if (!left.length) drop(entry.id);
+    });
+    step();
+    if (!left.length) removeEmpty(folderOf(entry));
     if (deleted.some((f) => f.record))
       history.record({
         kind: "delete",

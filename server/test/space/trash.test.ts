@@ -38,12 +38,14 @@ function setup(options: HarnessOptions = {}) {
   closing.push(h.store);
   const clock = { now: start };
   let onStep = () => {};
+  let onSync = (_: string) => {};
   const trash = createTrash({
     store: h.store,
     context: h.context,
     library: h.library,
     now: () => clock.now,
     step: () => onStep(),
+    synced: (dir) => onSync(dir),
   });
   const grab = (id: number, titleId: number) =>
     h.db
@@ -143,6 +145,7 @@ function setup(options: HarnessOptions = {}) {
     undo,
     deleteNow,
     eachStep: (run: () => void) => (onStep = run),
+    eachSync: (run: (dir: string) => void) => (onSync = run),
   };
 }
 
@@ -160,7 +163,7 @@ describe("the trash", () => {
     ]);
     expect(h.trash.list().entries[0]!.expiresAt).toBe(start + 7 * day);
     h.changed.length = 0;
-    expect(await h.undo()).toEqual([]);
+    expect(await h.undo()).toEqual({ missing: [], unlisted: [] });
     expect(h.known()).toEqual(known);
     expect(h.media()).toEqual(media);
     expect(readFileSync(join(dir, "film.mkv"), "utf8")).toBe(
@@ -219,6 +222,119 @@ describe("the trash", () => {
       { number: 2, monitored: 1 },
       { number: 3, monitored: 0, uhd: 0 },
     ]);
+  });
+
+  /** Trashes a season, lets TheTVDB list these episodes instead, and undoes it. */
+  async function relisted(listed: [tvdbId: number, number: number][]) {
+    const h = setup();
+    const { id, paths } = await h.season();
+    await h.put(id, 1);
+    const tmdb = {
+      title: "Dark",
+      originalTitle: "Dark",
+      translations: [],
+      aliases: [],
+      genres: [],
+      overview: "",
+      posterPath: null,
+      imdbId: null,
+      originalLanguage: "en",
+      rating: { average: 0, votes: 0 },
+      ratings: [],
+      network: null,
+      year: 2020,
+      runtime: 45,
+    } as unknown as Parameters<typeof h.library.refreshSeries>[1];
+    const tvdb = {
+      aliases: [],
+      status: "ended",
+      episodes: listed.map(([id, number]) => ({
+        id,
+        season: 1,
+        number,
+        name: `Now ${id}`,
+        primaryName: null,
+        overview: "",
+        aired: "2020-01-01",
+      })),
+    } as unknown as Parameters<typeof h.library.refreshSeries>[2];
+    h.byHand(() => h.library.refreshSeries(id, tmdb, tvdb));
+    const result = await h.undo();
+    expect(h.trashed()).toEqual([]);
+    expect(paths.map((p) => existsSync(p))).toEqual([true, true, true]);
+    return {
+      result,
+      rows: h
+        .all<{ path: string; tvdb: number; number: number; monitored: number }>(
+          "SELECT f.path, e.tvdb_id AS tvdb, e.number, e.monitored FROM files f JOIN file_episodes fe ON fe.file_id = f.id JOIN episodes e ON e.id = fe.episode_id ORDER BY f.path",
+        )
+        .map((r) => [r.path.slice(-6), r.tvdb, r.number, r.monitored]),
+    };
+  }
+
+  test("a season TheTVDB renumbered comes back, but for the file whose episode is gone", async () => {
+    // 1000, 1001 and 1002 were 1, 2 and 3; the last was not monitored.
+    expect(
+      await relisted([
+        [1001, 1],
+        [1002, 2],
+      ]),
+    ).toEqual({
+      result: { missing: [], unlisted: ["e1.mkv"] },
+      rows: [
+        ["e2.mkv", 1001, 1, 1],
+        ["e3.mkv", 1002, 2, 0],
+      ],
+    });
+  });
+
+  test("a season whose episodes moved on or got new ids comes back whole", async () => {
+    expect(
+      await relisted([
+        [2000, 1],
+        [1001, 3],
+        [1002, 4],
+      ]),
+    ).toEqual({
+      result: { missing: [], unlisted: [] },
+      rows: [
+        ["e1.mkv", 2000, 1, 1],
+        ["e2.mkv", 1001, 3, 1],
+        ["e3.mkv", 1002, 4, 0],
+      ],
+    });
+  });
+
+  test("a power cut brings back no name that nothing lists", async () => {
+    for (const end of ["undo", "deleteNow", "expiry"] as const) {
+      const h = setup();
+      const { id } = h.movie();
+      await h.put(id);
+      const folder = join(
+        h.root,
+        ".kestrel-trash",
+        h.trash.list().entries[0]!.id,
+      );
+      // What the disk is sure to hold: the names there at the last sync.
+      let onDisk = files(folder);
+      h.eachSync((dir) => {
+        if (dir === folder) onDisk = files(folder);
+      });
+      let steps = 0;
+      h.eachStep(() => {
+        steps++;
+        const listed = h
+          .all<{ name: string }>("SELECT name FROM trash_files")
+          .map((f) => f.name);
+        expect(onDisk.filter((name) => !listed.includes(name))).toEqual([]);
+      });
+      h.clock.now += end === "expiry" ? 30 * day : 0;
+      if (end === "expiry") await h.byHand(() => h.trash.run());
+      else await h[end]();
+      expect(steps).toBeGreaterThan(4);
+      expect(h.all("SELECT * FROM trash_entries")).toEqual([]);
+      expect(onDisk).toEqual([]);
+    }
   });
 
   test("an open Report still means the file that came back", async () => {
@@ -462,7 +578,7 @@ describe("the trash", () => {
     const { id: entry } = h.trash.list().entries[0]!;
     renameSync(join(h.root, ".kestrel-trash", entry, "film.mkv"), path);
     expect(h.trash.list().entries).toMatchObject([{ files: 1 }]);
-    expect(await h.undo()).toEqual(["film.mkv"]);
+    expect(await h.undo()).toMatchObject({ missing: ["film.mkv"] });
     expect(h.known().files).toMatchObject([
       { path: expect.stringContaining("4K/film.mkv") },
     ]);
@@ -784,7 +900,7 @@ describe("the trash", () => {
     h.db
       .query("UPDATE titles SET folder = 'Paddington (2014)' WHERE id = ?")
       .run(id);
-    expect(await h.undo()).toEqual([]);
+    expect(await h.undo()).toEqual({ missing: [], unlisted: [] });
     expect(h.known()).toEqual(known);
     expect(h.media()).toEqual(media);
   });

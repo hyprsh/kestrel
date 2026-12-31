@@ -104,6 +104,8 @@ export const undoTrash = route({
   response: s.object({
     /** Files somebody took out of the trash, which could not be put back. */
     missing: s.array(s.string()),
+    /** Files on the disk again but not in the Library: their episode is gone and its place is another's. */
+    unlisted: s.array(s.string()),
   }),
 });
 

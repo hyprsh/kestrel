@@ -57,7 +57,7 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
       contract.undoTrash,
       async ({ params, noTimeout }) => {
         noTimeout(); // It waits for a change of the Title's files under way
-        return { missing: await trash.undo(params.id) };
+        return trash.undo(params.id);
       },
       ["title"],
     ),
