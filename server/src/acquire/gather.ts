@@ -14,6 +14,7 @@ import {
   type Scope,
   scopeWants,
 } from "./episodes.ts";
+import type { ParsedRelease } from "../release/types.ts";
 import { normalize } from "./names.ts";
 import {
   type Cache,
@@ -135,23 +136,18 @@ export function createGather({
     how: How = {},
     /** An earlier answer to the same question, read again as the Title stands now instead of asking the indexers. */
     known?: Result,
+    /** Told what each indexer found for the scope as soon as it has answered. */
+    onFound?: (releases: Found[]) => void,
   ): Promise<Gathered> {
     const { title, episodes } = subject;
     const isSeries = title.kind === "series";
     const query = queryOf(subject, scope);
-    const result =
-      known ??
-      (group === "all"
-        ? await indexers.search(query, how)
-        : await indexers.searchGroup(query, group, how));
-
-    const found: Entry[] = [];
-    const at = now();
     const named = (names: string[]) =>
       names.some((t) => subject.names.has(normalize(t)));
-    for (const release of result.releases) {
+    /** The Release's name parsed, or null when it is not about the Title or not within the scope. */
+    function about(release: Found): ParsedRelease | null {
       const orig = parsed(release.title, title.kind);
-      if (!orig) continue;
+      if (!orig) return null;
       // A text hit may be some other Title; a Movie's year may be off by one.
       if (!release.byId) {
         if (
@@ -160,15 +156,30 @@ export function createGather({
             : !named(orig.titles) ||
               (orig.year && title.year && Math.abs(orig.year - title.year) > 1)
         )
-          continue;
+          return null;
       }
-      const entry = scoreRelease(subject, release, blocked(release), at, orig);
-      if (
-        !entry ||
-        (isSeries && !scopeWants(scope, entry.candidate.parsed, episodes))
-      )
-        continue;
-      found.push(entry);
+      if (!isSeries) return orig;
+      const p = resolveDaily(orig, episodes);
+      return p && scopeWants(scope, p, episodes) ? orig : null;
+    }
+
+    // Only counted here: they are scored once every indexer has answered, as things stand then.
+    const asking: How = onFound
+      ? { ...how, answered: (releases) => onFound(releases.filter(about)) }
+      : how;
+    const result =
+      known ??
+      (group === "all"
+        ? await indexers.search(query, asking)
+        : await indexers.searchGroup(query, group, asking));
+
+    const found: Entry[] = [];
+    const at = now();
+    for (const release of result.releases) {
+      const orig = about(release);
+      const entry =
+        orig && scoreRelease(subject, release, blocked(release), at, orig);
+      if (entry) found.push(entry);
     }
 
     // A Movie with no release date counts as released once any Release for it is seen.

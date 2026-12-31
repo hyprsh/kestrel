@@ -25,13 +25,13 @@ export function RunningNow({
   const importing = queue.filter(
     (q) => q.phase === "importing" && q.title_id !== null,
   );
-  /** The search pass says what it is on and how many releases it has checked, after its name. */
+  /** The search pass says how many releases it has checked and what it is on, after its name. */
   const aside = (r: Running): string | null => {
     const parts = [
-      r.now?.replace(/^Now:\s*/, "now "),
       r.releases != null && r.releases > 0
         ? plural(r.releases, "release") + " checked"
         : null,
+      r.now?.replace(/^Now:\s*/, "now "),
     ].filter(Boolean);
     return parts.length > 0 ? ` · ${parts.join(" · ")}` : null;
   };

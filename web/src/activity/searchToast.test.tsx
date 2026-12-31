@@ -99,12 +99,30 @@ describe("the search Toast", () => {
     ).toBeInTheDocument();
 
     await frame({
-      pass: passOf({ done: 6, total: 12, releases_seen: 500, grabbed: 2 }),
+      pass: passOf({
+        done: 6,
+        total: 12,
+        releases_seen: 500,
+        grabbed: 2,
+        current: {
+          title_id: 7,
+          title: "Breaking Bad",
+          has_poster: false,
+          resolution: "hd",
+          season: 5,
+          episode: 11,
+          episodes: 1,
+          releases: 14,
+        },
+      }),
     });
     expect(
       await findToast(
         "Searching 6 of 12 Wanted · 500 releases checked · 2 Grabs",
       ),
+    ).toBeInTheDocument();
+    expect(
+      await findToast("Now: Breaking Bad · S05E11 · HD · 14 releases so far"),
     ).toBeInTheDocument();
     expect((await toast()).queryAllByText(/^Searching \d+ of/)).toHaveLength(1);
 

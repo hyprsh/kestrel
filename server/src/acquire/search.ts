@@ -1,6 +1,12 @@
 // The searches: the automatic one, which grabs what `decide` plans, and the manual one, which lists every Release.
 import type { Store } from "../db/store.ts";
-import type { Failure, How, Indexers, Result } from "../indexers/indexers.ts";
+import type {
+  Failure,
+  Found,
+  How,
+  Indexers,
+  Result,
+} from "../indexers/indexers.ts";
 import type { Resolution } from "../profiles/service.ts";
 import { needsNoUpgrade } from "../scoring/profile.ts";
 import {
@@ -29,7 +35,13 @@ import {
 import { type Gather, type Gathered, queryOf, scoreRelease } from "./gather.ts";
 import { type By, ReleaseExpired, type Send, type Sent } from "./grab.ts";
 import { namedEpisodes } from "./named.ts";
-import { type Cache, type Entry, entryKey, type Group } from "./releases.ts";
+import {
+  type Cache,
+  type Entry,
+  entryKey,
+  type Group,
+  releaseKey,
+} from "./releases.ts";
 import type { HeldFile, Subject, SubjectVersion } from "./subject.ts";
 import {
   type Placeholders,
@@ -92,6 +104,16 @@ export interface SearchOptions {
   how?: How;
   /** Why it ran, for the Log. */
   why?: string;
+  /** Told when the search starts and each time an indexer has answered. */
+  progress?: (now: Progress) => void;
+}
+
+/** How far a running search is. */
+export interface Progress {
+  /** What each Version is searched for. */
+  wanted: Version[];
+  /** The Releases seen so far, each counted once; at the end as many as the outcome's `entries`. */
+  releases: number;
 }
 
 export interface Outcome {
@@ -271,8 +293,11 @@ export function createSearch({
     versions: Version[],
     group: Group,
     how: How,
+    onFound?: (releases: Found[]) => void,
   ): Promise<Omit<Gathered, "result">> {
-    if (subject.title.kind === "movie") return gather(subject, {}, group, how);
+    const askFor = (s: Scope) =>
+      gather(subject, s, group, how, undefined, onFound);
+    if (subject.title.kind === "movie") return askFor({});
     const seasons = [
       ...new Set(versions.flatMap((v) => v.units.map((u) => u.season))),
     ]
@@ -286,9 +311,7 @@ export function createSearch({
       return found.entries;
     };
     const whole =
-      !isNarrow(scope) && seasons.length > 1
-        ? add(await gather(subject, {}, group, how))
-        : [];
+      !isNarrow(scope) && seasons.length > 1 ? add(await askFor({})) : [];
     const hasPack = (season: number) =>
       whole.some((e) => {
         const s = e.candidate.parsed.series;
@@ -307,9 +330,7 @@ export function createSearch({
       );
     for (const season of seasons)
       if (!hasPack(season) || needsSingles(season))
-        add(
-          await gather(subject, inSeason(scope, season, subject), group, how),
-        );
+        add(await askFor(inSeason(scope, season, subject)));
     return { entries, failures };
   }
 
@@ -392,6 +413,7 @@ export function createSearch({
       fromCache = false,
       how = {},
       why,
+      progress,
     }: SearchOptions = {},
   ): Promise<Outcome> {
     const out: Outcome = {
@@ -420,6 +442,12 @@ export function createSearch({
 
     const finished = seasonsFinished(subject.episodes, now());
     const seen = new Map<string, Entry>();
+    const counted = new Set<string>();
+    const count = (releases: Found[]) => {
+      for (const r of releases) counted.add(releaseKey(r));
+      progress?.({ wanted: versions, releases: counted.size });
+    };
+    count([]);
     const sent: Pick<Plan, "resolution" | "covers">[] = [];
     const failed: { plan: Plan; error: unknown }[] = [];
     let left = versions;
@@ -435,7 +463,14 @@ export function createSearch({
           : null;
       if (!found) {
         out.queried = true;
-        const asked = await ask(subject, scope, left, group, how);
+        const asked = await ask(
+          subject,
+          scope,
+          left,
+          group,
+          how,
+          progress && count,
+        );
         merge(out.failures, asked.failures);
         found = asked.entries;
       }
@@ -452,6 +487,7 @@ export function createSearch({
         seen.set(entryKey(e), e);
         round.candidates.push(e.candidate);
       }
+      count([...seen.values()].map((e) => e.release));
       if (isSeries && !upgrade) {
         planUnlisted(round, subject, scope, now());
         // An earlier group's plans may already hold an unlisted episode.

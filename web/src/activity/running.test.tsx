@@ -131,12 +131,15 @@ describe("the top bar", () => {
       has_poster: false,
       resolution: "hd" as const,
       season: 5,
+      episode: 11,
+      episodes: 1,
+      releases: 14,
     };
     server.use(
       on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 4, episodes: 0, upgrades: 0 },
-          pass: passOf({ done: 1, total: 4, releases_seen: 12, current }),
+          pass: passOf({ done: 1, total: 4, releases_seen: 26, current }),
           next_pass_at: null,
           last_pass: null,
           upgrades_per_pass: 5,
@@ -148,11 +151,13 @@ describe("the top bar", () => {
     act(() => vi.advanceTimersByTime(1000));
 
     const button = await topBar().findByRole("button", {
-      name: "Searching 1/4 · 12 releases",
+      name: "Searching 1/4 · 26 releases",
     });
     expect(button).toHaveAttribute(
       "title",
-      expect.stringContaining("Now: Breaking Bad · S05 · HD"),
+      expect.stringContaining(
+        "Now: Breaking Bad · S05E11 · HD · 14\u00a0releases\u00a0so\u00a0far",
+      ),
     );
   });
 
@@ -206,6 +211,9 @@ describe("Running now", () => {
       has_poster: false,
       resolution: "uhd" as const,
       season: 5,
+      episode: 11,
+      episodes: 1,
+      releases: 14,
     };
     server.use(
       on(getSearchStatus, ({ response }) =>
@@ -226,7 +234,7 @@ describe("Running now", () => {
 
     const row = runningNow().getByRole("listitem");
     expect(row).toHaveTextContent(
-      "Searching for Wanted and Upgrades · now Breaking Bad · S05 · 4K · 37 releases checked",
+      "Searching for Wanted and Upgrades · 37 releases checked · now Breaking Bad · S05E11 · 4K · 14 releases so far",
     );
     expect(
       within(row).getByRole("progressbar", {

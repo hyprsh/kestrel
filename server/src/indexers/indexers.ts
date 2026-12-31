@@ -82,6 +82,8 @@ export interface How {
   signal?: AbortSignal;
   /** Gets the id of each indexer a search request really went to. */
   asked?: Set<number>;
+  /** Gets what each indexer returned as soon as it is done, while the others are still being asked. */
+  answered?: (releases: Found[]) => void;
 }
 
 export interface Found extends Release {
@@ -576,7 +578,9 @@ export function createIndexers({
             lane.failure = failureOf(instance, error, how.signal);
           }
         }
-        return { instance, ...lane, took: now() - start };
+        const took = now() - start;
+        how.answered?.(lane.releases);
+        return { instance, ...lane, took };
       }),
     );
     const out: Result = { releases: [], failures: [], searches: new Map() };

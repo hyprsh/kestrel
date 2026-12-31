@@ -178,6 +178,9 @@ describe("the Search job row on Health", () => {
         has_poster: false,
         resolution: "hd",
         season: 5,
+        episode: 11,
+        episodes: 1,
+        releases: 14,
       },
     });
     const r = await row();

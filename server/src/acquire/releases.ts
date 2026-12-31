@@ -30,8 +30,9 @@ export interface Entry {
 }
 
 /** One Release, whichever order the search met it in. */
-export const entryKey = (e: Entry) =>
-  `${e.release.indexerId} ${e.release.guid}`;
+export const releaseKey = (r: Pick<Found, "indexerId" | "guid">) =>
+  `${r.indexerId} ${r.guid}`;
+export const entryKey = (e: Entry) => releaseKey(e.release);
 
 /** Radarr's rule for one Release posted to two indexers: the same name, within two minutes and two megabytes. */
 export const sameRelease = (

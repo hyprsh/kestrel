@@ -5,7 +5,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { useActivity } from "../api/activity";
 import { useSearchStatus } from "../api/search";
 import { jobWords } from "./jobNames";
-import { nowParts } from "./SearchProgress";
+import { nowLine } from "./SearchProgress";
 
 /** One piece of background work: `name` for a list, `short` for the top bar. */
 export type Running = {
@@ -13,7 +13,7 @@ export type Running = {
   name: string;
   short: string;
   progress?: { done: number; total: number };
-  /** A search pass: the Releases checked so far, and what is searched now ("Now: Breaking Bad · S05 · 12 releases"). */
+  /** A search pass: the Releases checked so far, and what is searched now ("Now: Breaking Bad · S05E11 · HD · 14 releases so far"). */
   releases?: number;
   now?: string;
   /** When the work started, in ms, when the server says. */
@@ -40,9 +40,7 @@ export function useRunningNow(): Running[] {
       ? {
           progress: { done: pass.done, total: pass.total },
           releases: pass.releases_seen,
-          ...(pass.current
-            ? { now: `Now: ${nowParts(pass.current).join(" · ")}` }
-            : {}),
+          ...(pass.current ? { now: `Now: ${nowLine(pass)}` } : {}),
         }
       : {}),
   }));

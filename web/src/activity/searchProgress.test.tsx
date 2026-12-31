@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "bun:test";
 import type { SearchStatus } from "../api/search";
 import { lastPassOf, passOf } from "../test/search";
-import { SearchProgress } from "./SearchProgress";
+import { nowLine, SearchProgress } from "./SearchProgress";
 
 const status = (over: Partial<SearchStatus> = {}): SearchStatus => ({
   due: { versions: 9, episodes: 0, upgrades: 0 },
@@ -21,6 +21,9 @@ const current = {
   has_poster: false,
   resolution: "hd" as const,
   season: 5,
+  episode: 11,
+  episodes: 1,
+  releases: 14,
 };
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -46,7 +49,9 @@ describe("the search progress row", () => {
 
     const row = screen.getByLabelText("Search pass");
     expect(row).toHaveTextContent("Searching Wanted");
-    expect(row).toHaveTextContent("Now: Breaking Bad · S05 · HD");
+    expect(row).toHaveTextContent(
+      "Now: Breaking Bad · S05E11 · HD · 14 releases so far",
+    );
     expect(
       within(row).getByRole("progressbar", { name: "Search progress" }),
     ).toBeInTheDocument();
@@ -56,6 +61,39 @@ describe("the search progress row", () => {
       within(row).getByRole("button", { name: /Breaking Bad/ }),
     );
     expect(open).toHaveBeenCalledWith(7);
+  });
+
+  it.each([
+    [
+      "a Movie",
+      { season: null, episode: null, episodes: 0, releases: 1 },
+      {},
+      "Breaking Bad · HD · 1 release so far",
+    ],
+    [
+      "several episodes of a season",
+      { episode: null, episodes: 3 },
+      {},
+      "Breaking Bad · S05 · 3 Wanted episodes · HD · 14 releases so far",
+    ],
+    [
+      "several seasons in both Versions",
+      { season: null, episode: null, episodes: 12, resolution: null },
+      {},
+      "Breaking Bad · 12 Wanted episodes · 14 releases so far",
+    ],
+    [
+      "an Upgrade search, whose episodes are not Wanted",
+      { season: null, episode: null, episodes: 12, releases: 0 },
+      { done: 12, upgrades_total: 5 },
+      "Breaking Bad · 12 episodes · HD · 0 releases so far",
+    ],
+  ])("names what is searched for: %s", (_, what, over, line) => {
+    const text = nowLine(
+      passOf({ current: { ...current, ...what }, ...over }),
+    )!;
+    expect(text.replaceAll("\u00a0", " ")).toBe(line);
+    expect(text).toMatch(/\d\u00a0releases?\u00a0so\u00a0far$/);
   });
 
   it("hides the time left until two items are done", () => {

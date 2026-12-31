@@ -2,11 +2,14 @@
 import type { Indexers } from "../indexers/indexers.ts";
 import type { Due, Schedule } from "../library/due.ts";
 import { searchEnd } from "./facts.ts";
-import type { Outcome, Search } from "./search.ts";
+import type { Outcome, Progress, Search } from "./search.ts";
 import type { SearchLog } from "./searchlog.ts";
 
 /** Keeps the Upgrade sweep from searching a whole library in one pass; the rest follow on later passes. */
 export const upgradesPerPass = 5;
+
+/** How long the Releases of a running search gather before the status is said to have moved. */
+const progressEveryMs = 500;
 
 /** The pass running now, through the Versions it found due and then its Upgrade searches. */
 export interface SweepPass {
@@ -17,9 +20,17 @@ export interface SweepPass {
   current:
     | (ReturnType<SweepDeps["describe"]> & {
         resolution: "hd" | "uhd" | null;
+        /** Null unless all it looks for is in one season. */
         season: number | null;
+        /** The episode's number, when it looks for just one. */
+        episode: number | null;
+        /** How many episodes it looks for; 0 for a Movie. */
+        episodes: number;
+        /** The Releases this search has seen so far. */
+        releases: number;
       })
     | null;
+  /** The Releases of every search so far, those of the running one included as they come in. */
   releasesSeen: number;
   grabbed: number;
   upgradesDone: number;
@@ -55,6 +66,24 @@ export interface SweepDeps {
   now: () => number;
 }
 
+/** The episodes a search looks for, once each however many Versions want them. Specials are never asked for in a pass. */
+function episodesOf(wanted: Progress["wanted"]) {
+  const units = new Map(
+    wanted
+      .flatMap((v) => v.units)
+      .filter((u) => u.season !== 0)
+      .map((u) => [`${u.season}:${u.episode}`, u]),
+  );
+  const [first] = units.values();
+  const oneSeason =
+    first && [...units.values()].every((u) => u.season === first.season);
+  return {
+    season: oneSeason ? first.season : null,
+    episode: first && units.size === 1 ? first.episode : null,
+    episodes: units.size,
+  };
+}
+
 export function createSweep({
   schedule,
   search,
@@ -72,6 +101,15 @@ export function createSweep({
   let last: LastPass | null = null;
   let searched = 0;
   let upgraded = 0;
+  let moving: Timer | undefined;
+
+  /** Says the status moved, once for all the answers that come in a short while. */
+  const changedSoon = () => {
+    moving ??= setTimeout(() => {
+      moving = undefined;
+      changed();
+    }, progressEveryMs);
+  };
 
   /** The Log's line for each Version the indexers were asked about. */
   function note(
@@ -115,19 +153,38 @@ export function createSweep({
           : "due: its next search time came";
       const at = now();
       const [season, other] = new Set(own.flatMap((d) => d.seasons ?? []));
-      if (pass)
-        pass.current = {
-          ...describe(titleId),
-          resolution: own.length === 1 ? resolutionOf(own[0]!.versionId) : null,
-          season: other === undefined ? (season ?? null) : null,
-        };
+      const current: NonNullable<SweepPass["current"]> = {
+        ...describe(titleId),
+        resolution: own.length === 1 ? resolutionOf(own[0]!.versionId) : null,
+        season: other === undefined ? (season ?? null) : null,
+        episode: null,
+        episodes: 0,
+        releases: 0,
+      };
+      if (pass) pass.current = current;
+      /** The search has seen `releases` in all: the pass's total grows by what is new, so nothing is added twice. */
+      const saw = (releases: number) => {
+        if (pass?.current !== current) return;
+        pass.releasesSeen += releases - current.releases;
+        current.releases = releases;
+      };
       changed();
       try {
         const out = await search(
           titleId,
           own.map((d) => d.versionId),
           // The search on add is not a sweep, so the 80 % budget stop does not apply to it.
-          { upgrade, why, how: { sweep: !fresh, signal } },
+          {
+            upgrade,
+            why,
+            how: { sweep: !fresh, signal },
+            progress({ wanted, releases }) {
+              Object.assign(current, episodesOf(wanted));
+              saw(releases);
+              // An indexer may still answer after its search broke off.
+              if (pass?.current === current) changedSoon();
+            },
+          },
         );
         for (const error of out.errors)
           console.warn(
@@ -135,10 +192,8 @@ export function createSweep({
           );
         if (out.asked) note(titleId, out, upgrade, why);
         const failed = out.errors.length > 0 || out.failures.length > 0;
-        if (pass) {
-          pass.releasesSeen += out.entries.length;
-          pass.grabbed += out.grabbed.length;
-        }
+        saw(out.entries.length);
+        if (pass) pass.grabbed += out.grabbed.length;
         for (const versionId of out.searched) {
           if (upgrade) upgraded += upgradeDue.delete(versionId) ? 1 : 0;
           else searched += missingDue.delete(versionId) ? 1 : 0;
@@ -217,6 +272,8 @@ export function createSweep({
         durationMs: finishedAt - startedAt,
       };
       pass = null;
+      clearTimeout(moving);
+      moving = undefined;
       changed();
     }
   }
