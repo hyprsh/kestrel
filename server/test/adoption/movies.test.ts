@@ -321,6 +321,24 @@ test("a needs-choice row is settled by hand or by its confident suggestion, or r
   expect((await h.commit()).result).toMatchObject({ adopted: 2, failed: 0 });
 });
 
+test("the subtitles of another cut are not taken for a video's", async () => {
+  const h = await start();
+  const dir = "Paddington {tmdb-116149}";
+  const cut = h.movie(`${dir}/film.extended.mkv`);
+  const film = h.movie(`${dir}/film.mkv`);
+  const [own, other] = ["film.en.sup", "film.extended.en.sup"].map((name) =>
+    write(join(h.movies, dir, name)),
+  );
+  await h.scan();
+  const row = await h.rowOf(dir);
+  expect(
+    row.files.map((f: any) => [f.path, f.subtitles.map((s: any) => s.from)]),
+  ).toEqual([
+    [cut, [other]],
+    [film, [own]],
+  ]);
+});
+
 test("a row that cannot be written fails with its files back, and Try again plans it anew", async () => {
   const h = await start();
   const path = h.movie("Paddington {tmdb-116149}/film.mkv");

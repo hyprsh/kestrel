@@ -107,12 +107,15 @@ export interface TrashDeps {
 
 export type Disk = ReturnType<typeof lstatSync> | null;
 
-/** What deleting these files gives back: a file with a link elsewhere stays on the disk. */
+/**
+ * What deleting these files gives back: a file with a link elsewhere stays on the disk, and so does what a symlink
+ * points to. `disk` looks at the path itself.
+ */
 export function freed(paths: string[], disk: (path: string) => Disk): number {
   const links = new Map<string, { size: number; here: number; all: number }>();
   for (const path of paths) {
     const stat = disk(path);
-    if (!stat) continue; // Already gone: nothing to give back
+    if (!stat || stat.isSymbolicLink()) continue; // Nothing to give back
     const inode = `${stat.dev}:${stat.ino}`;
     const found = links.get(inode);
     if (found) found.here++;
@@ -914,9 +917,9 @@ export function createTrash(deps: TrashDeps) {
         if (isAt(path)) {
           if (!isSame(path, f))
             throw new Error("it is not the file that was put there");
-          const { nlink, size } = lstatSync(path);
+          const frees = freed([path], (p) => lstatSync(p));
           unlinkSync(path); // Never what a link points to, and never a folder
-          if (nlink === 1) bytes += size;
+          bytes += frees;
           deleted.push(f);
         }
         if (!isThere(entry)) throw new Error(away);

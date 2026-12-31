@@ -1,6 +1,6 @@
 // Free up space: ranks Movies and seasons by how much room they take and how long nobody has watched them. It only
 // ever suggests; a person picks what goes. YouTube channels are not Titles, so they are never listed.
-import { statSync } from "node:fs";
+import { lstatSync, statSync } from "node:fs";
 import { notFound } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import { historyServers } from "../history/plays.ts";
@@ -98,13 +98,23 @@ export function createSpace(deps: SpaceDeps) {
       let found = stats.get(path);
       if (found === undefined) {
         try {
-          found = statSync(path);
+          found = lstatSync(path);
         } catch {
           found = null;
         }
         stats.set(path, found);
       }
       return found;
+    };
+    /** The date of the file itself, also of one that is a symlink here. */
+    const changedAt = (path: string) => {
+      const stat = disk(path);
+      if (!stat?.isSymbolicLink()) return stat?.mtimeMs;
+      try {
+        return statSync(path).mtimeMs;
+      } catch {
+        return undefined;
+      }
     };
     // Kept, being downloaded or asked for in the last year: never suggested.
     const files = db
@@ -222,7 +232,7 @@ export function createSpace(deps: SpaceDeps) {
           ? r.importedAt
           : Math.min(
               r.importedAt,
-              Math.round(Number(disk(r.path)?.mtimeMs ?? r.importedAt)),
+              Math.round(Number(changedAt(r.path) ?? r.importedAt)),
             );
       const newest = Math.max(...rows.map(arrived));
       if (newest > recent) continue;
