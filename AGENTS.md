@@ -4,6 +4,24 @@ One app for a household that finds, downloads and files movies and series, in pl
 
 It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a Silo plugin in `silo-plugin/`. It was rewritten from Go; the Go version ends at tag `v0.17.0`.
 
+## Product
+
+For one household's media library. One app that finds, downloads and files movies and series, in place of Radarr and Sonarr.
+
+1. One app for both kinds. No second install for TV.
+2. A household picks a Profile instead of tuning numbers: TRaSH Guides' scoring is built in.
+3. A Title can keep several copies, such as 1080p and 4K, each filled and upgraded on its own.
+4. Kestrel files and fills. Who may watch which copy is the media server's choice.
+5. Moving in from Radarr and Sonarr must not mean downloading the library again.
+
+Usenet only for now, with SABnzbd. Besides Titles, Kestrel fetches a YouTube link when asked, with yt-dlp; it follows no channel and uses no YouTube account.
+
+Left out:
+
+- IMDb and Rotten Tomatoes ratings. Neither has a free API, and OMDb needs a key from every user. TMDB's score is shown.
+- Torrents.
+- Changing Custom Format Scores. Profiles use TRaSH's.
+
 ## Stack and conventions
 
 - Bun 1.5 is the package manager and the runtime, everywhere. No npm, npx or Node commands.
@@ -12,24 +30,23 @@ It is a TypeScript server on Bun 1.5 in `server/`, a React app in `web/` and a S
 - The web app is shadcn on Base UI, preset `b1VlIttI`: components in `web/src/components`, theme tokens in `web/src/theme.css`.
 - The docs site is Starlight, in `docs-site/`.
 - CI is one job: the web tests and build, the server's type check, tests and build, and the Silo plugin's type check, tests and host test. `bun run check` runs the rest.
-- Branch from `main` and open pull requests into it. Every push to `main` publishes the `:edge` image.
-- No ADRs. The one custom skill is `verify`, in `.claude/skills/`. What was decided goes in this file or beside the code it is about.
+- Branch from `main` and open pull requests into it. Every push to `main` publishes the `:edge` image, so ask the owner before merging.
+- No ADRs. The one custom skill is `verify`, in `.agents/skills/`. What was decided goes in this file or beside the code it is about.
 
 ## Commands
 
 - Install with `bun install`: one workspace and lockfile for every package
 - Run: `bun run dev:api` and `bun run dev:web` in two terminals
 - Check: `bun run check`. `bun run` lists the narrower scripts; the server's commands are in `server/README.md`
-- Before pushing, run the `verify` skill (`.claude/skills/verify/SKILL.md`)
+- Before pushing, run the `verify` skill (`.agents/skills/verify/SKILL.md`)
 - One server test: `bun test <file> -t <name>` in `server/`
 - With realistic data and no keys: `scripts/demo/demo.sh`, described at its top, and `bun test ./scripts/demo` for the seed. After a change under `web/src`, also run `bun scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots
 
 ## Docs
 
-- `docs/PRODUCT.md`: read before adding or changing a feature
-- `docs/DESIGN.md`: read before changing the web UI or its text
+- `docs/DESIGN.md`: read before changing the web UI, its text or a name in the code
 - `docs/SECURITY.md`: read before touching logins, secrets or anything read from outside
-- `docs/PLAN.md`: what is left before the switch, what comes later and what is left out; take out what gets built
+- `docs/PLAN.md`: what is left and what comes later; take out what gets built
 - `docs/guide/`: what a person sees and sets; keep it true when that changes
 - `CONTRIBUTING.md`: the layout, releases and conventions
 - `server/src/api/contract/`: the API contract

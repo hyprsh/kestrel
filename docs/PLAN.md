@@ -1,6 +1,6 @@
 # Plan
 
-What is left since the TypeScript Kestrel replaced the Go one, what comes later and what is left out.
+What is left since the TypeScript Kestrel replaced the Go one and what comes later.
 
 ## Left to do
 
@@ -30,9 +30,3 @@ What is left since the TypeScript Kestrel replaced the Go one, what comes later 
 - Music: find, download and file albums (#673).
 - Audiobooks (#676).
 - Follow YouTube channels and playlists, and sign in for members-only videos (#677).
-
-## Left out
-
-- IMDb and Rotten Tomatoes ratings. Neither has a free API, and OMDb needs a key from every user. TMDB's score is shown.
-- Torrents. Usenet only.
-- Changing Custom Format Scores. Profiles use TRaSH's.
