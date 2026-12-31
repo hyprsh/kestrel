@@ -375,6 +375,56 @@ test("a Version its Grab covers is not also said to be searched, when the other 
   ]);
 });
 
+test("an Upgrade search is logged for the Version it was for, not for one at its Cutoff", async () => {
+  const log: number[] = [];
+  const due = (versionId: number) => ({ versionId, titleId: 1, fresh: false });
+  const sweep = createSweep({
+    schedule: {
+      missing: () => [],
+      upgrades: () => [due(1), due(2)],
+      searchedMissing: () => {},
+      searchedUpgrade: () => {},
+    },
+    search: async () => ({
+      ...outcome(1, 0),
+      asked: true,
+      searched: [1, 2],
+      wanted: [{ resolution: "uhd", units: [] }],
+    }),
+    indexers: free,
+    history: { record: () => {} },
+    grabsPaused: () => false,
+    logSearch: ({ versionId }) => log.push(versionId),
+    describe: () => ({ title_id: 1, title: "x", has_poster: false }),
+    resolutionOf: (id) => (id === 1 ? "hd" : "uhd"),
+    changed: () => {},
+    now: () => 0,
+  });
+  await sweep.run();
+  expect(log).toEqual([2]);
+});
+
+test("the search on add says when every indexer is paused", async () => {
+  const { add, app, loop, fake } = await startAcquire();
+  await add("movie", 116149);
+  fake.spent.set("search", 60 * 60_000);
+  await loop("search");
+  const last = () => app.history.list({ routine: true, limit: 1 })[0]!;
+  // That one was asked, and failed.
+  expect(last().kind).toBe("search");
+  await add("series", 1396);
+  await loop("search");
+  expect(
+    app.history
+      .list({ routine: true })
+      .filter((e) => e.kind === "search" || e.kind === "search_skipped")
+      .map((e) => [e.kind, e.message])[0],
+  ).toEqual([
+    "search_skipped",
+    "1 due search did not run, as every indexer is paused, backing off or out of budget: Breaking Bad",
+  ]);
+});
+
 describe("searches that did not run", () => {
   const hour = 60 * 60_000;
   const budget = {

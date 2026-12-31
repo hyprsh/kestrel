@@ -135,8 +135,9 @@ export function createSweep({
     why: string,
   ): void {
     for (const versionId of out.searched) {
-      // Searched only for the Title's other Version.
-      if (out.covered.includes(versionId)) continue;
+      // Only the Title's other Version had something to look for.
+      const resolution = resolutionOf(versionId);
+      if (!out.wanted.some((v) => v.resolution === resolution)) continue;
       const grabbed = out.grabbed.filter(
         (g) => g.versionId === versionId,
       ).length;
@@ -183,6 +184,9 @@ export function createSweep({
       const shared = own.every((d) => d.asked?.trigger === asked?.trigger)
         ? asked
         : undefined;
+      // The search on add asks all the same, and is refused where every indexer is paused or backing off.
+      const block =
+        fresh && !indexers.canSweep() ? indexers.sweepBlock() : null;
       const at = now();
       const [season, other] = new Set(own.flatMap((d) => d.seasons ?? []));
       const current: NonNullable<SweepPass["current"]> = {
@@ -225,7 +229,14 @@ export function createSweep({
           console.warn(
             `acquire: a Grab for Title ${titleId} could not be sent: ${error}`,
           );
-        if (out.asked) note(titleId, own, out, upgrade, why);
+        const refused =
+          block &&
+          !block.budget &&
+          !out.entries.length &&
+          new Set(out.failures.map((f) => f.indexerId)).size ===
+            indexers.enabledCount();
+        if (refused) skips.blocked(own, block);
+        else if (out.asked) note(titleId, own, out, upgrade, why);
         const those = (ids: number[]) =>
           own.filter((d) => ids.includes(d.versionId));
         skips.add("active_grab", those(out.covered));
