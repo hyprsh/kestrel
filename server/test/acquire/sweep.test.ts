@@ -28,7 +28,7 @@ const outcome = (versionId: number, grabbed: number): Outcome => ({
 const free = {
   canSweep: () => true,
   enabledCount: () => 1,
-  sweepBlock: () => ({ budget: false, names: [] }),
+  sweepBlock: () => ({ budget: false, all: false, names: [] }),
 };
 
 test("the status follows a pass through what is due, then the Upgrades, and keeps how it went", async () => {
@@ -425,10 +425,67 @@ test("the search on add says when every indexer is paused", async () => {
   ]);
 });
 
+test.each([
+  [
+    true,
+    [
+      "1 due search did not run, as every indexer",
+      "1 due search did not run, as a Grab",
+    ],
+    [],
+  ],
+  // One at 80 % of its budget is asked all the same, so its failure is a search's.
+  [false, ["1 due search did not run, as a Grab"], [2]],
+])(
+  "a new Title's failed search, with every indexer refusing: %p",
+  async (all, skipped, searched) => {
+    const log: string[] = [];
+    const said: number[] = [];
+    const due = (versionId: number) => ({ versionId, titleId: 1, fresh: true });
+    const sweep = createSweep({
+      schedule: {
+        missing: () => [due(1), due(2)],
+        upgrades: () => [],
+        searchedMissing: () => {},
+        searchedUpgrade: () => {},
+      },
+      search: async () => ({
+        ...outcome(1, 0),
+        asked: true,
+        searched: [1, 2],
+        covered: [1],
+        entries: [],
+        wanted: [{ resolution: "uhd", units: [] }],
+      }),
+      indexers: {
+        canSweep: () => false,
+        enabledCount: () => 2,
+        sweepBlock: () => ({ budget: false, all, names: [] }),
+      },
+      history: { record: (e) => log.push(e.message) },
+      grabsPaused: () => false,
+      logSearch: ({ versionId }) => said.push(versionId),
+      describe: () => ({ title_id: 1, title: "x", has_poster: false }),
+      resolutionOf: (id) => (id === 1 ? "hd" : "uhd"),
+      changed: () => {},
+      now: () => 0,
+    });
+    await sweep.run();
+    expect(log.map((m) => m.split(" ").slice(0, 8).join(" "))).toEqual(
+      skipped.map((m) => m.split(" ").slice(0, 8).join(" ")),
+    );
+    expect(said).toEqual(searched);
+  },
+);
+
 describe("searches that did not run", () => {
   const hour = 60 * 60_000;
   const budget = {
-    sweepBlock: () => ({ budget: true, names: ["Indexer 0 (80 % of budget)"] }),
+    sweepBlock: () => ({
+      budget: true,
+      all: false,
+      names: ["Indexer 0 (80 % of budget)"],
+    }),
     enabledCount: () => 1,
   };
 

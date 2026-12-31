@@ -229,13 +229,11 @@ export function createSweep({
           console.warn(
             `acquire: a Grab for Title ${titleId} could not be sent: ${error}`,
           );
-        const refused =
-          block &&
-          !block.budget &&
-          !out.entries.length &&
-          new Set(out.failures.map((f) => f.indexerId)).size ===
-            indexers.enabledCount();
-        if (refused) skips.blocked(own, block);
+        if (block?.all && !out.entries.length)
+          skips.blocked(
+            own.filter((d) => !out.covered.includes(d.versionId)),
+            block,
+          );
         else if (out.asked) note(titleId, own, out, upgrade, why);
         const those = (ids: number[]) =>
           own.filter((d) => ids.includes(d.versionId));

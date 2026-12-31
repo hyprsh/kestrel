@@ -99,6 +99,7 @@ describe("the daily search budget", () => {
     expect(t.rig.indexers.canSweep()).toBe(false);
     expect(t.rig.indexers.sweepBlock()).toEqual({
       budget: true,
+      all: false,
       names: ["Geek (80 % of budget)"],
     });
     expect(t.rig.indexers.status(t.id, 10, 0, 0).sweepsStopped).toBe(true);
