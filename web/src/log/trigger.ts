@@ -44,6 +44,14 @@ export function triggerText(t: LogEvent["trigger"] | undefined): string | null {
   }
 }
 
+/** Who asked for something, in the middle of a sentence: "Navi", "the API key". Undefined when nobody did. */
+export const whoText = (t: LogEvent["trigger"]): string | undefined =>
+  t.kind === "person"
+    ? t.actor || "a person"
+    : t.kind === "api_key"
+      ? "the API key"
+      : undefined;
+
 /** The reason of an event, as the server wrote it ("due: 3 days after it became Wanted"), or null for an entry from before reasons were recorded. */
 export const reasonText = (e: Pick<LogEvent, "reason">): string | null =>
   e.reason ? reasonWords(e.reason) : null;

@@ -39,6 +39,8 @@ export const eventKinds = [
   "profile_changed",
   "profile_deleted",
   "settings_changed",
+  "grabs_paused",
+  "grabs_resumed",
   "trash_updated",
   "trash_rejected",
   "indexer_paused",

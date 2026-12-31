@@ -288,6 +288,22 @@ describe("the Config File", () => {
     expect(events).toHaveLength(logged);
   });
 
+  test("pausing Grabs and another setting at once says both", () => {
+    const declared = declare(
+      "pause_grabs: true\ndisplay:\n  seasons_open: all\n",
+    );
+    const { app } = startApp({ ...declared, env });
+    expect(app.history.list().map((e) => [e.message, e.reason])).toEqual(
+      expect.arrayContaining([
+        ["Grabs paused", "declared in the Config File"],
+        [
+          "Settings changed: display.seasons_open",
+          "declared in the Config File",
+        ],
+      ]),
+    );
+  });
+
   test.each([
     ["nonsense: 1\n", "unknown key nonsense"],
     [

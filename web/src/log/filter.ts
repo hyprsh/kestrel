@@ -89,6 +89,8 @@ const menuOrder = [
   "profile_changed",
   "profile_deleted",
   "settings_changed",
+  "grabs_paused",
+  "grabs_resumed",
   "blocklist_removed",
   "trash_updated",
   "trash_rejected",

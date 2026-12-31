@@ -368,6 +368,21 @@ describe("the acquire API", () => {
     await call("PATCH", "/settings/pause-grabs", { paused: false });
     // Switching it off made the Version due again; the loops do not run in a test.
     await app.jobs.pass("search");
+    // Asked again for what it is, it says nothing new.
+    await call("PATCH", "/settings/pause-grabs", { paused: false });
+    const switched = (await call("GET", "/events")).body.items.filter(
+      (e: { kind: string }) => /grabs_|settings/.test(e.kind),
+    );
+    expect(
+      switched
+        .slice(0, 2)
+        .map((e: { kind: string; message: string }) => [e.kind, e.message]),
+    ).toEqual([
+      ["grabs_resumed", "Grabs resumed"],
+      ["grabs_paused", "Grabs paused"],
+    ]);
+    expect(switched[0].trigger).toMatchObject({ kind: "person" });
+    expect(JSON.stringify(switched)).not.toContain("pause_grabs");
     expect(providers.added).toEqual([bluray]);
     expect(store.db.query("SELECT count(*) AS n FROM grabs").get()).toEqual({
       n: 1,

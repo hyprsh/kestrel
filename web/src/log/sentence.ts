@@ -7,6 +7,7 @@ import { bytesText } from "../format";
 import { manualSearchPath } from "../place";
 import { rejectionText } from "../rejection";
 import { clock } from "./rows";
+import { whoText } from "./trigger";
 
 /** How an event reads: red for an error, amber for a warning, plain otherwise. */
 export type Severity = "plain" | "warning" | "error";
@@ -499,6 +500,11 @@ export function sentence(
         r.result.startsWith("failed") ? "warning" : "plain",
       );
     }
+    case "grabs_paused":
+    case "grabs_resumed": {
+      const who = whoText(e.trigger);
+      return make(m, "event", details(who && `by ${who}`), "plain", false);
+    }
     case "original_offered": {
       const m2 = /^(.+?) has the Original Language only: (.+)$/.exec(m);
       return m2
@@ -635,6 +641,8 @@ export const kindNames: Record<string, string> = {
   profile_changed: "Profile changed",
   profile_deleted: "Profile deleted",
   settings_changed: "Settings changed",
+  grabs_paused: "Grabs paused",
+  grabs_resumed: "Grabs resumed",
   blocklist_removed: "Blocklist entry removed",
   trash_updated: "TRaSH update",
   trash_rejected: "TRaSH update rejected",
