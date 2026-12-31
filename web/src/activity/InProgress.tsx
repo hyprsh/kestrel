@@ -107,18 +107,11 @@ export function SearchPassRow({
     >
       <EntityContent
         fill
-        title={
-          <>
-            {name}
-            {current && !phone && (
-              <span className="font-normal text-muted-foreground">{` · now ${current}`}</span>
-            )}
-          </>
-        }
+        title={name}
         description={<span className="text-xs">{releases}</span>}
       >
-        {/* A phone has no room for it beside the name. */}
-        {current && phone && (
+        {/* On its own line, which wraps: the title would cut it off. */}
+        {current && (
           <span className="text-xs text-muted-foreground">{`Now: ${current}`}</span>
         )}
         {waiting && (

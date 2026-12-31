@@ -14,6 +14,7 @@ import {
   type Scope,
   scopeWants,
 } from "./episodes.ts";
+import type { ParsedRelease } from "../release/types.ts";
 import { normalize } from "./names.ts";
 import {
   type Cache,
@@ -136,15 +137,15 @@ export function createGather({
     /** An earlier answer to the same question, read again as the Title stands now instead of asking the indexers. */
     known?: Result,
     /** Told what each indexer found for the scope as soon as it has answered. */
-    onFound?: (entries: Entry[]) => void,
+    onFound?: (releases: Found[]) => void,
   ): Promise<Gathered> {
     const { title, episodes } = subject;
     const isSeries = title.kind === "series";
     const query = queryOf(subject, scope);
     const named = (names: string[]) =>
       names.some((t) => subject.names.has(normalize(t)));
-    /** The Release scored, or null when it is not about the Title or not within the scope. */
-    function read(release: Found, block: boolean): Entry | null {
+    /** The Release's name parsed, or null when it is not about the Title or not within the scope. */
+    function about(release: Found): ParsedRelease | null {
       const orig = parsed(release.title, title.kind);
       if (!orig) return null;
       // A text hit may be some other Title; a Movie's year may be off by one.
@@ -157,26 +158,14 @@ export function createGather({
         )
           return null;
       }
-      const entry = scoreRelease(subject, release, block, now(), orig);
-      return entry &&
-        (!isSeries || scopeWants(scope, entry.candidate.parsed, episodes))
-        ? entry
-        : null;
+      if (!isSeries) return orig;
+      const p = resolveDaily(orig, episodes);
+      return p && scopeWants(scope, p, episodes) ? orig : null;
     }
 
-    /** What was read for `onFound`, so that nothing is scored twice. */
-    const early = new Map<Found, { entry: Entry | null; block: boolean }>();
+    // Only counted here: they are scored once every indexer has answered, as things stand then.
     const asking: How = onFound
-      ? {
-          ...how,
-          answered(releases) {
-            for (const r of releases) {
-              const block = blocked(r);
-              early.set(r, { entry: read(r, block), block });
-            }
-            onFound(releases.flatMap((r) => early.get(r)!.entry ?? []));
-          },
-        }
+      ? { ...how, answered: (releases) => onFound(releases.filter(about)) }
       : how;
     const result =
       known ??
@@ -187,12 +176,10 @@ export function createGather({
     const found: Entry[] = [];
     const at = now();
     for (const release of result.releases) {
-      const block = blocked(release);
-      const before = early.get(release);
-      // It may have been blocklisted while the other indexers were still answering.
+      const orig = about(release);
       const entry =
-        before?.block === block ? before.entry : read(release, block);
-      if (entry) found.push(Object.assign(entry, { at }));
+        orig && scoreRelease(subject, release, blocked(release), at, orig);
+      if (entry) found.push(entry);
     }
 
     // A Movie with no release date counts as released once any Release for it is seen.

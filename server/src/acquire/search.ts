@@ -1,6 +1,12 @@
 // The searches: the automatic one, which grabs what `decide` plans, and the manual one, which lists every Release.
 import type { Store } from "../db/store.ts";
-import type { Failure, How, Indexers, Result } from "../indexers/indexers.ts";
+import type {
+  Failure,
+  Found,
+  How,
+  Indexers,
+  Result,
+} from "../indexers/indexers.ts";
 import type { Resolution } from "../profiles/service.ts";
 import { needsNoUpgrade } from "../scoring/profile.ts";
 import {
@@ -29,7 +35,13 @@ import {
 import { type Gather, type Gathered, queryOf, scoreRelease } from "./gather.ts";
 import { type By, ReleaseExpired, type Send, type Sent } from "./grab.ts";
 import { namedEpisodes } from "./named.ts";
-import { type Cache, type Entry, entryKey, type Group } from "./releases.ts";
+import {
+  type Cache,
+  type Entry,
+  entryKey,
+  type Group,
+  releaseKey,
+} from "./releases.ts";
 import type { HeldFile, Subject, SubjectVersion } from "./subject.ts";
 import {
   type Placeholders,
@@ -281,7 +293,7 @@ export function createSearch({
     versions: Version[],
     group: Group,
     how: How,
-    onFound?: (entries: Entry[]) => void,
+    onFound?: (releases: Found[]) => void,
   ): Promise<Omit<Gathered, "result">> {
     const askFor = (s: Scope) =>
       gather(subject, s, group, how, undefined, onFound);
@@ -431,8 +443,8 @@ export function createSearch({
     const finished = seasonsFinished(subject.episodes, now());
     const seen = new Map<string, Entry>();
     const counted = new Set<string>();
-    const count = (entries: Entry[]) => {
-      for (const e of entries) counted.add(entryKey(e));
+    const count = (releases: Found[]) => {
+      for (const r of releases) counted.add(releaseKey(r));
       progress?.({ wanted: versions, releases: counted.size });
     };
     count([]);
@@ -475,7 +487,7 @@ export function createSearch({
         seen.set(entryKey(e), e);
         round.candidates.push(e.candidate);
       }
-      count([...seen.values()]);
+      count([...seen.values()].map((e) => e.release));
       if (isSeries && !upgrade) {
         planUnlisted(round, subject, scope, now());
         // An earlier group's plans may already hold an unlisted episode.

@@ -1436,7 +1436,7 @@ describe("Activity", () => {
     const region = await screen.findByRole("region", { name: "In progress" });
     const pass = within(region).getByRole("listitem", { name: "Search pass" });
     expect(pass).toHaveTextContent(
-      "Searching Wanted · now Breaking Bad · S05E11 · 4K · 14 releases so far",
+      "Now: Breaking Bad · S05E11 · 4K · 14 releases so far",
     );
     expect(pass).toHaveTextContent("40 releases checked · 1 Grab so far");
     expect(pass).toHaveTextContent("3 of 12");
