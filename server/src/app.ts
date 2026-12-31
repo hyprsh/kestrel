@@ -421,6 +421,7 @@ export function createApp({
     library,
     grabsPaused: pause.paused,
     searchMoved: () => stream.changed("search"),
+    queueMoved: () => stream.changed("queue"),
   });
   const kickSearch = () => jobs.kick("search");
   const requests = createRequests({

@@ -43,6 +43,7 @@ export interface Tracked {
   stalled_reason: string | null;
   stalled_since: number | null;
   next_import_at: number | null;
+  import_checking: number | null;
   created_at: number;
   updated_at: number;
 }

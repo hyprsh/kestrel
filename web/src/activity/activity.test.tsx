@@ -141,6 +141,20 @@ describe("Activity", () => {
     ).toBeInTheDocument();
   });
 
+  it("says how many files a running Import is checking, once that is known", async () => {
+    const importing = (grab_id: number, checking: number | null) =>
+      queueItem({ grab_id, phase: "importing", checking });
+    fakeQueue([importing(1, 12), importing(2, 1), importing(3, null)]);
+    await openActivity();
+
+    const rows = within(
+      await screen.findByRole("region", { name: "In progress" }),
+    ).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent(/Checking 12 files$/);
+    expect(rows[1]).toHaveTextContent(/Checking 1 file$/);
+    expect(rows[2]).toHaveTextContent(/Importing$/);
+  });
+
   it("shows In progress above History: one row per live Grab with its state, and the Grabs that ended by day", async () => {
     fakeQueue([
       queueItem({ grab_id: 1, phase: "queued", release_name: "A.Queued-GRP" }),

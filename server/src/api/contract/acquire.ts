@@ -181,6 +181,8 @@ const queued = s.object({
   stuck: s.nullable(
     s.object({ reason: s.oneOf("paused", "no_progress"), since: s.instant() }),
   ),
+  /** How many downloaded files its running Import is checking; null while that is not known. */
+  checking: s.nullable(s.int()),
 });
 
 export const listQueue = route({

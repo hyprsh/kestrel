@@ -17,7 +17,8 @@ export interface SearchFinished {
   version_id: number;
   title: string;
   upgrade: boolean;
-  outcome: "grabbed" | "none" | "failed";
+  /** `nothing_to_upgrade`: an Upgrade search that had nothing to look for, so no indexer was asked. */
+  outcome: "grabbed" | "none" | "nothing_to_upgrade" | "failed";
   /** The names of the Releases grabbed for the Version. */
   grabbed: string[];
   /** Why it failed. */
