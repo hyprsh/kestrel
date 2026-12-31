@@ -160,6 +160,8 @@ export function fields(
       if (!data.from) add("Message", m);
       break;
     case "delete":
+    case "file_trashed":
+    case "file_restored":
       add("What", m);
       add(
         "Paths",

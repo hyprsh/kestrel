@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createInstances } from "../../src/plugins/instances.ts";
 import { createRegistry, type Plugin } from "../../src/plugins/plugin.ts";
 import { createSpace } from "../../src/space/space.ts";
+import { createTrash } from "../../src/space/trash.ts";
 import { harness, write } from "../imports/harness.ts";
 
 const day = 24 * 60 * 60 * 1000;
@@ -46,10 +47,16 @@ function setup() {
       throw new Error("Silo is down");
     };
   };
+  const trash = createTrash({
+    store: h.store,
+    context: h.context,
+    library: h.library,
+    now: () => now,
+  });
   const space = createSpace({
     store: h.store,
     library: h.library,
-    organiser: h.organiser,
+    trash,
     imports: h.context,
     instances,
     readPlays: async () => reading(),
@@ -235,6 +242,9 @@ describe("free up space", () => {
       { monitored: 0 },
     ]);
     expect(h.all("SELECT * FROM files")).toEqual([]);
+    expect(h.space.overview().trash.entries).toMatchObject([
+      { title: "Dark", season: 1, files: 3, size: 15, reachable: true },
+    ]);
   });
 
   test("deleting takes only what is still suggested, and unmonitors it", async () => {
@@ -271,7 +281,8 @@ describe("free up space", () => {
       { monitored: 1 },
     ]);
     expect(h.events().at(-1)).toMatchObject({
-      kind: "delete",
+      kind: "file_trashed",
+      message: "Moved film.mkv to the trash",
       reason: "deleted to free up space",
     });
   });

@@ -21,6 +21,7 @@ import { createImporter } from "../../src/imports/import.ts";
 import { createOrganiser } from "../../src/imports/organise.ts";
 import { createRescorer } from "../../src/imports/rescore.ts";
 import { createLibrary } from "../../src/library/service.ts";
+import type { Store } from "../../src/db/store.ts";
 import type { MovieDetails, SeriesDetails } from "../../src/metadata/types.ts";
 import type { Info, Prober } from "../../src/probe/probe.ts";
 import { createProfiles } from "../../src/profiles/service.ts";
@@ -110,10 +111,13 @@ afterAll(() => {
 
 export interface HarnessOptions extends Partial<
   Pick<ImportsDeps, "link" | "rename" | "remove" | "step" | "prober">
-> {}
+> {
+  /** Opens this Library again, as a restart does, instead of a new one. */
+  again?: { store: Store; dir: string };
+}
 
-export function harness(options: HarnessOptions = {}) {
-  const store = testStore();
+export function harness({ again, ...options }: HarnessOptions = {}) {
+  const store = again?.store ?? testStore();
   const db = store.db;
   const history = createHistory(store);
   const profiles = createProfiles({
@@ -122,7 +126,7 @@ export function harness(options: HarnessOptions = {}) {
     snapshot: () => embeddedSnapshot(),
   });
   const library = createLibrary({ store, history, profiles });
-  const dir = tempDir();
+  const dir = again?.dir ?? tempDir();
   const root = join(dir, "movies");
   const tv = join(dir, "tv");
   const downloads = join(dir, "downloads");

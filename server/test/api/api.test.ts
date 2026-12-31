@@ -388,6 +388,8 @@ describe("the contract", () => {
       "/setup/complete",
       "/space",
       "/space/delete",
+      "/space/trash/delete",
+      "/space/trash/{id}/undo",
       "/stalled-imports/discard",
       "/stalled-imports/retry",
       "/stats",

@@ -1,4 +1,5 @@
-// Free up space: what watch history says can be deleted. Nothing is deleted until it is asked for by name.
+// Free up space: what watch history says can be deleted. Nothing is deleted until it is asked for by name, and then it
+// waits in the trash.
 import { route } from "./route.ts";
 import * as s from "./schema.ts";
 
@@ -17,6 +18,24 @@ const proposal = s.object({
   arrived_at: s.instant(),
 });
 
+const failed = s.array(s.object({ title: s.string(), reason: s.string() }));
+
+/** A Movie or a season in the trash. */
+const trashEntry = s.object({
+  id: s.string(),
+  title: s.string(),
+  year: s.nullable(s.int()),
+  season: s.nullable(s.int()),
+  /** What deleting it for good frees: a file also linked from elsewhere counts nothing. How large the files were while
+   * it is not `reachable`. */
+  size: s.int(),
+  files: s.int(),
+  /** False while its disk is away or an Undo died half way: it cannot be deleted and does not expire. */
+  reachable: s.boolean(),
+  /** When it is deleted for good. */
+  expires_at: s.instant(),
+});
+
 export const getSpace = route({
   method: "GET",
   path: "/space",
@@ -33,6 +52,10 @@ export const getSpace = route({
     unidentified_plays: s.int(),
     /** What is large and long unwatched first. Empty unless `ready`. */
     proposals: s.array(proposal),
+    /** What was deleted and can still be put back, what goes first on top. It takes up its space until it is gone. */
+    trash: s.array(trashEntry),
+    /** What deleting all of the trash that is `reachable` frees. */
+    trash_size: s.int(),
     kept: s.array(
       s.object({
         title_id: s.int(),
@@ -56,7 +79,7 @@ export const freeSpace = route({
   method: "POST",
   path: "/space/delete",
   operationId: "freeSpace",
-  summary: "Delete suggested files and stop monitoring them",
+  summary: "Move suggested files to the trash and stop monitoring them",
   body: s.object({
     items: s.array(
       s.object({ title_id: s.int(), season: s.nullable(s.int({ min: 1 })) }),
@@ -65,8 +88,32 @@ export const freeSpace = route({
   }),
   response: s.object({
     deleted: s.int(),
+    /** What is freed once they are deleted for good. */
     bytes: s.int(),
     /** What was left, in whole or in part, and why. */
-    failed: s.array(s.object({ title: s.string(), reason: s.string() })),
+    failed,
   }),
+});
+
+export const undoTrash = route({
+  method: "POST",
+  path: "/space/trash/:id/undo",
+  operationId: "undoTrash",
+  summary: "Put a Movie or season back from the trash",
+  params: s.object({ id: s.string() }),
+  response: s.object({
+    /** Files somebody took out of the trash, which could not be put back. */
+    missing: s.array(s.string()),
+    /** Files on the disk again but not in the Library: their episode is gone and its place is another's. */
+    unlisted: s.array(s.string()),
+  }),
+});
+
+export const deleteTrash = route({
+  method: "POST",
+  path: "/space/trash/delete",
+  operationId: "deleteTrash",
+  summary: "Delete what is in the trash for good",
+  body: s.object({ ids: s.array(s.string(), { max: 10000 }) }),
+  response: s.object({ deleted: s.int(), bytes: s.int(), failed }),
 });

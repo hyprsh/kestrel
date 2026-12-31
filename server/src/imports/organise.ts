@@ -296,7 +296,6 @@ export function createOrganiser(
     versionId: number,
     scope: Scope,
     blocklist: boolean,
-    reason = "deleted by hand",
   ): Promise<Deleted> {
     return context.locked(titleId, async () => {
       const t = title(titleId);
@@ -350,7 +349,7 @@ export function createOrganiser(
         records.removeFiles(removed.map((f) => f.id));
         if (t.folder) context.folderChanged?.(join(t.root_folder, t.folder));
       }
-      recordDeleted(t, versionId, out, blocklist, episodes, reason);
+      recordDeleted(t, versionId, out, blocklist, episodes);
       return out;
     });
   }
@@ -361,7 +360,6 @@ export function createOrganiser(
     out: Deleted,
     blocklist: boolean,
     episodes: ReturnType<typeof records.episodesByFile>,
-    reason: string,
   ): void {
     if (!out.files.length && !out.notDeleted.length) return;
     const codes = new Map(
@@ -408,7 +406,7 @@ export function createOrganiser(
       titleId: t.id,
       versionId,
       message: message[0]!.toUpperCase() + message.slice(1),
-      reason,
+      reason: "deleted by hand",
       trigger: context.trigger("delete"),
       data: {
         paths: out.files.map((f) => f.path),

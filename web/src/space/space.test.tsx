@@ -2,7 +2,12 @@ import { QueryClient } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "bun:test";
-import { freeSpace, getSpace } from "@contract/space.ts";
+import {
+  deleteTrash,
+  freeSpace,
+  getSpace,
+  undoTrash,
+} from "@contract/space.ts";
 import { App } from "../App";
 import type { Space } from "../api/space";
 import { server } from "../test/server";
@@ -37,8 +42,33 @@ const overview: Space = {
       arrived_at: "2025-02-01T00:00:00Z",
     },
   ],
+  trash: [],
+  trash_size: 0,
   kept: [],
 };
+
+const trashed = (id: string, title: string, size: number) => ({
+  id,
+  title,
+  year: 2014,
+  season: null,
+  size,
+  files: 1,
+  reachable: true,
+  expires_at: "2030-01-08T12:00:00Z",
+});
+
+function open() {
+  history.replaceState(null, "", "/space");
+  render(
+    <App
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    />,
+  );
+  return userEvent.setup();
+}
 
 afterEach(() => history.replaceState(null, "", "/"));
 
@@ -52,15 +82,7 @@ describe("Free up space", () => {
         return response(200).json({ deleted: 1, bytes: 1024, failed: [] });
       }),
     );
-    const user = userEvent.setup();
-    history.replaceState(null, "", "/space");
-    render(
-      <App
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      />,
-    );
+    const user = open();
 
     expect(
       await screen.findByRole("button", { name: /^Delete 0 items/ }),
@@ -75,10 +97,98 @@ describe("Free up space", () => {
     );
     await user.click(screen.getByRole("button", { name: /^Delete 1 item/ }));
     expect(sent).toEqual([]);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("wait 7 days in the trash");
+    expect(dialog).not.toHaveTextContent(/permanent|cannot/);
     await user.click(
       await screen.findByRole("button", { name: "Delete Files" }),
     );
-    expect(await screen.findByText(/Deleted 1 item/)).toBeInTheDocument();
+    const done = await screen.findByText(/Moved 1 item to the trash/);
+    expect(done).toHaveTextContent("will be free once deleted for good");
     expect(sent).toEqual([{ items: [{ title_id: 2, season: 1 }] }]);
+  });
+
+  it("lists the trash, puts back on Undo and says why it could not", async () => {
+    let trash = [trashed("a", "Paddington", 2048), trashed("b", "Up", 1024)];
+    server.use(
+      on(getSpace, ({ response }) =>
+        response(200).json({ ...overview, trash, trash_size: 3072 }),
+      ),
+      on(undoTrash, ({ params, response }) => {
+        if (params.id === "b")
+          return response("default").json(
+            {
+              type: "about:blank",
+              title: "conflict",
+              status: 409,
+              code: "cannot_undo",
+              detail: "Another file is at /media/up.mkv now",
+            },
+            { status: 409 },
+          );
+        trash = trash.filter((e) => e.id !== params.id);
+        return response(200).json({ missing: [], unlisted: ["e1.mkv"] });
+      }),
+    );
+    const user = open();
+    const list = await screen.findByRole("region", { name: "Trash" });
+    expect(list).toHaveTextContent(
+      "still take up their space. Deleting them for good frees 3 KB",
+    );
+    expect(list).toHaveTextContent("deleted for good on Jan 8, 2030");
+    await user.click(
+      screen.getByRole("button", { name: "Undo deleting Up (2014)" }),
+    );
+    expect(
+      await screen.findByText(/Another file is at \/media\/up.mkv now/),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Undo deleting Paddington (2014)" }),
+    );
+    expect(
+      await screen.findByText(
+        /Paddington \(2014\) is back in the Library\. e1\.mkv: on the disk but not in the Library/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Undo deleting Paddington (2014)" }),
+    ).toBeNull();
+  });
+
+  it("deletes for good only after a confirm, and only then says space is free", async () => {
+    const sent: unknown[] = [];
+    let trash = [
+      trashed("a", "Paddington", 2048),
+      { ...trashed("b", "Up", 1024), reachable: false },
+    ];
+    server.use(
+      on(getSpace, ({ response }) =>
+        response(200).json({ ...overview, trash, trash_size: 4096 }),
+      ),
+      on(deleteTrash, async ({ request, response }) => {
+        sent.push(await request.clone().json());
+        trash = trash.slice(1);
+        return response(200).json({ deleted: 1, bytes: 2048, failed: [] });
+      }),
+    );
+    const user = open();
+    await user.click(
+      await screen.findByRole("button", { name: "Delete All Now" }),
+    );
+    expect(sent).toEqual([]);
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "cannot be put back",
+    );
+    // What the server says all of it frees: two entries can hold links to one file.
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(/free 4\S* KB/);
+    await user.click(screen.getByRole("button", { name: "Delete for Good" }));
+    expect(
+      await screen.findByText(/Deleted 1 item for good and freed/),
+    ).toBeInTheDocument();
+    // Not the one whose disk is away.
+    expect(sent).toEqual([{ ids: ["a"] }]);
+    expect(screen.getByRole("region", { name: "Trash" })).toHaveTextContent(
+      "its disk cannot be reached or an Undo was cut short, so it stays",
+    );
   });
 });

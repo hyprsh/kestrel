@@ -12,8 +12,9 @@ import {
   isInside,
   sampleRx,
   stemOf,
+  subtitleExts,
   subtitleOf,
-  textSubExts,
+  trashFolder,
   videoExts,
   type RecordedPaths,
 } from "./files.ts";
@@ -44,8 +45,6 @@ const junkNames = new Set(["thumbs.db", ".ds_store"]);
 const imageExts = new Set([".jpg", ".jpeg", ".png", ".webp", ".tbn"]);
 const artworkRx =
   /(^|[-_. ])(poster|fanart|folder|banner|logo|clearart|clearlogo|landscape|thumb|backdrop|background|cover|disc|keyart)$|^season[-0-9a-z ]*$/i;
-/** Image subtitles count too: Import does not keep them, but they are there. */
-const subtitleExts = new Set([...textSubExts, ".sub", ".idx", ".sup"]);
 const previewTtlMs = 3_600_000;
 const maxPreviews = 8;
 
@@ -85,6 +84,7 @@ function scan(
     }
     for (const entry of entries) {
       const path = join(dir, entry.name);
+      if (entry.name === trashFolder) continue; // Of a Root folder in here
       if (entry.isDirectory()) {
         dirs.push(path);
         walk(path);
@@ -160,13 +160,19 @@ export function createCleanup(context: Context) {
     { at: number; categories: CleanupCategory[]; folders: Map<number, string> }
   >();
 
+  /** What is not Clean up's: files a Version holds, and what the trash of Free up space still counts on. */
+  function inUse(): RecordedPaths {
+    const [held, trash] = [records.heldPaths(), records.trashPaths()];
+    return { has: (path) => held.has(path) || trash.has(path) };
+  }
+
   /** The Unmanaged files of the named Titles, or of every tracked Title. Files a Version holds are never listed. */
   function preview(titleIds: number[] = []) {
     const tracked = records.tracked();
     for (const id of titleIds)
       if (!tracked.some((t) => t.id === id))
         throw notFound("no such Title folder");
-    const held = records.heldPaths();
+    const held = inUse();
     const primary = context.primaryCode();
     const groups = categories.map((key): CleanupCategory => ({
       key,
@@ -217,7 +223,7 @@ export function createCleanup(context: Context) {
     if (!found || context.now() - found.at > previewTtlMs)
       throw notFound("That Clean up preview is gone; preview again");
     previews.delete(previewId);
-    const held = records.heldPaths();
+    const held = inUse();
     const skip = new Set(exclude);
     const result = { deleted: 0, bytes: 0, failed: 0 };
     const perTitle = new Map<number, { deleted: number; bytes: number }>();

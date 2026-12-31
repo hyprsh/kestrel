@@ -28,8 +28,13 @@ export const videoExts = new Set([
   ".mpeg",
   ".webm",
 ]);
+/** The hidden folder of a Root folder that holds what Free up space deleted. */
+export const trashFolder = ".kestrel-trash";
 /** The subtitle formats Import keeps; image subtitles (.sub/.idx, .sup) are not. */
 export const textSubExts = new Set([".srt", ".ass", ".ssa", ".vtt", ".smi"]);
+
+/** Image subtitles count too: Import does not keep them, but Adoption does. */
+export const subtitleExts = new Set([...textSubExts, ".sub", ".idx", ".sup"]);
 
 export const sampleRx = /(^|[^a-z0-9])samples?([^a-z0-9]|$)/i;
 const extraRx =
@@ -187,16 +192,22 @@ export async function place(
   return { cross: true };
 }
 
-/** The subtitles named after a video. */
-export function sidecarsOf(video: string): string[] {
+/** The video a subtitle is named after: `film.extended.en.srt` is of `film.extended.mkv`, not of `film.mkv`. */
+export const videoOf = (sub: string, videos: string[]): string | undefined =>
+  videos
+    .filter((video) => sub.startsWith(`${stemOf(video)}.`))
+    .sort((a, b) => stemOf(b).length - stemOf(a).length)[0];
+
+/** The subtitles that are a video's, of these formats. */
+export function sidecarsOf(video: string, exts = textSubExts): string[] {
   const dir = dirname(video);
-  const prefix = `${stemOf(basename(video))}.`;
   if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter(
-      (name) => name.startsWith(prefix) && textSubExts.has(extension(name)),
-    )
-    .map((name) => join(dir, name));
+  const paths = readdirSync(dir).map((name) => join(dir, name));
+  // It comes first: of `film.mkv` and `film.mp4` each has the subtitles.
+  const videos = [video, ...paths.filter((p) => videoExts.has(extension(p)))];
+  return paths.filter(
+    (path) => exts.has(extension(path)) && videoOf(path, videos) === video,
+  );
 }
 
 /** A subtitle that cannot go is left: it must not stop the delete its video is part of. */

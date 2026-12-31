@@ -188,6 +188,24 @@ describe("the sentence of each kind the server records", () => {
       "Deleted Paddington · Paddington.mkv (S01E02); blocklisted R",
     ],
     [
+      "delete for good",
+      ev("delete", "Deleted 10 files of season 1 for good"),
+      "Deleted Paddington · 10 files of season 1 for good",
+    ],
+    [
+      "file_trashed",
+      ev(
+        "file_trashed",
+        "Moved 9 files of season 1 to the trash; left e1.mkv: EACCES",
+      ),
+      "Moved to the trash Paddington · 9 files of season 1 · left e1.mkv: EACCES",
+    ],
+    [
+      "file_restored",
+      ev("file_restored", "Put film.mkv back from the trash"),
+      "Put back from the trash Paddington · film.mkv",
+    ],
+    [
       "title_refreshed",
       ev("title_refreshed", "Refreshed from the metadata providers", null, {
         routine: true,

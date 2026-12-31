@@ -50,9 +50,14 @@ export function createContext(deps: ImportsDeps) {
   const now = deps.now ?? Date.now;
   const held = new Map<number, { tail: Promise<unknown>; imports: number }>();
 
-  return {
+  const context = {
     ...deps,
     now,
+    /**
+     * Finishes what a run that died left half way between a Title's folder and the trash of Free up space, or throws
+     * while it cannot. The trash sets it.
+     */
+    finishTrash: undefined as ((titleId: number) => void) | undefined,
     records: createRecords(deps.store, now),
 
     primaryCode: (): string =>
@@ -69,7 +74,7 @@ export function createContext(deps: ImportsDeps) {
       return !checkRootFolders({ movies: [root] }).length;
     },
 
-    /** Runs `work` once every other change of the Title's files is done. */
+    /** Runs `work` once every other change of the Title's files is done, one that a run died on too. */
     async locked<T>(
       titleId: number,
       work: () => Promise<T> | T,
@@ -78,7 +83,10 @@ export function createContext(deps: ImportsDeps) {
       const lock = held.get(titleId) ?? { tail: Promise.resolve(), imports: 0 };
       held.set(titleId, lock);
       if (importing) lock.imports++;
-      const run = lock.tail.then(work);
+      const run = lock.tail.then(() => {
+        context.finishTrash?.(titleId);
+        return work();
+      });
       const tail = run.catch(() => {});
       lock.tail = tail;
       try {
@@ -96,6 +104,7 @@ export function createContext(deps: ImportsDeps) {
     trigger: (via: string): Trigger =>
       triggerNow() ?? { kind: "job", actor: null, via },
   };
+  return context;
 }
 
 export type Context = ReturnType<typeof createContext>;

@@ -202,3 +202,19 @@ describe("renaming after a refresh", () => {
     );
   });
 });
+
+test("the subtitles of another cut are left when a file is deleted or renamed", async () => {
+  const h = harness();
+  const id = h.movie();
+  await h.importer.import(
+    h.job(id, "Paddington.2014.1080p.BluRay.x264-GRP", movie),
+  );
+  const { path } = h.rows()[0]!;
+  const cut = path.replace(/mkv$/, "extended.mkv");
+  const sub = cut.replace(/mkv$/, "en.srt");
+  for (const other of [cut, sub]) write(other);
+  await h.organiser.deleteFiles(id, h.versionOf(id), {}, false);
+  expect(existsSync(path)).toBe(false);
+  expect(existsSync(path.replace(/mkv$/, "eng.srt"))).toBe(false);
+  expect([cut, sub].map((p) => existsSync(p))).toEqual([true, true]);
+});
