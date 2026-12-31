@@ -10,6 +10,41 @@ const freePort = async () => {
   return port;
 };
 
+const levels = (level: string) =>
+  Bun.spawnSync([
+    process.execPath,
+    "-e",
+    `import { debug, setLogLevel } from ${JSON.stringify(join(import.meta.dir, "../src/log.ts"))};
+     setLogLevel(${JSON.stringify(level)});
+     debug(() => { console.log("built"); return "d\\r\\nd http://x.example/get?apikey=secret end"; });
+     console.log("i"); console.warn("w"); console.error("e");`,
+  ]);
+
+test("each log level shows what is at it and above", () => {
+  const shown = (level: string) => {
+    const { stdout, stderr } = levels(level);
+    return [stdout, stderr].map((out) => out.toString().trim().split("\n"));
+  };
+  expect(shown("debug")).toEqual([
+    ["built", "d d <url> end", "i"],
+    ["w", "e"],
+  ]);
+  expect(shown("info")).toEqual([["i"], ["w", "e"]]);
+  expect(shown("warn")).toEqual([[""], ["w", "e"]]);
+  expect(shown("error")).toEqual([[""], ["e"]]);
+});
+
+test("an unknown log level stops the start", () => {
+  const { exitCode, stderr } = Bun.spawnSync(
+    [process.execPath, join(import.meta.dir, "../src/main.ts")],
+    { env: { KESTREL_LOG_LEVEL: "loud" } },
+  );
+  expect(exitCode).toBe(1);
+  expect(stderr.toString()).toBe(
+    'kestrel: KESTREL_LOG_LEVEL: "loud" is not one of debug, info, warn, error\n',
+  );
+});
+
 test("a build says which version and commit it is", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kestrel-"));
   // Without this the started server would ask GitHub.

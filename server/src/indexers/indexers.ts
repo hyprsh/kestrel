@@ -6,6 +6,7 @@
  */
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
+import { debug } from "../log.ts";
 import type {
   Caps,
   Indexer,
@@ -176,6 +177,22 @@ function idQuery(query: Query, caps: Caps): SearchQuery | null {
   return out.imdbId || out.tmdbId || out.tvdbId ? out : null;
 }
 
+/** What a request asks for, in words for the debug lines. */
+const asks = (q: SearchQuery): string =>
+  [
+    q.media === "tv" ? "Series" : "Movies",
+    q.mode === "rss" && "feed",
+    q.text && JSON.stringify(q.text),
+    q.imdbId && `imdb=${q.imdbId}`,
+    q.tmdbId && `tmdb=${q.tmdbId}`,
+    q.tvdbId && `tvdb=${q.tvdbId}`,
+    q.season && `season=${q.season}`,
+    q.episode && `episode=${q.episode}`,
+    q.offset && `offset=${q.offset}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
 /** The free-text searches for the titles, without repeats. */
 function textQueries({ media, titles = [], year }: Query): string[] {
   const out = new Map<string, string>();
@@ -332,7 +349,16 @@ export function createIndexers({
     how: How,
   ) {
     how.signal?.throwIfAborted();
-    const hold = gate(instance, query, how);
+    let hold: number;
+    try {
+      hold = gate(instance, query, how);
+    } catch (error) {
+      debug(
+        () =>
+          `indexers: ${instance.name} not asked for ${asks(query)}: ${failureOf(instance, error).message}`,
+      );
+      throw error;
+    }
     if (hold > 0) await sleep(hold, how.signal);
     how.asked?.add(instance.id);
     const start = now();
@@ -342,10 +368,20 @@ export function createIndexers({
         query,
         how.signal,
       );
-      note(instance, result.limits, undefined, now() - start);
+      const took = now() - start;
+      note(instance, result.limits, undefined, took);
+      debug(
+        () =>
+          `indexers: ${instance.name} asked for ${asks(query)}: ${result.releases.length} Releases in ${took} ms`,
+      );
       return result;
     } catch (error) {
-      note(instance, null, error, now() - start, how.signal);
+      const took = now() - start;
+      note(instance, null, error, took, how.signal);
+      debug(
+        () =>
+          `indexers: ${instance.name} asked for ${asks(query)}: failed in ${took} ms: ${failureOf(instance, error, how.signal).message}`,
+      );
       throw error;
     }
   }

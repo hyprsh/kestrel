@@ -1,3 +1,5 @@
+import { type LogLevel, logLevels } from "./log.ts";
+
 /** The bootstrap environment variables. Everything else lives in the database. */
 export interface Config {
   port: number;
@@ -17,6 +19,7 @@ export interface Config {
   tmdbImageUrl: string;
   tvdbApiUrl: string;
   umask: number;
+  logLevel: LogLevel;
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -38,6 +41,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     : NaN;
   if (Number.isNaN(umask))
     throw new Error(`UMASK: ${JSON.stringify(env.UMASK)} is not an octal mode`);
+  const level = env.KESTREL_LOG_LEVEL || "info";
+  const logLevel = logLevels.find((l) => l === level);
+  if (!logLevel)
+    throw new Error(
+      `KESTREL_LOG_LEVEL: ${JSON.stringify(level)} is not one of ${logLevels.join(", ")}`,
+    );
   const url = (name: string) => {
     const value = env[name]?.trim() ?? "";
     if (value && !/^https?:$/.test(URL.parse(value)?.protocol ?? ""))
@@ -60,5 +69,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     tmdbImageUrl: url("KESTREL_TMDB_IMAGE_URL"),
     tvdbApiUrl: url("KESTREL_TVDB_API_URL"),
     umask,
+    logLevel,
   };
 }

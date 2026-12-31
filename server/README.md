@@ -17,8 +17,8 @@ It serves the web app from `../web/dist`, so run `bun run build` in `web/` first
 the executable.
 
 It reads `KESTREL_PORT`, `KESTREL_BASE_URL`, `KESTREL_CONFIG_DIR`, `KESTREL_DATA_DIR` (where the Root folders start
-out), `KESTREL_API_KEY`, `KESTREL_CONFIG_FILE`, `KESTREL_TMDB_API_KEY`, `KESTREL_TVDB_API_KEY` and `UMASK`, and
-the three provider URLs under Metadata.
+out), `KESTREL_API_KEY`, `KESTREL_CONFIG_FILE`, `KESTREL_LOG_LEVEL`, `KESTREL_TMDB_API_KEY`, `KESTREL_TVDB_API_KEY`
+and `UMASK`, and the three provider URLs under Metadata.
 `kestrel reset-password [--password-stdin]` sets a new admin password while the server runs.
 
 ## API
@@ -44,6 +44,11 @@ proxy's login header.
 
 `history.record()` writes the Log and tells the open streams; a request or a loop's pass supplies the trigger.
 `jobs.add()` registers a loop, `jobs.kick()` wakes it. There is no job queue: each loop works out what is due from the data itself. `stream.snapshot()` adds a live state to `/stream`.
+
+## Logs
+
+`KESTREL_LOG_LEVEL` silences the `console` methods below it (`src/log.ts`): `console.log` is info. For a debug line call
+`debug(() => ...)`, whose function runs at that level only. Never put a secret or an indexer's link in one.
 
 ## Settings
 
