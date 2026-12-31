@@ -22,9 +22,12 @@ export interface Answer {
 
 export function redact(text: string, secret: string): string {
   if (!secret) return text;
+  // URLSearchParams, which the requests are built with, encodes more than encodeURIComponent.
+  const inQuery = new URLSearchParams([["", secret]]).toString().slice(1);
   return text
     .replaceAll(secret, "***")
-    .replaceAll(encodeURIComponent(secret), "***");
+    .replaceAll(encodeURIComponent(secret), "***")
+    .replaceAll(inQuery, "***");
 }
 
 /** The connection's `url` without a trailing slash. */

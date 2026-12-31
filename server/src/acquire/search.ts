@@ -445,7 +445,11 @@ export function createSearch({
                 : ` but could not grab it: ${error instanceof Error ? error.message : error}`
             }`;
           });
-        return `search: ${nameOf(subject)} in ${resolutionName(resolution)}: ${tally(reasons)}; picked ${picks.join(", ") || "none"}${
+        const fit = reasons.filter((r) => !r.length).length;
+        const none = fit
+          ? `none: the ${fit} that fit are no better than the files held, or hold nothing Kestrel would grab by itself`
+          : "none";
+        return `search: ${nameOf(subject)} in ${resolutionName(resolution)}: ${tally(reasons)}; picked ${picks.join(", ") || none}${
           paused && picks.length ? ", not grabbed as Grabs are paused" : ""
         }`;
       });

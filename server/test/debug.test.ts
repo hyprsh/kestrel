@@ -71,8 +71,21 @@ test("a search says what it asked, why it rejected and what it picked, and a pol
   ]);
 });
 
+test("a search that rejects nothing and picks nothing says why", async () => {
+  const { fake, acquire, add, store } = await startAcquire();
+  const movie = await add("movie", 116149);
+  store.db.run(
+    `INSERT INTO files (version_id, path, size, release_name, score, imported_at) VALUES (${movie.versions.hd.id}, '/p.mkv', 1, 'p', 1000000, 1)`,
+  );
+  fake.releases = [movieRelease(bluray)];
+  await acquire.search(movie.id, [movie.versions.hd.id], { upgrade: true });
+  expect(said("search:")).toEqual([
+    "search: Paddington (2014) in HD: 1 Releases, 0 rejected; picked none: the 1 that fit are no better than the files held, or hold nothing Kestrel would grab by itself",
+  ]);
+});
+
 test("no line holds an indexer's key, whatever the indexer answers", async () => {
-  const key = "s3cret/key+0123456789";
+  const key = "s3cret~/key+0123456789";
   const link = `http://indexer.example/get?id=1&apikey=${encodeURIComponent(key)}`;
   let answer = "";
   const url = serve(
@@ -95,7 +108,7 @@ test("no line holds an indexer's key, whatever the indexer answers", async () =>
   answer = `<rss><channel><item><title>Show.S01.1080p.WEB.H264-GRP</title><guid>${link.replaceAll("&", "&amp;")}</guid>
     <enclosure url="${link.replaceAll("&", "&amp;")}" length="1"/></item></channel></rss>`;
   expect((await search()).releases[0]!.downloadUrl).toBe(link);
-  answer = `<error code="900" description="bad key ${key} in&#10;${link.replaceAll("&", "&amp;")}"/>`;
+  answer = `<error code="900" description="bad key ${key} in&#10;${new URLSearchParams({ apikey: key }).toString()} and ${link.replaceAll("&", "&amp;")}"/>`;
   await search();
   await search();
   await search(); // left alone after the second failure
@@ -106,6 +119,6 @@ test("no line holds an indexer's key, whatever the indexer answers", async () =>
   expect(said("indexers: Geek")[1]).toContain("failed in N ms");
   expect(said("indexers: Geek")[3]).toContain("not asked for");
   const all = lines.join("\n");
-  for (const secret of [key, encodeURIComponent(key), "0123456789"])
+  for (const secret of [key, encodeURIComponent(key), "s3cret", "0123456789"])
     expect(all).not.toContain(secret);
 });
