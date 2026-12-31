@@ -539,6 +539,68 @@ describe("the trash", () => {
     expect(entry).toMatchObject({ files: 2 });
   });
 
+  test("a file put in the old place while one moves is left alone", async () => {
+    const h = setup();
+    const { id, path } = h.movie();
+    let steps = 0;
+    h.eachStep(() => {
+      if (steps++ !== 2) return;
+      rmSync(path);
+      write(path, "somebody else's");
+    });
+    await h.put(id);
+    expect(readFileSync(path, "utf8")).toBe("somebody else's");
+    expect(h.trashed()).toHaveLength(4);
+  });
+
+  test("a file whose new name goes away while it moves keeps the old one", async () => {
+    const h = setup();
+    const { id, path } = h.movie();
+    await h.put(id);
+    let steps = 0;
+    h.eachStep(() => {
+      if (steps++ === 1) rmSync(path); // The plan, then between the two names
+    });
+    await expect(h.undo()).rejects.toThrow("removed while it moved");
+    expect(h.trashed()).toHaveLength(4);
+    expect(h.trash.list().entries).toMatchObject([{ files: 2 }]);
+  });
+
+  test("a link somebody made to a trashed file is theirs", async () => {
+    const h = setup();
+    const { id, path } = h.movie();
+    await h.put(id);
+    const { id: entry } = h.trash.list().entries[0]!;
+    linkSync(join(h.root, ".kestrel-trash", entry, "film.mkv"), path);
+    await expect(h.undo()).rejects.toThrow("Another file is at");
+    h.clock.now += 30 * day;
+    await h.byHand(() => h.trash.run());
+    expect(h.trashed()).toEqual([]);
+    expect(existsSync(path)).toBe(true);
+  });
+
+  for (const step of [1, 2, 3, 4])
+    test(`an Undo whose disk goes away at step ${step} is finished once it is back`, async () => {
+      const h = setup();
+      const { id } = h.movie();
+      const [known, media] = [h.known(), h.media()];
+      await h.put(id);
+      let steps = 0;
+      h.eachStep(() => {
+        if (steps++ === step) renameSync(h.root, `${h.root}-away`);
+      });
+      await expect(h.undo()).rejects.toThrow();
+      h.eachStep(() => {});
+      expect(h.known().files).toEqual([]);
+      expect(h.trash.list().entries).toHaveLength(1);
+      rmSync(h.root, { recursive: true, force: true });
+      renameSync(`${h.root}-away`, h.root);
+      await h.byHand(() => h.trash.run());
+      if (h.trash.list().entries.length) await h.undo();
+      expect(h.known()).toEqual(known);
+      expect(h.media()).toEqual(media);
+    });
+
   test("a disk that goes away while files are deleted leaves the rest listed", async () => {
     const h = setup();
     const { id } = h.movie();
@@ -856,6 +918,35 @@ describe("a crash at any point", () => {
     expect(files(other)).toHaveLength(all.length);
     expect(again.rows()).toHaveLength(2);
     for (const { path } of again.rows()) expect(existsSync(path)).toBe(true);
+  });
+
+  test("an Undo cut short that can neither go on nor back stays listed and does not expire", async () => {
+    const h = setup();
+    const { id, dir, path } = h.movie();
+    const all = contents(h);
+    await h.put(id);
+    const taken = await snapshots(h, () => h.undo());
+    const again = restart(taken[2]!, h.dir);
+    expect(existsSync(path)).toBe(true);
+    // The disk numbers its files anew, and the 4K file's place is taken.
+    again.db.run("UPDATE trash_files SET inode = 'x' || inode");
+    const other = write(join(dir, "4K", "film.mkv"), "other");
+    await again.byHand(() => again.trash.run());
+    again.clock.now += 30 * day;
+    await again.byHand(() => again.trash.run());
+    expect(again.trash.list().entries).toMatchObject([
+      { files: 2, reachable: false },
+    ]);
+    expect(again.deleteNow()).toMatchObject({
+      deleted: 0,
+      failed: [{ reason: "an Undo of it is not finished" }],
+    });
+    await expect(again.undo()).rejects.toThrow("Another file is at");
+    rmSync(other);
+    await again.undo();
+    consistent(again);
+    expect(contents(again)).toEqual(all);
+    expect(again.rows()).toHaveLength(2);
   });
 
   test("a move cut short is not decided by another disk in its place", async () => {

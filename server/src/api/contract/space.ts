@@ -30,7 +30,7 @@ const trashEntry = s.object({
    * it is not `reachable`. */
   size: s.int(),
   files: s.int(),
-  /** False while its disk is away: it can be neither put back nor deleted, and it does not expire. */
+  /** False while its disk is away or an Undo died half way: it cannot be deleted and does not expire. */
   reachable: s.boolean(),
   /** When it is deleted for good. */
   expires_at: s.instant(),

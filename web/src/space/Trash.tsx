@@ -125,7 +125,7 @@ export function Trash({
                       <br />
                       {e.reachable
                         ? `deleted for good on ${day(e.expires_at)}`
-                        : "its disk cannot be reached, so it stays"}
+                        : "its disk cannot be reached or an Undo was cut short, so it stays"}
                     </>
                   }
                 />

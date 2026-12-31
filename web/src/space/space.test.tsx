@@ -186,7 +186,7 @@ describe("Free up space", () => {
     // Not the one whose disk is away.
     expect(sent).toEqual([{ ids: ["a"] }]);
     expect(screen.getByRole("region", { name: "Trash" })).toHaveTextContent(
-      "its disk cannot be reached, so it stays",
+      "its disk cannot be reached or an Undo was cut short, so it stays",
     );
   });
 });
