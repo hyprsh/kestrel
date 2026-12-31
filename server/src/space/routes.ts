@@ -33,7 +33,8 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
           last_played_at: iso(p.lastPlayedAt),
           arrived_at: iso(p.arrivedAt)!,
         })),
-        trash: trash.map(({ expiresAt, ...e }) => ({
+        trash_size: trash.size,
+        trash: trash.entries.map(({ expiresAt, ...e }) => ({
           ...e,
           expires_at: iso(expiresAt)!,
         })),

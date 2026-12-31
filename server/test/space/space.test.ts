@@ -242,7 +242,7 @@ describe("free up space", () => {
       { monitored: 0 },
     ]);
     expect(h.all("SELECT * FROM files")).toEqual([]);
-    expect(h.space.overview().trash).toMatchObject([
+    expect(h.space.overview().trash.entries).toMatchObject([
       { title: "Dark", season: 1, files: 3, size: 15, reachable: true },
     ]);
   });

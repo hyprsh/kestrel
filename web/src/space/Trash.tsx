@@ -35,9 +35,12 @@ const few = 5;
 
 export function Trash({
   entries,
+  size,
   onDeleted,
 }: {
   entries: TrashEntry[];
+  /** What deleting all of them frees. */
+  size: number;
   onDeleted: (result: Freed) => void;
 }) {
   const report = useReport();
@@ -46,14 +49,15 @@ export function Trash({
   const [all, setAll] = useState(false);
   // What was asked to go, as it was listed then: what comes in later was not confirmed.
   const [going, setGoing] = useState<TrashEntry[]>([]);
+  const [frees, setFrees] = useState(0);
   const [open, setOpen] = useState(false);
-  const ask = (chosen: TrashEntry[]) => {
+  const ask = (chosen: TrashEntry[], bytes: number) => {
     remove.reset();
     setGoing(chosen);
+    setFrees(bytes);
     setOpen(true);
   };
-  const sum = (list: TrashEntry[]) =>
-    bytesText(list.reduce((n, e) => n + e.size, 0));
+
   const reachable = entries.filter((e) => e.reachable);
 
   return (
@@ -66,14 +70,14 @@ export function Trash({
               variant="tertiary"
               size="small"
               disabled={!reachable.length}
-              onClick={() => ask(reachable)}
+              onClick={() => ask(reachable, size)}
             >
               Delete All Now
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
             These files still take up their space. Deleting them for good frees{" "}
-            {sum(reachable)}, on the days shown or when you delete them now.
+            {bytesText(size)}, on the days shown or when you delete them now.
           </p>
           <Entity.List aria-label="In the trash">
             {entries.slice(0, all ? undefined : few).map((e) => (
@@ -105,7 +109,7 @@ export function Trash({
                       size="small"
                       aria-label={`Delete ${nameOf(e)} now`}
                       disabled={!e.reachable}
-                      onClick={() => ask([e])}
+                      onClick={() => ask([e], e.size)}
                     >
                       Delete Now
                     </Button>
@@ -153,7 +157,7 @@ export function Trash({
           )
         }
         title="Delete for Good"
-        description={`Delete ${going.length === 1 ? nameOf(going[0]!) : items(going.length)} from the trash and free ${sum(going)}.`}
+        description={`Delete ${going.length === 1 ? nameOf(going[0]!) : items(going.length)} from the trash and free ${bytesText(frees)}.`}
         irreversibleDescription="These files are gone at once and cannot be put back."
         confirmLabel="Delete for Good"
         loading={remove.isPending}

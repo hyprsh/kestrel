@@ -116,6 +116,7 @@ function Loaded({ data }: { data: Overview }) {
       )}
       <Trash
         entries={data.trash}
+        size={data.trash_size}
         onDeleted={(result) => setDone({ ...result, forGood: true })}
       />
       {data.unread_servers.length > 0 && (

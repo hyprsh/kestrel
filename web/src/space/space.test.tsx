@@ -43,6 +43,7 @@ const overview: Space = {
     },
   ],
   trash: [],
+  trash_size: 0,
   kept: [],
 };
 
@@ -111,7 +112,7 @@ describe("Free up space", () => {
     let trash = [trashed("a", "Paddington", 2048), trashed("b", "Up", 1024)];
     server.use(
       on(getSpace, ({ response }) =>
-        response(200).json({ ...overview, trash }),
+        response(200).json({ ...overview, trash, trash_size: 3072 }),
       ),
       on(undoTrash, ({ params, response }) => {
         if (params.id === "b")
@@ -160,7 +161,7 @@ describe("Free up space", () => {
     ];
     server.use(
       on(getSpace, ({ response }) =>
-        response(200).json({ ...overview, trash }),
+        response(200).json({ ...overview, trash, trash_size: 4096 }),
       ),
       on(deleteTrash, async ({ request, response }) => {
         sent.push(await request.clone().json());
@@ -176,6 +177,8 @@ describe("Free up space", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
       "cannot be put back",
     );
+    // What the server says all of it frees: two entries can hold links to one file.
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(/free 4\S* KB/);
     await user.click(screen.getByRole("button", { name: "Delete for Good" }));
     expect(
       await screen.findByText(/Deleted 1 item for good and freed/),

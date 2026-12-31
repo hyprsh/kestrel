@@ -160,13 +160,19 @@ export function createCleanup(context: Context) {
     { at: number; categories: CleanupCategory[]; folders: Map<number, string> }
   >();
 
+  /** What is not Clean up's: files a Version holds, and what the trash of Free up space still counts on. */
+  function inUse(): RecordedPaths {
+    const [held, trash] = [records.heldPaths(), records.trashPaths()];
+    return { has: (path) => held.has(path) || trash.has(path) };
+  }
+
   /** The Unmanaged files of the named Titles, or of every tracked Title. Files a Version holds are never listed. */
   function preview(titleIds: number[] = []) {
     const tracked = records.tracked();
     for (const id of titleIds)
       if (!tracked.some((t) => t.id === id))
         throw notFound("no such Title folder");
-    const held = records.heldPaths();
+    const held = inUse();
     const primary = context.primaryCode();
     const groups = categories.map((key): CleanupCategory => ({
       key,
@@ -217,7 +223,7 @@ export function createCleanup(context: Context) {
     if (!found || context.now() - found.at > previewTtlMs)
       throw notFound("That Clean up preview is gone; preview again");
     previews.delete(previewId);
-    const held = records.heldPaths();
+    const held = inUse();
     const skip = new Set(exclude);
     const result = { deleted: 0, bytes: 0, failed: 0 };
     const perTitle = new Map<number, { deleted: number; bytes: number }>();

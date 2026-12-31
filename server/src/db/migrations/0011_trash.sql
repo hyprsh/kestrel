@@ -21,7 +21,8 @@ CREATE TABLE trash_files (
     path     TEXT    NOT NULL, -- where it was
     target   TEXT, -- where it goes back to, set while `returning`
     size     INTEGER NOT NULL,
-    mtime    REAL    NOT NULL, -- with the size, tells the file from another one put in its place
+    mtime    REAL    NOT NULL,
+    inode    TEXT    NOT NULL, -- with the size and mtime, tells the file from another one put in its place
     record   TEXT    CHECK (json_valid(record)) -- the `files` row with its resolution and episodes; NULL for a subtitle
 ) STRICT;
 CREATE INDEX trash_files_entry ON trash_files (entry_id);

@@ -54,6 +54,8 @@ export const getSpace = route({
     proposals: s.array(proposal),
     /** What was deleted and can still be put back, what goes first on top. It takes up its space until it is gone. */
     trash: s.array(trashEntry),
+    /** What deleting all of the trash that is `reachable` frees. */
+    trash_size: s.int(),
     kept: s.array(
       s.object({
         title_id: s.int(),

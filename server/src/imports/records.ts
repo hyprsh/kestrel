@@ -1,5 +1,6 @@
 // The rows Import reads and the file rows it writes.
-import { recordedPaths } from "./files.ts";
+import { join, relative } from "node:path";
+import { isInside, recordedPaths } from "./files.ts";
 import type { Store } from "../db/store.ts";
 import type { TitleRecord, VersionRecord } from "../library/records.ts";
 
@@ -320,6 +321,29 @@ export function createRecords({ db }: Store, now: () => number) {
         originalLanguage: string | null;
       }>(
         "SELECT id, root_folder AS root, folder, original_language AS originalLanguage FROM titles WHERE folder IS NOT NULL ORDER BY id",
+      ),
+    /**
+     * What the trash of Free up space still counts on outside it: subtitles that could not follow their video, and
+     * whatever a run that died left half way. A Title's folder may have moved since.
+     */
+    trashPaths: () =>
+      recordedPaths(
+        all<{
+          path: string;
+          target: string | null;
+          old: string | null;
+          folder: string | null;
+        }>(
+          `SELECT f.path, f.target, e.root_folder || '/' || e.folder AS old, t.root_folder || '/' || t.folder AS folder
+           FROM trash_files f JOIN trash_entries e ON e.id = f.entry_id LEFT JOIN titles t ON t.id = e.title_id
+           WHERE f.record IS NULL OR e.state <> 'held'`,
+        ).flatMap((f) => [
+          f.path,
+          ...(f.target ? [f.target] : []),
+          ...(f.old && f.folder && isInside(f.path, f.old)
+            ? [join(f.folder, relative(f.old, f.path))]
+            : []),
+        ]),
       ),
     heldPaths: () =>
       recordedPaths(
