@@ -361,6 +361,7 @@ describe("the acquire API", () => {
       resolution: "hd",
       releases: 2,
       grabbed: 0,
+      held_back: true,
       result: "nothing_fit",
     });
     expect(providers.added).toEqual([]);

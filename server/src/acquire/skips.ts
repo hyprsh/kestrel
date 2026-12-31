@@ -113,6 +113,8 @@ export function createSkips({
           waiting: new Map(),
         };
         lasting.set(reason, state);
+        // What no indexer could be asked for stays due, so each pass finds all of it. A search that sent nothing moves on.
+        if (reason !== "pause_grabs") state.waiting = new Map();
         for (const [id, title] of versions) state.waiting.set(id, title);
         if (state.toldAt !== null && now() - state.toldAt < againAfterMs)
           continue;

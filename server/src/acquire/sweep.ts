@@ -135,6 +135,8 @@ export function createSweep({
     why: string,
   ): void {
     for (const versionId of out.searched) {
+      // Searched only for the Title's other Version.
+      if (out.covered.includes(versionId)) continue;
       const grabbed = out.grabbed.filter(
         (g) => g.versionId === versionId,
       ).length;
@@ -148,6 +150,7 @@ export function createSweep({
         tail: `${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? "s" : ""}` : "nothing to grab"}${failed ? `; ${failed} indexer(s) did not answer` : ""}`,
         releases: out.entries.length,
         grabbed,
+        heldBack: out.heldBack.includes(versionId),
         result: searchEnd(versionId, out, indexers.enabledCount()),
       };
       if (asked) withTrigger(asked.trigger, () => logSearch(line));

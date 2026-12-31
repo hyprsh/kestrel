@@ -897,6 +897,16 @@ describe("who asked", () => {
     expect(search({ ...navi, kind: "api_key", actor: null })).toEndWith(
       "asked for by the API key",
     );
+    expect(
+      text(
+        ev("search", "Searched in HD: nothing to grab", {
+          releases: 3,
+          grabbed: 0,
+          held_back: true,
+          result: "nothing_fit",
+        }),
+      ),
+    ).toBe("Searched · HD · 3 releases · not grabbed, as Grabs are paused");
     expect(search({ kind: "sweep", actor: null, via: "search" })).toBe(
       "Searched Paddington · HD · 3 releases · none fit",
     );

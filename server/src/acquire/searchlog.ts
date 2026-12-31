@@ -17,6 +17,8 @@ export interface Searched {
   /** Every Release the search saw. Left out where it threw. */
   releases?: number;
   grabbed: number;
+  /** Something was picked that was not sent, as Grabs are paused. */
+  heldBack?: boolean;
   result: SearchEnd;
 }
 
@@ -53,6 +55,7 @@ export function createSearchLog({
     failure,
     releases,
     grabbed,
+    heldBack,
     result,
   }: Searched): void => {
     const version = db
@@ -77,6 +80,7 @@ export function createSearchLog({
         resolution: version.resolution,
         releases,
         grabbed,
+        held_back: heldBack || undefined,
         result,
       },
     });

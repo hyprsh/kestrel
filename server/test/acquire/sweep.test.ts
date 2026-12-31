@@ -349,6 +349,32 @@ test("a burst of answers is one hint", async () => {
   expect(hints).toEqual([0, 1]);
 });
 
+test("a Version its Grab covers is not also said to be searched, when the other one is", async () => {
+  const { add, acquire, app, loop, store, call, fake } = await startAcquire();
+  const series = await add("series", 1396);
+  await call("PUT", `/titles/${series.id}/versions/uhd`, {
+    profile_key: "4k-primary",
+  });
+  await loop("search");
+  fake.releases = [];
+  store.db.run(
+    `INSERT INTO grabs (id, title_id, version_id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_job_id, state, created_at, updated_at)
+     VALUES (900, ?, ?, 'g', 'r', 'i', 1, 1, 1, '{}', '{}', 'j', 'downloading', 1, 1)`,
+    [series.id, acquire.versionOf(series.id, "hd")!.versionId],
+  );
+  store.db.run(
+    "INSERT INTO grab_episodes (grab_id, episode_id) SELECT 900, id FROM episodes WHERE title_id = ?",
+    [series.id],
+  );
+  store.db.run("DELETE FROM events");
+  store.db.run("UPDATE search_state SET next_missing_at = 1");
+  await loop("search");
+  expect(app.history.list({ routine: true }).map((e) => e.message)).toEqual([
+    "1 due search did not run, as a Grab is already on its way: Breaking Bad",
+    "Searched in 4K: nothing to grab",
+  ]);
+});
+
 describe("searches that did not run", () => {
   const hour = 60 * 60_000;
   const budget = {
@@ -428,7 +454,8 @@ describe("searches that did not run", () => {
     expect(await pass(hour)).toEqual([]);
     state.left = 1;
     expect(await pass(hour)).toEqual([]);
-    expect(await pass(23 * hour)).toHaveLength(1);
+    // Two were searched since the first entry.
+    expect((await pass(23 * hour))[0]).toStartWith("4 due searches did not");
     // Everything was searched: the next stop is a new one.
     state.left = Infinity;
     expect(await pass(hour)).toEqual([]);

@@ -203,6 +203,7 @@ export function searchResult(message: string): SearchResult | null {
 export function searchEnd(data: Record<string, unknown>): string | undefined {
   const grabbed = typeof data.grabbed === "number" ? data.grabbed : 0;
   if (grabbed > 0) return plural(grabbed, "Grab");
+  if (data.held_back === true) return "not grabbed, as Grabs are paused";
   switch (data.result) {
     case "nothing_fit":
       return "none fit";

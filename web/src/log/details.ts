@@ -153,7 +153,14 @@ export function fields(
             r.result,
           r.result.startsWith("failed"),
         );
-        use("scope", "resolution", "releases", "grabbed", "result");
+        use(
+          "scope",
+          "resolution",
+          "releases",
+          "grabbed",
+          "held_back",
+          "result",
+        );
       } else add("Message", m);
       break;
     }

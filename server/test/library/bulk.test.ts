@@ -84,9 +84,7 @@ test("the entry names what each action did, and the resolution filter finds it",
   await bulk({ action: "monitor", monitored: false }, [movie.id]);
   expect((await log())[0]).toMatchObject({ title_id: movie.id });
   await bulk({ action: "remove", delete_files: true });
-  expect(await last()).toBe(
-    `Removed 2 Titles from the Library and deleted the files: ${titles}`,
-  );
+  expect(await last()).toBe(`Removed 2 Titles from the Library: ${titles}`);
 });
 
 test("a Profile switch says how many files no longer fit", async () => {

@@ -88,7 +88,6 @@ export function bulkHandler({
         return value;
       };
       if (!body.title_ids.length) throw missing("title_ids");
-      const withFiles = body.delete_files ? " and deleted the files" : "";
 
       const ids = [...new Set(body.title_ids)];
       /** What the Log says of it: `message` ends before the Titles' names. Null for an action the Log has no entry of. */
@@ -178,7 +177,7 @@ export function bulkHandler({
         const resolution = need(body.resolution, "resolution");
         entry = (titles) => ({
           kind: "version_removed",
-          message: `Removed the ${resolutionName(resolution)} Version from ${titles}${withFiles}`,
+          message: `Removed the ${resolutionName(resolution)} Version from ${titles}`,
           data: { resolution, delete_files: body.delete_files || undefined },
         });
         act = async (d) => {
@@ -208,7 +207,7 @@ export function bulkHandler({
       } else {
         entry = (titles) => ({
           kind: "title_removed",
-          message: `Removed ${titles} from the Library${withFiles}`,
+          message: `Removed ${titles} from the Library`,
           data: { delete_files: body.delete_files || undefined },
         });
         act = async (d) => {
