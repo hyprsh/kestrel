@@ -1,13 +1,21 @@
 import { on } from "../test/v2";
 import { listReleases, searchVersion } from "@contract/acquire.ts";
+import { getTitle } from "@contract/library.ts";
 import { versionNumber, searchedScope } from "../test/grabs";
 import { QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "bun:test";
 import { App } from "../App";
-import { fakeLibrary, row } from "../test/library";
-import { fakeSeries } from "../test/series";
+import {
+  detail,
+  fakeLibrary,
+  movieFile,
+  row,
+  version,
+  type TitleDetail,
+} from "../test/library";
+import { fakeSeries, seriesRow } from "../test/series";
 import { server } from "../test/server";
 import {
   chooseTitleItem,
@@ -69,6 +77,58 @@ function recordSearches({ gone = false } = {}) {
     }),
   );
   return sent;
+}
+
+/** A Movie that holds its file in HD. */
+function filledMovie() {
+  const r = row(1, "Paddington", "Paddington");
+  fakeLibrary([r]);
+  serveTitle(
+    detail(r, {
+      versions: {
+        hd: version(11, "hd-primary", "filled", { file: movieFile() }),
+        uhd: null,
+      },
+    }),
+  );
+}
+
+/** A Series that holds every episode in HD and lacks one of its two in 4K. */
+function filledSeries() {
+  fakeSeries();
+  const coverage = (wanted: number) => ({
+    episodes: 2,
+    filled: 2 - wanted,
+    wanted,
+    long_missing: 0,
+    unmonitored: 0,
+    downloading: 0,
+    downloading_long_missing: 0,
+    size: 2 ** 30,
+  });
+  serveTitle(
+    detail(seriesRow(5, "Breaking Bad"), {
+      kind: "series",
+      series_monitor: "all",
+      versions: {
+        hd: version(51, "hd-primary", "filled", { coverage: coverage(0) }),
+        uhd: version(52, "4k-primary", "wanted", {
+          coverage: coverage(1),
+        }),
+      },
+    }),
+  );
+}
+
+const serveTitle = (title: TitleDetail) =>
+  server.use(on(getTitle, ({ response }) => response(200).json(title)));
+
+/** Presses `button` on the card of the Version `slot`. */
+async function pressOnCard(pane: HTMLElement, slot: string, button: string) {
+  const card = await within(
+    await within(pane).findByRole("list", { name: "Versions" }),
+  ).findByRole("listitem", { name: slot });
+  await userEvent.click(within(card).getByRole("button", { name: button }));
 }
 
 async function openPane(title: RegExp) {
@@ -166,6 +226,82 @@ describe("the Search button on the Title page", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("searches a Filled Movie Version for an Upgrade, and says so", async () => {
+    filledMovie();
+    const sent = recordSearches();
+    const pane = await openPane(/paddington/i);
+
+    await pressOnCard(pane, "HD", "Search for Upgrade");
+
+    await findToast("Upgrade search started for Paddington in HD");
+    expect(sent).toEqual([
+      { path: "search", version: 11, body: { upgrade: true } },
+    ]);
+  });
+
+  it("searches a Movie Version for an Upgrade from its file in the header", async () => {
+    filledMovie();
+    const sent = recordSearches();
+    const pane = await openPane(/paddington/i);
+
+    const chips = within(pane).getByRole("group", { name: "Versions" });
+    await userEvent.click(within(chips).getByRole("button", { name: /^HD:/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Upgrade Search" }),
+    );
+
+    await findToast("Upgrade search started for Paddington in HD");
+    expect(sent).toEqual([
+      { path: "search", version: 11, body: { upgrade: true } },
+    ]);
+  });
+
+  it("says why an Upgrade search could not start", async () => {
+    filledMovie();
+    recordSearches({ gone: true });
+    const pane = await openPane(/paddington/i);
+
+    await pressOnCard(pane, "HD", "Search for Upgrade");
+
+    expect(
+      await findToast(
+        "Could not search for an Upgrade of Paddington: no such Version",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("searches a Filled Series Version for an Upgrade, and one with a Wanted episode for what is Wanted", async () => {
+    filledSeries();
+    const sent = recordSearches();
+    const pane = await openPane(/breaking bad/i);
+
+    await pressOnCard(pane, "HD", "Search for Upgrade");
+    await findToast("Upgrade search started for Breaking Bad in HD");
+    await pressOnCard(pane, "4K", "Search Now");
+    await findToast("Search started for Breaking Bad");
+
+    expect(sent).toEqual([
+      { path: "search", version: 51, body: { upgrade: true } },
+      { path: "search", version: 52, body: {} },
+    ]);
+  });
+
+  it("searches the Filled Versions for Upgrades from Search All Versions, and the others for what is Wanted", async () => {
+    filledSeries();
+    const sent = recordSearches();
+    const pane = await openPane(/breaking bad/i);
+
+    await chooseTitleItem(pane, /Search All Versions/);
+
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent).toContainEqual({
+      path: "search",
+      version: 51,
+      body: { upgrade: true },
+    });
+    expect(sent).toContainEqual({ path: "search", version: 52, body: {} });
+  });
+
   it("cannot search a Title that wants nothing, but still offers a manual search", async () => {
     fakeLibrary([
       row(1, "Paddington", "Paddington", {
@@ -205,7 +341,7 @@ describe("the Search button on the Title page", () => {
     ).toBeInTheDocument();
   });
 
-  it("searches every Wanted Version of a Series at once, and every Version for Upgrades from the Title menu", async () => {
+  it("searches every Wanted Version of a Series at once, and every Version from the Title menu", async () => {
     fakeSeries();
     const sent = recordSearches();
     const pane = await openPane(/breaking bad/i);

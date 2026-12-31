@@ -20,7 +20,7 @@ const searchOf = (
 
 /**
  * Search now runs the automatic search at once for the Versions of the Title that are Wanted (a Series in full,
- * once per season); `run(ids)` searches the given Versions instead, such as every Version for Upgrades.
+ * once per season); `run(ids)` searches the given Versions instead, a Filled one for an Upgrade.
  */
 export function useSearchWanted(title: TitleDetail) {
   const one = useSearchNow();
@@ -28,12 +28,18 @@ export function useSearchWanted(title: TitleDetail) {
   const wanted = slotVersions(title)
     .filter((v) => v.state === "wanted")
     .map((v) => v.id);
+  const filled = slotVersions(title)
+    .filter((v) => v.state === "filled")
+    .map((v) => v.id);
   const report = useReport();
   const all = useMutation({
     mutationFn: (ids: number[]) =>
       Promise.all(
         ids.map((versionId) =>
-          one.mutateAsync(searchOf(title, versionId, slotNames)),
+          one.mutateAsync({
+            ...searchOf(title, versionId, slotNames),
+            upgrade: filled.includes(versionId) || undefined,
+          }),
         ),
       ),
   });
@@ -48,17 +54,27 @@ export function useSearchWanted(title: TitleDetail) {
   };
 }
 
-/** Search now for one Version, reported as a Toast. */
-export function useSearchVersion(title: TitleDetail, versionId: number) {
+/** Search now for one of the Title's Versions, or with `upgrade` for a better Release than it holds, reported as a Toast. */
+export function useSearchVersion(title: TitleDetail) {
   const search = useSearchNow();
   const slotNames = useSlotNames();
   const report = useReport();
   return {
     pending: search.isPending,
-    run: () =>
-      void report(search.mutateAsync(searchOf(title, versionId, slotNames)), {
-        started: `Search started for ${title.title}`,
-        failed: `Could not search ${title.title}`,
-      }),
+    run: (versionId: number, upgrade: boolean) => {
+      const what = searchOf(title, versionId, slotNames);
+      void report(
+        search.mutateAsync({ ...what, upgrade: upgrade || undefined }),
+        upgrade
+          ? {
+              started: `Upgrade search started for ${what.watch.what}`,
+              failed: `Could not search for an Upgrade of ${title.title}`,
+            }
+          : {
+              started: `Search started for ${title.title}`,
+              failed: `Could not search ${title.title}`,
+            },
+      );
+    },
   };
 }

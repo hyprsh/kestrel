@@ -51,7 +51,7 @@ function useMainAction(
   downloads: SlotDownloads | null,
 ): MainAction {
   const openPlace = useOpenPlace();
-  const search = useSearchVersion(title, v.id);
+  const search = useSearchVersion(title);
   const off = unmonitored(title);
   const c = v.coverage;
   const movie = title.kind === "movie";
@@ -72,7 +72,7 @@ function useMainAction(
     };
   return {
     label: upgrade ? "Search for Upgrade" : "Search Now",
-    onSelect: search.run,
+    onSelect: () => search.run(v.id, upgrade),
     disabled: off || search.pending,
     reason: off ? "Not monitored: turn monitoring on to search" : undefined,
     variant: upgrade ? "secondary" : "default",
