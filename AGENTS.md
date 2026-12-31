@@ -46,7 +46,6 @@ Left out:
 
 - `docs/DESIGN.md`: read before changing the web UI, its text or a name in the code
 - `docs/SECURITY.md`: read before touching logins, secrets or anything read from outside
-- `docs/PLAN.md`: what is left and what comes later; take out what gets built
 - `docs/guide/`: what a person sees and sets; keep it true when that changes
 - `CONTRIBUTING.md`: the layout, releases and conventions
 - `server/src/api/contract/`: the API contract

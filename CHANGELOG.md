@@ -126,7 +126,7 @@ Follow [Coming from an older Kestrel](https://hyprsh.github.io/kestrel/guide/mov
 
 ### Not carried over yet
 
-* The time of a Version's next search, "Upgrade wanted" markers, one Log entry for a bulk change, and a few smaller details of manual search and Activity ([Plan](https://github.com/hyprsh/kestrel/blob/main/docs/PLAN.md)).
+* The time of a Version's next search, "Upgrade wanted" markers, one Log entry for a bulk change, and a few smaller details of manual search and Activity ([#698](https://github.com/hyprsh/kestrel/issues/698)).
 
 ## [0.17.0](https://github.com/hyprsh/kestrel/compare/v0.16.0...v0.17.0) (2026-12-10)
 
