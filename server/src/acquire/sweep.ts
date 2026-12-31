@@ -30,6 +30,7 @@ export interface SweepPass {
         releases: number;
       })
     | null;
+  /** The Releases of every search so far, those of the running one included as they come in. */
   releasesSeen: number;
   grabbed: number;
   upgradesDone: number;
@@ -161,6 +162,12 @@ export function createSweep({
         releases: 0,
       };
       if (pass) pass.current = current;
+      /** The search has seen `releases` in all: the pass's total grows by what is new, so nothing is added twice. */
+      const saw = (releases: number) => {
+        if (pass?.current !== current) return;
+        pass.releasesSeen += releases - current.releases;
+        current.releases = releases;
+      };
       changed();
       try {
         const out = await search(
@@ -172,7 +179,8 @@ export function createSweep({
             why,
             how: { sweep: !fresh, signal },
             progress({ wanted, releases }) {
-              Object.assign(current, episodesOf(wanted), { releases });
+              Object.assign(current, episodesOf(wanted));
+              saw(releases);
               // An indexer may still answer after its search broke off.
               if (pass?.current === current) changedSoon();
             },
@@ -184,10 +192,8 @@ export function createSweep({
           );
         if (out.asked) note(titleId, out, upgrade, why);
         const failed = out.errors.length > 0 || out.failures.length > 0;
-        if (pass) {
-          pass.releasesSeen += out.entries.length;
-          pass.grabbed += out.grabbed.length;
-        }
+        saw(out.entries.length);
+        if (pass) pass.grabbed += out.grabbed.length;
         for (const versionId of out.searched) {
           if (upgrade) upgraded += upgradeDue.delete(versionId) ? 1 : 0;
           else searched += missingDue.delete(versionId) ? 1 : 0;

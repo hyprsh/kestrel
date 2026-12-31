@@ -468,10 +468,11 @@ export const searchStatus = s.object({
           episode: s.nullable(s.int()),
           /** How many episodes it looks for; 0 for a Movie. */
           episodes: s.int(),
-          /** The Releases this search has seen so far; `releases_seen` adds them when it ends. */
+          /** The Releases this search has seen so far; `releases_seen` includes them. */
           releases: s.int(),
         }),
       ),
+      /** The Releases of every search of the pass, those of the running one included as they come in. */
       releases_seen: s.int(),
       grabbed: s.int(),
       upgrades_done: s.int(),

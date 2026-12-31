@@ -248,6 +248,55 @@ describe("the search running now", () => {
   });
 });
 
+test("the pass's Releases include the running search's, and none twice once it has ended", async () => {
+  const seen: [string, number, number | undefined][] = [];
+  const look = (when: string) => {
+    const { releasesSeen, current } = sweep.status().pass!;
+    seen.push([when, releasesSeen, current?.releases]);
+  };
+  const sweep = createSweep({
+    schedule: {
+      missing: () =>
+        [1, 2, 3].map((id) => ({ versionId: id, titleId: id, fresh: false })),
+      upgrades: () => [],
+      // Between a search ending and the next one starting.
+      searchedMissing: (id) => look(`after ${id}`),
+      searchedUpgrade: () => {},
+    },
+    search: async (_, [id], options) => {
+      look(`start ${id}`);
+      options!.progress!({ wanted: [], releases: 2 });
+      look(`during ${id}`);
+      if (id === 2) throw new Error("broken");
+      // The outcome holds 3: the last one was not reported on the way.
+      return outcome(id!, 0);
+    },
+    indexers: { canSweep: () => true, enabledCount: () => 1 },
+    logSearch: () => {},
+    describe: (titleId) => ({
+      title_id: titleId,
+      title: "x",
+      has_poster: false,
+    }),
+    resolutionOf: () => "hd",
+    changed: () => {},
+    now: () => 0,
+  });
+  await sweep.run();
+  expect(seen).toEqual([
+    ["start 1", 0, 0],
+    ["during 1", 2, 2],
+    ["after 1", 3, 3],
+    ["start 2", 3, 0],
+    ["during 2", 5, 2],
+    ["after 2", 5, 2],
+    ["start 3", 5, 0],
+    ["during 3", 7, 2],
+    ["after 3", 8, 3],
+  ]);
+  expect(sweep.status().last!.releasesSeen).toBe(8);
+});
+
 test("a burst of answers is one hint", async () => {
   let changes = 0;
   const hints: number[] = [];

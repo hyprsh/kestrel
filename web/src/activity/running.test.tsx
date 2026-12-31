@@ -139,7 +139,7 @@ describe("the top bar", () => {
       on(getSearchStatus, ({ response }) =>
         response(200).json({
           due: { versions: 4, episodes: 0, upgrades: 0 },
-          pass: passOf({ done: 1, total: 4, releases_seen: 12, current }),
+          pass: passOf({ done: 1, total: 4, releases_seen: 26, current }),
           next_pass_at: null,
           last_pass: null,
           upgrades_per_pass: 5,
@@ -151,7 +151,7 @@ describe("the top bar", () => {
     act(() => vi.advanceTimersByTime(1000));
 
     const button = await topBar().findByRole("button", {
-      name: "Searching 1/4 · 12 releases",
+      name: "Searching 1/4 · 26 releases",
     });
     expect(button).toHaveAttribute(
       "title",
