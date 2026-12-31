@@ -1,7 +1,7 @@
 # Scoring parity data
 
 `golden/radarr-cf.json` and `golden/sonarr-cf.json` record which TRaSH Custom Formats the
-pinned Radarr and Sonarr match for a corpus of release names. The tests replay them offline, with no Docker, and require
+pinned Radarr and Sonarr match for a corpus of release names. The tests replay them offline, with no container, and require
 `scoring` to match set for set. The Score is not recorded, only the matched
 Custom Formats.
 
@@ -17,7 +17,13 @@ embedded snapshot's (`server/trash/COMMIT`).
 
 ## How it is recorded
 
-`scripts/regen-cf-golden.sh`, at tag `v0.17.0`, starts both containers, POSTs every Custom Format of the embedded snapshot
+In `server/`, with docker or podman and network access:
+
+```sh
+bun scripts/record-formats.ts
+```
+
+It starts both containers, POSTs every Custom Format of the embedded snapshot
 to them (the same JSON Recyclarr would send, minus the `trash_*` fields), adds
 a few Titles so that "Original" resolves (Radarr: The Matrix en, Das Boot de,
 Amelie fr, Spirited Away ja; Sonarr: Breaking Bad en, Dark de, Call My Agent!
@@ -32,4 +38,6 @@ settled on after its aggregation.
   its Custom Formats saw), so the engine is tested without depending on the
   Series parser.
 
-The recorder is Go. A newer TRaSH snapshot or upstream pin needs new data, so it has to be ported first.
+Run it again after a newer TRaSH snapshot (`scripts/update-trash-snapshot.sh`) or a newer pin
+(`../../release/testdata/README.md`). With the pins above it reproduces the committed files byte for byte, as long as the
+metadata servers of Radarr and Sonarr still answer the same for those Titles.

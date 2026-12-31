@@ -58,7 +58,7 @@ transaction with every other section, and throws to stop the start. A secret is 
 
 `src/release` reads names as Radarr (Movies) and Sonarr (series) do, with their regexes in `regexes.ts`, and `src/scoring`
 scores them against TRaSH's Custom Formats. Tests replay the data under `test/release/testdata` and
-`test/scoring/testdata`, taken from the two programs.
+`test/scoring/testdata`, taken from the two programs; the README in each says how to record it again.
 
 `src/scoring/trash.gen.ts`, which compiles the TRaSH snapshot in `trash/` in, is written by `bun scripts/gen-trash.ts`.
 `THIRD_PARTY_NOTICES.md`, which About shows, is written by `bun scripts/gen-notices.ts`; `bun test` fails when the dependencies of the web app or the Silo plugin,

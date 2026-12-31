@@ -34,6 +34,8 @@ The screenshots in the [user guides](docs/guide/getting-started.md) come from th
 
 The docs site is [Starlight](https://starlight.astro.build), in `docs-site/`. The pages are written where GitHub renders them (`docs/guide/`, `CHANGELOG.md` and this file), and `docs-site/sync.ts` copies them into the site, giving each its title and turning relative links into site or GitHub links. Only the home page, `docs-site/src/content/docs/index.mdx`, is written there. `bun run docs` fails on a dead link or anchor, and `bun run docs:dev` serves the site at <http://localhost:4321/kestrel/> with hot reload. A new guide appears once the sidebar in `docs-site/astro.config.mjs` lists it.
 
+The parser and scoring tests replay data recorded from pinned versions of Radarr and Sonarr. After a newer TRaSH snapshot or a newer pin, record it again with `bun scripts/record-fixtures.ts`, `record-parse.ts` and `record-formats.ts` in `server/`; the last two need Docker or Podman. The [parser](server/test/release/testdata/README.md) and [scoring](server/test/scoring/testdata/README.md) data say how.
+
 ## Layout
 
 | Path           | What lives there                                                                                                                                      |

@@ -15,5 +15,20 @@ are GPL-3.0.
 - `golden/radarr-parse.json` and `golden/sonarr-parse.json` hold what each program's `GET /api/v3/parse` answered for
   every name in the fixtures plus `golden/corpus-extra*.txt`.
 
-The tools that extracted and recorded these were Go programs: `scripts/portfixtures` and `scripts/regen-*-golden.sh`,
-at tag `v0.17.0`. Moving to a newer upstream pin means porting them first.
+## Recording it again
+
+In `server/`, with a checkout of the pinned release and docker or podman:
+
+```sh
+git clone --depth 1 --branch v5.28.0.10274 https://github.com/Radarr/Radarr.git ~/.cache/radarr
+git clone --depth 1 --branch v4.0.20.3014 https://github.com/Sonarr/Sonarr.git ~/.cache/sonarr
+bun scripts/record-fixtures.ts radarr ~/.cache/radarr   # radarr/
+bun scripts/record-fixtures.ts sonarr ~/.cache/sonarr   # sonarr/
+bun scripts/record-parse.ts                             # golden/*-parse.json, from throwaway containers
+```
+
+With the pins above, this reproduces the committed files byte for byte.
+
+To move to a newer Radarr or Sonarr, change the pin in `scripts/arr.ts`, the table above, the one in
+`../../scoring/testdata/README.md` and the commit in `../golden.test.ts`, then run these and `bun scripts/record-formats.ts`.
+Only the fixtures that have a file here are read; for a new one, add an empty `<Fixture>.json` first.
