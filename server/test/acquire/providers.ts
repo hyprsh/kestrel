@@ -1,6 +1,8 @@
 // A Newznab indexer and a SABnzbd on one port, enough for a search, a Grab and a cancel.
 export function startProviders(releases: string[], port = 0) {
   const added: string[] = [];
+  /** Runs before a search answers. */
+  const hooks = { search: async (_request: Request): Promise<void> => {} };
   const queue = new Map<string, string>();
   const attr = (name: string, value: string | number) =>
     `<newznab:attr name="${name}" value="${value}"/>`;
@@ -27,10 +29,11 @@ ${releases
       const at = new URL(request.url);
       const url = at.origin;
       if (at.pathname.startsWith("/nzb/")) return new Response("<nzb/>");
-      if (at.pathname === "/api")
-        return new Response(
-          at.searchParams.get("t") === "caps" ? caps : feed(url),
-        );
+      if (at.pathname === "/api") {
+        if (at.searchParams.get("t") === "caps") return new Response(caps);
+        await hooks.search(request);
+        return new Response(feed(url));
+      }
       const { mode, name, value } = Object.fromEntries(at.searchParams);
       if (mode === "version") return Response.json({ version: "4.5.1" });
       if (mode === "get_config")
@@ -67,5 +70,10 @@ ${releases
       });
     },
   });
-  return { url: server.url.origin, added, stop: () => server.stop(true) };
+  return {
+    url: server.url.origin,
+    added,
+    hooks,
+    stop: () => server.stop(true),
+  };
 }

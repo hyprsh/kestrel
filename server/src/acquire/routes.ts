@@ -291,82 +291,97 @@ export function acquireHandlers({
   });
 
   return [
-    handle(contract.listReleases, async ({ params, query, noTimeout }) => {
-      noTimeout();
-      const { titleId, resolution } = versionOf(params);
-      const scope = scopeOf(
-        titleId,
-        query.season,
-        query.episode_id === undefined ? undefined : [query.episode_id],
-      );
-      const { items, failures, subject } = await answered(
-        acquire.releases(titleId, resolution, scope),
-      );
-      const version = subject.versions.find(
-        (v) => v.resolution === resolution,
-      )!;
-      const movie = subject.title.kind === "movie";
-      return {
-        items: items.map(({ entry, score, fits, rejections }) => {
-          const { release, candidate } = entry;
-          const p = candidate.parsed;
-          const verdict = candidate.verdicts[resolution]!;
-          const cells = movie
-            ? [{ episode: null, state: version.state, file: version.file }]
-            : episodesOf(p, subject.episodes).map((e) => ({
-                episode: { season: e.season, episode: e.number },
-                ...e.cells[resolution]!,
-              }));
-          return {
-            id: entry.id,
-            name: release.title,
-            indexer: release.indexerName,
-            indexer_id: release.indexerId,
-            size: release.size,
-            published_at: at(release.publishDate),
-            quality: p.quality.quality.name,
-            languages: verdict.languages.map((l) => l.name),
-            formats: verdict.matched,
-            score,
-            fits,
-            rejections: rejections.map((code) => ({
-              code,
-              overridable: overridable(code),
-            })),
-            series:
-              p.series && !isAbsoluteNumbering(p)
-                ? {
-                    season: p.series.season,
-                    episodes: p.series.episodes ?? [],
-                    pack: !!p.series.fullSeason,
-                  }
-                : null,
-            video_codec: p.videoCodec ?? "",
-            hdr: p.hdr ?? "",
-            audio_codec: p.audioCodec ?? "",
-            audio_channels: p.audioChannels ?? "",
-            group: release.group || p.releaseGroup || "",
-            info_url: release.infoUrl,
-            grabs: release.grabs,
-            covers: cells.map((c) => ({
-              episode: c.episode,
-              state:
-                c.state === "wanted" || c.state === "filled"
-                  ? c.state
-                  : ("other" as const),
-              file_score: c.file?.score ?? null,
-            })),
-            size_limit: sizeLimit(version.profile, p.kind),
-          };
-        }),
-        failures: failures.map((f) => ({
-          indexer_id: f.indexerId,
-          indexer: f.indexerName,
-          code: f.code,
-          message: f.message,
-        })),
-      };
-    }),
+    handle(
+      contract.listReleases,
+      async ({ params, query, request, noTimeout }) => {
+        noTimeout();
+        const { titleId, resolution, versionId } = versionOf(params);
+        const scope = scopeOf(titleId, query.season, query.episode_id);
+        const { items, failures, subject, searchedAt, indexersAsked } =
+          await answered(
+            acquire.releases(titleId, resolution, scope, {
+              signal: request.signal,
+              fresh: query.fresh,
+            }),
+          );
+        const version = subject.versions.find(
+          (v) => v.resolution === resolution,
+        )!;
+        const movie = subject.title.kind === "movie";
+        const running = grabs(
+          "WHERE g.version_id = ? AND g.state NOT IN ('imported', 'failed')",
+          versionId,
+        );
+        return {
+          items: items.map(({ entry, score, fits, rejections }) => {
+            const { release, candidate } = entry;
+            const p = candidate.parsed;
+            const verdict = candidate.verdicts[resolution]!;
+            const cells = movie
+              ? [{ episode: null, state: version.state, file: version.file }]
+              : episodesOf(p, subject.episodes).map((e) => ({
+                  episode: { season: e.season, episode: e.number },
+                  ...e.cells[resolution]!,
+                }));
+            return {
+              id: entry.id,
+              name: release.title,
+              indexer: release.indexerName,
+              indexer_id: release.indexerId,
+              size: release.size,
+              published_at: at(release.publishDate),
+              quality: p.quality.quality.name,
+              languages: verdict.languages.map((l) => l.name),
+              formats: verdict.matched,
+              score,
+              fits,
+              rejections: rejections.map((code) => ({
+                code,
+                overridable: overridable(code),
+              })),
+              series:
+                p.series && !isAbsoluteNumbering(p)
+                  ? {
+                      season: p.series.season,
+                      episodes: p.series.episodes ?? [],
+                      pack: !!p.series.fullSeason,
+                    }
+                  : null,
+              video_codec: p.videoCodec ?? "",
+              hdr: p.hdr ?? "",
+              audio_codec: p.audioCodec ?? "",
+              audio_channels: p.audioChannels ?? "",
+              group: release.group || p.releaseGroup || "",
+              info_url: release.infoUrl,
+              grabs: release.grabs,
+              grab_id:
+                running.find(
+                  (g) =>
+                    g.indexer_id === release.indexerId &&
+                    g.release_guid === release.guid,
+                )?.id ?? null,
+              covers: cells.map((c) => ({
+                episode: c.episode,
+                state:
+                  c.state === "wanted" || c.state === "filled"
+                    ? c.state
+                    : ("other" as const),
+                file_score: c.file?.score ?? null,
+              })),
+              size_limit: sizeLimit(version.profile, p.kind),
+            };
+          }),
+          failures: failures.map((f) => ({
+            indexer_id: f.indexerId,
+            indexer: f.indexerName,
+            code: f.code,
+            message: f.message,
+          })),
+          searched_at: iso(searchedAt),
+          indexers_asked: indexersAsked,
+        };
+      },
+    ),
     handle(
       contract.grabRelease,
       async ({ params, body }) => {

@@ -1,5 +1,6 @@
 // Manual search, Search now and Grab: a Version's releases, search, grab and block, and GET /grabs/{id}.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import {
   blockRelease,
   getGrab,
@@ -128,31 +129,31 @@ export type Release = Omit<
 };
 
 /**
- * A manual search for a Version, of a Series narrowed by `scope` to a season or one episode. It asks the indexers once
- * when the view opens and again only on `refetch()`: never in the background.
+ * A manual search for a Version, of a Series narrowed by `scope` to a season or episodes of it. It runs once when the
+ * view opens, which the server may answer from the same search made a moment ago, and again only on `refetch()`, which
+ * always asks the indexers: never in the background. Leaving the view ends it.
  */
 export function useReleases(version: VersionRef, scope?: EpisodeScope) {
+  const opened = useRef(false);
   return useQuery({
     queryKey: ["releases", version.titleId, version.resolution, scope ?? null],
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
-    queryFn: async () => {
-      const query = {
-        season: scope?.season,
-        episode_id:
-          scope?.episode_ids?.length === 1 ? scope.episode_ids[0] : undefined,
-      };
-      const { items, failures } = await call(listReleases, {
+    queryFn: async ({ signal }) => {
+      const fresh = opened.current || undefined;
+      opened.current = true;
+      const { items, ...rest } = await call(listReleases, {
         params: paramsOf(version),
-        query,
+        query: {
+          season: scope?.season,
+          episode_id: scope?.episode_ids,
+          fresh,
+        },
+        signal,
       });
-      return {
-        items: items.map(flat),
-        failures,
-        searched_at: new Date().toISOString(),
-      };
+      return { ...rest, items: items.map(flat) };
     },
   });
 }

@@ -55,6 +55,51 @@ async function until<T>(
 }
 
 describe("the acquire API", () => {
+  test("a manual search says when it was made and how many indexers it asked, and ends when the person leaves", async () => {
+    const { call, providers } = await start();
+    const movie = (
+      await call("POST", "/titles", { kind: "movie", tmdb_id: 116149 })
+    ).body;
+    const path = `/titles/${movie.id}/versions/hd/releases`;
+    let searches = 0;
+    providers.hooks.search = async () => void searches++;
+    const first = await call("GET", path);
+    expect(first.body).toMatchObject({ failures: [], indexers_asked: 1 });
+    const again = await call("GET", path);
+    expect(again.body.searched_at).toBe(first.body.searched_at);
+    expect(searches).toBe(1);
+
+    const { id } = first.body.items[0];
+    expect(first.body.items[0].grab_id).toBeNull();
+    const grabbed = await call("POST", `${path}/${id}/grab`, {});
+    expect((await call("GET", path)).body.items[0].grab_id).toBe(
+      grabbed.body.grab_id,
+    );
+    expect(searches).toBe(1);
+
+    const reached = Promise.withResolvers<void>();
+    const dropped = Promise.withResolvers<void>();
+    providers.hooks.search = async (request) => {
+      reached.resolve();
+      await new Promise<void>((resolve) =>
+        request.signal.addEventListener("abort", () => resolve()),
+      );
+      dropped.resolve();
+    };
+    const leave = new AbortController();
+    const left = call(
+      "GET",
+      `${path}?fresh=true`,
+      undefined,
+      {},
+      leave.signal,
+    ).catch(() => "left");
+    await reached.promise;
+    leave.abort();
+    expect(await left).toBe("left");
+    await dropped.promise;
+  });
+
   test("lists Releases, grabs one, shows it in the queue and cancels it onto the Blocklist", async () => {
     const { call, providers } = await start();
     const movie = (

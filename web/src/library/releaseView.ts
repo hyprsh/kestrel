@@ -14,8 +14,9 @@ export const signed = (n: number) =>
 
 export const score = (n: number) => n.toLocaleString("en-US");
 
-/** The key a Release is known by across searches: its id changes with every search, its name and indexer do not. */
-export const keyOf = (r: Release) => `${r.indexer}\u0000${r.name}`;
+/** The key a Release is known by across searches: its id changes with every search. The time tells a repost of the same name apart. */
+export const keyOf = (r: Release) =>
+  `${r.indexer}\u0000${r.name}\u0000${r.published_at}`;
 
 /** A Release fits when the Profile takes it: nothing rejects it. */
 export const fitsProfile = (r: Release) => r.rejections.length === 0;

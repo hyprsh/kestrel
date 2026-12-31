@@ -1,6 +1,6 @@
 // The searches: the automatic one, which grabs what `decide` plans, and the manual one, which lists every Release.
 import type { Store } from "../db/store.ts";
-import type { Failure, How, Indexers } from "../indexers/indexers.ts";
+import type { Failure, How, Indexers, Result } from "../indexers/indexers.ts";
 import type { Resolution } from "../profiles/service.ts";
 import { needsNoUpgrade } from "../scoring/profile.ts";
 import {
@@ -23,9 +23,10 @@ import {
   inScope,
   isNarrow,
   type Scope,
+  scopeWants,
   seasonsFinished,
 } from "./episodes.ts";
-import type { Gather, Gathered } from "./gather.ts";
+import { type Gather, type Gathered, queryOf, scoreRelease } from "./gather.ts";
 import { type By, ReleaseExpired, type Send, type Sent } from "./grab.ts";
 import { namedEpisodes } from "./named.ts";
 import { type Cache, type Entry, entryKey, type Group } from "./releases.ts";
@@ -36,6 +37,14 @@ import {
   unlistedReasons,
 } from "./unlisted.ts";
 import { wants } from "../library/rules.ts";
+
+/**
+ * How long a manual search may take. Longer than the 30 s one request may, so that an indexer that does not answer is
+ * reported as such, and shorter than the 60 s after which reverse proxies commonly give up on an answer.
+ */
+const manualDeadlineMs = 45_000;
+/** How long what a manual search found answers the same search again. */
+export const reuseMs = 5 * 60_000;
 
 /** A Grab refused for the Release's rejections. */
 export class Rejected extends Error {
@@ -49,7 +58,7 @@ export interface SearchDeps {
   store: Store;
   indexers: Pick<
     Indexers,
-    "priorities" | "grabsPaused" | "canSweep" | "ignoresSeason"
+    "priorities" | "grabsPaused" | "canSweep" | "ignoresSeason" | "enabled"
   >;
   gather: Gather;
   send: Send;
@@ -69,6 +78,8 @@ export interface SearchDeps {
   blocked: (release: Entry["release"]) => boolean;
   /** The Pause Grabs switch: nothing is grabbed automatically while it is on. */
   grabsPaused: () => boolean;
+  /** Cuts off a manual search that starts now. */
+  manualDeadline?: () => AbortSignal;
   now: () => number;
 }
 
@@ -142,6 +153,7 @@ export function createSearch({
   recordFacts,
   blocked,
   grabsPaused,
+  manualDeadline = () => AbortSignal.timeout(manualDeadlineMs),
   now,
 }: SearchDeps) {
   const activeGrabs = (titleId: number) =>
@@ -259,7 +271,7 @@ export function createSearch({
     versions: Version[],
     group: Group,
     how: How,
-  ): Promise<Gathered> {
+  ): Promise<Omit<Gathered, "result">> {
     if (subject.title.kind === "movie") return gather(subject, {}, group, how);
     const seasons = [
       ...new Set(versions.flatMap((v) => v.units.map((u) => u.season))),
@@ -584,61 +596,133 @@ export function createSearch({
     return sent!;
   }
 
+  /** What manual searches were answered in full a moment ago, by what they asked. */
+  const recent = new Map<
+    string,
+    { at: number; asked: number; lanes: Result[][] }
+  >();
+
   /**
    * Every Release the enabled indexers offer for a Version, best first. A Series searched without a season is asked as
-   * a whole and then for each aired season, since a season-less answer holds little past the first.
+   * a whole and then for each aired season, since a season-less answer holds little past the first. Chosen episodes are
+   * looked for in their whole season, unless it is only one. At the deadline, or when the caller's signal ends it, the
+   * list is what came in until then. Without `fresh`, the same search made a moment ago answers.
    */
   async function releases(
     titleId: number,
     resolution: Resolution,
     scope: Scope = {},
-    how: How = {},
+    {
+      signal: left,
+      fresh = false,
+    }: { signal?: AbortSignal; fresh?: boolean } = {},
   ) {
     const subject = subjectOf(titleId)!;
-    const manual: How = { ...how, manual: true };
     const isSeries = subject.title.kind === "series";
-    const scopes =
-      isSeries && scope.season === undefined
-        ? [
-            {},
-            ...airedSeasons(subject.episodes, now()).map((season) => ({
-              season,
-            })),
-          ]
-        : [isSeries ? scope : {}];
+    const chosen = subject.episodes.filter(
+      (e) => scope.episodeIds?.length && inScope(scope, e),
+    );
+    let scopes: Scope[] = [{}];
+    if (chosen.length)
+      scopes = [...new Set(chosen.map((e) => e.season))].map((season) =>
+        inSeason(scope, season, subject),
+      );
+    else if (isSeries && scope.season !== undefined) scopes = [scope];
+    else if (isSeries)
+      scopes.push(
+        ...airedSeasons(subject.episodes, now()).map((season) => ({ season })),
+      );
+
+    for (const [key, { at }] of recent)
+      if (now() - at >= reuseMs) recent.delete(key);
+    const enabled = indexers.enabled();
+    const key = JSON.stringify([
+      titleId,
+      enabled,
+      scopes.map((s) => queryOf(subject, s)),
+    ]);
+    const known = fresh ? undefined : recent.get(key);
+    const deadline = manualDeadline();
+    const signal = left ? AbortSignal.any([left, deadline]) : deadline;
+    const asked = new Set<number>();
     const seen = new Map<string, Entry>();
     const failures: Failure[] = [];
-    for (const s of scopes) {
-      const found = await gather(subject, s, "all", {
-        ...manual,
-        spread: scopes.length > 1,
-      });
-      merge(failures, found.failures);
-      for (const e of found.entries)
-        if (!seen.has(entryKey(e))) seen.set(entryKey(e), e);
+    // Each indexer goes through the scopes on its own, so one that does not answer keeps none of the others waiting.
+    const lanes = await Promise.all(
+      enabled.map(async ({ id }, lane) => {
+        const results: Result[] = [];
+        const failed: Failure[] = [];
+        for (const [i, s] of scopes.entries()) {
+          const found = await gather(
+            subject,
+            s,
+            "all",
+            {
+              manual: true,
+              only: id,
+              spread: scopes[0]!.season === undefined,
+              signal,
+              asked,
+            },
+            known?.lanes[lane]![i],
+          );
+          results.push(found.result);
+          // One that failed before the cut-off need not be named again as unfinished.
+          if (!signal.aborted || !failed.length) merge(failed, found.failures);
+          for (const e of found.entries)
+            if (!seen.has(entryKey(e))) seen.set(entryKey(e), e);
+        }
+        failures.push(...failed);
+        return results;
+      }),
+    );
+    const answer = known ?? { at: now(), asked: asked.size, lanes };
+    if (!failures.length) recent.set(key, answer);
+    else recent.delete(key);
+    const listed = cache.withFeed(titleId, "all", [...seen.values()]);
+    // What RSS matched was scored when it was read: score it as the Title stands now.
+    for (const e of listed.filter((e) => e.rss)) {
+      const scored = scoreRelease(
+        subject,
+        e.release,
+        blocked(e.release),
+        now(),
+      );
+      if (scored) e.candidate = scored.candidate;
     }
-    const items = cache
-      .withFeed(titleId, "all", [...seen.values()])
-      .map((entry) => ({
-        entry,
-        score: entry.candidate.verdicts[resolution]?.score ?? 0,
-        fits: fitsResolution(resolution, entry.candidate)
-          ? ("this_version" as const)
-          : entry.candidate.classKnown
-            ? ("other_version" as const)
-            : ("none" as const),
-        rejections: [
-          ...rejections(resolution, entry.candidate),
-          ...unlistedReasons(subject, entry.candidate.parsed, now()),
-        ],
-      }));
+    const inScopes = ({ candidate: { parsed: p } }: Entry) =>
+      scopes.some(
+        (s) =>
+          scopeWants(s, p, subject.episodes) &&
+          // A pack of several seasons holds its first and those after it.
+          (!p.series?.multiSeason || p.series.season <= (s.season ?? Infinity)),
+      );
+    const items = listed.filter(inScopes).map((entry) => ({
+      entry,
+      score: entry.candidate.verdicts[resolution]?.score ?? 0,
+      fits: fitsResolution(resolution, entry.candidate)
+        ? ("this_version" as const)
+        : entry.candidate.classKnown
+          ? ("other_version" as const)
+          : ("none" as const),
+      rejections: [
+        ...rejections(resolution, entry.candidate),
+        ...unlistedReasons(subject, entry.candidate.parsed, now()),
+      ],
+    }));
     items.sort(
       (a, b) =>
         Number(a.rejections.length > 0) - Number(b.rejections.length > 0) ||
         b.score - a.score ||
         b.entry.release.publishDate - a.entry.release.publishDate,
     );
-    return { items, failures, subject };
+    return {
+      items,
+      failures,
+      subject,
+      searchedAt: answer.at,
+      indexersAsked: answer.asked,
+    };
   }
 
   return {

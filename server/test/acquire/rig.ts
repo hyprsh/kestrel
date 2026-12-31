@@ -31,7 +31,13 @@ export const movieRelease = (name: string, extra = {}) =>
   release(name, { imdbId: "tt1109624", size: 8 * 1024 ** 3, ...extra });
 
 /** A server with the fakes for TMDB, TheTVDB and indexers, and acquire over a download client that only takes notes. */
-export async function startAcquire(priorities: number[] = [1]) {
+export async function startAcquire(
+  priorities: number[] = [1],
+  extra: Pick<
+    Parameters<typeof createAcquire>[0],
+    "manualDeadline" | "now"
+  > = {},
+) {
   const tmdb = fakeTmdb();
   const tvdb = fakeTvdb();
   const app = startApp({
@@ -100,6 +106,7 @@ export async function startAcquire(priorities: number[] = [1]) {
     profiles,
     library: createLibrary({ store: app.store, history, profiles }),
     grabsPaused: () => switches.paused,
+    ...extra,
   });
   const acquire = {
     ...made,

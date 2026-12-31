@@ -138,7 +138,7 @@ describe("search", () => {
     expect(rig.instances.get(idB).lastCheck).toBeNull();
   });
 
-  test("a cancelled search says it timed out and records nothing", async () => {
+  test("a cancelled search says it did not finish and records nothing", async () => {
     const rig = indexerRig();
     rig.add();
     const abort = new AbortController();
@@ -148,7 +148,7 @@ describe("search", () => {
     };
     const result = await rig.search({ signal: abort.signal });
     expect(result.failures).toMatchObject([
-      { code: "unavailable", message: "the search timed out" },
+      { code: "unavailable", message: "did not finish in time" },
     ]);
     expect(rows(rig)).toEqual([]);
   });

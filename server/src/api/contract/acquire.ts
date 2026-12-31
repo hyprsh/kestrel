@@ -44,6 +44,8 @@ const found = s.object({
   group: s.string(),
   info_url: s.string(),
   grabs: s.int(),
+  /** The Grab that is fetching it for this Version now; null when none is. */
+  grab_id: s.nullable(s.int()),
   /** For each episode it holds that the library knows (or the Movie itself), where this Version stands with it. */
   covers: s.array(
     s.object({
@@ -61,14 +63,18 @@ export const listReleases = route({
   path: "/titles/:id/versions/:resolution/releases",
   operationId: "listReleases",
   summary:
-    "Search every indexer now and list what they offer for a Version, best first",
+    "Search every indexer and list what they offer for a Version, best first; the same search within 5 minutes is answered from what was found, unless `fresh`",
   params: version,
   query: s.object({
     season: scopeFields.season,
-    episode_id: s.optional(s.int()),
+    /** Repeated for several episodes; packs that hold one of them are listed too. */
+    episode_id: s.optional(s.array(s.int(), { max: 2000 })),
+    /** Ask the indexers even if the same search was just answered. */
+    fresh: s.optional(s.boolean()),
   }),
   response: s.object({
     items: s.array(found),
+    /** The indexers that failed, are paused or did not finish before the search's deadline. */
     failures: s.array(
       s.object({
         indexer_id: s.int(),
@@ -77,6 +83,10 @@ export const listReleases = route({
         message: s.string(),
       }),
     ),
+    /** When the indexers answered. */
+    searched_at: s.instant(),
+    /** How many indexers a search request went to; one that is paused is not asked. */
+    indexers_asked: s.int(),
   }),
 });
 

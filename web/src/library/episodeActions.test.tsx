@@ -15,6 +15,7 @@ import {
   openEpisodeMenu,
   pickSeason,
 } from "../test/series";
+import { placeOf } from "../place";
 import { server } from "../test/server";
 import { findToast, toastRegion } from "../test/toasts";
 import {
@@ -467,7 +468,12 @@ describe("searching from the episode list", () => {
 
     await choose("More actions for the selected episodes", "Manual Search HD…");
     await waitFor(() =>
-      expect(manual).toEqual([{ version: 51, body: { season: 1 } }]),
+      expect(manual).toEqual([
+        { version: 51, body: { season: 1, episode_ids: [2, 3] } },
+      ]),
+    );
+    expect(placeOf(location.pathname + location.search).search?.scope).toBe(
+      "S01E01,E02",
     );
   });
 

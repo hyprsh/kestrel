@@ -77,7 +77,11 @@ export interface How {
   manual?: boolean;
   /** A manual search that asks a whole Series and then each season: they share the one whole-Series answer. */
   spread?: boolean;
+  /** Asks only the indexer with this id. */
+  only?: number;
   signal?: AbortSignal;
+  /** Gets the id of each indexer a search request really went to. */
+  asked?: Set<number>;
 }
 
 export interface Found extends Release {
@@ -191,7 +195,7 @@ const failureOf = (
   signal?: AbortSignal,
 ): Failure => {
   const e = signal?.aborted
-    ? new PluginError("unavailable", "the search timed out")
+    ? new PluginError("unavailable", "did not finish in time")
     : asPluginError(error);
   return {
     indexerId: instance.id,
@@ -325,8 +329,10 @@ export function createIndexers({
     query: SearchQuery,
     how: How,
   ) {
+    how.signal?.throwIfAborted();
     const hold = gate(instance, query, how);
     if (hold > 0) await sleep(hold, how.signal);
+    how.asked?.add(instance.id);
     const start = now();
     try {
       const result = await plugin.search(
@@ -687,8 +693,11 @@ export function createIndexers({
   return {
     /** Every enabled indexer, in parallel. Lanes cut off by the signal report an `unavailable` failure. */
     search: (query: Query, how: How = {}) =>
-      fan(enabled(), true, how, (i, p, lane) =>
-        searchLane(i, p, query, how, lane),
+      fan(
+        enabled().filter((i) => how.only === undefined || i.id === how.only),
+        true,
+        how,
+        (i, p, lane) => searchLane(i, p, query, how, lane),
       ),
 
     /** `search` over the enabled indexers of one priority group. */
@@ -709,6 +718,10 @@ export function createIndexers({
       fan(enabled(), false, how, (i, p, lane) => rssLane(i, p, how, lane)),
 
     enabledCount: () => enabled().length,
+
+    /** The indexers a search asks, with what decides how they are asked. */
+    enabled: () =>
+      enabled().map(({ id, priority, config }) => ({ id, priority, config })),
 
     /** Says which indexers' lanes of a search returned a Release that fit. */
     markFit(searches: Map<number, number>, fitting: Set<number>): void {
