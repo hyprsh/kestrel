@@ -99,7 +99,7 @@ test("no line holds an indexer's key, whatever the indexer answers", async () =>
     pluginId: "newznab",
     name: "Geek",
     priority: 1,
-    config: { url, api_key: key, search_gap_seconds: 0 },
+    config: { url, api_key: `${key} `, search_gap_seconds: 0 },
   });
   const indexers = createIndexers({ instances, store, history });
   const search = () =>

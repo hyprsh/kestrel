@@ -20,7 +20,9 @@ export interface Answer {
   text(): string;
 }
 
-export function redact(text: string, secret: string): string {
+export function redact(text: string, given: string): string {
+  // Pasted with a space around it, it may come back without.
+  const secret = given.trim();
   if (!secret) return text;
   // URLSearchParams, which the requests are built with, encodes more than encodeURIComponent.
   const inQuery = new URLSearchParams([["", secret]]).toString().slice(1);
