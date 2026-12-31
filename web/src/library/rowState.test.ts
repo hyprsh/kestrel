@@ -38,6 +38,7 @@ const grab = (over: Partial<QueueItem> = {}): QueueItem => ({
   is_upgrade: false,
   score_delta: null,
   stuck: null,
+  checking: null,
   ...over,
 });
 

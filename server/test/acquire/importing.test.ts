@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { createAcquire } from "../../src/acquire/acquire.ts";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { type AcquireDeps, createAcquire } from "../../src/acquire/acquire.ts";
+import type { ImportOutcome } from "../../src/acquire/importing.ts";
 import { withTrigger } from "../../src/history/trigger.ts";
+import { importLoop } from "../../src/imports/loop.ts";
 import { createIndexers } from "../../src/indexers/indexers.ts";
 import { createLibrary } from "../../src/library/service.ts";
 import { createInstances } from "../../src/plugins/instances.ts";
@@ -52,12 +54,13 @@ async function start() {
   ];
   const removed: string[] = [];
   const state = { at: 1_000_000 };
+  const moved = { count: 0 };
   const profiles = createProfiles({
     store: app.store,
     history: app.app.history,
     snapshot: embeddedSnapshot,
   });
-  const made = createAcquire({
+  const deps: AcquireDeps = {
     store: app.store,
     history: app.app.history,
     downloads: {
@@ -77,8 +80,10 @@ async function start() {
       history: app.app.history,
       profiles,
     }),
+    queueMoved: () => void moved.count++,
     now: () => state.at,
-  });
+  };
+  const made = createAcquire(deps);
   // As in the import loop, which gives what is recorded its trigger.
   const acquire = {
     ...made,
@@ -113,6 +118,13 @@ async function start() {
     db,
     movie,
     acquire,
+    restart: () => createAcquire(deps),
+    moved,
+    /** What the queue says of the Grab's running Import. */
+    checking: async () =>
+      (await call("GET", "/queue")).body.items.map(
+        (i: { checking: number | null }) => i.checking,
+      ),
     listed,
     removed,
     state,
@@ -153,6 +165,52 @@ describe("the seam to Import", () => {
     });
     expect(grab()!.next_import_at).toBe(state.at + 5 * 60_000);
     expect(kinds().filter((k) => k === "import_stalled")).toHaveLength(1);
+  });
+
+  test("the queue says how many files a running Import checks, and tells open tabs", async () => {
+    const { acquire, checking, moved, db } = await start();
+    const counts: unknown[] = [];
+    let end: () => ImportOutcome = () => {
+      throw new Error("broken");
+    };
+    const loop = importLoop(acquire, {
+      import: async (_, run) => {
+        counts.push(await checking());
+        run!.checking!(2);
+        counts.push(await checking());
+        return end();
+      },
+    });
+    const pass = () =>
+      loop.run({
+        signal: new AbortController().signal,
+        progress: () => {},
+        outcome: () => {},
+      });
+
+    // One that throws is tried again by the next pass, and nothing is left of its count.
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    await pass();
+    warn.mockRestore();
+    expect(counts.splice(0)).toEqual([[null], [2]]);
+    expect(await checking()).toEqual([null]);
+    expect(moved.count).toBe(2);
+
+    end = () => ({ status: "stalled", reason: "no space" });
+    await pass();
+    expect(counts.splice(0)).toEqual([[null], [2]]);
+    expect(db.query("SELECT import_checking FROM grabs").get()).toEqual({
+      import_checking: null,
+    });
+  });
+
+  test("a restart forgets the count of an Import it cut off", async () => {
+    const { acquire, checking, restart } = await start();
+    await acquire.dueImports();
+    acquire.noteChecking(1, 3);
+    expect(await checking()).toEqual([3]);
+    restart();
+    expect(await checking()).toEqual([null]);
   });
 
   test("an import ends the Grab and removes its job", async () => {

@@ -389,6 +389,50 @@ describe("the acquire API", () => {
     ).toMatchObject({ outcome: "failed", error: "No indexer is enabled" });
   });
 
+  test("tells an Upgrade search with nothing to upgrade from one that found nothing better", async () => {
+    const { app, call, store } = await start();
+    const movie = (
+      await call("POST", "/titles", { kind: "movie", tmdb_id: 116149 })
+    ).body;
+    const { key } = (await call("POST", "/api-key", {})).body;
+    const upgrade = async () => {
+      const stream = await fetch(new URL("/api/v2/stream", app.server.url), {
+        headers: { "X-Api-Key": key },
+      });
+      const reader = stream
+        .body!.pipeThrough(new TextDecoderStream())
+        .getReader();
+      let seen = (await reader.read()).value!;
+      await call("POST", `/titles/${movie.id}/versions/hd/search`, {
+        upgrade: true,
+      });
+      while (!/event: search_finished\ndata: .*\n\n/.test(seen))
+        seen += (await reader.read()).value;
+      await reader.cancel();
+      return JSON.parse(/event: search_finished\ndata: (.*)\n/.exec(seen)![1]!);
+    };
+    const nothing = {
+      upgrade: true,
+      outcome: "nothing_to_upgrade",
+      grabbed: [],
+      error: null,
+    };
+    // Not filled yet, so there is no file to upgrade.
+    expect(await upgrade()).toMatchObject(nothing);
+
+    store.db.run(
+      `INSERT INTO files (version_id, path, size, release_name, score, imported_at) VALUES (${movie.versions.hd.id}, '/p.mkv', 1, 'p', 1000000, 1)`,
+    );
+    expect(await upgrade()).toMatchObject({ upgrade: true, outcome: "none" });
+
+    // Why it asked nobody is that there was nothing to upgrade, not that nobody could be asked.
+    store.db.run("DELETE FROM files");
+    store.db.run(
+      "UPDATE plugin_instances SET enabled = 0 WHERE plugin_id = 'newznab'",
+    );
+    expect(await upgrade()).toMatchObject(nothing);
+  });
+
   test("counts Search now as the Version’s search", async () => {
     const { call, store } = await start();
     const movie = (

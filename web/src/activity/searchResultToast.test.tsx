@@ -28,6 +28,15 @@ describe("what a finished search says", () => {
     );
   });
 
+  it("says there was nothing to upgrade when no indexer was asked", () => {
+    expect(
+      searchResultText(
+        done({ upgrade: true, outcome: "nothing_to_upgrade" }),
+        "Dune in HD",
+      ),
+    ).toBe("Nothing to upgrade for Dune in HD");
+  });
+
   it("names one Release grabbed, and lists several", () => {
     expect(
       searchResultText(
