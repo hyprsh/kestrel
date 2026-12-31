@@ -144,7 +144,7 @@ export function createGather({
     const named = (names: string[]) =>
       names.some((t) => subject.names.has(normalize(t)));
     /** The Release scored, or null when it is not about the Title or not within the scope. */
-    function read(release: Found): Entry | null {
+    function read(release: Found, block: boolean): Entry | null {
       const orig = parsed(release.title, title.kind);
       if (!orig) return null;
       // A text hit may be some other Title; a Movie's year may be off by one.
@@ -157,13 +157,7 @@ export function createGather({
         )
           return null;
       }
-      const entry = scoreRelease(
-        subject,
-        release,
-        blocked(release),
-        now(),
-        orig,
-      );
+      const entry = scoreRelease(subject, release, block, now(), orig);
       return entry &&
         (!isSeries || scopeWants(scope, entry.candidate.parsed, episodes))
         ? entry
@@ -171,13 +165,16 @@ export function createGather({
     }
 
     /** What was read for `onFound`, so that nothing is scored twice. */
-    const early = new Map<Found, Entry | null>();
+    const early = new Map<Found, { entry: Entry | null; block: boolean }>();
     const asking: How = onFound
       ? {
           ...how,
           answered(releases) {
-            for (const r of releases) early.set(r, read(r));
-            onFound(releases.flatMap((r) => early.get(r) ?? []));
+            for (const r of releases) {
+              const block = blocked(r);
+              early.set(r, { entry: read(r, block), block });
+            }
+            onFound(releases.flatMap((r) => early.get(r)!.entry ?? []));
           },
         }
       : how;
@@ -190,7 +187,11 @@ export function createGather({
     const found: Entry[] = [];
     const at = now();
     for (const release of result.releases) {
-      const entry = early.has(release) ? early.get(release)! : read(release);
+      const block = blocked(release);
+      const before = early.get(release);
+      // It may have been blocklisted while the other indexers were still answering.
+      const entry =
+        before?.block === block ? before.entry : read(release, block);
       if (entry) found.push(Object.assign(entry, { at }));
     }
 

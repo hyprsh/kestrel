@@ -172,6 +172,22 @@ describe("the search running now", () => {
     expect(acquire.sweepStatus().last!.releasesSeen).toBe(3);
   });
 
+  test("does not grab what is blocklisted while another indexer still answers", async () => {
+    const { fakes, add, added, loop, store } = await rig([1, 1]);
+    await add("movie", 116149);
+    fakes[0]!.releases = [movieRelease(web)];
+    const note = fakes[1]!.before;
+    fakes[1]!.before = async () => {
+      await note();
+      store.db.run(
+        "INSERT INTO blocklist (release_name, guid, published_at, size, reason, created_at) VALUES (?, 'x', 0, 0, 'r', 0)",
+        [web],
+      );
+    };
+    await loop("search");
+    expect(added).toEqual([]);
+  });
+
   test("names the one episode, and the season of several", async () => {
     const one = await rig();
     await one.add("series", 1396);
@@ -234,7 +250,7 @@ describe("the search running now", () => {
 
 test("a burst of answers is one hint", async () => {
   let changes = 0;
-  let before = 0;
+  const hints: number[] = [];
   const sweep = createSweep({
     schedule: {
       missing: () => [{ versionId: 1, titleId: 1, fresh: false }],
@@ -243,12 +259,12 @@ test("a burst of answers is one hint", async () => {
       searchedUpgrade: () => {},
     },
     search: async (_, __, options) => {
-      before = changes;
+      const before = changes;
       for (let releases = 0; releases < 50; releases++)
         options!.progress!({ wanted: [], releases });
-      expect(changes).toBe(before);
+      hints.push(changes - before);
       await Bun.sleep(700);
-      expect(changes).toBe(before + 1);
+      hints.push(changes - before);
       return outcome(1, 0);
     },
     indexers: { canSweep: () => true, enabledCount: () => 1 },
@@ -263,4 +279,5 @@ test("a burst of answers is one hint", async () => {
     now: () => 0,
   });
   await sweep.run();
+  expect(hints).toEqual([0, 1]);
 });

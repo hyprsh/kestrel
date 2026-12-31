@@ -578,8 +578,9 @@ export function createIndexers({
             lane.failure = failureOf(instance, error, how.signal);
           }
         }
+        const took = now() - start;
         how.answered?.(lane.releases);
-        return { instance, ...lane, took: now() - start };
+        return { instance, ...lane, took };
       }),
     );
     const out: Result = { releases: [], failures: [], searches: new Map() };

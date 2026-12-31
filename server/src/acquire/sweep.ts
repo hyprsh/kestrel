@@ -173,7 +173,8 @@ export function createSweep({
             how: { sweep: !fresh, signal },
             progress({ wanted, releases }) {
               Object.assign(current, episodesOf(wanted), { releases });
-              changedSoon();
+              // An indexer may still answer after its search broke off.
+              if (pass?.current === current) changedSoon();
             },
           },
         );
