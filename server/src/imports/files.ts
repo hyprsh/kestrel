@@ -28,6 +28,8 @@ export const videoExts = new Set([
   ".mpeg",
   ".webm",
 ]);
+/** The hidden folder of a Root folder that holds what Free up space deleted. */
+export const trashFolder = ".kestrel-trash";
 /** The subtitle formats Import keeps; image subtitles (.sub/.idx, .sup) are not. */
 export const textSubExts = new Set([".srt", ".ass", ".ssa", ".vtt", ".smi"]);
 

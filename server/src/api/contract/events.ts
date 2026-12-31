@@ -30,6 +30,8 @@ export const eventKinds = [
   "placeholder_added",
   "file_misfit",
   "file_rescored",
+  "file_trashed",
+  "file_restored",
   "rename",
   "move",
   "delete",

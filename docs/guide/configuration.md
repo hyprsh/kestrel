@@ -377,7 +377,16 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 
 ## Free up space
 
-**More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. Show all, only Movies or only Series. It only suggests: tick what should go, then confirm. **Deleting is permanent.** Both Versions' files and their subtitles are deleted, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
+**More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. Show all, only Movies or only Series. It only suggests: tick what should go, then confirm. Both Versions' files and their subtitles go to the trash, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
+
+**The trash** keeps them for 7 days, then Kestrel deletes them for good. Until then they still take up their space. The screen lists what is in it, how large it is and when it goes:
+
+- **Undo** puts the files back where they were, with what Kestrel knew about them and the monitoring as it was. It never overwrites: if something else is there by now, or the Title, its Version or its disk is gone, it says so and the files stay in the trash. If the Title has moved, its files go to its new folder.
+- **Delete Now**, on one entry or on all, frees the space at once. This is permanent.
+
+The files wait in a hidden folder, `.kestrel-trash`, in their own Root folder. They are only ever renamed, never copied, so a file that is on another disk than its Root folder is not deleted, and the screen says so. While a disk is not mounted, what is in its trash stays listed and does not expire. Removing a Title does not empty its trash: the files stay until their day, but Undo needs the Title. If you restore an older copy of Kestrel's database, look in `.kestrel-trash` for files it no longer lists; Kestrel leaves those alone.
+
+Only this screen uses the trash. Deleting files anywhere else is permanent.
 
 Never listed:
 

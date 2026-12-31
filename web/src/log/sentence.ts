@@ -426,6 +426,23 @@ export function sentence(
         /not delete/.test(m) ? "warning" : "plain",
       );
     }
+    case "file_trashed": {
+      const m2 = /^Moved (.+?) to the trash(?:; (.+))?$/.exec(m);
+      return make(
+        "Moved to the trash",
+        "delete",
+        details(m2?.[1] ?? m, m2?.[2]),
+        m2?.[2] ? "warning" : "plain",
+      );
+    }
+    case "file_restored": {
+      const m2 = /^Put (.+?) back from the trash(?:; (.+))?$/.exec(m);
+      return make(
+        "Put back from the trash",
+        "event",
+        details(m2?.[1] ?? m, m2?.[2]),
+      );
+    }
     case "title_refreshed":
       return make(
         "Refreshed",
@@ -575,6 +592,8 @@ export const kindNames: Record<string, string> = {
   placeholder_added: "Placeholder Episode",
   file_misfit: "Misfit file",
   file_rescored: "File re-scored",
+  file_trashed: "Moved to the trash",
+  file_restored: "Put back from the trash",
   indexer_paused: "Indexer paused",
   indexer_backed_off: "Indexer backed off",
   indexer_slow: "Indexer slow",

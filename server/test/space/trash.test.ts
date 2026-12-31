@@ -1,0 +1,666 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
+import { join } from "node:path";
+import { entriesOf } from "../../src/adoption/planner.ts";
+import { openStore } from "../../src/db/store.ts";
+import { createCleanup } from "../../src/imports/cleanup.ts";
+import { createTrash } from "../../src/space/trash.ts";
+import { tempDir } from "../fakes.ts";
+import {
+  files,
+  harness,
+  type HarnessOptions,
+  write,
+} from "../imports/harness.ts";
+
+const day = 24 * 60 * 60 * 1000;
+const start = Date.UTC(2030, 0, 1);
+
+const closing: { close(): void }[] = [];
+afterEach(() => {
+  for (const store of closing.splice(0)) store.close();
+});
+
+function setup(options: HarnessOptions = {}) {
+  const h = harness(options);
+  closing.push(h.store);
+  const clock = { now: start };
+  let onStep = () => {};
+  const trash = createTrash({
+    store: h.store,
+    context: h.context,
+    library: h.library,
+    now: () => clock.now,
+    step: () => onStep(),
+  });
+  const grab = (id: number, titleId: number) =>
+    h.db
+      .query(
+        `INSERT INTO grabs (id, title_id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_job_id, state, created_at, updated_at)
+         VALUES (?, ?, 'g', 'n', 'i', 1, 0, 0, '{}', '{}', ?, 'imported', 0, 0)`,
+      )
+      .run(id, titleId, `job ${id}`);
+  /** A stored file with everything Kestrel can know about one. Its content is its path, to tell it by. */
+  const file = (
+    versionId: number,
+    path: string,
+    { episode, grabId }: { episode?: number; grabId?: number } = {},
+  ) => {
+    write(path, path);
+    const { id } = h.one<{ id: number }>(
+      `INSERT INTO files (version_id, grab_id, path, size, release_name, parsed_release, probe, score, replaced_score, misfit, original_only, imported_at)
+       VALUES (?, ?, ?, ?, 'Some.Release', '{"a":1}', '{"b":2}', 1234, 99, 1, 1, 555) RETURNING id`,
+      versionId,
+      (grabId ?? null) as number,
+      path,
+      path.length,
+    );
+    if (episode)
+      h.db
+        .query(
+          "INSERT INTO file_episodes (file_id, version_id, episode_id) VALUES (?, ?, ?)",
+        )
+        .run(id, versionId, episode);
+    return path;
+  };
+  /** A Movie with an HD file, its subtitles and a 4K file of the same name in a folder of its own. */
+  const movie = () => {
+    const id = h.movie() as unknown as number;
+    const folder = "Paddington (2014)";
+    h.db.query("UPDATE titles SET folder = ? WHERE id = ?").run(folder, id);
+    h.byHand(() => h.library.putVersion(id, "uhd", "4k-primary"));
+    const [hd, uhd] = h.all<{ id: number }>(
+      "SELECT id FROM versions WHERE title_id = ? ORDER BY resolution",
+      id,
+    );
+    grab(7, id);
+    const dir = join(h.root, folder);
+    const path = file(hd!.id, join(dir, "film.mkv"), { grabId: 7 });
+    write(join(dir, "film.en.srt"), "subtitle");
+    write(join(dir, "poster.jpg"), "poster");
+    file(uhd!.id, join(dir, "4K", "film.mkv"));
+    return { id, dir, path, hd: hd!.id, uhd: uhd!.id };
+  };
+  /** A season of three episodes, the last of them not monitored. */
+  const season = async () => {
+    const id = (await h.series(3)) as unknown as number;
+    h.db.query("UPDATE titles SET folder = 'Dark' WHERE id = ?").run(id);
+    const episodes = h.episodeIds(id);
+    h.db
+      .query("UPDATE episodes SET monitored = 0 WHERE id = ?")
+      .run(episodes[2]!);
+    const paths = episodes.map((episode, i) =>
+      file(h.versionOf(id), join(h.tv, "Dark", "Season 01", `e${i + 1}.mkv`), {
+        episode,
+      }),
+    );
+    write(paths[0]!.replace(".mkv", ".de.srt"), "subtitle");
+    return { id, paths, episodes };
+  };
+  /** All Kestrel knows of files and monitoring, but for the rows' own ids. */
+  const known = () => ({
+    files: h.all(
+      `SELECT version_id, grab_id, path, size, release_name, parsed_release, probe, score, replaced_score, misfit, original_only, imported_at,
+              (SELECT group_concat(episode_id) FROM file_episodes WHERE file_id = files.id) AS episodes
+       FROM files ORDER BY path`,
+    ),
+    titles: h.all("SELECT id, monitored, series_monitor FROM titles"),
+    seasons: h.all("SELECT * FROM seasons"),
+    episodes: h.all("SELECT id, monitored, uhd FROM episodes ORDER BY id"),
+  });
+  const media = () => [...files(h.root), ...files(h.tv)];
+  const trashed = () => media().filter((f) => f.startsWith(".kestrel-trash/"));
+  const put = (id: number, season: number | null = null) =>
+    h.byHand(() => trash.put(id, season));
+  const undo = (id = trash.list()[0]!.id) => h.byHand(() => trash.undo(id));
+  const deleteNow = (ids = trash.list().map((e) => e.id)) =>
+    h.byHand(() => trash.deleteNow(ids));
+  return {
+    ...h,
+    trash,
+    clock,
+    file,
+    movie,
+    season,
+    known,
+    media,
+    trashed,
+    put,
+    undo,
+    deleteNow,
+    eachStep: (run: () => void) => (onStep = run),
+  };
+}
+
+describe("the trash", () => {
+  test("a Movie goes to the trash with its subtitles and comes back as it was", async () => {
+    const h = setup();
+    const { id, dir } = h.movie();
+    const [known, media] = [h.known(), h.media()];
+    expect(await h.put(id)).toEqual({ moved: 2, left: [] });
+    expect(files(dir)).toEqual(["poster.jpg"]);
+    expect(h.trashed()).toHaveLength(3);
+    expect(h.known()).toMatchObject({ files: [], titles: [{ monitored: 0 }] });
+    expect(h.trash.list()).toMatchObject([
+      { title: "Paddington", season: null, files: 2, reachable: true },
+    ]);
+    expect(h.trash.list()[0]!.expiresAt).toBe(start + 7 * day);
+    h.changed.length = 0;
+    expect(await h.undo()).toEqual([]);
+    expect(h.known()).toEqual(known);
+    expect(h.media()).toEqual(media);
+    expect(readFileSync(join(dir, "film.mkv"), "utf8")).toBe(
+      join(dir, "film.mkv"),
+    );
+    expect(h.trash.list()).toEqual([]);
+    expect(h.changed).toEqual([dir]);
+    expect(h.events().slice(-2)).toMatchObject([
+      { kind: "file_trashed", message: "Moved 2 files to the trash" },
+      {
+        kind: "file_restored",
+        message: "Put 2 files back from the trash",
+      },
+    ]);
+  });
+
+  test("a season comes back with its episodes and each one's monitoring", async () => {
+    const h = setup();
+    const { id, paths } = await h.season();
+    const other = h.file(h.versionOf(id), join(h.tv, "Dark", "other.mkv"));
+    const known = h.known();
+    expect(await h.put(id, 1)).toEqual({ moved: 3, left: [] });
+    expect([...paths, other].map((p) => existsSync(p))).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(h.known().episodes).toMatchObject([
+      { monitored: 0 },
+      { monitored: 0 },
+      { monitored: 0 },
+    ]);
+    await h.undo();
+    expect(h.known()).toEqual(known);
+  });
+
+  test("an episode a refresh dropped or renumbered meanwhile still gets its file", async () => {
+    const h = setup();
+    const { id, episodes } = await h.season();
+    h.db
+      .query(
+        "UPDATE episodes SET tvdb_id = NULL, placeholder_at = 1 WHERE id = ?",
+      )
+      .run(episodes[2]!);
+    await h.put(id, 1);
+    h.db.query("DELETE FROM episodes WHERE id = ?").run(episodes[2]!);
+    h.db.query("UPDATE episodes SET number = 9 WHERE id = ?").run(episodes[0]!);
+    await h.undo();
+    expect(
+      h.all(
+        "SELECT f.path, e.number, e.monitored FROM files f JOIN file_episodes fe ON fe.file_id = f.id JOIN episodes e ON e.id = fe.episode_id ORDER BY f.path",
+      ),
+    ).toMatchObject([
+      { number: 9, monitored: 1 },
+      { number: 2, monitored: 1 },
+      { number: 3, monitored: 0 },
+    ]);
+  });
+
+  test("an open Report still means the file that came back", async () => {
+    const h = setup();
+    const { id, hd, path } = h.movie();
+    const { id: fileId } = h.one<{ id: number }>(
+      "SELECT id FROM files WHERE path = ?",
+      path,
+    );
+    h.db.run(
+      `INSERT INTO reports (id, source, source_ref, version_id, target, category, reporter, message, status, note, created_at, updated_at)
+       VALUES (1, 's', 'r', ${hd}, 'movie', 'c', 'p', 'm', 'open', '', 0, 0);
+       INSERT INTO report_units (report_id, episode_id, file_id) VALUES (1, NULL, ${fileId})`,
+    );
+    await h.put(id);
+    await h.undo();
+    expect(h.all("SELECT file_id FROM report_units")).toEqual(
+      h.all("SELECT id AS file_id FROM files WHERE path = ?", path),
+    );
+  });
+
+  test("Undo overwrites nothing and stays possible", async () => {
+    const h = setup();
+    const { id, path, hd, dir } = h.movie();
+    await h.put(id);
+    const refused = async (why: string) => {
+      const before = h.trashed();
+      await expect(h.undo()).rejects.toThrow(why);
+      expect(h.trashed()).toEqual(before);
+      expect(h.trash.list()).toHaveLength(1);
+      expect(h.known().titles).toMatchObject([{ monitored: 0 }]);
+    };
+    write(path, "somebody else's");
+    await refused("Another file is at");
+    expect(readFileSync(path, "utf8")).toBe("somebody else's");
+    rmSync(path);
+    h.file(hd, join(dir, "new.mkv"));
+    await refused("The HD Version already has another file");
+    h.db.run("DELETE FROM files");
+    renameSync(h.root, `${h.root}-away`);
+    await expect(h.undo()).rejects.toThrow("cannot be reached");
+    renameSync(`${h.root}-away`, h.root);
+    h.byHand(() => h.library.removeVersion(id, "uhd"));
+    await refused("The Title has no 4K Version any more");
+    h.byHand(() => h.library.removeTitle(id));
+    await expect(h.undo()).rejects.toThrow("no longer in the Library");
+    // Removing the Title does not touch what waits in the trash.
+    expect(h.trashed()).toHaveLength(3);
+    expect(h.deleteNow()).toMatchObject({ deleted: 1, failed: [] });
+    expect(h.events().at(-1)!.message).toBe(
+      "Deleted 2 files of Paddington for good",
+    );
+  });
+
+  test("a season with one episode downloaded again is refused whole", async () => {
+    const h = setup();
+    const { id, episodes } = await h.season();
+    await h.put(id, 1);
+    h.file(h.versionOf(id), join(h.tv, "Dark", "new.mkv"), {
+      episode: episodes[1],
+    });
+    await expect(h.undo()).rejects.toThrow("already has another file");
+    expect(h.trashed()).toHaveLength(4);
+    expect(h.known().files).toHaveLength(1);
+  });
+
+  test("a file that cannot be moved back leaves everything in the trash", async () => {
+    let fail = "";
+    const h = setup({
+      rename: (from, to) => {
+        if (fail && to.endsWith(fail))
+          throw Object.assign(new Error("EXDEV"), { code: "EXDEV" });
+        renameSync(from, to);
+      },
+    });
+    const { id, paths } = await h.season();
+    await h.put(id, 1);
+    fail = "Season 01/e3.mkv";
+    await expect(h.undo()).rejects.toThrow("on another disk now");
+    expect(paths.some((p) => existsSync(p))).toBe(false);
+    expect(h.trashed()).toHaveLength(4);
+    expect(h.trash.list()).toHaveLength(1);
+    fail = "";
+    await h.undo();
+    expect(paths.every((p) => existsSync(p))).toBe(true);
+  });
+
+  test("Undo follows a Title that was renamed or moved to another Root folder", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    await h.put(id);
+    const other = join(h.dir, "movies-2");
+    mkdirSync(other);
+    await h.byHand(() => h.organiser.move(id, other));
+    h.db
+      .query("UPDATE titles SET folder = 'Paddington Bear' WHERE id = ?")
+      .run(id);
+    await h.undo();
+    expect(files(join(other, "Paddington Bear"))).toEqual([
+      "4K/film.mkv",
+      "film.en.srt",
+      "film.mkv",
+    ]);
+    expect(h.trashed()).toEqual([]);
+  });
+
+  test("what cannot be renamed stays where it is and stays the Library's", async () => {
+    let failing = "film.mkv";
+    const h = setup({
+      rename: (from, to) => {
+        if (from.endsWith(failing))
+          throw Object.assign(new Error("EXDEV"), { code: "EXDEV" });
+        renameSync(from, to);
+      },
+    });
+    const { id } = h.movie();
+    const [known, media] = [h.known(), h.media()];
+    const { moved, left } = await h.put(id);
+    expect(moved).toBe(0);
+    expect(left).toEqual([
+      "film.mkv: it is on another disk than the Root folder's trash",
+      "film.mkv: it is on another disk than the Root folder's trash",
+    ]);
+    expect(h.known()).toEqual(known);
+    expect(h.media()).toEqual(media);
+    expect(h.trash.list()).toEqual([]);
+    // One of the two goes: the other keeps its row and its subtitles are its own.
+    failing = "4K/film.mkv";
+    expect(await h.put(id)).toMatchObject({ moved: 1 });
+    expect(h.known().files).toMatchObject([
+      { path: expect.stringContaining("4K/film.mkv") },
+    ]);
+    expect(h.trash.list()).toMatchObject([{ files: 1 }]);
+  });
+
+  test("a week later it is deleted for good, and nothing else", async () => {
+    const h = setup();
+    const { id, dir } = h.movie();
+    await h.put(id);
+    const { id: entry } = h.trash.list()[0]!;
+    h.clock.now += 7 * day - 1;
+    await h.byHand(() => h.trash.run());
+    expect(h.trashed()).toHaveLength(3);
+    h.clock.now += 1;
+    await h.byHand(() => h.trash.run());
+    expect(h.trashed()).toEqual([]);
+    expect(existsSync(join(h.root, ".kestrel-trash", entry))).toBe(false);
+    expect(files(dir)).toEqual(["poster.jpg"]);
+    expect(h.trash.list()).toEqual([]);
+    expect(h.events().at(-1)).toMatchObject({
+      kind: "delete",
+      message: "Deleted 2 files for good",
+      reason: "its 7 days in the trash were over",
+    });
+  });
+
+  test("a disk that is away makes nothing count as gone", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    await h.put(id);
+    h.clock.now += 30 * day;
+    renameSync(h.root, `${h.root}-away`);
+    mkdirSync(h.root); // The bare mount point
+    await h.byHand(() => h.trash.run());
+    expect(h.trash.list()).toMatchObject([{ files: 2, reachable: false }]);
+    expect(h.deleteNow()).toMatchObject({
+      deleted: 0,
+      failed: [{ title: "Paddington" }],
+    });
+    // Not even with a trash of its own there.
+    mkdirSync(join(h.root, ".kestrel-trash"));
+    await h.byHand(() => h.trash.run());
+    expect(h.trash.list()).toHaveLength(1);
+    rmSync(h.root, { recursive: true });
+    renameSync(`${h.root}-away`, h.root);
+    expect(h.trash.list()).toMatchObject([{ reachable: true }]);
+    await h.undo();
+    expect(h.known().files).toHaveLength(2);
+  });
+
+  test("deleting for good follows no link out of the trash", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    await h.put(id);
+    const { id: entry } = h.trash.list()[0]!;
+    const real = join(h.root, ".kestrel-trash", entry);
+    const elsewhere = join(h.dir, "elsewhere");
+    renameSync(real, elsewhere);
+    symlinkSync(elsewhere, real);
+    h.clock.now += 30 * day;
+    await h.byHand(() => h.trash.run());
+    expect(h.deleteNow()).toMatchObject({ deleted: 0 });
+    expect(files(elsewhere)).toHaveLength(3);
+    // A trashed file that is itself a link goes, what it points to stays.
+    rmSync(real);
+    renameSync(elsewhere, real);
+    const precious = write(join(h.dir, "precious.mkv"));
+    rmSync(join(real, "film.mkv"));
+    symlinkSync(precious, join(real, "film.mkv"));
+    await h.byHand(() => h.trash.run());
+    expect(h.trashed()).toEqual([]);
+    expect(existsSync(precious)).toBe(true);
+  });
+
+  test("a trash that is a link elsewhere is not used", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    const known = h.known();
+    mkdirSync(join(h.dir, "elsewhere"));
+    symlinkSync(join(h.dir, "elsewhere"), join(h.root, ".kestrel-trash"));
+    expect(await h.put(id)).toMatchObject({ moved: 0 });
+    expect(files(join(h.dir, "elsewhere"))).toEqual([]);
+    expect(h.known()).toEqual(known);
+  });
+
+  test("only a file with no other link counts as freed", async () => {
+    const h = setup();
+    const { id, path } = h.movie();
+    linkSync(path, join(h.dir, "elsewhere.mkv"));
+    const uhd = join(h.root, "Paddington (2014)", "4K", "film.mkv").length;
+    await h.put(id);
+    expect(h.trash.list()).toMatchObject([{ size: uhd + "subtitle".length }]);
+    expect(h.deleteNow()).toEqual({
+      deleted: 1,
+      bytes: uhd + "subtitle".length,
+      failed: [],
+    });
+    expect(existsSync(join(h.dir, "elsewhere.mkv"))).toBe(true);
+  });
+
+  test("a file somebody took out of the trash is not made up, and its old place is left alone", async () => {
+    const h = setup();
+    const { id, path } = h.movie();
+    await h.put(id);
+    const { id: entry } = h.trash.list()[0]!;
+    renameSync(join(h.root, ".kestrel-trash", entry, "film.mkv"), path);
+    expect(h.trash.list()).toMatchObject([{ files: 1 }]);
+    expect(await h.undo()).toEqual(["film.mkv"]);
+    expect(h.known().files).toMatchObject([
+      { path: expect.stringContaining("4K/film.mkv") },
+    ]);
+    expect(existsSync(path)).toBe(true);
+  });
+
+  test("an entry that cannot be deleted stays, with the reason", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    await h.put(id);
+    const folder = join(h.root, ".kestrel-trash", h.trash.list()[0]!.id);
+    chmodSync(folder, 0o500);
+    try {
+      expect(h.deleteNow()).toMatchObject({
+        deleted: 0,
+        bytes: 0,
+        failed: [{ reason: expect.stringContaining("EACCES") }],
+      });
+      expect(h.trash.list()).toMatchObject([{ files: 2 }]);
+    } finally {
+      chmodSync(folder, 0o700);
+    }
+  });
+
+  test("Adoption and Clean up do not see it", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    await h.put(id);
+    expect(
+      entriesOf({ movies: [h.root], series: [] }).map((e) => e.name),
+    ).toEqual(["Paddington (2014)"]);
+    // Even where a Root folder lies in a Title's folder.
+    mkdirSync(join(h.root, "Paddington (2014)", "nested"));
+    renameSync(
+      join(h.root, ".kestrel-trash"),
+      join(h.root, "Paddington (2014)", "nested", ".kestrel-trash"),
+    );
+    const found = createCleanup(h.context)
+      .preview()
+      .categories.flatMap((c) => c.files.map((f) => f.path));
+    expect(found.filter((f) => f.includes(".kestrel-trash"))).toEqual([]);
+  });
+});
+
+describe("a crash at any point", () => {
+  /** Runs `work`, keeping what the disk and the database held at each of its steps. */
+  async function snapshots(
+    h: ReturnType<typeof setup>,
+    work: () => unknown,
+  ): Promise<string[]> {
+    const taken: string[] = [];
+    h.eachStep(() => {
+      const to = tempDir();
+      h.db.query("VACUUM INTO ?").run(join(to, "kestrel.db"));
+      cpSync(h.dir, join(to, "media"), {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
+      taken.push(to);
+    });
+    await work();
+    h.eachStep(() => {});
+    return taken;
+  }
+
+  /** Kestrel started again on a snapshot, at the path it was taken at. */
+  function restart(snapshot: string, dir: string) {
+    rmSync(dir, { recursive: true });
+    cpSync(join(snapshot, "media"), dir, { recursive: true });
+    const again = setup({ again: { store: openStore(snapshot), dir } });
+    again.clock.now = start + 3 * day;
+    return again;
+  }
+
+  /** The contents of every file, wherever it is: none may be missing or there twice. */
+  const contents = (h: ReturnType<typeof setup>) =>
+    h
+      .media()
+      .map((f) =>
+        [h.root, h.tv]
+          .map((root) => join(root, f))
+          .filter((p) => existsSync(p))
+          .map((p) => readFileSync(p, "utf8"))
+          .join(),
+      )
+      .sort();
+
+  /** What Kestrel says is in the Library and in the trash is there, and is all there is. */
+  function consistent(h: ReturnType<typeof setup>) {
+    for (const { path } of h.rows()) expect(existsSync(path)).toBe(true);
+    expect(
+      h.all("SELECT DISTINCT state FROM trash_entries WHERE state <> 'held'"),
+    ).toEqual([]);
+    const listed = h.trash.list().reduce((n, e) => n + e.files, 0);
+    const videos = (fs: string[]) =>
+      fs.filter((f) => f.endsWith(".mkv")).length;
+    expect(listed).toBe(videos(h.trashed()));
+    expect(h.rows().length + listed).toBe(videos(h.media()));
+  }
+
+  const kinds = {
+    Movie: async (h: ReturnType<typeof setup>) => [h.movie().id, null] as const,
+    season: async (h: ReturnType<typeof setup>) =>
+      [(await h.season()).id, 1] as const,
+  };
+
+  for (const [kind, make] of Object.entries(kinds)) {
+    test(`moving a ${kind} to the trash loses nothing`, async () => {
+      const h = setup();
+      const [id, season] = await make(h);
+      const [known, all] = [h.known(), contents(h)];
+      const taken = await snapshots(h, () => h.put(id, season));
+      expect(taken.length).toBeGreaterThan(4);
+      const outcomes = new Set<string>();
+      for (const snapshot of taken) {
+        const again = restart(snapshot, h.dir);
+        expect(again.trash.list().every((e) => e.reachable)).toBe(true);
+        await again.byHand(() => again.trash.run());
+        consistent(again);
+        expect(contents(again)).toEqual(all);
+        const entry = again.trash.list()[0];
+        outcomes.add(entry ? "held" : "as before");
+        if (entry) {
+          expect(entry.expiresAt).toBeGreaterThan(start + 6 * day);
+          expect(
+            again.all(
+              season === null
+                ? "SELECT 1 FROM titles WHERE monitored = 1"
+                : "SELECT 1 FROM episodes WHERE monitored = 1",
+            ),
+          ).toEqual([]);
+          await again.undo();
+        }
+        expect(again.known()).toEqual(known);
+        expect(contents(again)).toEqual(all);
+      }
+      expect([...outcomes].sort()).toEqual(["as before", "held"]);
+    });
+
+    test(`putting a ${kind} back loses nothing`, async () => {
+      const h = setup();
+      const [id, season] = await make(h);
+      const [known, all] = [h.known(), contents(h)];
+      await h.put(id, season);
+      const taken = await snapshots(h, () => h.undo());
+      expect(taken.length).toBeGreaterThan(4);
+      for (const snapshot of taken) {
+        const again = restart(snapshot, h.dir);
+        await again.byHand(() => again.trash.run());
+        consistent(again);
+        expect(again.trash.list()).toEqual([]);
+        expect(again.known()).toEqual(known);
+        expect(contents(again)).toEqual(all);
+      }
+    });
+
+    test(`putting a ${kind} back that cannot go back any more ends in the trash`, async () => {
+      const h = setup();
+      const [id, season] = await make(h);
+      const all = contents(h);
+      await h.put(id, season);
+      const taken = await snapshots(h, () => h.undo());
+      for (const snapshot of taken.slice(0, -1)) {
+        const again = restart(snapshot, h.dir);
+        again.byHand(() => again.library.removeTitle(id));
+        again.clock.now = start + 30 * day;
+        await again.byHand(() => again.trash.run());
+        expect(again.trash.list()).toHaveLength(1);
+        expect(contents(again)).toEqual(all);
+        expect(again.trash.list()[0]!.expiresAt).toBe(start + 37 * day);
+      }
+    });
+
+    test(`deleting a ${kind} for good lists only what is left`, async () => {
+      const h = setup();
+      const [id, season] = await make(h);
+      await h.put(id, season);
+      const taken = await snapshots(h, () => h.deleteNow());
+      const outside = files(h.dir);
+      for (const snapshot of taken) {
+        const again = restart(snapshot, h.dir);
+        await again.byHand(() => again.trash.run());
+        consistent(again);
+        again.clock.now = start + 7 * day;
+        await again.byHand(() => again.trash.run());
+        expect(again.all("SELECT * FROM trash_entries")).toEqual([]);
+        expect(files(h.dir)).toEqual(outside);
+      }
+    });
+  }
+
+  test("a move cut short is not decided while the disk is away", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    const all = contents(h);
+    const taken = await snapshots(h, () => h.put(id));
+    const again = restart(taken[3]!, h.dir);
+    renameSync(h.root, `${h.root}-away`);
+    mkdirSync(h.root);
+    await again.byHand(() => again.trash.run());
+    expect(again.all("SELECT state FROM trash_entries")).toEqual([
+      { state: "moving" },
+    ]);
+    expect(again.trash.list()).toEqual([]);
+    rmSync(h.root, { recursive: true });
+    renameSync(`${h.root}-away`, h.root);
+    await again.byHand(() => again.trash.run());
+    consistent(again);
+    expect(contents(again)).toEqual(all);
+  });
+});

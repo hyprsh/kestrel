@@ -46,6 +46,12 @@ const jobs: Record<string, JobWords> = {
     running: "Reading the indexers' RSS feeds",
     short: "Reading RSS feeds…",
   },
+  "space-trash": {
+    label: "Trash",
+    does: "Deletes files for good after 7 days in Free up space's trash",
+    running: "Emptying the trash",
+    short: "Emptying the trash…",
+  },
   prune: {
     label: "Prune",
     does: "Deletes routine Log events older than 30 days and expired sessions",

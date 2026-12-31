@@ -21,6 +21,7 @@ import { createWatchAhead } from "./requests/watch-ahead.ts";
 import { createPlays } from "./history/plays.ts";
 import { spaceHandlers } from "./space/routes.ts";
 import { createSpace } from "./space/space.ts";
+import { createTrash } from "./space/trash.ts";
 import { createReports } from "./reports/reports.ts";
 import { reportHandlers } from "./reports/routes.ts";
 import { acquireHandlers, offerView } from "./acquire/routes.ts";
@@ -455,10 +456,17 @@ export function createApp({
     if (!acquire.blockGrab(grabId, reason)) throw new Error("the Grab is gone");
   });
   const cleanup = createCleanup(imports);
+  const spaceTrash = createTrash({
+    store,
+    context: imports,
+    library,
+    rescore: (titleId, versionId) =>
+      rescorer.version(titleId, versionId, "it was put back from the trash"),
+  });
   const space = createSpace({
     store,
     library,
-    organiser,
+    trash: spaceTrash,
     imports,
     instances,
     readPlays,
@@ -518,6 +526,12 @@ export function createApp({
       accounts.pruneSessions();
       feed.prune();
     },
+    everyMs: 3_600_000,
+  });
+  // Before the Imports, so that what a crash left half moved is settled first.
+  jobs.add({
+    name: "space-trash",
+    run: () => spaceTrash.run(),
     everyMs: 3_600_000,
   });
   for (const loop of acquire.loops) jobs.add(loop);
@@ -705,7 +719,7 @@ export function createApp({
     ...reportHandlers(reports),
     ...youtubeHandlers(youtube),
     ...importsHandlers({ library, organiser, cleanup, feed }),
-    ...spaceHandlers(space),
+    ...spaceHandlers(space, spaceTrash),
     ...adoptionHandlers({
       adoption,
       baseUrl: config.baseUrl,

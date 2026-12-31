@@ -14,6 +14,7 @@ import {
   stemOf,
   subtitleOf,
   textSubExts,
+  trashFolder,
   videoExts,
   type RecordedPaths,
 } from "./files.ts";
@@ -85,6 +86,7 @@ function scan(
     }
     for (const entry of entries) {
       const path = join(dir, entry.name);
+      if (entry.name === trashFolder) continue; // Of a Root folder in here
       if (entry.isDirectory()) {
         dirs.push(path);
         walk(path);

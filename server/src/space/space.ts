@@ -5,9 +5,9 @@ import { notFound } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import { historyServers } from "../history/plays.ts";
 import type { Context } from "../imports/context.ts";
-import type { createOrganiser } from "../imports/organise.ts";
 import type { Library } from "../library/service.ts";
 import type { createInstances } from "../plugins/instances.ts";
+import { type Disk, freed, type Trash } from "./trash.ts";
 
 const day = 24 * 60 * 60 * 1000;
 /** How long something just watched or downloaded is left alone. */
@@ -36,7 +36,7 @@ export interface Item {
 export interface SpaceDeps {
   store: Store;
   library: Library;
-  organiser: Pick<ReturnType<typeof createOrganiser>, "deleteFiles">;
+  trash: Pick<Trash, "put" | "list">;
   imports: Pick<Context, "importing" | "rootUsable">;
   /** Reads what was played since the last read; it throws when a server cannot be read. */
   readPlays: (signal?: AbortSignal) => Promise<unknown>;
@@ -66,32 +66,8 @@ interface Played {
   completed: number;
 }
 
-type Disk = ReturnType<typeof statSync> | null;
-
-/** What deleting these files gives back: a file with a link elsewhere stays on the disk. */
-function freed(files: FileRow[], disk: (path: string) => Disk): number {
-  const links = new Map<string, { size: number; here: number; all: number }>();
-  for (const { path } of files) {
-    const stat = disk(path);
-    if (!stat) continue; // Already gone: nothing to give back
-    const inode = `${stat.dev}:${stat.ino}`;
-    const found = links.get(inode);
-    if (found) found.here++;
-    else
-      links.set(inode, {
-        size: Number(stat.size),
-        here: 1,
-        all: Number(stat.nlink),
-      });
-  }
-  return [...links.values()].reduce(
-    (sum, l) => sum + (l.here >= l.all ? l.size : 0),
-    0,
-  );
-}
-
 export function createSpace(deps: SpaceDeps) {
-  const { store, library, organiser, instances } = deps;
+  const { store, library, instances } = deps;
   const { db } = store;
   const now = deps.now ?? Date.now;
 
@@ -253,7 +229,10 @@ export function createSpace(deps: SpaceDeps) {
       // It was there by its first play at the latest, whatever the files say.
       const arrivedAt = Math.min(newest, first ?? newest);
       const own = [...new Map(rows.map((r) => [r.id, r])).values()];
-      const size = freed(own, disk);
+      const size = freed(
+        own.map((r) => r.path),
+        disk,
+      );
       const idle = (now() - (last ?? arrivedAt)) / day;
       out.push({
         titleId,
@@ -296,6 +275,7 @@ export function createSpace(deps: SpaceDeps) {
           )
           .get()!.n,
         proposals: propose(),
+        trash: deps.trash.list(),
         kept: db
           .query<{ title_id: number; title: string; year: number | null }, []>(
             "SELECT id AS title_id, title, year FROM titles WHERE keep = 1 ORDER BY title",
@@ -312,8 +292,8 @@ export function createSpace(deps: SpaceDeps) {
     },
 
     /**
-     * Deletes what is named, as far as it is still suggested: someone may have played or requested it since the list was
-     * made. It is unmonitored first, so that no search brings it back.
+     * Moves what is named to the trash, as far as it is still suggested: someone may have played or requested it since
+     * the list was made. It is unmonitored first, so that no search brings it back.
      */
     async delete(items: Item[]) {
       let deleted = 0;
@@ -356,32 +336,16 @@ export function createSpace(deps: SpaceDeps) {
           continue;
         }
         try {
-          if (found.season === null)
-            library.patch(item.titleId, { monitored: false });
-          else
-            library.monitorSeason(item.titleId, found.season, {
-              monitored: false,
-            });
-          let left = "";
-          for (const version of Object.values(
-            library.detail(item.titleId).versions,
-          )) {
-            if (!version) continue;
-            const result = await organiser.deleteFiles(
-              item.titleId,
-              version.id,
-              found.season === null ? {} : { season: found.season },
-              false,
-              "deleted to free up space",
-            );
-            left ||= result.notDeleted[0]?.reason ?? "";
-          }
-          if (left)
+          const { moved, left } = await deps.trash.put(
+            item.titleId,
+            found.season,
+          );
+          if (left.length)
             failed.push({
               title: name,
-              reason: `${left}; it is no longer monitored`,
+              reason: `${left[0]}${left.length > 1 ? ` and ${left.length - 1} more` : ""}${moved ? "; the rest is in the trash and it is no longer monitored" : ""}`,
             });
-          else {
+          else if (moved) {
             deleted++;
             bytes += found.size;
           }

@@ -184,7 +184,12 @@ acceptable Release replaces its files, whatever the Score: the Import and the se
 ## Free up space
 
 `src/space/` suggests what to delete from the stored plays (`space.ts`): `GET /space` works it out on every read, and
-`POST /space/delete` deletes only what is still suggested, unmonitoring it first.
+`POST /space/delete` moves only what is still suggested to the trash, unmonitoring it first.
+
+`trash.ts` is that trash: `.kestrel-trash/<entry>/` in the Root folder, and the tables `trash_entries` and `trash_files`
+with all it takes to put files back. Files only move by rename. Each move is committed as a plan first and settled by
+what is on the disk after, so the `space-trash` loop can finish one that a crash cut short; the top of the file has the
+steps. The same loop deletes for good what has waited 7 days.
 
 ## Adoption
 

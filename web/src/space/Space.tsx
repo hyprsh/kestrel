@@ -1,4 +1,4 @@
-// The Free up space screen: what watch history says can go, ticked by hand, confirmed, then deleted permanently.
+// The Free up space screen: what watch history says can go, ticked by hand, confirmed, then moved to the trash.
 import { useState } from "react";
 import {
   useFreeSpace,
@@ -20,18 +20,9 @@ import { Tabs } from "../components/Tabs";
 import { bytesText } from "../format";
 import { PanelContent, SidePanel } from "../layout/SidePanel";
 import { PageSkeleton } from "../loading";
+import { day, items, nameOf, Trash } from "./Trash";
 
 const keyOf = (p: Proposal) => `${p.title_id}:${p.season ?? ""}`;
-
-const nameOf = (p: Proposal) =>
-  `${p.title}${p.year ? ` (${p.year})` : ""}${p.season ? `, season ${p.season}` : ""}`;
-
-const day = (instant: string) =>
-  new Date(instant).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 
 const month = (instant: string) =>
   new Date(instant).toLocaleDateString(undefined, {
@@ -82,7 +73,7 @@ function Loaded({ data }: { data: Overview }) {
   const free = useFreeSpace();
   const [ticked, setTicked] = useState(() => new Set<string>());
   const [confirming, setConfirming] = useState(false);
-  const [done, setDone] = useState<Freed | null>(null);
+  const [done, setDone] = useState<(Freed & { forGood: boolean }) | null>(null);
   const [kind, setKind] = useState("all");
   const [limit, setLimit] = useState(page);
   const listed = data.proposals.filter(
@@ -94,18 +85,18 @@ function Loaded({ data }: { data: Overview }) {
   const bytes = chosen.reduce((n, p) => n + p.size, 0);
   const total = listed.reduce((n, p) => n + p.size, 0);
   const failed = keep.error;
-  const count = `${chosen.length} ${chosen.length === 1 ? "item" : "items"}`;
+  const count = items(chosen.length);
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         What takes the most room and has gone unwatched the longest comes first.
-        Deleting is permanent: the files go and Kestrel stops monitoring them.
-        Nothing is deleted until you confirm. Titles requested in the last year,
-        anything watched or downloaded in the last 30 days, and every season of
-        a series being watched are left out, and so are YouTube channels. Silo
-        keeps what other accounts marked or imported to itself, so check before
-        you delete.
+        What you delete waits 7 days in the trash, where you can undo it, and
+        Kestrel stops monitoring it. Nothing is deleted until you confirm.
+        Titles requested in the last year, anything watched or downloaded in the
+        last 30 days, and every season of a series being watched are left out,
+        and so are YouTube channels. Silo keeps what other accounts marked or
+        imported to itself, so check before you delete.
       </p>
       {failed instanceof ApiError && (
         <Note variant="error" size="small">
@@ -117,11 +108,16 @@ function Loaded({ data }: { data: Overview }) {
           role="status"
           variant={done.failed.length ? "warning" : "success"}
         >
-          Deleted {done.deleted} {done.deleted === 1 ? "item" : "items"} (
-          {bytesText(done.bytes)}).
+          {done.forGood
+            ? `Deleted ${items(done.deleted)} for good and freed ${bytesText(done.bytes)}.`
+            : `Moved ${items(done.deleted)} to the trash.${done.bytes ? ` ${bytesText(done.bytes)} will be free once deleted for good.` : ""}`}
           {done.failed.map((f) => ` ${f.title}: ${f.reason}.`)}
         </Note>
       )}
+      <Trash
+        entries={data.trash}
+        onDeleted={(result) => setDone({ ...result, forGood: true })}
+      />
       {data.unread_servers.length > 0 && (
         <Note variant="warning" size="small">
           What is watched on {data.unread_servers.join(" and ")} does not count:
@@ -297,7 +293,7 @@ function Loaded({ data }: { data: Overview }) {
             chosen.map((p) => ({ title_id: p.title_id, season: p.season })),
             {
               onSuccess: (result) => {
-                setDone(result);
+                setDone({ ...result, forGood: false });
                 setTicked(new Set());
                 setConfirming(false);
               },
@@ -305,8 +301,7 @@ function Loaded({ data }: { data: Overview }) {
           )
         }
         title="Delete Files"
-        description={`Delete ${count} (${bytesText(bytes)}) and stop monitoring them.`}
-        irreversibleDescription="Deleting these files is permanent and cannot be undone."
+        description={`Delete ${count} (${bytesText(bytes)}) and stop monitoring them. The files wait 7 days in the trash, where you can undo this, and take up their space until then.`}
         confirmLabel="Delete Files"
         loading={free.isPending}
         error={free.error?.message ?? null}

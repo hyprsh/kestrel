@@ -1,11 +1,12 @@
 import * as contract from "../api/contract/space.ts";
 import { handle, type Handler } from "../api/router.ts";
 import type { Space } from "./space.ts";
+import type { Trash } from "./trash.ts";
 
 const iso = (at: number | null) =>
   at === null ? null : new Date(at).toISOString();
 
-export function spaceHandlers(space: Space): Handler[] {
+export function spaceHandlers(space: Space, trash: Trash): Handler[] {
   return [
     handle(contract.getSpace, () => {
       const {
@@ -13,6 +14,7 @@ export function spaceHandlers(space: Space): Handler[] {
         unreadServers,
         unidentifiedPlays,
         proposals,
+        trash,
         ...rest
       } = space.overview();
       return {
@@ -31,6 +33,10 @@ export function spaceHandlers(space: Space): Handler[] {
           last_played_at: iso(p.lastPlayedAt),
           arrived_at: iso(p.arrivedAt)!,
         })),
+        trash: trash.map(({ expiresAt, ...e }) => ({
+          ...e,
+          expires_at: iso(expiresAt)!,
+        })),
       };
     }),
     handle(contract.setKeep, ({ params, body }) =>
@@ -46,5 +52,14 @@ export function spaceHandlers(space: Space): Handler[] {
       },
       ["title"],
     ),
+    handle(
+      contract.undoTrash,
+      async ({ params, noTimeout }) => {
+        noTimeout(); // It waits for a change of the Title's files under way
+        return { missing: await trash.undo(params.id) };
+      },
+      ["title"],
+    ),
+    handle(contract.deleteTrash, ({ body }) => trash.deleteNow(body.ids)),
   ];
 }
