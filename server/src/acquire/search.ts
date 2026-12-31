@@ -92,6 +92,16 @@ export interface SearchOptions {
   how?: How;
   /** Why it ran, for the Log. */
   why?: string;
+  /** Told when the search starts and each time an indexer has answered. */
+  progress?: (now: Progress) => void;
+}
+
+/** How far a running search is. */
+export interface Progress {
+  /** What each Version is searched for. */
+  wanted: Version[];
+  /** The Releases seen so far, each counted once; at the end as many as the outcome's `entries`. */
+  releases: number;
 }
 
 export interface Outcome {
@@ -271,8 +281,11 @@ export function createSearch({
     versions: Version[],
     group: Group,
     how: How,
+    onFound?: (entries: Entry[]) => void,
   ): Promise<Omit<Gathered, "result">> {
-    if (subject.title.kind === "movie") return gather(subject, {}, group, how);
+    const askFor = (s: Scope) =>
+      gather(subject, s, group, how, undefined, onFound);
+    if (subject.title.kind === "movie") return askFor({});
     const seasons = [
       ...new Set(versions.flatMap((v) => v.units.map((u) => u.season))),
     ]
@@ -286,9 +299,7 @@ export function createSearch({
       return found.entries;
     };
     const whole =
-      !isNarrow(scope) && seasons.length > 1
-        ? add(await gather(subject, {}, group, how))
-        : [];
+      !isNarrow(scope) && seasons.length > 1 ? add(await askFor({})) : [];
     const hasPack = (season: number) =>
       whole.some((e) => {
         const s = e.candidate.parsed.series;
@@ -307,9 +318,7 @@ export function createSearch({
       );
     for (const season of seasons)
       if (!hasPack(season) || needsSingles(season))
-        add(
-          await gather(subject, inSeason(scope, season, subject), group, how),
-        );
+        add(await askFor(inSeason(scope, season, subject)));
     return { entries, failures };
   }
 
@@ -392,6 +401,7 @@ export function createSearch({
       fromCache = false,
       how = {},
       why,
+      progress,
     }: SearchOptions = {},
   ): Promise<Outcome> {
     const out: Outcome = {
@@ -420,6 +430,12 @@ export function createSearch({
 
     const finished = seasonsFinished(subject.episodes, now());
     const seen = new Map<string, Entry>();
+    const counted = new Set<string>();
+    const count = (entries: Entry[]) => {
+      for (const e of entries) counted.add(entryKey(e));
+      progress?.({ wanted: versions, releases: counted.size });
+    };
+    count([]);
     const sent: Pick<Plan, "resolution" | "covers">[] = [];
     const failed: { plan: Plan; error: unknown }[] = [];
     let left = versions;
@@ -435,7 +451,14 @@ export function createSearch({
           : null;
       if (!found) {
         out.queried = true;
-        const asked = await ask(subject, scope, left, group, how);
+        const asked = await ask(
+          subject,
+          scope,
+          left,
+          group,
+          how,
+          progress && count,
+        );
         merge(out.failures, asked.failures);
         found = asked.entries;
       }
@@ -452,6 +475,7 @@ export function createSearch({
         seen.set(entryKey(e), e);
         round.candidates.push(e.candidate);
       }
+      count([...seen.values()]);
       if (isSeries && !upgrade) {
         planUnlisted(round, subject, scope, now());
         // An earlier group's plans may already hold an unlisted episode.

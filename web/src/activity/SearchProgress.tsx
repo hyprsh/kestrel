@@ -54,28 +54,33 @@ function timeLeft(p: Pass, now: number): string | null {
     : null;
 }
 
-/** "Breaking Bad · S05 · HD": what is searched now. */
-export function nowParts(c: NonNullable<Pass["current"]>): string[] {
-  return [
-    c.title,
-    whereOf(c),
-    c.resolution && slotNames.name(c.resolution),
-  ].filter((x): x is string => Boolean(x));
-}
+const pad = (n: number) => String(n).padStart(2, "0");
 
-/** The season a pass is searching in the Title, "S05"; null for a Movie or a search of several. */
-export function whereOf(c: NonNullable<Pass["current"]>): string | null {
-  return c.season != null ? `S${String(c.season).padStart(2, "0")}` : null;
+/** "Breaking Bad · S05E11 · HD · 14 releases so far": what is searched now, or null between Titles. */
+export function nowLine(p: Pass): string | null {
+  const c = p.current;
+  if (!c) return null;
+  // An Upgrade search looks for better files of episodes that are not Wanted.
+  const episode = phaseOf(p).name === "Upgrades" ? "episode" : "Wanted episode";
+  const what = [
+    c.season != null &&
+      `S${pad(c.season)}${c.episode != null ? `E${pad(c.episode)}` : ""}`,
+    c.episodes > 1 && plural(c.episodes, episode),
+    c.resolution && slotNames.name(c.resolution),
+    `${plural(c.releases, "release")} so far`,
+  ].filter((x) => typeof x === "string");
+  // A narrow line breaks between the parts, not within one.
+  return [c.title, ...what.map((x) => x.replaceAll(" ", "\u00a0"))].join(" · ");
 }
 
 /** The words of a running pass, shared by its rows: the phase, the Now line, the count with the time left and the Releases checked. */
 export function passLines(p: Pass, now: number) {
   const phase = phaseOf(p);
-  const c = p.current;
+  const line = nowLine(p);
   return {
     phase,
     name: `Searching ${phase.name}`,
-    nowText: c ? `Now: ${nowParts(c).join(" · ")}` : null,
+    nowText: line && `Now: ${line}`,
     count: [
       `${phase.done} of ${phase.total} ${phase.ofLabel}`,
       timeLeft(p, now),

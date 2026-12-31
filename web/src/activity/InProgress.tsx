@@ -22,8 +22,7 @@ import { usePhone } from "../responsive";
 import { useReport } from "../toasts";
 import { span, useNow } from "../time";
 import { cx } from "../ui";
-import { passLines, gapWaitLine, whereOf } from "./SearchProgress";
-import { slotNames } from "../library/slots";
+import { passLines, gapWaitLine, nowLine } from "./SearchProgress";
 import { SlotTag } from "../library/SlotPills";
 import { speed, stuckText, whatOf } from "./words";
 import { Button } from "../components/Button";
@@ -98,12 +97,7 @@ export function SearchPassRow({
   const phone = usePhone();
   const { phase, name, releases } = passLines(p, now);
   const waiting = gapWaitLine(indexers, now);
-  const c = p.current;
-  const where = c
-    ? [whereOf(c), c.resolution && slotNames.name(c.resolution)]
-        .filter(Boolean)
-        .join(" · ")
-    : null;
+  const current = nowLine(p);
   const bar = <PassBar phase={phase} />;
   return (
     <Entity
@@ -116,13 +110,17 @@ export function SearchPassRow({
         title={
           <>
             {name}
-            {c && (
-              <span className="font-normal text-muted-foreground">{` · now ${c.title}${where ? ` ${where}` : ""}`}</span>
+            {current && !phone && (
+              <span className="font-normal text-muted-foreground">{` · now ${current}`}</span>
             )}
           </>
         }
         description={<span className="text-xs">{releases}</span>}
       >
+        {/* A phone has no room for it beside the name. */}
+        {current && phone && (
+          <span className="text-xs text-muted-foreground">{`Now: ${current}`}</span>
+        )}
         {waiting && (
           <span className="text-xs text-amber-700 dark:text-amber-400">
             {waiting}

@@ -456,7 +456,7 @@ export const searchStatus = s.object({
       /** The Wanted Versions it has got through, of `total`; its Upgrade searches follow and are counted apart. */
       done: s.int(),
       total: s.int(),
-      /** The Title being searched; `resolution` is null when both its Versions are, `season` unless it is one season's search. */
+      /** The Title being searched; `resolution` is null when both its Versions are, `season` unless all it looks for is in one. */
       current: s.nullable(
         s.object({
           title_id: s.int(),
@@ -464,6 +464,12 @@ export const searchStatus = s.object({
           has_poster: s.boolean(),
           resolution: s.nullable(resolution),
           season: s.nullable(s.int()),
+          /** The number of the one episode it looks for; null for a Movie or several. */
+          episode: s.nullable(s.int()),
+          /** How many episodes it looks for; 0 for a Movie. */
+          episodes: s.int(),
+          /** The Releases this search has seen so far; `releases_seen` adds them when it ends. */
+          releases: s.int(),
         }),
       ),
       releases_seen: s.int(),
