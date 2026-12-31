@@ -15,6 +15,7 @@ import {
   stemOf,
   subtitleOf,
   videoExts,
+  videoOf,
   type RecordedPaths,
   fileOf,
   recordedPaths,
@@ -616,17 +617,24 @@ export function createPlanner(
     } catch {
       return [];
     }
+    // It comes first: of `film.mkv` and `film.mp4` each has the subtitles.
+    const videos = [
+      video,
+      ...found
+        .filter((d) => !d.isDirectory() && videoExts.has(extension(d.name)))
+        .map((d) => join(dir, d.name)),
+    ];
     return found
       .sort((a, b) => (a.name < b.name ? -1 : 1))
       .flatMap((d) => {
+        const from = join(dir, d.name);
         const ext = extension(d.name);
         if (
           d.isDirectory() ||
           !subtitleExts.has(ext) ||
-          !d.name.startsWith(prefix)
+          videoOf(from, videos) !== video
         )
           return [];
-        const from = join(dir, d.name);
         const { lang, forced, sdh } = subtitleOf(
           `${stemOf(d.name).slice(prefix.length) || "_"}${ext}`,
         );

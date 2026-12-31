@@ -571,6 +571,24 @@ describe("the trash", () => {
     expect(existsSync(join(h.dir, "elsewhere.mkv"))).toBe(true);
   });
 
+  test("a symlinked file frees nothing", async () => {
+    const h = setup();
+    const { id, path } = h.movie();
+    const target = join(h.dir, "elsewhere.mkv");
+    renameSync(path, target);
+    symlinkSync(target, path);
+    const bytes =
+      join(h.root, "Paddington (2014)", "4K", "film.mkv").length +
+      "subtitleimage subtitle".length;
+    await h.put(id);
+    expect(h.trash.list()).toMatchObject({
+      entries: [{ size: bytes }],
+      size: bytes,
+    });
+    expect(h.deleteNow()).toEqual({ deleted: 1, bytes, failed: [] });
+    expect(existsSync(target)).toBe(true);
+  });
+
   test("a file somebody took out of the trash is not made up, and its old place is left alone", async () => {
     const h = setup();
     const { id, path } = h.movie();

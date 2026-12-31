@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, renameSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  renameSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+} from "node:fs";
 import { join } from "node:path";
 import { createCleanup } from "../../src/imports/cleanup.ts";
 import { clip, files, harness, write } from "./harness.ts";
@@ -86,4 +93,56 @@ test("a held file listed under another spelling is not Unmanaged, nor deleted", 
   expect(categories.flatMap((c) => c.files)).toEqual([]);
   h.byHand(() => cleanup.run(preview, ["unmanaged_videos"]));
   expect(existsSync(listed)).toBe(true);
+});
+
+/** A Movie whose video was renamed, so that its subtitle is listed as orphaned. */
+async function renamedVideo() {
+  const h = harness();
+  const id = h.movie();
+  await h.importer.import(
+    h.job(id, "Paddington.2014.1080p.BluRay.x264-GRP", { "m.mkv": clip() }),
+  );
+  const folder = join(h.root, "Paddington (2014) {tmdb-116149}");
+  const video = join(folder, files(folder)[0]!);
+  const sub = write(video.replace(/mkv$/, "en.srt"), "old");
+  renameSync(video, `${video}.away`);
+  const cleanup = createCleanup(h.context);
+  const { id: preview, categories } = cleanup.preview();
+  expect(
+    categories.find((c) => c.key === "orphaned_subtitles")!.files,
+  ).toMatchObject([{ path: sub }]);
+  const run = () =>
+    h.byHand(() => cleanup.run(preview, ["orphaned_subtitles"]));
+  return { video, sub, run };
+}
+
+test("an old preview leaves a subtitle that is a video's again, and says so", async () => {
+  const { video, sub, run } = await renamedVideo();
+  renameSync(`${video}.away`, video);
+  expect(run()).toEqual({ deleted: 0, bytes: 0, failed: 1 });
+  expect(existsSync(sub)).toBe(true);
+});
+
+test("an old preview leaves a file with another size or date than it showed, and says so", async () => {
+  const larger = await renamedVideo();
+  const { atime, mtime } = statSync(larger.sub);
+  write(larger.sub, "larger");
+  utimesSync(larger.sub, atime, mtime);
+  expect(larger.run()).toEqual({ deleted: 0, bytes: 0, failed: 1 });
+  expect(existsSync(larger.sub)).toBe(true);
+
+  const newer = await renamedVideo();
+  utimesSync(newer.sub, new Date(), new Date(Date.now() + 60_000));
+  expect(newer.run()).toEqual({ deleted: 0, bytes: 0, failed: 1 });
+  expect(existsSync(newer.sub)).toBe(true);
+});
+
+test("an old preview still deletes what it showed, and does not count what is gone", async () => {
+  const same = await renamedVideo();
+  expect(same.run()).toEqual({ deleted: 1, bytes: 3, failed: 0 });
+  expect(existsSync(same.sub)).toBe(false);
+
+  const gone = await renamedVideo();
+  renameSync(gone.sub, `${gone.sub}.away`);
+  expect(gone.run()).toEqual({ deleted: 0, bytes: 0, failed: 0 });
 });

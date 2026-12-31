@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, linkSync, renameSync, utimesSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  renameSync,
+  symlinkSync,
+  utimesSync,
+} from "node:fs";
 import { join } from "node:path";
 import { createInstances } from "../../src/plugins/instances.ts";
 import { createRegistry, type Plugin } from "../../src/plugins/plugin.ts";
@@ -285,6 +291,24 @@ describe("free up space", () => {
       message: "Moved film.mkv to the trash",
       reason: "deleted to free up space",
     });
+  });
+
+  test("a symlinked file frees nothing and is as old as what it points to", async () => {
+    const h = setup();
+    const { id, path } = h.movie(1, 0);
+    h.played({ tmdb: 99 }, 800);
+    const target = join(h.dir, "elsewhere.mkv");
+    renameSync(path, target);
+    symlinkSync(target, path);
+    expect(h.suggested()).toEqual([]); // As new as its file
+    utimesSync(target, new Date(ago(800)), new Date(ago(800)));
+    expect(h.space.overview().proposals).toMatchObject([
+      { titleId: id, size: 0, arrivedAt: ago(800) },
+    ]);
+    expect(
+      await h.byHand(() => h.space.delete([{ titleId: id, season: null }])),
+    ).toEqual({ deleted: 1, bytes: 0, failed: [] });
+    expect(existsSync(target)).toBe(true);
   });
 
   test("nothing goes when the history cannot be read or the disk is away", async () => {
