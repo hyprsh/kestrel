@@ -70,6 +70,8 @@ function scan(
   wanted: string[],
 ): [Category, string][] {
   const files: string[] = [];
+  /** Never listed nor followed, but a video has its subtitles and a folder is not empty. */
+  const symlinks: string[] = [];
   const dirs: string[] = [];
   const unread: string[] = [];
   const walk = (dir: string) => {
@@ -90,7 +92,8 @@ function scan(
       if (entry.isDirectory()) {
         dirs.push(path);
         walk(path);
-      } else if (
+      } else if (entry.isSymbolicLink()) symlinks.push(path);
+      else if (
         entry.isFile() &&
         !entry.name.startsWith(".kestrel-") &&
         !/\.(partial|tmp)$/.test(entry.name)
@@ -99,7 +102,9 @@ function scan(
     }
   };
   walk(root);
-  const videos = files.filter((f) => videoExts.has(extension(f)));
+  const videos = [...files, ...symlinks].filter((f) =>
+    videoExts.has(extension(f)),
+  );
   const out: [Category, string][] = [];
   for (const path of files) {
     if (held.has(path)) continue;
@@ -134,7 +139,7 @@ function scan(
   // One that could not be read may hold something.
   for (const dir of dirs)
     if (
-      !files.some((f) => isInside(f, dir)) &&
+      ![...files, ...symlinks].some((f) => isInside(f, dir)) &&
       !unread.some((u) => u === dir || isInside(u, dir))
     )
       out.push(["empty_folders", dir]);
