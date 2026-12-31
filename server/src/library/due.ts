@@ -2,6 +2,7 @@
 // what is Wanted is worked out from stored data here, as everywhere.
 import type { Store } from "../db/store.ts";
 import { releasedOn } from "../metadata/release-dates.ts";
+import { type Trigger, triggerNow } from "../history/trigger.ts";
 import type { ReleaseDate } from "../metadata/types.ts";
 import type { Profiles } from "../profiles/service.ts";
 import {
@@ -114,6 +115,12 @@ export function nextSearch(
   return times.length ? Math.min(...times) : null;
 }
 
+/** Who asked for a search that would not have been due yet, and with what. */
+export interface Asked {
+  trigger: Trigger;
+  why: string;
+}
+
 export interface Due {
   versionId: number;
   titleId: number;
@@ -123,6 +130,8 @@ export interface Due {
   episodes?: number;
   /** The seasons it is due for; left out of an Upgrade's. */
   seasons?: number[];
+  /** Set when it is due because someone asked. */
+  asked?: Asked;
 }
 
 interface State {
@@ -160,6 +169,12 @@ export function createDue({
   profiles: Pick<Profiles, "region">;
   now?: () => number;
 }) {
+  /**
+   * Who made a Version due, and the time that set. It counts only while a row is still due at that very time, so a
+   * search made meanwhile ends it. Kept in memory: after a restart what still waits reads as the schedule's.
+   */
+  const askedFor = new Map<number, Asked & { at: number }>();
+
   /** Every row of the monitored Titles, or of one, with what the Version is like at `at`. */
   function rows(at: number, titleId?: number): Row[] {
     const where = titleId === undefined ? "" : " AND v.title_id = ?";
@@ -267,10 +282,17 @@ export function createDue({
       all.filter((r) => r.since !== null),
       (r) => r.state.version_id,
     );
-    return [...Map.groupBy(due, (r) => r.state.version_id)]
+    const byVersion = Map.groupBy(due, (r) => r.state.version_id);
+    for (const [versionId, { at }] of askedFor)
+      if (
+        !byVersion.get(versionId)?.some((r) => r.state.next_missing_at === at)
+      )
+        askedFor.delete(versionId);
+    return [...byVersion]
       .map(([versionId, own]) => ({
         versionId,
         titleId: own[0]!.titleId,
+        asked: askedFor.get(versionId),
         fresh: own.every(
           (r) => r.state.fresh === 1 && r.state.last_missing_at === null,
         ),
@@ -356,17 +378,39 @@ export function createDue({
     ).run(at, at + (failed ? retryAfterMs : upgradeEveryMs), versionId);
   }
 
-  /** Makes every Wanted row, of these Titles or of all, due now; how many Versions that is per Title. */
-  function searchWanted(titleIds?: number[]): Map<number, number> {
-    const at = now();
+  /** Makes every Wanted row, of these Titles or of all, due now, and says which rows those are. */
+  function makeDue(at: number, titleIds?: number[]): Row[] {
     const found = rows(at).filter(
       (r) => r.since !== null && (!titleIds || titleIds.includes(r.titleId)),
     );
+    // One that waits already keeps its time, and with it who asked.
     for (const r of found)
-      db.query("UPDATE search_state SET next_missing_at = ? WHERE id = ?").run(
-        at,
-        r.state.id,
-      );
+      db.query(
+        "UPDATE search_state SET next_missing_at = ?1 WHERE id = ?2 AND (next_missing_at IS NULL OR next_missing_at > ?1)",
+      ).run(at, r.state.id);
+    return found;
+  }
+
+  /** A search of all that is Wanted, of these Titles or of all, asked for now; how many Versions that is per Title. */
+  function searchWanted(titleIds?: number[]): Map<number, number> {
+    const at = now();
+    const found = makeDue(at, titleIds);
+    const trigger = triggerNow();
+    const isDue = (r: Row) => (dueAt(r) ?? Infinity) <= at;
+    if (trigger)
+      for (const [versionId, own] of Map.groupBy(
+        found,
+        (r) => r.state.version_id,
+      ))
+        // Its search was due anyway.
+        if (!own.some(isDue))
+          askedFor.set(versionId, {
+            at,
+            trigger,
+            why: titleIds
+              ? "asked for: a bulk search"
+              : "asked for: Search All Wanted",
+          });
     return new Map(
       [...Map.groupBy(found, (r) => r.titleId)].map(([id, own]) => [
         id,
@@ -377,7 +421,7 @@ export function createDue({
 
   /** Makes due now what was searched since `since`, while nothing could be grabbed. */
   function searchedSince(since: number): void {
-    searchWanted();
+    makeDue(now());
     db.query(
       "UPDATE search_state SET next_upgrade_at = ? WHERE last_upgrade_at >= ?",
     ).run(now(), since);

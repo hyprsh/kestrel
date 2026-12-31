@@ -803,3 +803,117 @@ describe("a TRaSH update", () => {
     );
   });
 });
+
+describe("an entry about several Titles", () => {
+  const titles = ["Dune: Part Two", "Paddington", "Breaking Bad", "Heat"].map(
+    (name, id) => ({ id, name }),
+  );
+  const none = { title_id: null };
+  const lines = (e: LogEvent) => fields(e).map((f) => `${f.key}: ${f.value}`);
+
+  it("says what a bulk change did, and names every Title when opened", () => {
+    const e = ev(
+      "version_changed",
+      "Switched the HD Version of 4 Titles to HD Original; 2 files no longer fit: Dune: Part Two, Paddington, Breaking Bad and 1 more",
+      { resolution: "hd", profile: "hd-original", count: 4, titles },
+      none,
+    );
+    expect(text(e)).toBe(
+      "Switched the HD Version of 4 Titles to HD Original; 2 files no longer fit · Dune: Part Two, Paddington, Breaking Bad and 1 more",
+    );
+    expect(lines(e)).toContain(
+      "Titles: Dune: Part Two, Paddington, Breaking Bad, Heat",
+    );
+    expect(lines(e).join()).not.toContain("Count");
+    expect(lines({ ...e, data: { count: 600, titles } })).toContain(
+      "Titles: Dune: Part Two, Paddington, Breaking Bad, Heat and 596 more",
+    );
+    expect(actionOf(e)).toBeNull();
+  });
+
+  it("says that a Title's own entry was part of one", () => {
+    const e = ev(
+      "monitoring",
+      'Movie "Paddington" unmonitored',
+      { monitored: false, bulk_part: true },
+      {
+        trigger: { kind: "person", actor: "Navi", via: "bulkTitles" },
+        reason: "chosen by hand: monitoring was changed",
+      },
+    );
+    expect(causeText(e)).toBe(
+      "Navi · part of a bulk change · chosen by hand: monitoring was changed",
+    );
+    expect(lines(e)).toContain("Part of: A bulk change");
+    expect(lines(e).join()).not.toContain("Bulk part");
+  });
+
+  it("gives the reason searches were skipped, and counts them in a fold", () => {
+    const e = ev(
+      "search_skipped",
+      "5 due searches did not run, as every indexer has used 80 % of its daily search budget: Dune: Part Two, Paddington, Breaking Bad and 1 more",
+      {
+        count: 4,
+        titles,
+        why: "budget",
+        searches: 5,
+        indexers: ["Indexer 0 (80 % of budget)"],
+      },
+      { ...none, routine: true },
+    );
+    expect(text(e)).toBe(
+      "5 due searches did not run, as every indexer has used 80 % of its daily search budget · Dune: Part Two, Paddington, Breaking Bad and 1 more",
+    );
+    expect(lines(e)).toContain("Indexers: Indexer 0 (80 % of budget)");
+    expect(
+      foldSummary([
+        e,
+        ev("search", "Searched in HD: nothing to grab", null, {
+          id: 2,
+          routine: true,
+        }),
+      ]),
+    ).toBe("5 searches skipped · 1 search");
+  });
+});
+
+describe("who asked", () => {
+  const navi = { kind: "person", actor: "Navi", via: "searchAllWanted" };
+
+  it("is named on a search, and not on the schedule's", () => {
+    const search = (trigger: LogEvent["trigger"]) =>
+      text(
+        ev(
+          "search",
+          "Searched in HD: nothing to grab",
+          { scope: "", releases: 3, grabbed: 0, result: "nothing_fit" },
+          { trigger },
+        ),
+        "Paddington",
+      );
+    expect(search(navi)).toBe(
+      "Searched Paddington · HD · 3 releases · none fit · asked for by Navi",
+    );
+    expect(search({ ...navi, kind: "api_key", actor: null })).toEndWith(
+      "asked for by the API key",
+    );
+    expect(search({ kind: "sweep", actor: null, via: "search" })).toBe(
+      "Searched Paddington · HD · 3 releases · none fit",
+    );
+  });
+
+  it("is named where Grabs were paused and resumed", () => {
+    const none = { title_id: null };
+    expect(
+      text(
+        ev("grabs_paused", "Grabs paused", null, { ...none, trigger: navi }),
+      ),
+    ).toBe("Grabs paused · by Navi");
+    expect(text(ev("grabs_resumed", "Grabs resumed", null, none))).toBe(
+      "Grabs resumed",
+    );
+    expect(
+      text(ev("settings_changed", "Settings changed: pause_grabs", null, none)),
+    ).toBe("Settings changed: pause_grabs");
+  });
+});

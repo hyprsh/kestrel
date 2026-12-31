@@ -131,6 +131,10 @@ export interface Outcome {
   entries: Entry[];
   /** What each Version's search was for. */
   wanted: Version[];
+  /** The Versions not searched because an active Grab covers all they would be searched for. */
+  covered: number[];
+  /** The Versions something was picked for that was not sent, as Grabs are paused. */
+  heldBack: number[];
   /** Planned Grabs that could not be sent, whose units nothing else took. */
   errors: unknown[];
 }
@@ -208,20 +212,25 @@ export function createSearch({
     versionIds: number[],
     scope: Scope,
     upgrade: boolean,
-  ): { searched: number[]; versions: Version[] } {
+  ): { searched: number[]; versions: Version[]; covered: number[] } {
     const want = upgrade ? "filled" : "wanted";
     const active = activeGrabs(subject.title.id);
     const searched: number[] = [];
     const versions: Version[] = [];
+    const inFlight: number[] = [];
     for (const v of subject.versions.filter((v) => versionIds.includes(v.id))) {
       const own = active.filter((g) => g.version_id === v.id);
       let units: Unit[];
       if (subject.title.kind === "movie") {
         const dateless =
           !upgrade && v.state === "unreleased" && subject.awaitingRelease;
-        if ((v.state !== want && !dateless) || own.length) continue;
-        searched.push(v.id);
+        if (v.state !== want && !dateless) continue;
         const held = upgrade && v.file ? heldOf(v.file, v, "movie") : null;
+        if (own.length) {
+          if (!held?.done) inFlight.push(v.id);
+          continue;
+        }
+        searched.push(v.id);
         units = held?.done ? [] : [{ season: 0, episode: 0, held }];
       } else {
         // An Upgrade sweep leaves a Version with a Wanted episode to the search for what is missing.
@@ -235,11 +244,11 @@ export function createSearch({
           continue;
         searched.push(v.id);
         const covered = new Set(own.map((g) => g.episode_id));
+        let waits = false;
         units = subject.episodes.flatMap((e) => {
           const cell = e.cells[v.resolution]!;
           if (
             cell.state !== want ||
-            covered.has(e.id) ||
             (upgrade && !wants(e, v.resolution)) ||
             !inScope(scope, e)
           )
@@ -247,14 +256,18 @@ export function createSearch({
           const held =
             upgrade && cell.file ? heldOf(cell.file, v, "series") : null;
           const { notInPacks } = cell;
-          return held?.done
-            ? []
-            : [{ season: e.season, episode: e.number, held, notInPacks }];
+          if (held?.done) return [];
+          if (covered.has(e.id)) {
+            waits = true;
+            return [];
+          }
+          return [{ season: e.season, episode: e.number, held, notInPacks }];
         });
+        if (waits && !units.length) inFlight.push(v.id);
       }
       if (units.length) versions.push({ resolution: v.resolution, units });
     }
-    return { searched, versions };
+    return { searched, versions, covered: inFlight };
   }
 
   /** Whether an Upgrade search of the Version within scope has anything to look for. */
@@ -479,12 +492,14 @@ export function createSearch({
       failures: [],
       entries: [],
       wanted: [],
+      covered: [],
+      heldBack: [],
       errors: [],
     };
     let subject = subjectOf(titleId);
     if (!subject) return out;
     const isSeries = subject.title.kind === "series";
-    const { searched, versions } = wantedOf(
+    const { searched, versions, covered } = wantedOf(
       subject,
       versionIds,
       scope,
@@ -492,6 +507,7 @@ export function createSearch({
     );
     out.searched = searched;
     out.wanted = versions;
+    out.covered = covered;
     if (!versions.length) return out;
     out.asked = true;
 
@@ -584,6 +600,10 @@ export function createSearch({
     }
     logDecision(subject, versions, weighed, picked, failed, seen, paused);
     out.entries = [...seen.values()];
+    if (paused)
+      out.heldBack = subject.versions
+        .filter((v) => picked.some((p) => p.resolution === v.resolution))
+        .map((v) => v.id);
     const after = subjectOf(titleId);
     if (!after) return out;
     noteOffers(

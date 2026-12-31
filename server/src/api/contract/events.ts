@@ -18,6 +18,7 @@ export const eventKinds = [
   "blocklist",
   "blocklist_removed",
   "search",
+  "search_skipped",
   "original_offered",
   "title_added",
   "title_removed",

@@ -68,6 +68,7 @@ const menuOrder = [
   "cleanup",
   "blocklist",
   "search",
+  "search_skipped",
   "original_offered",
   "title_added",
   "title_removed",

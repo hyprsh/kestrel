@@ -274,6 +274,8 @@ export function createAcquire({
     search: searches.search,
     indexers,
     logSearch,
+    history,
+    grabsPaused,
     describe: (titleId) => {
       const t = db
         .query<{ title: string; poster_path: string | null }, [number]>(

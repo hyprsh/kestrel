@@ -228,9 +228,14 @@ export function searchParts(e: LogEvent): string[] {
       ? plural(data.releases, "release")
       : undefined;
   const end = releases ? searchEnd(data) : undefined;
-  return [str(data.scope) ?? r.scope, r.slot, releases ?? r.result, end].filter(
-    (p): p is string => !!p,
-  );
+  const who = whoText(e.trigger);
+  return [
+    str(data.scope) ?? r.scope,
+    r.slot,
+    releases ?? r.result,
+    end,
+    who && `asked for by ${who}`,
+  ].filter((p): p is string => !!p);
 }
 
 /** The failure of a failed Grab: "Download failed (encrypted): R" -> "encrypted". */
@@ -614,6 +619,7 @@ export const kindNames: Record<string, string> = {
   delete: "Files deleted",
   title_refreshed: "Title refreshed",
   search: "Search",
+  search_skipped: "Searches skipped",
   adoption: "Adoption",
   adoption_scanned: "Adoption scan",
   cleanup: "Clean up",
@@ -728,6 +734,7 @@ const foldNames: Record<string, [string, string]> = {
   title_refreshed: ["Title refreshed", "Titles refreshed"],
   adoption_scanned: ["Adoption scan", "Adoption scans"],
   original_offered: ["Original Offer", "Original Offers"],
+  search_skipped: ["search skipped", "searches skipped"],
 };
 
 /**
@@ -739,7 +746,11 @@ export function foldSummary(events: readonly LogEvent[]): string {
   let grabbed = 0;
   let checked = 0;
   for (const e of events) {
-    counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+    // One entry stands for all the searches a pass skipped.
+    const skipped = (e.data as Record<string, unknown> | null)?.searches;
+    const n =
+      e.kind === "search_skipped" && typeof skipped === "number" ? skipped : 1;
+    counts.set(e.kind, (counts.get(e.kind) ?? 0) + n);
     if (e.kind !== "search") continue;
     const data = (e.data ?? {}) as Record<string, unknown>;
     checked += typeof data.releases === "number" ? data.releases : 0;
