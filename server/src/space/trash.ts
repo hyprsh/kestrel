@@ -152,6 +152,10 @@ function isSame(path: string, f: Identity): boolean {
   return size === f.size && Math.abs(mtime - f.mtime) < 2;
 }
 
+/** Whether it may be the file on record, with a new date: enough to list it, not to move or delete it. */
+const isLike = (path: string, f: Identity) =>
+  isAt(path) && identityOf(path).size === f.size;
+
 /** Whether two names are of one file. */
 function isOne(a: string, b: string): boolean {
   if (!isAt(a) || !isAt(b)) return false;
@@ -214,9 +218,9 @@ export function createTrash(deps: TrashDeps) {
 
   /**
    * Gives a file a second name, which is on the disk when this returns. A rename would replace what has the name, so it
-   * is only for disks without links, and there the file loses its old name.
+   * is only for disks without links, and there the file loses its old name, unless it has to `keep` it.
    */
-  function give(from: string, to: string, f: Identity): void {
+  function give(from: string, to: string, f: Identity, keep = false): void {
     if (!isSame(from, f)) throw new Error("it is not the file it was");
     if (isOne(from, to)) return; // From a run that died
     if (isAt(to)) throw taken();
@@ -242,6 +246,7 @@ export function createTrash(deps: TrashDeps) {
         if (isAt(to)) throw taken();
       }
     }
+    if (keep) throw new Error("its disk has no links");
     rename(from, to);
     flush(dirname(to));
     step();
@@ -489,7 +494,8 @@ export function createTrash(deps: TrashDeps) {
     const files = filesOf(entry.id);
     if (!isThere(entry)) return null;
     const placeOf = (f: TrashFile) => join(folderOf(entry), f.name);
-    const inTrash = (f: TrashFile) => isSame(placeOf(f), f);
+    // Nobody else puts files there. One that changed since stays listed, and is neither put back nor deleted.
+    const inTrash = (f: TrashFile) => isAt(placeOf(f));
     const tryMove = (f: TrashFile) => {
       try {
         move(f.path, placeOf(f), f);
@@ -590,6 +596,8 @@ export function createTrash(deps: TrashDeps) {
     const missing: string[] = [];
     /** The files this run gave their old name. */
     const given = new Set<number>();
+    /** Those that had it already. */
+    const back = new Set<number>();
     try {
       if (!t)
         throw refuse(
@@ -604,8 +612,11 @@ export function createTrash(deps: TrashDeps) {
             throw refuse(`Another file is at ${target} now`);
           return true;
         }
-        // Back since the run that died, or a subtitle that could not go to the trash.
-        if ((again || !f.record) && isSame(target, f)) return true;
+        // Back since the run that died, be it with a new date, or a subtitle that could not go to the trash.
+        if ((again || !f.record) && isLike(target, f)) {
+          back.add(f.id);
+          return true;
+        }
         missing.push(f.name);
         return false;
       });
@@ -648,7 +659,7 @@ export function createTrash(deps: TrashDeps) {
       }
       for (const f of present) {
         const [place, target] = [placeOf(f), targetFor(f)];
-        if (!isAt(place)) continue; // Back since the run that died
+        if (back.has(f.id)) continue;
         const had = isAt(target);
         try {
           mkdirSync(dirname(target), { recursive: true });
@@ -670,7 +681,10 @@ export function createTrash(deps: TrashDeps) {
         step();
       }
       for (const f of present)
-        if (isAt(placeOf(f)) || !isSame(targetFor(f), f))
+        if (
+          isAt(placeOf(f)) ||
+          !(back.has(f.id) ? isAt(targetFor(f)) : isSame(targetFor(f), f))
+        )
           throw refuse(`${basename(f.path)} changed while it was put back`);
       if (!isThere(entry)) throw refuse("The disk went away");
       // On the disk before the folder goes, without which it could not be finished.
@@ -720,11 +734,12 @@ export function createTrash(deps: TrashDeps) {
       const place = join(folderOf(entry), f.name);
       const target = targetOf(entry, t, f.path);
       try {
-        if (!isAt(place) && isSame(target, f) && !listed.has(target))
-          give(target, place, f);
-        if (given.has(f.id) && isSame(place, f)) release(target, place);
+        const ours = given.has(f.id);
+        if (!isAt(place) && isLike(target, f) && !listed.has(target))
+          give(target, place, f, !ours);
+        if (ours && isSame(place, f)) release(target, place);
       } catch (error) {
-        whole = false;
+        if (f.record) whole = false; // A subtitle can wait where it is
         console.warn(`taking ${target} back failed:`, reasonOf(error));
       }
       step();
@@ -816,6 +831,7 @@ export function createTrash(deps: TrashDeps) {
     for (const f of filesOf(entry.id)) {
       const path = join(folderOf(entry), basename(f.name));
       try {
+        if (!isThere(entry)) throw new Error(away); // Asked each time: it may go, or become a link
         if (isAt(path)) {
           if (!isSame(path, f))
             throw new Error("it is not the file that was put there");
@@ -823,7 +839,8 @@ export function createTrash(deps: TrashDeps) {
           unlinkSync(path); // Never what a link points to, and never a folder
           if (nlink === 1) bytes += size;
           deleted.push(f);
-        } else if (!isThere(entry)) throw new Error(away);
+        }
+        if (!isThere(entry)) throw new Error(away);
         db.query("DELETE FROM trash_files WHERE id = ?").run(f.id);
       } catch (error) {
         left.push(`${f.name}: ${reasonOf(error)}`);
@@ -865,7 +882,11 @@ export function createTrash(deps: TrashDeps) {
     return { deleted, bytes, failed };
   }
 
-  /** Finishes what a run that died left of a Title's entries, or of those without a Title. It throws while it cannot. */
+  /**
+   * Finishes what a run that died left of a Title's entries, or of those without a Title. It throws while the disk is
+   * away. An Undo that can go neither on nor back on a disk that is there does not hold up the Title: its files are
+   * looked for in the Title's folder wherever that is, and never put in another's place.
+   */
   function finish(titleId: number | null): void {
     const unfinished = () =>
       db
@@ -881,7 +902,7 @@ export function createTrash(deps: TrashDeps) {
         console.warn(`the trash: ${nameOf(entry)}:`, reasonOf(error));
       }
     }
-    const [entry] = unfinished();
+    const entry = unfinished().find((e) => e.state === "moving" || !isThere(e));
     if (entry)
       throw new Problem(
         409,

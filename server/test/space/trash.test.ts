@@ -634,6 +634,42 @@ describe("the trash", () => {
     expect(h.rows().map((r) => r.path)).toEqual([path]);
   });
 
+  test("a subtitle that never went to the trash does not hold up the Title", async () => {
+    let failing = "film.en.srt";
+    const h = setup({
+      rename: (from, to) => {
+        if (from.endsWith("film.en.srt") || to.endsWith(failing))
+          throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+        renameSync(from, to);
+      },
+    });
+    const { id } = h.movie();
+    await h.put(id);
+    failing = "4K/film.mkv";
+    await expect(h.undo()).rejects.toThrow("could not be moved back");
+    expect(h.trash.list().entries).toMatchObject([
+      { files: 2, reachable: true },
+    ]);
+    expect(await h.context.locked(id, () => "free")).toBe("free");
+  });
+
+  test("a folder that becomes a link while files are deleted is not followed", async () => {
+    const h = setup();
+    const { id } = h.movie();
+    await h.put(id);
+    const { id: entry } = h.trash.list().entries[0]!;
+    const folder = join(h.root, ".kestrel-trash", entry);
+    const elsewhere = join(h.dir, "elsewhere");
+    let steps = 0;
+    h.eachStep(() => {
+      if (steps++) return;
+      renameSync(folder, elsewhere);
+      symlinkSync(elsewhere, folder);
+    });
+    expect(h.deleteNow()).toMatchObject({ deleted: 0 });
+    expect(files(elsewhere)).toHaveLength(3);
+  });
+
   test("another file in the trash is neither deleted nor put back, and what else went is counted", async () => {
     const h = setup();
     const { id } = h.movie();
@@ -1062,6 +1098,63 @@ describe("a crash at any point", () => {
     expect(again.rows()).toHaveLength(1);
     expect(existsSync(again.rows()[0]!.path)).toBe(true);
     expect(again.trash.list().entries).toMatchObject([{ files: 2 }]);
+  });
+
+  test("a file whose date changed before what a run died on is finished stays listed", async () => {
+    const h = setup();
+    const { id, path } = h.movie();
+    const later = new Date(start);
+    const putting = await snapshots(h, () => h.put(id));
+    const undoing = await snapshots(h, () => h.undo());
+    // The HD file is in the trash and its row not yet gone.
+    let again = restart(putting[3]!, h.dir);
+    const trashed = again.trashed()[0]!;
+    utimesSync(join(h.root, trashed), later, later);
+    await again.byHand(() => again.trash.run());
+    consistent(again);
+    expect(again.trash.list().entries).toMatchObject([{ files: 1 }]);
+    // It is back, and the rest still has both names.
+    again = restart(undoing[5]!, h.dir);
+    utimesSync(path, later, later);
+    await again.byHand(() => again.trash.run());
+    consistent(again);
+    expect(again.rows().map((r) => r.path)).toContain(path);
+  });
+
+  test("an Undo that can go neither on nor back stays listed, does not expire and does not hold up the Title", async () => {
+    const h = setup();
+    const { id, dir, path } = h.movie();
+    await h.put(id);
+    const taken = await snapshots(h, () => h.undo());
+    rmSync(h.dir, { recursive: true });
+    copyTree(join(taken[5]!, "media"), h.dir);
+    // A disk without links: what is at the old name may be somebody else's, and cannot have both names.
+    const again = setup({
+      again: { store: openStore(taken[5]!), dir: h.dir },
+      rename: renameSync,
+    });
+    const uhd = join(dir, "4K", "film.mkv");
+    rmSync(uhd);
+    write(uhd, "other");
+    again.clock.now = start + 30 * day;
+    await again.byHand(() => again.trash.run());
+    again.clock.now += 30 * day;
+    await again.byHand(() => again.trash.run());
+    expect(existsSync(path)).toBe(true);
+    expect(again.trash.list().entries).toMatchObject([
+      { files: 2, reachable: false },
+    ]);
+    expect(again.deleteNow()).toMatchObject({ deleted: 0 });
+    const other = join(h.dir, "movies-2");
+    mkdirSync(other);
+    await again.byHand(() => again.organiser.move(id, other));
+    rmSync(uhd.replace(h.root, other));
+    await again.undo();
+    expect(again.rows().map((r) => r.path)).toContain(
+      path.replace(h.root, other),
+    );
+    for (const { path } of again.rows()) expect(existsSync(path)).toBe(true);
+    expect(again.trash.list().entries).toEqual([]);
   });
 
   test("an Undo cut short that cannot go on waits in the trash, and loses no name", async () => {
