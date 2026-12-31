@@ -330,16 +330,14 @@ export function createRecords({ db }: Store, now: () => number) {
       recordedPaths(
         all<{
           path: string;
-          target: string | null;
           old: string | null;
           folder: string | null;
         }>(
-          `SELECT f.path, f.target, e.root_folder || '/' || e.folder AS old, t.root_folder || '/' || t.folder AS folder
+          `SELECT f.path, e.root_folder || '/' || e.folder AS old, t.root_folder || '/' || t.folder AS folder
            FROM trash_files f JOIN trash_entries e ON e.id = f.entry_id LEFT JOIN titles t ON t.id = e.title_id
            WHERE f.record IS NULL OR e.state <> 'held'`,
         ).flatMap((f) => [
           f.path,
-          ...(f.target ? [f.target] : []),
           ...(f.old && f.folder && isInside(f.path, f.old)
             ? [join(f.folder, relative(f.old, f.path))]
             : []),

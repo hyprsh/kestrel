@@ -192,14 +192,22 @@ export async function place(
   return { cross: true };
 }
 
-/** The subtitles named after a video, of these formats. */
+/** The video a subtitle is named after: `film.extended.en.srt` is of `film.extended.mkv`, not of `film.mkv`. */
+export const videoOf = (sub: string, videos: string[]): string | undefined =>
+  videos
+    .filter((video) => sub.startsWith(`${stemOf(video)}.`))
+    .sort((a, b) => stemOf(b).length - stemOf(a).length)[0];
+
+/** The subtitles that are a video's, of these formats. */
 export function sidecarsOf(video: string, exts = textSubExts): string[] {
   const dir = dirname(video);
-  const prefix = `${stemOf(basename(video))}.`;
   if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.startsWith(prefix) && exts.has(extension(name)))
-    .map((name) => join(dir, name));
+  const paths = readdirSync(dir).map((name) => join(dir, name));
+  // It comes first: of `film.mkv` and `film.mp4` each has the subtitles.
+  const videos = [video, ...paths.filter((p) => videoExts.has(extension(p)))];
+  return paths.filter(
+    (path) => exts.has(extension(path)) && videoOf(path, videos) === video,
+  );
 }
 
 /** A subtitle that cannot go is left: it must not stop the delete its video is part of. */

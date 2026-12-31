@@ -705,7 +705,9 @@ export function createImporter(context: Context) {
 
   /** One Import of a Title at a time, and none while its files are renamed, moved or deleted. */
   function importJob(job: ImportJob, run: Run = {}): Promise<ImportOutcome> {
-    return context.locked(job.titleId, async () => importOne(job, run), true);
+    return context
+      .locked(job.titleId, async () => importOne(job, run), true)
+      .catch((error) => stalled(stallReason(error))); // Its files are half way to the trash
   }
 
   return { import: importJob };
