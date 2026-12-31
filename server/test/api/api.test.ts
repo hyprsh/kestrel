@@ -41,6 +41,21 @@ const late = route({
   ),
 });
 
+const pageOf = { params: s.object({ size: s.int() }), response: s.string() };
+const page = route({
+  method: "GET",
+  path: "/page/:size",
+  operationId: "page",
+  summary: "test only",
+  ...pageOf,
+});
+const writePage = route({ ...page, method: "POST", operationId: "writePage" });
+const ownPage = route({
+  ...page,
+  path: "/own/:size",
+  operationId: "ownPage",
+});
+
 let account = false;
 const guard: Guard = {
   accountExists: () => account,
@@ -65,6 +80,10 @@ beforeAll(() => {
     guard,
     stream: { snapshotMs: 20, heartbeatMs: 50 },
     handlers: () => [
+      // Quotes and all, the JSON is as long as was asked.
+      handle(page, ({ params }) => "é".repeat(params.size / 2 - 1)),
+      handle(writePage, ({ params }) => "x".repeat(params.size - 2)),
+      handle(ownPage, ({ params }) => Response.json("x".repeat(params.size))),
       handle(late, async (context) => {
         await Bun.sleep(Number(context.body?.ms ?? 0));
         context.status = 202;
@@ -115,6 +134,70 @@ const post = (
   body: unknown,
   headers: Record<string, string> = {},
 ) => call(path, { method: "POST", body, headers });
+
+describe("gzip", () => {
+  const get = (path: string, encoding: string, init: RequestInit = {}) =>
+    fetch(new URL(`/k/api/v2${path}`, app.server.url), {
+      decompress: false,
+      ...init,
+      headers: {
+        "X-Api-Key": "key",
+        "Content-Type": "application/json",
+        "Accept-Encoding": encoding,
+      },
+    });
+
+  test("a large JSON answer to a GET is gzipped for a client that takes it", async () => {
+    const response = await get("/page/5000", "br, gzip;q=0.5");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Encoding")).toBe("gzip");
+    expect(response.headers.get("Vary")).toBe("Accept-Encoding");
+    expect(response.headers.get("Content-Type")).toBe(
+      "application/json;charset=utf-8",
+    );
+    expect(response.headers.get("X-Renewed")).toBe("yes");
+    const bytes = await response.bytes();
+    expect(response.headers.get("Content-Length")).toBe(`${bytes.length}`);
+    expect(bytes.length).toBeLessThan(200);
+    expect(JSON.parse(new TextDecoder().decode(Bun.gunzipSync(bytes)))).toBe(
+      "é".repeat(2499),
+    );
+
+    const head = await get("/page/5000", "gzip", { method: "HEAD" });
+    expect(head.headers.get("Content-Length")).toBe(`${bytes.length}`);
+  });
+
+  test("a client that does not take it gets plain JSON", async () => {
+    for (const encoding of ["", "identity", "br", "gzip;q=0", "gzip; q=0.0"]) {
+      const response = await get("/page/5000", encoding);
+      expect(response.headers.get("Content-Encoding")).toBeNull();
+      expect(response.headers.get("Vary")).toBe("Accept-Encoding");
+      expect(response.headers.get("Content-Length")).toBe("5000");
+      expect(await response.json()).toBe("é".repeat(2499));
+    }
+  });
+
+  test("from 1 KB up", async () => {
+    const encoding = async (size: number) =>
+      (await get(`/page/${size}`, "gzip")).headers.get("Content-Encoding");
+    expect(await encoding(1022)).toBeNull();
+    expect(await encoding(1024)).toBe("gzip");
+  });
+
+  test("never the answer to a write, a handler's own Response or the stream", async () => {
+    const abort = new AbortController();
+    for (const [path, init] of [
+      ["/page/5000", { method: "POST" }],
+      ["/own/5000", {}],
+      ["/stream", { signal: abort.signal }],
+    ] as const) {
+      const response = await get(path, "gzip", init);
+      expect([path, response.status]).toEqual([path, 200]);
+      expect(response.headers.get("Content-Encoding")).toBeNull();
+    }
+    abort.abort();
+  });
+});
 
 describe("the guard", () => {
   test("before an account exists only the public routes answer", async () => {
@@ -270,6 +353,8 @@ describe("the contract", () => {
       "/lookup/series/{tmdb_id}/tvdb",
       "/lookup/{kind}/{tmdb_id}",
       "/original-offers",
+      "/own/{size}",
+      "/page/{size}",
       "/plugin-instances",
       "/plugin-instances/test",
       "/plugin-instances/{id}",

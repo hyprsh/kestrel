@@ -16,10 +16,13 @@ export function webDir(): string {
 // Fonts and images are compressed already.
 const compressible = new Set([".js", ".css", ".svg", ".json", ".map"]);
 
-const acceptsGzip = (request: Request) =>
+export const acceptsGzip = (request: Request) =>
   (request.headers.get("Accept-Encoding") ?? "").split(",").some((part) => {
     const [coding, params] = part.split(";");
-    return coding!.trim().toLowerCase() === "gzip" && params?.trim() !== "q=0";
+    return (
+      coding!.trim().toLowerCase() === "gzip" &&
+      !/^q=0(\.0*)?$/i.test(params?.trim() ?? "")
+    );
   });
 
 /** Answers what the API does not. `dir` is read once, so only the files that were in it are served. */
