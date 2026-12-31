@@ -38,6 +38,8 @@ export function searchResultText(f: SearchFinished, what: string): string {
         : `Grabbed ${f.grabbed.length} Releases for ${what}: ${f.grabbed.join(", ")}`;
     case "failed":
       return `Search for ${what} failed${f.error ? `: ${f.error}` : ""}`;
+    case "nothing_to_upgrade":
+      return `Nothing to upgrade for ${what}`;
     default:
       return f.upgrade
         ? `No better Release found for ${what}`

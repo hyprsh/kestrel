@@ -31,6 +31,8 @@ export function importLoop(
             await acquire.recordImport(id, job.canRemove, outcome);
           } catch (error) {
             console.warn(`recording the Import of Grab ${id} failed:`, error);
+          } finally {
+            acquire.noteChecking(id, null);
           }
           progress(++done, due.length);
         }

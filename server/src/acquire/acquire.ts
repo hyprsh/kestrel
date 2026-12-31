@@ -45,6 +45,8 @@ export interface AcquireDeps {
   grabsPaused?: () => boolean;
   /** Told when the search status moved. */
   searchMoved?: () => void;
+  /** Told when the queue moved without an event. */
+  queueMoved?: () => void;
   now?: () => number;
 }
 
@@ -57,6 +59,7 @@ export function createAcquire({
   library,
   grabsPaused = () => false,
   searchMoved = () => {},
+  queueMoved,
   now = Date.now,
 }: AcquireDeps) {
   const { db } = store;
@@ -200,6 +203,7 @@ export function createAcquire({
     blocklist,
     cooldown,
     retry,
+    queueMoved,
     now,
   });
 
@@ -343,7 +347,7 @@ export function createAcquire({
     scope: Scope,
     upgrade: boolean,
     { said, why } = byHand,
-    finished?: (grabbed: string[], error?: string) => void,
+    finished?: (grabbed: string[], error?: string, asked?: boolean) => void,
   ): void {
     // Not a sweep, so the 80 % budget stop does not apply. The Log names whoever asked.
     const at = now();
@@ -363,6 +367,7 @@ export function createAcquire({
         finished?.(
           names,
           searchFailure(versionId, out, indexers.enabledCount()),
+          out.asked,
         );
         const grabbed = out.grabbed.length;
         const nothing = upgrade

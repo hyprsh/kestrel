@@ -93,6 +93,8 @@ export interface ImportingDeps {
     clear(versionId: number): void;
   };
   retry: Retry;
+  /** Told when what the queue says of a Grab moved without an event. */
+  queueMoved?: () => void;
   now?: () => number;
 }
 
@@ -113,8 +115,14 @@ export function createImporting({
   blocklist,
   cooldown,
   retry,
+  queueMoved = () => {},
   now = Date.now,
 }: ImportingDeps) {
+  // Left by a run that died: no Import is running yet.
+  db.run(
+    "UPDATE grabs SET import_checking = NULL WHERE import_checking IS NOT NULL",
+  );
+
   /**
    * The Grabs to import now: downloads the client finished, Imports a restart interrupted and stalled ones whose retry
    * time has come. A finished Grab moves to `importing`. One whose Title or Version is gone, or that the client no
@@ -163,11 +171,14 @@ export function createImporting({
     });
   }
 
-  /** While an Import runs: how many downloaded files it is checking, for the queue. */
-  function noteChecking(grabId: number, files: number): void {
-    db.query(
-      "UPDATE grabs SET import_checking = ? WHERE id = ? AND state = 'importing'",
-    ).run(files, grabId);
+  /** How many downloaded files a running Import is checking, for the queue; null once it no longer runs. */
+  function noteChecking(grabId: number, files: number | null): void {
+    const { changes } = db
+      .query(
+        "UPDATE grabs SET import_checking = ?1 WHERE id = ?2 AND state = 'importing' AND import_checking IS NOT ?1",
+      )
+      .run(files, grabId);
+    if (changes) queueMoved();
   }
 
   // A job that is gone already is removed; a folder the client had to leave does not fail the Import.

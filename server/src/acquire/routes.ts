@@ -411,12 +411,14 @@ export function acquireHandlers({
         scopeOf(titleId, body.season, body.episode_ids),
         upgrade,
         undefined,
-        (grabbed, error) => {
+        (grabbed, error, asked) => {
           const outcome = grabbed.length
             ? "grabbed"
-            : error === undefined
-              ? "none"
-              : "failed";
+            : upgrade && asked === false
+              ? "nothing_to_upgrade"
+              : error === undefined
+                ? "none"
+                : "failed";
           const frame: SearchFinished = {
             search_id: searchId,
             title_id: titleId,
@@ -425,7 +427,7 @@ export function acquireHandlers({
             upgrade,
             outcome,
             grabbed,
-            error: error ?? null,
+            error: outcome === "failed" ? (error ?? null) : null,
           };
           stream.send("search_finished", frame);
         },
@@ -509,6 +511,7 @@ export function acquireHandlers({
           bytes_per_second: live.bytesPerSecond,
           eta: live.etaMs ? iso(Date.now() + live.etaMs) : null,
           stuck: stuck && { reason: stuck.reason, since: iso(stuck.since) },
+          checking: grab.import_checking,
         })),
         stalled: acquire.stalled().map((g) => ({
           grab: view(byId.get(g.id)!),

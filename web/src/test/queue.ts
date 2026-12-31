@@ -33,6 +33,7 @@ export const queueItem = (over: Partial<QueueItem> = {}): QueueItem => ({
   is_upgrade: false,
   score_delta: null,
   stuck: null,
+  checking: null,
   ...over,
 });
 
@@ -89,6 +90,7 @@ export const rawQueueItem = ({
   bytes_left,
   bytes_per_second,
   stuck,
+  checking,
   ...grab
 }: QueueItem): Raw => ({
   grab: {
@@ -102,6 +104,7 @@ export const rawQueueItem = ({
   bytes_per_second: bytes_per_second ?? 0,
   eta: eta === null ? null : new Date(Date.now() + eta * 1000).toISOString(),
   stuck,
+  checking,
 });
 
 /** What GET /queue answers: the downloads of `fakeQueue` and the stalled Imports of `fakeGrabs`. The setup empties it. */
@@ -173,4 +176,5 @@ export const grab = (
   is_upgrade: false,
   score_delta: null,
   stuck: null,
+  checking: null,
 });
