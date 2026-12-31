@@ -42,8 +42,8 @@ type MainAction = {
 
 /**
  * A Version's main action: Open in Activity while a Movie downloads, or a Series with nothing else to search; Search Now while
- * something is Wanted; else Search for Upgrade where there is a file, and Search Now where there is not (disabled while the Title is
- * not monitored).
+ * something is Wanted; else Search for Upgrade where there is a file that fits, and Search Now where there is not (disabled while the
+ * Title is not monitored).
  */
 function useMainAction(
   title: TitleDetail,
@@ -51,7 +51,7 @@ function useMainAction(
   downloads: SlotDownloads | null,
 ): MainAction {
   const openPlace = useOpenPlace();
-  const search = useSearchVersion(title, v.id);
+  const search = useSearchVersion(title);
   const off = unmonitored(title);
   const c = v.coverage;
   const movie = title.kind === "movie";
@@ -60,9 +60,7 @@ function useMainAction(
     : v.state === "wanted";
   const activity = downloads && (movie || !left);
   const upgrade =
-    !activity &&
-    !left &&
-    (movie ? !!v.file || v.state === "filled" : !!c && c.filled > 0);
+    !activity && !left && (movie ? v.state === "filled" : !!c && c.filled > 0);
   if (activity)
     return {
       label: "Open in Activity",
@@ -72,7 +70,7 @@ function useMainAction(
     };
   return {
     label: upgrade ? "Search for Upgrade" : "Search Now",
-    onSelect: search.run,
+    onSelect: () => search.run(v.id, upgrade),
     disabled: off || search.pending,
     reason: off ? "Not monitored: turn monitoring on to search" : undefined,
     variant: upgrade ? "secondary" : "default",

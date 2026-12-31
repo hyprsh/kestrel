@@ -11,7 +11,7 @@ import { FileDetailsPopover } from "./EpisodeFilePopover";
 import { SlotPills, stateWord, type ChipData } from "./SlotPills";
 import { SlotPopover, type SlotAction } from "./SlotPopover";
 import type { ManualSearchTarget } from "./TitleDetail";
-import { useSearchWanted } from "./VersionSearch";
+import { useSearchVersion, useSearchWanted } from "./VersionSearch";
 import { foundText } from "./WantedLine";
 import { slotsOf, slotVersions } from "./slots";
 import { MonitoringChip, RequestChips, SentenceChip } from "./KestrelChips";
@@ -164,6 +164,7 @@ function MovieBadges({
   const downloads = useTitleDownloads(title.id);
   const now = useNow();
   const search = useSearchWanted(title);
+  const searchVersion = useSearchVersion(title);
   const setMonitored = useSetMovieMonitored(title.id);
   const openPlace = useOpenPlace();
   const dates = title.release_dates
@@ -231,7 +232,11 @@ function MovieBadges({
             dot={dotOf("filled", false)}
             file={file}
             trigger={trigger}
-            onUpgrade={manual}
+            onUpgrade={
+              title.monitored && v.state === "filled"
+                ? () => searchVersion.run(v.id, true)
+                : undefined
+            }
           />
         ),
       };
