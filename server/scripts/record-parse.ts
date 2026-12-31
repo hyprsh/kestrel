@@ -32,7 +32,7 @@ export async function corpus(app: App): Promise<string[]> {
   const extra = app === "radarr" ? "corpus-extra" : "corpus-extra-series";
   const names: unknown[] = (
     await Bun.file(`${testdata}/golden/${extra}.txt`).text()
-  ).split("\n");
+  ).split(/\r?\n/);
   for (const file of new Bun.Glob("*.json").scanSync(`${testdata}/${app}`)) {
     const { cases } = await Bun.file(`${testdata}/${app}/${file}`).json();
     for (const { method, args } of cases)

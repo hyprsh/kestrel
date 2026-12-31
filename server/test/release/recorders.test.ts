@@ -64,6 +64,12 @@ test("C# values become JSON", () => {
   expect(args(String.raw`@"C:\x".AsOsAgnostic(), 1`)).toEqual(["C:\\x", 1]);
 });
 
+test("an attribute may name its target", () => {
+  expect(readCases("[method: TestCase(1)] public void a(int x) {}")).toEqual([
+    { method: "a", args: [1] },
+  ]);
+});
+
 test("what it cannot read is an error, not a wrong row", () => {
   for (const list of [
     '"a" + "b"',
@@ -84,6 +90,7 @@ test("what it cannot read is an error, not a wrong row", () => {
     '[TestCase("a")] public Task a() => x; [TestCase("b")] public void b() {}',
     '[TestCaseAttribute("a")] public void a() {}',
     '[NUnit.Framework.TestCase("a")] public void a() {}',
+    '[global::NUnit.Framework.TestCase("a")] public void a() {}',
   ])
     expect(() => readCases(source), source).toThrow();
 });

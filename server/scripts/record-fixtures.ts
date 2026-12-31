@@ -100,7 +100,7 @@ export function readCases(source: string): Row[] {
   let sources: string[] = [];
   while (at < tokens.length) {
     const token = tokens[at++]!;
-    const attribute = ["[", ","].includes(tokens[at - 2]!);
+    const attribute = ["[", ",", ":"].includes(tokens[at - 2]!);
     if (attribute && token === "TestCase") {
       expect("(");
       const args: unknown[] = [];
