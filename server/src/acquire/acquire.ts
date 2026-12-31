@@ -47,6 +47,8 @@ export interface AcquireDeps {
   searchMoved?: () => void;
   /** Told when the queue moved without an event. */
   queueMoved?: () => void;
+  /** Cuts off a manual search that starts now. */
+  manualDeadline?: () => AbortSignal;
   now?: () => number;
 }
 
@@ -60,6 +62,7 @@ export function createAcquire({
   grabsPaused = () => false,
   searchMoved = () => {},
   queueMoved,
+  manualDeadline,
   now = Date.now,
 }: AcquireDeps) {
   const { db } = store;
@@ -110,6 +113,7 @@ export function createAcquire({
     subjectOf,
     blocked,
     grabsPaused,
+    manualDeadline,
     now,
   });
 

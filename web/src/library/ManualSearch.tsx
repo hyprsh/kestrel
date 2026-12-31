@@ -421,7 +421,7 @@ export function ManualSearch({
     <LoadingDots>Searching your indexers</LoadingDots>
   ) : search.data ? (
     <>
-      {"Searched "}
+      {`Searched ${search.data.indexers_asked} ${search.data.indexers_asked === 1 ? "indexer" : "indexers"} `}
       <SearchedAgo at={search.data.searched_at} />
       {` · ${all.length} ${all.length === 1 ? "release" : "releases"} · ${counts.fits} fit the Profile`}
       {errors.map((e) => (

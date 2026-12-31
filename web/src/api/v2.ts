@@ -26,12 +26,18 @@ type Part<K extends string, V> = [V] extends [undefined]
 export type Input<T> = Part<"params", Params<T>> &
   Part<"query", Query<T>> &
   Part<"body", Body<T>>;
-type Args<T> = object extends Input<T> ? [input?: Input<T>] : [input: Input<T>];
+/** Ends the request, so that the server can stop too. */
+type Ends = { signal?: AbortSignal };
+type Args<T> =
+  object extends Input<T>
+    ? [input?: Input<T> & Ends]
+    : [input: Input<T> & Ends];
 
 type Loose = {
   params?: Record<string, string | number>;
   query?: Record<string, unknown>;
   body?: unknown;
+  signal?: AbortSignal;
 };
 
 /** The URL of a route with its parameters filled in. */
@@ -60,6 +66,7 @@ export async function call<T extends Route<any, any, any, any>>(
     // The server refuses state-changing requests that are not JSON (CSRF rule), so say so on every call.
     headers: { "Content-Type": "application/json" },
     body: given.body === undefined ? undefined : JSON.stringify(given.body),
+    signal: given.signal,
   });
   if (!response.ok)
     throw failure(await response.json().catch(() => undefined), response);

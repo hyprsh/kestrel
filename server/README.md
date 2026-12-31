@@ -145,7 +145,9 @@ both send what `decide.ts` picks through `grab.ts`. `track.ts` reads the downloa
 `sweep.ts` runs the scheduled searches, `offers.ts` keeps Original Offers and `facts.ts` what each search found. Its
 loops are `downloads`, `search` and `rss`. `importing.ts` is the seam to Import: `dueImports` and `recordImport`.
 `attention.ts` builds the rows for stalled Imports and stuck downloads. Releases a search saw are held in memory for six
-hours, so a grab by id answers `release_expired` after that or after a restart. Search now
+hours, so a grab by id answers `release_expired` after that or after a restart. A manual search (`releases` in
+`search.ts`) stops at a deadline with what came in, and what the indexers answered is read again for the same search made
+within five minutes, scored and checked as the Title stands then. Search now
 answers with a `search_id`, and the stream's `search_finished` frame says what that search came to. The Config File declares Pause Grabs as
 `pause_grabs`.
 

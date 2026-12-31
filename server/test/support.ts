@@ -38,6 +38,7 @@ export function startApp(
       path: string,
       body?: unknown,
       headers: Record<string, string> = {},
+      signal?: AbortSignal,
     ) {
       const response = await fetch(
         new URL(`${base}/api/v2${path}`, app.server.url),
@@ -49,6 +50,7 @@ export function startApp(
             ...headers,
           },
           body: body === undefined ? undefined : JSON.stringify(body),
+          signal,
         },
       );
       const set = response.headers.getSetCookie().at(-1);

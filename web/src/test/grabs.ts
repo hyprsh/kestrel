@@ -312,23 +312,30 @@ export const releaseOf = (
 export const releaseList = ({
   items = [],
   failures = [],
-}: { items?: Release[]; failures?: Listed["failures"] } = {}): Listed => ({
+  searched_at = new Date().toISOString(),
+}: {
+  items?: Release[];
+  failures?: Listed["failures"];
+  searched_at?: string;
+} = {}): Listed => ({
   items: items.map(rawRelease),
   failures,
+  searched_at,
+  indexers_asked: 3,
 });
 
 /** The fixtures' Version ids: 11 is Title 1 in HD, 12 in 4K. */
 export const versionNumber = (params: { id: unknown; resolution: unknown }) =>
   Number(params.id) * 10 + (params.resolution === "uhd" ? 2 : 1);
 
-/** The season and episode a manual search asked for; null when it asked for the whole Version. */
+/** The season and episodes a manual search asked for; null when it asked for the whole Version. */
 export function searchedScope(request: Request) {
   const q = new URL(request.url).searchParams;
   if (!q.has("season") && !q.has("episode_id")) return null;
   return {
     ...(q.has("season") ? { season: Number(q.get("season")) } : {}),
     ...(q.has("episode_id")
-      ? { episode_ids: [Number(q.get("episode_id"))] }
+      ? { episode_ids: q.getAll("episode_id").map(Number) }
       : {}),
   };
 }

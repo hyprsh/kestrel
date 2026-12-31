@@ -135,6 +135,23 @@ describe("the address of Manual search", () => {
     ]);
   });
 
+  it("narrows to several episodes the address names, after a reload too", async () => {
+    fakeSeries();
+    const sent = fakeReleases();
+    history.replaceState(
+      null,
+      "",
+      "/library/5/search?version=51&scope=S01E01,E02",
+    );
+    renderApp();
+    await table();
+    expect(screen.getByText("S01E01, S01E02")).toBeInTheDocument();
+    expect(sent).toEqual([
+      { version: 51, body: { season: 1, episode_ids: [2, 3] } },
+    ]);
+    expect(searchAt()?.scope).toBe("S01E01,E02");
+  });
+
   it("says so when the Version in the address is gone", async () => {
     fakeLibrary([row(1, "Paddington", "Paddington")]);
     history.replaceState(null, "", "/library/1/search?version=999");

@@ -344,13 +344,53 @@ describe("manual search", () => {
     ).toBeInTheDocument();
     const line = await screen.findByText(/^Searched/);
     expect(line).toHaveTextContent(
-      "Searched 0 s ago · 4 releases · 1 fit the Profile · Alpha: Request limit reached, retry",
+      "Searched 3 indexers 0 s ago · 4 releases · 1 fit the Profile · Alpha: Request limit reached, retry",
     );
     expect(screen.getByText("HD · HD")).toBeInTheDocument();
     expect(screen.getByText("1 Wanted")).toBeInTheDocument();
 
     await userEvent.click(within(line).getByRole("button", { name: "retry" }));
     await waitFor(() => expect(state.searches).toBe(2));
+  });
+
+  it("says when the indexers were asked, and asks them again only from Search Again", async () => {
+    fakeSearch(releases());
+    const fresh: (string | null)[] = [];
+    server.use(
+      on(listReleases, ({ request, response }) => {
+        fresh.push(new URL(request.url).searchParams.get("fresh"));
+        return response(200).json(
+          releaseList({
+            items: releases(),
+            searched_at: new Date(Date.now() - 120_000).toISOString(),
+          }),
+        );
+      }),
+    );
+    await openManualSearch();
+    expect(await screen.findByText(/^Searched/)).toHaveTextContent(
+      "Searched 3 indexers 2 min ago · 4 releases",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Search Again" }));
+    await waitFor(() => expect(fresh).toEqual([null, "true"]));
+  });
+
+  it("ends the search when the person leaves", async () => {
+    let request: Omit<Request, "json" | "clone"> | undefined;
+    await openHeldSearch(releases(), async () => {
+      server.use(
+        on(listReleases, (given) => {
+          request = given.request;
+          return new Promise<Response>(() => {});
+        }),
+      );
+      await openManualSearch();
+    });
+    await waitFor(() => expect(request).toBeDefined());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Paddington" }),
+    );
+    await waitFor(() => expect(request!.signal.aborted).toBe(true));
   });
 
   it("searches again from the refresh button", async () => {

@@ -43,13 +43,16 @@ function resolveScope(
   const found = numbers
     .map((n) => episodes.find((e) => e.season === season && e.number === n))
     .filter((e): e is Episode => !!e);
-  // The indexers are asked for one episode or for the season.
-  return found.length === 1
-    ? {
-        body: { season, episode_ids: [found[0].id] },
-        label: episodeCode(found[0]),
-      }
-    : { body: { season }, label: seasonName(season) };
+  if (found.length === 0)
+    return { body: { season }, label: seasonName(season) };
+  return {
+    body: { season, episode_ids: found.map((e) => e.id) },
+    // A few by their codes ("S01E02, S01E03"), more by their number.
+    label:
+      found.length <= 3
+        ? found.map(episodeCode).join(", ")
+        : `${seasonName(season)} · ${found.length} episodes`,
+  };
 }
 
 /** The episodes of the season, or the ones chosen of it, that the Version still wants. */

@@ -29,6 +29,8 @@ import { fitsResolution } from "./decide.ts";
 export interface Gathered {
   entries: Entry[];
   failures: Failure[];
+  /** What the indexers answered, which `gather` can read again. */
+  result: Result;
 }
 
 export interface GatherDeps {
@@ -52,6 +54,23 @@ function scopeQuery(
         )
       : undefined;
   return { season: String(scope.season), episode: only && String(only.number) };
+}
+
+/** What the indexers are asked for a Title within a scope. */
+export function queryOf(subject: Subject, scope: Scope): Query {
+  const { title } = subject;
+  const isSeries = title.kind === "series";
+  return {
+    media: isSeries ? "tv" : "movie",
+    imdbId: title.imdb_id ?? undefined,
+    titles: subject.searchNames,
+    ...(isSeries
+      ? { tvdbId: title.tvdb_id ?? undefined, ...scopeQuery(scope, subject) }
+      : {
+          tmdbId: title.tmdb_id ?? undefined,
+          year: title.year ?? undefined,
+        }),
+  };
 }
 
 /**
@@ -114,24 +133,17 @@ export function createGather({
     scope: Scope,
     group: Group,
     how: How = {},
+    /** An earlier answer to the same question, read again as the Title stands now instead of asking the indexers. */
+    known?: Result,
   ): Promise<Gathered> {
     const { title, episodes } = subject;
     const isSeries = title.kind === "series";
-    const query: Query = {
-      media: isSeries ? "tv" : "movie",
-      imdbId: title.imdb_id ?? undefined,
-      titles: subject.searchNames,
-      ...(isSeries
-        ? { tvdbId: title.tvdb_id ?? undefined, ...scopeQuery(scope, subject) }
-        : {
-            tmdbId: title.tmdb_id ?? undefined,
-            year: title.year ?? undefined,
-          }),
-    };
+    const query = queryOf(subject, scope);
     const result =
-      group === "all"
+      known ??
+      (group === "all"
         ? await indexers.search(query, how)
-        : await indexers.searchGroup(query, group, how);
+        : await indexers.searchGroup(query, group, how));
 
     const found: Entry[] = [];
     const at = now();
@@ -174,7 +186,7 @@ export function createGather({
     );
     indexers.markFit(result.searches, fitting);
     cache.put(title.id, group, found);
-    return { entries: found, failures: result.failures };
+    return { entries: found, failures: result.failures, result };
   };
 }
 
