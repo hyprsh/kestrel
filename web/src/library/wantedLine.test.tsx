@@ -36,6 +36,7 @@ const hoursAgo = (h: number) =>
 function wantedMovie(
   last: LastSearch | null,
   next_search_at: string | null = null,
+  file: ReturnType<typeof movieFile> | null = null,
 ) {
   const r = row(1, "Paddington", "Paddington");
   fakeLibrary([r]);
@@ -50,6 +51,7 @@ function wantedMovie(
           wanted_since: new Date(Date.now() - 12 * 86_400_000).toISOString(),
           last_search: last,
           next_search_at,
+          file,
         })),
       });
     }),
@@ -110,6 +112,16 @@ describe("a Wanted Version’s search line", () => {
     const card = await openMovie();
 
     expect(await card.findByText(words)).toBeInTheDocument();
+  });
+
+  it("says so of a misfit too, under the file it still has", async () => {
+    wantedMovie(none, hoursAgo(-4.003), movieFile({ misfit: true }));
+    const card = await openMovie();
+
+    expect(await card.findByText(/BluRay 1080p/)).toBeInTheDocument();
+    expect(
+      card.getByText("Wanted 12 days · next search in 4 h"),
+    ).toBeInTheDocument();
   });
 
   it("says it was not searched yet", async () => {

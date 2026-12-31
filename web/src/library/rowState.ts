@@ -225,10 +225,16 @@ function holding(
 /** Whether a Title is monitored, as GET /titles says: a Movie's flag, a Series' mode not being Not monitored. */
 export const isMonitoredRow = (r: TitleRow) => r.monitored;
 
-/** The Slots as the chips show them, in Slot order: a Wanted Version a Grab is filling is downloading. */
+/** The Slots as the chips show them, in Slot order: a Wanted Version a Grab is filling is downloading, and so is one below its Cutoff that a Grab is upgrading. */
 export function shownSlots(r: TitleRow, grabs: readonly QueueItem[]) {
   return slotVersions(r).map((v) =>
-    v.state === "wanted" && grabs.some((g) => g.slot === v.slot && filling(g))
+    grabs.some(
+      (g) =>
+        g.slot === v.slot &&
+        (v.state === "wanted"
+          ? filling(g)
+          : v.state === "filled" && v.cutoff === "below"),
+    )
       ? { ...v, state: "downloading" }
       : { ...v, state: shownState(v.state, r.monitored) },
   );

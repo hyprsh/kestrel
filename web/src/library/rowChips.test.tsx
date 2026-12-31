@@ -194,6 +194,26 @@ describe("Library rows: Version chips", () => {
     );
   });
 
+  it("says Downloading, not Upgrade wanted, while a Grab upgrades a Version below its Cutoff", async () => {
+    fakeLibrary([
+      row(1, "Heat", "Heat", {
+        versions: versions(version("filled", { cutoff: "below" })),
+      }),
+    ]);
+    server.use(
+      on(listQueue, ({ response }) =>
+        response(200).json({
+          items: [rawQueueItem({ ...grab(1, "hd", 40), is_upgrade: true })],
+          stalled: [],
+        }),
+      ),
+    );
+    const list = await openLibrary();
+    expect(
+      await within(list).findByRole("button", { name: "HD: Downloading 40%" }),
+    ).toHaveAttribute("data-state", "downloading");
+  });
+
   it.each([
     [4 * 3_600_000 + 20_000, "Wanted 12 days · next search in 4 h"],
     [-3_600_000, "Wanted 12 days · search due now"],

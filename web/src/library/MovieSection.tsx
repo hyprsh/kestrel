@@ -45,7 +45,8 @@ function stateLine(
       state: "downloading",
     };
   }
-  if (v.file)
+  // A misfit is still there while its Version is Wanted.
+  if (v.file && v.state !== "wanted")
     return {
       text: `Have${v.file.quality ? ` · ${qualityName(v.file.quality)}` : ""}`,
       tone: "",
@@ -177,7 +178,8 @@ function VersionCard({
     : grab
       ? grab.release_name
       : (lastSearchText(v, now) ?? "No file yet");
-  const cutoff = downloads ? null : cutoffText(v);
+  const misfit = !!f && v.state === "wanted"; // the file's facts come first, then what is Wanted
+  const note = misfit ? line.text : downloads ? null : cutoffText(v);
   const [deleting, setDeleting] = useState(false);
   const [details, setDetails] = useState(false);
   return (
@@ -201,11 +203,15 @@ function VersionCard({
           </span>
         )}
       </span>
-      <span className={`text-sm max-sm:text-[13px]/4 ${line.tone}`}>
+      <span
+        className={`text-sm max-sm:text-[13px]/4 ${misfit ? "" : line.tone}`}
+      >
         {summary}
-        {cutoff && (
-          <span className="block text-[13px]/4 text-muted-foreground">
-            {cutoff}
+        {note && (
+          <span
+            className={`block text-[13px]/4 ${misfit ? line.tone : "text-muted-foreground"}`}
+          >
+            {note}
           </span>
         )}
       </span>

@@ -77,7 +77,8 @@ export function rowChips(
   return shownSlots(r, grabs).map((v) => {
     const state = dotState(v.state, v.long_missing, v.cutoff);
     const label = slotNames.name(v.slot);
-    const grab = grabs.find((g) => g.slot === v.slot && !g.is_upgrade);
+    const own = grabs.filter((g) => g.slot === v.slot);
+    const grab = own.find((g) => !g.is_upgrade) ?? own[0];
     const info = slotInfo(
       v,
       grab,
