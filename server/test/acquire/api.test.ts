@@ -69,6 +69,14 @@ describe("the acquire API", () => {
     expect(again.body.searched_at).toBe(first.body.searched_at);
     expect(searches).toBe(1);
 
+    const { id } = first.body.items[0];
+    expect(first.body.items[0].grab_id).toBeNull();
+    const grabbed = await call("POST", `${path}/${id}/grab`, {});
+    expect((await call("GET", path)).body.items[0].grab_id).toBe(
+      grabbed.body.grab_id,
+    );
+    expect(searches).toBe(1);
+
     const reached = Promise.withResolvers<void>();
     const dropped = Promise.withResolvers<void>();
     providers.hooks.search = async (request) => {

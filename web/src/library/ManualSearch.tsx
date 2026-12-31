@@ -127,6 +127,10 @@ function SearchedAgo({ at }: { at: string }) {
   );
 }
 
+/** The Wanted episodes a Release fills, to count each once. */
+const fillKeys = (x: Release) =>
+  fillsReplaces(x).fills.map((c) => `${c.season ?? ""}x${c.episode ?? ""}`);
+
 /** What a Release row says under its name: the scope and episode titles, quality, languages and indexer, or why it was rejected. */
 function Facts({ x }: { x: Release }) {
   if (!fitsProfile(x)) {
@@ -198,9 +202,7 @@ export function ManualSearch({
   const [rejectedShown, setRejectedShown] = useState(false);
   const [sel, setSel] = useState(0);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [entries, setEntries] = useState<Readonly<Record<string, GrabEntry>>>(
-    {},
-  );
+  const [made, setEntries] = useState<Readonly<Record<string, GrabEntry>>>({});
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
   const [confirm, setConfirm] = useState<Release | null>(null);
   const ref = useRef<HTMLElement>(null);
@@ -228,6 +230,18 @@ export function ManualSearch({
       ),
     [search.data, blocked],
   );
+  // What a Grab was already fetching when the search answered, then what was grabbed here.
+  const entries = useMemo(() => {
+    const running: Record<string, GrabEntry> = {};
+    for (const r of all)
+      if (r.grab_id !== null)
+        running[keyOf(r)] = {
+          status: "sent",
+          grabId: r.grab_id,
+          fills: fillKeys(r),
+        };
+    return { ...running, ...made };
+  }, [all, made]);
   const series = isSeriesSearch(all);
   const counts = useMemo(() => segmentCounts(all), [all]);
   const best = useMemo(() => bestFit(all), [all]);
@@ -293,9 +307,7 @@ export function ManualSearch({
         setEntry(key, {
           status: "sent",
           grabId: g.grab_id,
-          fills: fillsReplaces(x).fills.map(
-            (c) => `${c.season ?? ""}x${c.episode ?? ""}`,
-          ),
+          fills: fillKeys(x),
         });
         toasts.success({
           text: `Grabbed for ${slotLabel} · ${what(x)}`,

@@ -206,13 +206,60 @@ describe("chosen episodes", () => {
     ]);
   });
 
-  test("leaves out what RSS matched to other episodes", async () => {
-    const { acquire, add, fake, loop, store } = await startAcquire();
+  test("leaves out a pack of only later seasons", async () => {
+    const { acquire, add, fake } = await startAcquire();
     const series = await add("series", 1396);
-    store.db.run("UPDATE episodes SET monitored = 0");
+    const from = (seasons: string) =>
+      `Breaking.Bad.${seasons}.1080p.WEB-DL.H264-GRP`;
+    fake.releases = [tv(from("S01-S03"), "1"), tv(from("S02-S04"), "1")];
+    const found = await acquire.releases(series.id, "hd", { season: 1 });
+    expect(names(found)).toEqual([from("S01-S03")]);
+  });
+
+  test("leaves out what RSS matched to other episodes", async () => {
+    const { acquire, add, fake, loop, switches } = await startAcquire();
+    const series = await add("series", 1396);
+    switches.paused = true;
     fake.releases = [tv(episode("S01E01"), "1"), tv(episode("S02E01"), "2")];
     await loop("rss");
+    fake.releases = [];
     const found = await acquire.releases(series.id, "hd", { season: 1 });
     expect(names(found)).toEqual([episode("S01E01")]);
+  });
+
+  test("shows a Release only RSS found as blocklisted once it is", async () => {
+    const { acquire, add, fake, loop, switches, job } = await startAcquire();
+    const series = await add("series", 1396);
+    switches.paused = true;
+    fake.releases = [tv(episode("S01E01"), "1")];
+    await loop("rss");
+    fake.releases = [];
+    const search = () => acquire.releases(series.id, "hd", { season: 1 });
+    const [found] = (await search()).items;
+    job(() =>
+      acquire.blockRelease(series.versions.hd.id, found!.entry.id, "test"),
+    );
+    expect((await search()).items[0]!.rejections).toEqual(["blocklisted"]);
+  });
+
+  test("asks an indexer that ignores the season afresh for episodes of two seasons", async () => {
+    const { acquire, add, fake, store } = await startAcquire();
+    const series = await add("series", 1396);
+    fake.ignoreSeason = true;
+    fake.releases = ["S01E01", "S01E02", "S02E01"].map((c) =>
+      tv(episode(c), "1"),
+    );
+    // The first search finds out that it does, the second has the whole Series kept for a while.
+    for (const _ of [1, 2])
+      await acquire.releases(series.id, "hd", {}, { fresh: true });
+    const before = fake.asked.length;
+    const episodeIds = store.db
+      .query<{ id: number }, []>(
+        "SELECT id FROM episodes WHERE number = 1 AND season IN (1, 2)",
+      )
+      .all()
+      .map((e) => e.id);
+    await acquire.releases(series.id, "hd", { episodeIds }, { fresh: true });
+    expect(fake.asked.length).toBeGreaterThan(before);
   });
 });

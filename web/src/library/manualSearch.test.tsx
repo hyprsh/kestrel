@@ -375,6 +375,22 @@ describe("manual search", () => {
     await waitFor(() => expect(fresh).toEqual([null, "true"]));
   });
 
+  it("shows a Release a Grab is already fetching as downloading, and does not offer it again", async () => {
+    const [first, ...others] = releases();
+    const repost = { ...first!, release_id: "again", published_at: null };
+    fakeSearch([{ ...first!, grab_id: 7 }, repost, ...others]);
+    fakeQueue([queueItem({ grab_id: 7 })]);
+    await openManualSearch();
+    await within(
+      await screen.findByRole("region", { name: "Best fit" }),
+    ).findByRole("progressbar");
+    expect(
+      within(bestFit()).queryByRole("button", { name: "Grab" }),
+    ).not.toBeInTheDocument();
+    // The same name posted another time is another Release.
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  });
+
   it("ends the search when the person leaves", async () => {
     let request: Omit<Request, "json" | "clone"> | undefined;
     await openHeldSearch(releases(), async () => {

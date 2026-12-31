@@ -303,6 +303,7 @@ export const releaseOf = (
   group: "",
   info_url: "",
   grabs: 0,
+  grab_id: null,
   covers: [],
   size_limit: { per_episode: false },
   ...over,

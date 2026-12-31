@@ -295,7 +295,7 @@ export function acquireHandlers({
       contract.listReleases,
       async ({ params, query, request, noTimeout }) => {
         noTimeout();
-        const { titleId, resolution } = versionOf(params);
+        const { titleId, resolution, versionId } = versionOf(params);
         const scope = scopeOf(titleId, query.season, query.episode_id);
         const { items, failures, subject, searchedAt, indexersAsked } =
           await answered(
@@ -308,6 +308,10 @@ export function acquireHandlers({
           (v) => v.resolution === resolution,
         )!;
         const movie = subject.title.kind === "movie";
+        const running = grabs(
+          "WHERE g.version_id = ? AND g.state NOT IN ('imported', 'failed')",
+          versionId,
+        );
         return {
           items: items.map(({ entry, score, fits, rejections }) => {
             const { release, candidate } = entry;
@@ -350,6 +354,12 @@ export function acquireHandlers({
               group: release.group || p.releaseGroup || "",
               info_url: release.infoUrl,
               grabs: release.grabs,
+              grab_id:
+                running.find(
+                  (g) =>
+                    g.indexer_id === release.indexerId &&
+                    g.release_guid === release.guid,
+                )?.id ?? null,
               covers: cells.map((c) => ({
                 episode: c.episode,
                 state:

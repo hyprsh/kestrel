@@ -576,21 +576,20 @@ export function createIndexers({
             lane.failure = failureOf(instance, error, how.signal);
           }
         }
-        // A search the caller cut off says nothing about the indexer. The lanes that ended before that still count.
-        const cut = lane.failure !== null && !!how.signal?.aborted;
-        return { instance, ...lane, cut, took: now() - start };
+        return { instance, ...lane, took: now() - start };
       }),
     );
     const out: Result = { releases: [], failures: [], searches: new Map() };
-    for (const { instance, releases, failure, cut, took } of lanes) {
+    for (const { instance, releases, failure, took } of lanes) {
       out.releases.push(...releases);
       if (failure) out.failures.push(failure);
-      if (rateLimited(failure) || cut) continue;
+      // A search the caller cancelled says nothing about the indexer.
+      if (rateLimited(failure) || (failure && how.signal?.aborted)) continue;
       instances.observe(
         instance.id,
         failure ? new PluginError(failure.code, failure.message) : undefined,
       );
-      if (record) {
+      if (record && !how.signal?.aborted) {
         const id = recordSearch(instance, releases.length, !failure, took);
         if (id !== null) out.searches.set(instance.id, id);
       }

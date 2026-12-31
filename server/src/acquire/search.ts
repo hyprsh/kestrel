@@ -26,7 +26,7 @@ import {
   scopeWants,
   seasonsFinished,
 } from "./episodes.ts";
-import { type Gather, type Gathered, queryOf } from "./gather.ts";
+import { type Gather, type Gathered, queryOf, scoreRelease } from "./gather.ts";
 import { type By, ReleaseExpired, type Send, type Sent } from "./grab.ts";
 import { namedEpisodes } from "./named.ts";
 import { type Cache, type Entry, entryKey, type Group } from "./releases.ts";
@@ -660,7 +660,7 @@ export function createSearch({
             {
               manual: true,
               only: id,
-              spread: scopes.length > 1,
+              spread: scopes[0]!.season === undefined,
               signal,
               asked,
             },
@@ -679,24 +679,37 @@ export function createSearch({
     const answer = known ?? { at: now(), asked: asked.size, lanes };
     if (!failures.length) recent.set(key, answer);
     else recent.delete(key);
-    const items = cache
-      .withFeed(titleId, "all", [...seen.values()])
-      .filter((e) =>
-        scopes.some((s) => scopeWants(s, e.candidate.parsed, subject.episodes)),
-      )
-      .map((entry) => ({
-        entry,
-        score: entry.candidate.verdicts[resolution]?.score ?? 0,
-        fits: fitsResolution(resolution, entry.candidate)
-          ? ("this_version" as const)
-          : entry.candidate.classKnown
-            ? ("other_version" as const)
-            : ("none" as const),
-        rejections: [
-          ...rejections(resolution, entry.candidate),
-          ...unlistedReasons(subject, entry.candidate.parsed, now()),
-        ],
-      }));
+    const listed = cache.withFeed(titleId, "all", [...seen.values()]);
+    // What RSS matched was scored when it was read: score it as the Title stands now.
+    for (const e of listed.filter((e) => e.rss)) {
+      const scored = scoreRelease(
+        subject,
+        e.release,
+        blocked(e.release),
+        now(),
+      );
+      if (scored) e.candidate = scored.candidate;
+    }
+    const inScopes = ({ candidate: { parsed: p } }: Entry) =>
+      scopes.some(
+        (s) =>
+          scopeWants(s, p, subject.episodes) &&
+          // A pack of several seasons holds its first and those after it.
+          (!p.series?.multiSeason || p.series.season <= (s.season ?? Infinity)),
+      );
+    const items = listed.filter(inScopes).map((entry) => ({
+      entry,
+      score: entry.candidate.verdicts[resolution]?.score ?? 0,
+      fits: fitsResolution(resolution, entry.candidate)
+        ? ("this_version" as const)
+        : entry.candidate.classKnown
+          ? ("other_version" as const)
+          : ("none" as const),
+      rejections: [
+        ...rejections(resolution, entry.candidate),
+        ...unlistedReasons(subject, entry.candidate.parsed, now()),
+      ],
+    }));
     items.sort(
       (a, b) =>
         Number(a.rejections.length > 0) - Number(b.rejections.length > 0) ||

@@ -44,6 +44,8 @@ const found = s.object({
   group: s.string(),
   info_url: s.string(),
   grabs: s.int(),
+  /** The Grab that is fetching it for this Version now; null when none is. */
+  grab_id: s.nullable(s.int()),
   /** For each episode it holds that the library knows (or the Movie itself), where this Version stands with it. */
   covers: s.array(
     s.object({
