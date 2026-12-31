@@ -33,6 +33,8 @@ scripts. To add a route:
 3. Return the handlers from your module and add them in `createApp` (`src/app.ts`), which has `history`, `jobs`,
    `stream`, `documents`, `configFile` and `keys` to give them.
 
+The JSON a `GET` answers is gzipped from 1 KB up, so a route that returns a secret must be a `POST`.
+
 For a reply that is not JSON, give the route a `contentType` and return a `Response`. For a second success status, set
 `status` in the context.
 
