@@ -62,6 +62,9 @@ export function YouTubeFlow({
   const [show, setShow] = useState<string | null>(null);
   const [root, setRoot] = useState<string | null>(null);
 
+  // The last request may be for another link.
+  const mine = request.variables?.url === link.url;
+  const pending = mine && request.isPending;
   const suggested = lookup.data || "Picked by Kestrel";
   const summary = [show ?? lookup.data, root ?? roots[0]]
     .filter(Boolean)
@@ -117,7 +120,7 @@ export function YouTubeFlow({
               title="Download"
               sub={summary}
               keys={[{ meta: true, key: "↵" }]}
-              disabled={request.isPending}
+              disabled={pending}
               run={download}
             />
           </CommandMenuGroup>
@@ -127,7 +130,8 @@ export function YouTubeFlow({
   };
 
   const showRows = () => {
-    const name = query.trim();
+    // As long as the server keeps it.
+    const name = query.trim().slice(0, 100);
     const pick = (to: string | null) => () => {
       setShow(to);
       onPop();
@@ -205,7 +209,7 @@ export function YouTubeFlow({
           </Note>
         </div>
       )}
-      {request.isError && (
+      {mine && request.isError && (
         <div className="shrink-0 px-3 pt-2">
           <Note variant="error" size="small">
             {request.error.message}
@@ -232,7 +236,7 @@ export function YouTubeFlow({
         <PhoneAction
           label="Download"
           summary={summary}
-          loading={request.isPending}
+          loading={pending}
           onClick={download}
         />
       )}

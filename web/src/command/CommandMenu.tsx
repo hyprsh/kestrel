@@ -159,14 +159,8 @@ export function CommandMenu({
   const choiceLabel = useChoiceLabel();
   const create = useCreateTitle();
   const request = useAddDownload();
-  const requesting = useRef(false);
-  const shown = useRef(false);
-  useEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-    };
-  }, []);
+  /** The links asked for and not yet answered. */
+  const requesting = useRef(new Set<string>());
   const toasts = useToasts();
   const qc = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -181,6 +175,16 @@ export function CommandMenu({
   const debounced = useDebounced(flow ? saved : query, 250);
   const kind = flow ? null : linkKind(query);
   const link = kind && { url: query.trim(), kind };
+  // What an answer finds on screen: the link, and whether its page is open. Nothing once the menu has closed.
+  const shown = useRef<{ url?: string; page?: boolean }>({});
+  const shownUrl = (flow?.link ?? link)?.url;
+  const onPage = flow !== null;
+  useEffect(() => {
+    shown.current = { url: shownUrl, page: onPage };
+    return () => {
+      shown.current = {};
+    };
+  }, [shownUrl, onPage]);
   // Right after a link is changed or cleared, `debounced` still holds it.
   const lookup = useLookup(
     flow || link || linkKind(debounced) ? "" : debounced,
@@ -264,12 +268,12 @@ export function CommandMenu({
     { url, kind }: PastedLink,
     choices: { show?: string; root_folder?: string } = {},
   ) => {
-    if (requesting.current) return;
-    requesting.current = true;
+    if (requesting.current.has(url)) return;
+    requesting.current.add(url);
     try {
       await request.mutateAsync({ url, ...choices });
     } finally {
-      requesting.current = false;
+      requesting.current.delete(url);
     }
     toasts.success({
       text: (
@@ -280,14 +284,12 @@ export function CommandMenu({
       ),
       action: { label: "Open", onClick: onOpenYouTube },
     });
-    // Closed before the answer: the menu open by now is another one.
-    if (shown.current) onClose();
+    // The menu may have moved on to something else, or be another one, before the answer.
+    if (shown.current.url === url) onClose();
   };
-  const quickDownload = (l: PastedLink) =>
-    download(l).catch((e: unknown) =>
-      toasts.error(
-        `Couldn’t download it. ${e instanceof ApiError ? e.message : "Try again."}`,
-      ),
+  const downloadFailed = (e: unknown) =>
+    toasts.error(
+      `Couldn’t download it. ${e instanceof ApiError ? e.message : "Try again."}`,
     );
 
   const results = link ? undefined : lookup.data?.items;
@@ -481,7 +483,7 @@ export function CommandMenu({
       }
       if (link) {
         e.preventDefault();
-        void quickDownload(link);
+        void download(link).catch(downloadFailed);
         return;
       }
       const active = inputRef.current?.getAttribute("aria-activedescendant");
@@ -554,8 +556,11 @@ export function CommandMenu({
           addRef={addRef}
           request={request}
           onDownload={(choices) =>
-            // A failure shows on the page.
-            void download(flow.link, choices).catch(() => {})
+            void download(flow.link, choices).catch((e: unknown) => {
+              // The page shows it while it is open.
+              const { url, page } = shown.current;
+              if (!page || url !== flow.link.url) downloadFailed(e);
+            })
           }
           onPush={push}
           onPop={pop}
@@ -624,7 +629,7 @@ export function CommandMenu({
                   title="Download from YouTube"
                   sub={linkNote[link.kind]}
                   run={() => {
-                    if (!requesting.current) request.reset();
+                    if (!requesting.current.has(link.url)) request.reset();
                     startFlow({ link });
                   }}
                 />

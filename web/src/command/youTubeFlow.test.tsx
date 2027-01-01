@@ -232,6 +232,68 @@ describe("a YouTube link in the command menu", () => {
     expect(f.sent).toHaveLength(1);
   });
 
+  it("says in a Toast why the server refused once the page is left", async () => {
+    let answer: () => void = () => {};
+    const f = fakeYouTube({
+      refuse: "Choose one of the series Root folders",
+      gate: new Promise<void>((resolve) => (answer = resolve)),
+    });
+    await openPage();
+    await addWithDefaults();
+    await waitFor(() => expect(f.sent).toHaveLength(1));
+    await userEvent.keyboard("{Escape}");
+    answer();
+    await findToast(/Choose one of the series Root folders/);
+  });
+
+  it("queues another link while the first is waiting, and stays open for it", async () => {
+    let answer: () => void = () => {};
+    const f = fakeYouTube({
+      gate: new Promise<void>((resolve) => (answer = resolve)),
+    });
+    const other = "https://youtu.be/aaaaaaaaaa2";
+    const menu = await paste();
+    await addWithDefaults();
+    await waitFor(() => expect(f.sent).toHaveLength(1));
+    await userEvent.clear(within(menu).getByRole("combobox"));
+    await userEvent.paste(other);
+    answer();
+    await findToast(/YouTube Video queued/);
+    expect(within(menu).getByRole("combobox")).toHaveValue(other);
+    await addWithDefaults();
+    await waitFor(() => expect(f.sent).toEqual([{ url }, { url: other }]));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("sends a second link while the first is waiting", async () => {
+    let answer: () => void = () => {};
+    const f = fakeYouTube({
+      gate: new Promise<void>((resolve) => (answer = resolve)),
+    });
+    const other = "https://youtu.be/aaaaaaaaaa2";
+    const menu = await paste();
+    await addWithDefaults();
+    await userEvent.clear(within(menu).getByRole("combobox"));
+    await userEvent.paste(other);
+    await addWithDefaults();
+    await waitFor(() => expect(f.sent).toEqual([{ url }, { url: other }]));
+    answer();
+    // One Toast for each.
+    expect(await screen.findAllByText(/YouTube Video queued/)).toHaveLength(2);
+  });
+
+  it("names a new show no longer than the server keeps it", async () => {
+    fakeYouTube();
+    const menu = await openPage();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.paste("x".repeat(120));
+    expect(option(menu, /^New show/)).toHaveTextContent(
+      `New show “${"x".repeat(100)}”`,
+    );
+  });
+
   it("leaves a menu alone that was opened after the one it was pressed in", async () => {
     let answer: () => void = () => {};
     const f = fakeYouTube({
