@@ -157,7 +157,7 @@ describe("the command menu", () => {
     const input = within(menu).getByRole("combobox", { name: /search/i });
     expect(input).toHaveAttribute(
       "placeholder",
-      "Type a title to search both Movies and Series…",
+      "Type a title or paste a YouTube link…",
     );
     expect(
       within(menu).queryByRole("option", { name: /^Library/ }),

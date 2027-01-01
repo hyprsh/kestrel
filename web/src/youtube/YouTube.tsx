@@ -1,90 +1,12 @@
-// The Library's YouTube filter: a link to paste, the download queue, the channels and the matcher.
-import { X } from "lucide-react";
-import { useState } from "react";
-import { useRootFolders } from "../api/settings";
-import {
-  useAddDownload,
-  useChannels,
-  useDownloads,
-  useLinkShow,
-  useRemoveDownload,
-} from "../api/youtube";
+// The Library's YouTube filter: the download queue, the channels and the matcher.
+import { Plus, X } from "lucide-react";
+import { useChannels, useDownloads, useRemoveDownload } from "../api/youtube";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
-import { Input } from "../components/Input";
 import { Note } from "../components/Note";
-import { Select } from "../components/Select";
-import { useDebounced } from "../loading";
 import { clockTime } from "../time";
 import { ChannelGrid } from "./ChannelGrid";
 import { MatchFolders } from "./MatchFolders";
-import { ShowField } from "./ShowField";
-
-function AddLink() {
-  const add = useAddDownload();
-  const roots = useRootFolders().data?.series ?? [];
-  const [url, setUrl] = useState("");
-  const [root, setRoot] = useState("");
-  const [show, setShow] = useState<string | null>(null);
-  // Once typing has stopped: each look-up goes out to YouTube.
-  const typed = useDebounced(url.trim(), 500);
-  const link = /(youtu\.be\/|youtube\.com\/)\S{2,}/.test(typed) ? typed : "";
-  const suggested = useLinkShow(link).data;
-  return (
-    <form
-      className="flex flex-wrap items-end gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        add.mutate(
-          { url, ...(root && { root_folder: root }), ...(show && { show }) },
-          {
-            onSuccess: () => {
-              setUrl("");
-              setShow(null);
-            },
-          },
-        );
-      }}
-    >
-      <Input
-        className="min-w-48 flex-1"
-        label="YouTube link"
-        placeholder="A video, playlist or channel"
-        value={url}
-        error={add.error?.message}
-        onChange={(e) => {
-          add.reset();
-          setUrl(e.target.value);
-          setShow(null);
-        }}
-      />
-      {suggested !== undefined && (
-        <ShowField
-          key={link}
-          suggested={suggested}
-          value={show}
-          onChange={setShow}
-        />
-      )}
-      {roots.length > 1 && (
-        <Select
-          label="Folder"
-          value={root || roots[0]}
-          options={roots.map((r) => ({ value: r, label: r }))}
-          onChange={(e) => setRoot(e.target.value)}
-        />
-      )}
-      <Button
-        typeName="submit"
-        variant="primary"
-        loading={add.isPending}
-        disabled={!url.trim() || show?.trim() === ""}
-      >
-        Download
-      </Button>
-    </form>
-  );
-}
 
 function Queue() {
   const downloads = useDownloads();
@@ -131,9 +53,12 @@ function Queue() {
 
 export function YouTube({
   search,
+  onAdd,
   onOpenChannel,
 }: {
   search: string;
+  /** Opens the command menu, which takes a link. */
+  onAdd: () => void;
   onOpenChannel: (id: number) => void;
 }) {
   const channels = useChannels();
@@ -143,7 +68,6 @@ export function YouTube({
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-4 pb-4 dock-clear">
-      <AddLink />
       <Queue />
       <MatchFolders />
       {channels.isError ? (
@@ -155,8 +79,21 @@ export function YouTube({
       ) : channels.isSuccess ? (
         <EmptyState
           title={text ? "No channel matches." : "No YouTube channel yet"}
-          description={text ? undefined : "Paste a link above."}
-        />
+          description={
+            text ? undefined : "Add a video, playlist or channel by its link."
+          }
+        >
+          {!text && (
+            <Button
+              variant="primary"
+              size="small"
+              prefix={<Plus />}
+              onClick={onAdd}
+            >
+              Add from YouTube
+            </Button>
+          )}
+        </EmptyState>
       ) : null}
     </div>
   );

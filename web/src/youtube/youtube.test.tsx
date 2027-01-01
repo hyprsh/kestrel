@@ -1,9 +1,7 @@
 import {
-  addYoutubeDownload,
   getYoutubeChannel,
   listYoutubeChannels,
   listYoutubeDownloads,
-  lookUpYoutubeLink,
   removeYoutubeVideo,
   setYoutubeRating,
 } from "@contract/youtube.ts";
@@ -46,25 +44,9 @@ async function openYouTube() {
 }
 
 describe("YouTube in the Library", () => {
-  it("queues a pasted link and shows how the download goes", async () => {
-    let sent: unknown;
+  it("shows how a download goes", async () => {
     const nextTry = "2026-03-04T14:05:00Z";
     server.use(
-      on(addYoutubeDownload, async ({ request, response }) => {
-        sent = await request.json();
-        return response(201).json({
-          id: 1,
-          url: "https://youtu.be/aaaaaaaaaa1",
-          root_folder: "/data/tv",
-          status: "queued",
-          title: "",
-          total: 0,
-          done: 0,
-          error: "",
-          created_at: "2026-03-04T00:00:00Z",
-          next_try_at: null,
-        });
-      }),
       on(listYoutubeDownloads, ({ response }) =>
         response(200).json({
           downloads: [
@@ -108,12 +90,17 @@ describe("YouTube in the Library", () => {
     expect(
       screen.getByRole("button", { name: "Stop Songs" }),
     ).toBeInTheDocument();
-    await userEvent.type(
-      screen.getByRole("textbox", { name: "YouTube link" }),
-      "https://youtu.be/aaaaaaaaaa1",
+  });
+
+  it("offers the command menu where there is no channel yet", async () => {
+    await openYouTube();
+    expect(screen.queryByRole("textbox", { name: "YouTube link" })).toBeNull();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Add from YouTube" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Download" }));
-    expect(sent).toEqual({ url: "https://youtu.be/aaaaaaaaaa1" });
+    expect(
+      await screen.findByPlaceholderText(/paste a YouTube link/),
+    ).toBeInTheDocument();
   });
 
   it("deletes a video only after a confirmation", async () => {
@@ -170,51 +157,8 @@ describe("YouTube in the Library", () => {
       screen.getByRole("button", { name: "Back to Library" }),
     );
     expect(
-      await screen.findByRole("textbox", { name: "YouTube link" }),
+      await screen.findByRole("button", { name: /Test Kids/ }),
     ).toBeInTheDocument();
-  });
-
-  it("sends the show only when another than the suggested one is chosen", async () => {
-    const sent: unknown[] = [];
-    server.use(
-      on(lookUpYoutubeLink, ({ response }) =>
-        response(200).json({ show: "Test Kids" }),
-      ),
-      on(listYoutubeChannels, ({ response }) =>
-        response(200).json({ channels: [] }),
-      ),
-      on(addYoutubeDownload, async ({ request, response }) => {
-        sent.push(await request.json());
-        return response(201).json({
-          id: 1,
-          url: "u",
-          root_folder: "/data/tv",
-          status: "queued",
-          title: "",
-          total: 0,
-          done: 0,
-          error: "",
-          created_at: "2026-03-04T00:00:00Z",
-          next_try_at: null,
-        });
-      }),
-    );
-    await openYouTube();
-    const link = await screen.findByRole("textbox", { name: "YouTube link" });
-    await userEvent.type(link, "https://youtu.be/aaaaaaaaaa1");
-    const show = await screen.findByRole("combobox", { name: "Show" });
-    expect(show).toHaveValue("Test Kids");
-    await userEvent.selectOptions(show, "New show…");
-    const button = screen.getByRole("button", { name: "Download" });
-    expect(button).toBeDisabled();
-    await userEvent.type(
-      screen.getByRole("textbox", { name: "Show name" }),
-      "Stories",
-    );
-    await userEvent.click(button);
-    expect(sent).toEqual([
-      { url: "https://youtu.be/aaaaaaaaaa1", show: "Stories" },
-    ]);
   });
 
   it("sets a show's age rating on its page", async () => {

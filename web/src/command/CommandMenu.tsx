@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   Command,
+  Download,
   Eraser,
   FolderInput,
   HardDrive,
@@ -36,12 +37,14 @@ import {
   type LookupResult,
   type TitleRow,
 } from "../api/queries";
+import { useAddDownload } from "../api/youtube";
 import { rank } from "../fuzzy";
 import { slotVersions, useSlotNames } from "../library/slots";
 import { Poster, TitlePoster } from "../poster";
 import { useAfter, useDebounced } from "../loading";
 import { usePhone } from "../responsive";
 import { shownState } from "../ui/slotState";
+import { linkKind } from "../youtube/link";
 import { AddFlow, useChoiceLabel, type Added, type Choice } from "./AddFlow";
 import {
   allEpisodes,
@@ -52,6 +55,12 @@ import {
   versionsOf,
 } from "./addModel";
 import { Hints, Row } from "./Rows";
+import {
+  linkName,
+  linkNote,
+  YouTubeFlow,
+  type PastedLink,
+} from "./YouTubeFlow";
 import { Button } from "../components/Button";
 
 export type MenuMode = "root" | "add";
@@ -112,7 +121,8 @@ function stateLine(t: TitleRow): string {
 /**
  * The ⌘K menu: one stack of same-size rows. The empty menu lists Recent Titles, Actions and Go To; typing searches the Library, the
  * commands and TMDB together. A TMDB result is a page inside the menu (see AddFlow) whose choices each open their own list, and
- * Esc goes back one level, closing at the root. A result already in the Library opens that Title instead.
+ * Esc goes back one level, closing at the root. A result already in the Library opens that Title instead. A YouTube link is not
+ * searched for: it is the one row, with a page of its own (see YouTubeFlow).
  */
 export function CommandMenu({
   initialMode,
@@ -121,6 +131,7 @@ export function CommandMenu({
   onClose,
   onGo,
   onOpenTitle,
+  onOpenYouTube,
 }: {
   initialMode: MenuMode;
   actions: MenuAction[];
@@ -128,20 +139,28 @@ export function CommandMenu({
   onClose: () => void;
   onGo: (place: string) => void;
   onOpenTitle: (id: number) => void;
+  /** Opens the Library's YouTube downloads. */
+  onOpenYouTube: () => void;
 }) {
   const phone = usePhone();
   const [mode, setMode] = useState<MenuMode>(initialMode);
   const [query, setQuery] = useState("");
-  // The page of a TMDB result and the lists opened from it; null is the root. The root's query waits in `saved`.
-  const [flow, setFlow] = useState<{
-    result: LookupResult;
-    trail: Choice[];
-  } | null>(null);
+  // The page of a TMDB result or a YouTube link and the lists opened from it; null is the root. The root's query waits
+  // in `saved`.
+  const [flow, setFlow] = useState<
+    | ({ trail: Choice[] } & (
+        { result: LookupResult; link?: undefined } | { link: PastedLink }
+      ))
+    | null
+  >(null);
   const [saved, setSaved] = useState("");
   const titles = useTitles();
   const slots = useSlotNames();
   const choiceLabel = useChoiceLabel();
   const create = useCreateTitle();
+  const request = useAddDownload();
+  /** The links asked for and not yet answered. */
+  const requesting = useRef(new Set<string>());
   const toasts = useToasts();
   const qc = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -154,16 +173,31 @@ export function CommandMenu({
 
   // A page's filter is not for TMDB: the root's query stays, so that its results are there at once on the way back.
   const debounced = useDebounced(flow ? saved : query, 250);
-  const lookup = useLookup(flow ? "" : debounced);
+  const kind = flow ? null : linkKind(query);
+  const link = kind && { url: query.trim(), kind };
+  // What an answer finds on screen: the link, and whether its page is open. Nothing once the menu has closed.
+  const shown = useRef<{ url?: string; page?: boolean }>({});
+  const shownUrl = (flow?.link ?? link)?.url;
+  const onPage = flow !== null;
+  useEffect(() => {
+    shown.current = { url: shownUrl, page: onPage };
+    return () => {
+      shown.current = {};
+    };
+  }, [shownUrl, onPage]);
+  // Right after a link is changed or cleared, `debounced` still holds it.
+  const lookup = useLookup(
+    flow || link || linkKind(debounced) ? "" : debounced,
+  );
   const searching =
     !flow &&
+    !link &&
     query.trim() !== "" &&
     !lookup.isError &&
     (query !== debounced || lookup.isFetching);
   // A quick answer shows no loading line at all.
   const showLoading = useAfter(300, searching);
 
-  const open = (r: LookupResult) => setFlow({ result: r, trail: [] });
   const push = (c: Choice) => {
     setQuery("");
     setFlow((f) => f && { ...f, trail: [...f.trail, c] });
@@ -178,10 +212,10 @@ export function CommandMenu({
       setFlow({ ...flow, trail: flow.trail.slice(0, -1) });
     }
   };
-  const startFlow = (r: LookupResult) => {
+  const startFlow = (page: { result: LookupResult } | { link: PastedLink }) => {
     setSaved(query);
     setQuery("");
-    open(r);
+    setFlow({ ...page, trail: [] });
   };
 
   // After adding the menu closes and a Toast confirms, with a link to the Title.
@@ -229,7 +263,36 @@ export function CommandMenu({
     }
   };
 
-  const results = lookup.data?.items;
+  // Asks for a link's videos once, however often it is pressed.
+  const download = async (
+    { url, kind }: PastedLink,
+    choices: { show?: string; root_folder?: string } = {},
+  ) => {
+    if (requesting.current.has(url)) return;
+    requesting.current.add(url);
+    try {
+      await request.mutateAsync({ url, ...choices });
+    } finally {
+      requesting.current.delete(url);
+    }
+    toasts.success({
+      text: (
+        <span className="flex flex-col">
+          <span className="font-medium">{linkName[kind]} queued</span>
+          {choices.show && <span className="opacity-80">{choices.show}</span>}
+        </span>
+      ),
+      action: { label: "Open", onClick: onOpenYouTube },
+    });
+    // The menu may have moved on to something else, or be another one, before the answer.
+    if (shown.current.url === url) onClose();
+  };
+  const downloadFailed = (e: unknown) =>
+    toasts.error(
+      `Couldn’t download it. ${e instanceof ApiError ? e.message : "Try again."}`,
+    );
+
+  const results = link ? undefined : lookup.data?.items;
   const resultRow = (r: LookupResult) => {
     const inLibrary = r.in_library !== null;
     return (
@@ -254,7 +317,9 @@ export function CommandMenu({
           !r.addable && !inLibrary && r.not_addable_reason !== "not_on_tvdb"
         }
         closes={inLibrary}
-        run={() => (inLibrary ? onOpenTitle(r.in_library!) : startFlow(r))}
+        run={() =>
+          inLibrary ? onOpenTitle(r.in_library!) : startFlow({ result: r })
+        }
       />
     );
   };
@@ -383,7 +448,7 @@ export function CommandMenu({
   }, [flow, q, actions, places, titles.data, onGo, onOpenTitle]);
 
   // TMDB's results follow the Library and the commands, as one more group.
-  const meant = lookup.data?.did_you_mean;
+  const meant = results && lookup.data?.did_you_mean;
   const found: ReactNode[] =
     mode === "add" || q !== ""
       ? [
@@ -402,7 +467,7 @@ export function CommandMenu({
           ...(results ?? []).map(resultRow),
         ]
       : [];
-  const groups = mode === "add" ? [] : rootRows.groups;
+  const groups = mode === "add" || link ? [] : rootRows.groups;
   const rowCount = (mode === "add" ? 0 : rootRows.count) + found.length;
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -414,6 +479,11 @@ export function CommandMenu({
           e.preventDefault();
           addRef.current?.();
         }
+        return;
+      }
+      if (link) {
+        e.preventDefault();
+        void download(link).catch(downloadFailed);
         return;
       }
       const active = inputRef.current?.getAttribute("aria-activedescendant");
@@ -457,7 +527,10 @@ export function CommandMenu({
   };
 
   const crumbs = flow
-    ? [flow.result.title, ...flow.trail.map(choiceLabel)]
+    ? [
+        flow.link ? linkName[flow.link.kind] : flow.result.title,
+        ...flow.trail.map(choiceLabel),
+      ]
     : [];
   const loading = showLoading && searching && rowCount === 0 && !lookup.isError;
 
@@ -474,7 +547,25 @@ export function CommandMenu({
       <span role="status" className="sr-only">
         {crumbs.join(" › ")}
       </span>
-      {flow ? (
+      {flow?.link ? (
+        <YouTubeFlow
+          link={flow.link}
+          trail={flow.trail}
+          query={query}
+          inputRef={inputRef}
+          addRef={addRef}
+          request={request}
+          onDownload={(choices) =>
+            void download(flow.link, choices).catch((e: unknown) => {
+              // The page shows it while it is open.
+              const { url, page } = shown.current;
+              if (!page || url !== flow.link.url) downloadFailed(e);
+            })
+          }
+          onPush={push}
+          onPop={pop}
+        />
+      ) : flow ? (
         <AddFlow
           result={flow.result}
           trail={flow.trail}
@@ -500,10 +591,10 @@ export function CommandMenu({
             }
             placeholder={
               mode === "add"
-                ? "Type a title to search both Movies and Series…"
+                ? "Type a title or paste a YouTube link…"
                 : phone
-                  ? "Search or add a Title"
-                  : "Search the Library, add a Title or run a command…"
+                  ? "Title or YouTube link"
+                  : "Search, add a Title, paste a YouTube link, run a command…"
             }
             hideClose={phone}
             action={
@@ -531,6 +622,19 @@ export function CommandMenu({
                 {g.rows}
               </CommandMenuGroup>
             ))}
+            {link && (
+              <CommandMenuGroup heading="YouTube">
+                <Row
+                  icon={<Download />}
+                  title="Download from YouTube"
+                  sub={linkNote[link.kind]}
+                  run={() => {
+                    if (!requesting.current.has(link.url)) request.reset();
+                    startFlow({ link });
+                  }}
+                />
+              </CommandMenuGroup>
+            )}
             {found.length > 0 && (
               <CommandMenuGroup heading="Add a Title">{found}</CommandMenuGroup>
             )}
@@ -546,7 +650,14 @@ export function CommandMenu({
                       keys: [{ meta: true, key: "↵" }],
                     },
                   ]
-                : []),
+                : link
+                  ? [
+                      {
+                        label: "Download with Defaults",
+                        keys: [{ meta: true, key: "↵" }],
+                      },
+                    ]
+                  : []),
             ]}
           />
         </>
