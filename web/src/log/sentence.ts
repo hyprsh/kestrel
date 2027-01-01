@@ -498,7 +498,15 @@ export function sentence(
       return make(m, "done", "", "plain", false);
     case "search": {
       const r = searchResult(m);
-      if (!r) return make("Searched", "search", details(m));
+      // An Album's: it has no Version, and its message names it.
+      if (!r)
+        return make(
+          m,
+          "search",
+          "",
+          data.result === "error" ? "warning" : "plain",
+          false,
+        );
       return make(
         "Searched",
         "search",

@@ -30,7 +30,7 @@ const longMissingEveryMs = 30 * day;
 /** How often a Movie with no release date anywhere is searched. */
 const datelessEveryMs = 7 * day;
 /** When a search that could not finish is tried again; it doubles with each in a row. */
-const retryAfterMs = 15 * 60_000;
+export const retryAfterMs = 15 * 60_000;
 /** A Version that became Wanted this long after its content came out goes the slow way from the start. */
 const oldAfterMs = 30 * day;
 

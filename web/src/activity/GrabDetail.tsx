@@ -121,8 +121,9 @@ function nowNote(
       ? `The release is blocklisted${slot ? ` for the ${slot} Version` : ""}.`
       : "The release is not blocklisted.",
   ];
-  if (g.kind === "music") parts.push("No other Release is tried by itself.");
-  else if (!s.still_wanted) parts.push(`${what} is no longer Wanted.`);
+  // What Kestrel does next for an Album is on its page.
+  if (g.kind === "music") return parts.join(" ");
+  if (!s.still_wanted) parts.push(`${what} is no longer Wanted.`);
   else
     parts.push(
       `${what} is still Wanted${slot ? ` in ${slot}` : ""}${nextPassAt ? `; the next search pass tries again ${until(nextPassAt, now)}` : ""}.`,

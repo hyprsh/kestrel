@@ -6,6 +6,9 @@ export const rejectionCodes = [
   "invalid",
   // Of an Album: one of its files cannot be read.
   "broken_file",
+  // Of an Album Kestrel picked a Release for: its files are others, or none.
+  "not_the_album",
+  "no_music",
   "resolution",
   "language",
   "not_upgrade",

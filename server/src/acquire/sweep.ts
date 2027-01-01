@@ -55,6 +55,8 @@ export interface SweepDeps {
     "missing" | "upgrades" | "searchedMissing" | "searchedUpgrade"
   >;
   search: Search["search"];
+  /** Searches for the Albums that are due. */
+  albums?: (signal?: AbortSignal) => Promise<void>;
   indexers: Pick<Indexers, "canSweep" | "enabledCount" | "sweepBlock">;
   logSearch: SearchLog;
   history: Pick<History, "record">;
@@ -93,6 +95,7 @@ function episodesOf(wanted: Progress["wanted"]) {
 export function createSweep({
   schedule,
   search,
+  albums,
   indexers,
   logSearch,
   history,
@@ -308,6 +311,7 @@ export function createSweep({
       const waiting = missing.filter((d) => !d.fresh);
       if (indexers.canSweep()) await searchDue(waiting, false, signal);
       else skips.blocked(waiting, indexers.sweepBlock());
+      await albums?.(signal);
       // All of them, to count what waits; the pass searches the first few. Read after the searches above, which take time.
       const upgrades = schedule.upgrades(Number.MAX_SAFE_INTEGER);
       upgradeDue = new Set(upgrades.map((d) => d.versionId));

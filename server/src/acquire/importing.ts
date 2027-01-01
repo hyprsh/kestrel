@@ -62,9 +62,12 @@ export type ImportOutcome = { episodes?: EpisodeOutcome[] } & (
       inconclusive?: boolean;
     }
   /** The Release was unfit: invalid, resolution, language, not_upgrade or incomplete_archive. */
-  | { status: "rejected"; reason: string }
-  /** The environment is in the way: tried again on a backoff. */
-  | { status: "stalled"; reason: string }
+  | { status: "rejected"; reason: string; message?: string }
+  /**
+   * The environment is in the way: tried again on a backoff. `unfit` is the code of a Release that is not the Album,
+   * which waits for the person who picked it, and is rejected when Kestrel did.
+   */
+  | { status: "stalled"; reason: string; unfit?: string }
 );
 
 interface GrabRecord {
@@ -80,6 +83,7 @@ interface GrabRecord {
   is_upgrade: number;
   overridden: number;
   parsed: string;
+  verdict: string;
   client_instance_id: number | null;
   client_job_id: string;
   state: string;
@@ -95,6 +99,16 @@ export type Retry = (
   canceled?: boolean,
 ) => Promise<void> | void;
 
+/** What the search for Albums is told of their Grabs. */
+export interface AlbumEnds {
+  failed(grab: { id: number; album_id: number }): void;
+  filed(albumId: number): void;
+  /** A person wants the next best Release. */
+  next(albumId: number): void;
+  /** A person gave up on a Grab. */
+  rest(albumId: number): void;
+}
+
 export interface ImportingDeps {
   store: Store;
   history: History;
@@ -106,6 +120,8 @@ export interface ImportingDeps {
     clear(versionId: number): void;
   };
   retry: Retry;
+  /** How the Import of an Album ended. */
+  albums?: Pick<AlbumEnds, "failed" | "filed">;
   /** Told when what the queue says of a Grab moved without an event. */
   queueMoved?: () => void;
   now?: () => number;
@@ -128,6 +144,7 @@ export function createImporting({
   blocklist,
   cooldown,
   retry,
+  albums,
   queueMoved = () => {},
   now = Date.now,
 }: ImportingDeps) {
@@ -303,6 +320,16 @@ export function createImporting({
       return;
     // Discarded while its Import ran.
     if (row.album_id !== null && row.state !== "importing") return;
+    if (
+      outcome.status === "stalled" &&
+      outcome.unfit &&
+      JSON.parse(row.verdict).by === "by_search"
+    )
+      outcome = {
+        status: "rejected",
+        reason: outcome.unfit,
+        message: outcome.reason,
+      };
     const at = now();
     const event = {
       titleId: row.title_id ?? undefined,
@@ -335,10 +362,11 @@ export function createImporting({
     const rejected = outcome.status === "rejected" ? outcome.reason : null;
     db.transaction(() => {
       db.query(
-        "UPDATE grabs SET state = ?, failure = ?, import_replaced = ?, stalled_reason = NULL, stalled_since = NULL, next_import_at = NULL, import_checking = NULL, updated_at = ? WHERE id = ?",
+        "UPDATE grabs SET state = ?, failure = ?, failure_message = ?, import_replaced = ?, stalled_reason = NULL, stalled_since = NULL, next_import_at = NULL, import_checking = NULL, updated_at = ? WHERE id = ?",
       ).run(
         rejected === null ? "imported" : "failed",
         rejected,
+        outcome.status === "rejected" ? (outcome.message ?? null) : null,
         outcome.status === "imported" ? outcome.replaced : null,
         at,
         grabId,
@@ -384,6 +412,10 @@ export function createImporting({
       });
     }
     recordEpisodes(row, outcome.episodes ?? []);
+    if (row.album_id !== null) {
+      if (rejected === null) albums?.filed(row.album_id);
+      else albums?.failed({ id: grabId, album_id: row.album_id });
+    }
     if (canRemove) await removeJob(row);
     if (
       rejected !== null &&

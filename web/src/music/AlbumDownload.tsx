@@ -6,6 +6,7 @@ import { useStalledImport, type GrabEntry } from "../api/activity";
 import {
   useAlbumReleases,
   useGrabAlbum,
+  useKeepSearching,
   type AlbumDetail,
   type AlbumRelease,
 } from "../api/music";
@@ -20,7 +21,9 @@ import { Progress } from "../components/Progress";
 import { percent, plural } from "../format";
 import { useCancel } from "../grabs/useCancel";
 import { size } from "../library/bits";
+import { nextSearchText } from "../library/WantedLine";
 import { ageShort } from "../library/releaseView";
+import { ago, useNow } from "../time";
 import { useReport } from "../toasts";
 import { downloadText, folderThere, useAlbumGrabs, whatToDo } from "./download";
 
@@ -36,9 +39,12 @@ export function AlbumDownload({
   id,
   files,
   failed,
+  search,
   focusPage,
 }: {
   id: number;
+  /** The search Kestrel makes by itself; null when it makes none. */
+  search: AlbumDetail["search"];
   focusPage: () => void;
 } & Pick<AlbumDetail, "files" | "failed">) {
   const { of, state } = useAlbumGrabs();
@@ -61,14 +67,65 @@ export function AlbumDownload({
     <div className="mt-4 flex min-w-0 flex-col gap-3">
       {failed && (
         <Note variant="error" size="small">
-          {`The last download failed: ${failed.message ?? failureWords(failed.failure)}. No other Release is tried by itself.`}
+          {`The last download failed: ${failed.message ?? failureWords(failed.failure)}.`}
           <span className="block text-muted-foreground">
             {failed.release_name}
           </span>
         </Note>
       )}
-      <Releases id={id} />
+      {search && <ByItself id={id} search={search} />}
+      <Releases id={id} secondary={search?.stopped} />
     </div>
+  );
+}
+
+/** What Kestrel does by itself to get the Album, and when. */
+function ByItself({
+  id,
+  search,
+}: {
+  id: number;
+  search: NonNullable<AlbumDetail["search"]>;
+}) {
+  const now = useNow();
+  const keep = useKeepSearching(id);
+  const report = useReport();
+  const { last_at: last, next_at: next } = search;
+  if (!search.stopped)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {last
+          ? `Kestrel searches for it by itself. Last searched ${ago(last, now)} · ${next ? nextSearchText(next, now) : "search due now"}`
+          : next && Date.parse(next) > now
+            ? `Kestrel searches for it by itself · ${nextSearchText(next, now)}`
+            : "Kestrel searches for it by itself. The first search starts soon."}
+      </p>
+    );
+  return (
+    <>
+      <Note variant="warning" size="small">
+        <span className="block font-medium">
+          Kestrel tried 3 Releases and none fit
+        </span>
+        <span className="block text-muted-foreground">
+          It stopped searching. Let it go on, or pick a Release yourself.
+        </span>
+      </Note>
+      <span>
+        <Button
+          size="small"
+          disabled={keep.isPending}
+          onClick={() =>
+            void report(keep.mutateAsync(undefined), {
+              done: "Searching again",
+              failed: "Could not start the search",
+            })
+          }
+        >
+          Keep Searching
+        </Button>
+      </span>
+    </>
   );
 }
 
@@ -173,7 +230,16 @@ function Waiting({ id, grab }: { id: number; grab: GrabEntry }) {
 }
 
 /** With a download that waits, grabbing a Release discards that one. */
-function Releases({ id, waiting }: { id: number; waiting?: GrabEntry }) {
+function Releases({
+  id,
+  waiting,
+  secondary = !!waiting,
+}: {
+  id: number;
+  waiting?: GrabEntry;
+  /** Another button leads. */
+  secondary?: boolean;
+}) {
   const found = useAlbumReleases(id);
   const grab = useGrabAlbum(id, waiting?.grab_id);
   const report = useReport();
@@ -190,7 +256,7 @@ function Releases({ id, waiting }: { id: number; waiting?: GrabEntry }) {
     >
       <div className="flex flex-wrap items-center gap-3">
         <Button
-          variant={found.data || waiting ? "secondary" : "primary"}
+          variant={found.data || secondary ? "secondary" : "primary"}
           size="small"
           prefix={<Search />}
           disabled={found.isFetching}

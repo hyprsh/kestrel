@@ -3,6 +3,8 @@ import type { attentionAction, attentionRow } from "../api/contract/health.ts";
 import type { Infer } from "../api/contract/schema.ts";
 import { iso } from "../api/system.ts";
 import type { Store } from "../db/store.ts";
+import { maxTries } from "../music/auto.ts";
+import type { Music } from "../music/music.ts";
 import type { Acquire } from "./acquire.ts";
 import type { Tracked } from "./track.ts";
 
@@ -40,6 +42,27 @@ function durationWords(ms: number): string {
     .filter(Boolean)
     .join(" ");
 }
+
+/** The Albums Kestrel stopped searching for, as the Releases it picked were no good. */
+export const albumRows = (music: Pick<Music, "auto">): Row[] =>
+  music.auto.stopped().map(({ id, artist, title, since }) => ({
+    id: `album-search-${id}`,
+    severity: "warning",
+    kind: "album_search_stopped",
+    message: `Kestrel tried ${maxTries} Releases of ${title} by ${artist} and none fit`,
+    since: iso(since),
+    count: 1,
+    subject: {
+      title_id: null,
+      version_id: null,
+      grab_id: null,
+      plugin_instance_id: null,
+    },
+    actions: [
+      action("open", "Open", `/library/music/${id}`, { method: "GET" }),
+      action("keep_searching", "Keep Searching", `/music/albums/${id}/search`),
+    ],
+  }));
 
 export function grabRows(
   { db }: Store,
@@ -79,11 +102,10 @@ export function grabRows(
     ...Map.groupBy(acquire.stalled(), (g) => g.stalled_reason ?? ""),
   ].map(([reason, group]): Row => {
     const albums = group.filter((g) => g.album_id !== null).length;
-    // Nothing searches for an Album by itself.
     const again =
       albums === group.length
         ? "."
-        : ` and the Versions are searched for again${albums ? ", but not the albums" : ""}.`;
+        : " and the Versions are searched for again.";
     const one = group.length === 1 ? group[0]! : null;
     const body = { reason };
     return {
@@ -141,7 +163,7 @@ export function grabRows(
         count: 1,
         subject: subject(grab),
         actions: [
-          // Nothing searches for an Album by itself.
+          // Another Release of an Album is picked on its page.
           ...(grab.album_id === null
             ? [
                 action(

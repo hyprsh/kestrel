@@ -9,15 +9,17 @@ import { createBlocked } from "../acquire/releases.ts";
 import { conflict, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
-import type { Failure, Indexers } from "../indexers/indexers.ts";
+import type { Failure, How, Indexers } from "../indexers/indexers.ts";
 import type { AlbumFiles } from "./import.ts";
 import type { Covers } from "./covers.ts";
+import { createAlbumSearch } from "./auto.ts";
 import {
   type AlbumGrabDeps,
   type AlbumRelease,
+  better,
   createAlbumGrabs,
 } from "./grab.ts";
-import { matchAlbum, qualities, searchTexts } from "./match.ts";
+import { matchAlbum, searchTexts } from "./match.ts";
 import {
   type FoundAlbum,
   isMbid,
@@ -40,13 +42,6 @@ const maxQuery = 200;
 /** As for a Title's manual search: shorter than the 60 s after which a proxy gives up. */
 const searchDeadlineMs = 45_000;
 
-/** Best first: not blocked, no words that hint at another album, then the quality, then the newest. */
-const better = (a: AlbumRelease, b: AlbumRelease) =>
-  Number(a.blocked) - Number(b.blocked) ||
-  Number(a.extra !== "") - Number(b.extra !== "") ||
-  qualities.indexOf(a.quality) - qualities.indexOf(b.quality) ||
-  b.release.publishDate - a.release.publishDate;
-
 export interface MusicDeps {
   store: Store;
   history: History;
@@ -54,12 +49,23 @@ export interface MusicDeps {
   roots: () => string[];
   musicbrainz: MusicBrainz;
   covers: Covers;
-  indexers: Pick<Indexers, "fetch" | "search" | "markFit">;
+  indexers: Pick<
+    Indexers,
+    "fetch" | "search" | "markFit" | "canSweep" | "sweepBlock" | "enabledCount"
+  >;
   downloads: AlbumGrabDeps["downloads"];
-  files: Pick<AlbumFiles, "existing" | "reachable" | "remove" | "tidy">;
+  files: Pick<
+    AlbumFiles,
+    "existing" | "reachable" | "ready" | "remove" | "tidy"
+  >;
   /** Cancels what is being downloaded for an Album. */
   cancelAlbum: (id: number) => Promise<void>;
   discard: AlbumGrabDeps["discard"];
+  grabsPaused: () => boolean;
+  /** Starts a search pass soon. */
+  kickSearch: () => void;
+  /** Told when what an Album's page or Home says moved without an event. */
+  changed: () => void;
 }
 
 export function createMusic({
@@ -73,6 +79,9 @@ export function createMusic({
   files,
   cancelAlbum,
   discard,
+  grabsPaused,
+  kickSearch,
+  changed,
 }: MusicDeps) {
   const { db } = store;
   const blocked = createBlocked(store);
@@ -90,6 +99,20 @@ export function createMusic({
       mustBeOn();
       return done;
     },
+    now: Date.now,
+  });
+  const auto = createAlbumSearch({
+    store,
+    history,
+    roots,
+    files,
+    indexers,
+    downloads,
+    grabs,
+    find: (id, signal) => find(id, { sweep: true, signal }),
+    grabsPaused,
+    kick: kickSearch,
+    changed,
     now: Date.now,
   });
   const columns =
@@ -170,6 +193,35 @@ export function createMusic({
     return failed;
   }
 
+  /** Asks every indexer for an Album. Releases that are not it are left out. */
+  async function find(id: number, how: How) {
+    mustBeOn();
+    const { artist, title, type } = album(id);
+    const wanted = { artist, title, type, tracks: tracksOf(id) };
+    const found = await indexers.search(
+      { media: "music", titles: searchTitles(...searchTexts(wanted)) },
+      how,
+    );
+    const items = found.releases.flatMap((release): AlbumRelease[] => {
+      const match = matchAlbum(wanted, release);
+      return match
+        ? [
+            {
+              id: crypto.randomUUID(),
+              release,
+              blocked: blocked(release),
+              ...match,
+            },
+          ]
+        : [];
+    });
+    indexers.markFit(
+      found.searches,
+      new Set(items.map((i) => i.release.indexerId)),
+    );
+    return { items, failures: found.failures };
+  }
+
   const taken = (a: AlbumRow) =>
     conflict(`${a.title} by ${a.artist} is in the Library already`);
 
@@ -186,6 +238,7 @@ export function createMusic({
       tracks: tracksOf(id),
       files: filesOf(id),
       failed: failedGrab(id),
+      ...auto.state(id),
     }),
 
     /** Albums by name, each with its id in the Library if it is there. */
@@ -259,6 +312,7 @@ export function createMusic({
       // First, so that a client that cannot be reached leaves everything as it was.
       await cancelAlbum(id);
       grabs.forget(id);
+      auto.forget(id);
       files.tidy();
       const left = deleteFiles ? files.remove(id) : [];
       db.query("DELETE FROM albums WHERE id = ?").run(id);
@@ -282,42 +336,19 @@ export function createMusic({
       asked: number;
       at: number;
     }> {
-      mustBeOn();
-      const { artist, title, type } = album(id);
-      const wanted = { artist, title, type, tracks: tracksOf(id) };
       const asked = new Set<number>();
-      const found = await indexers.search(
-        { media: "music", titles: searchTitles(...searchTexts(wanted)) },
-        {
-          manual: true,
-          asked,
-          signal: AbortSignal.any([
-            signal,
-            AbortSignal.timeout(searchDeadlineMs),
-          ]),
-        },
-      );
-      const items = found.releases.flatMap((release) => {
-        const match = matchAlbum(wanted, release);
-        return match
-          ? [
-              {
-                id: crypto.randomUUID(),
-                release,
-                blocked: blocked(release),
-                ...match,
-              },
-            ]
-          : [];
+      const { items, failures } = await find(id, {
+        manual: true,
+        asked,
+        signal: AbortSignal.any([
+          signal,
+          AbortSignal.timeout(searchDeadlineMs),
+        ]),
       });
-      indexers.markFit(
-        found.searches,
-        new Set(items.map((i) => i.release.indexerId)),
-      );
       grabs.hold(id, items);
       return {
         items: items.sort(better),
-        failures: found.failures,
+        failures,
         asked: asked.size,
         at: Date.now(),
       };
@@ -331,8 +362,26 @@ export function createMusic({
     ): Promise<number> {
       mustBeOn();
       album(id);
-      return grabs.grab(id, releaseId, replaces);
+      const grabId = await grabs.grab(id, releaseId, replaces);
+      auto.taken(id);
+      return grabId;
     },
+
+    /** Whether Kestrel searches for it by itself. */
+    monitor(id: number, on: boolean): void {
+      mustBeOn();
+      album(id);
+      auto.monitor(id, on);
+    },
+
+    /** Searches for it again after Kestrel stopped. */
+    keepSearching(id: number): void {
+      mustBeOn();
+      album(id);
+      auto.keep(id);
+    },
+
+    auto,
 
     async cover(id: number): Promise<string> {
       mustBeOn();

@@ -161,6 +161,36 @@ describe("an upgrade", () => {
     close();
   });
 
+  test("monitors the Albums from before the search for them", () => {
+    const old = openStore(
+      dir,
+      migrations.slice(
+        0,
+        migrations.findIndex((m) => /albums ADD COLUMN monitored/.test(m)),
+      ),
+    );
+    old.db.run(
+      "INSERT INTO albums (id, mbid, release_mbid, artist, title, type, year, added_at) VALUES (1, 'a', 'b', 'A', 'B', 'Album', 2004, 5)",
+    );
+    old.close();
+    const { db, close } = openStore(dir);
+    expect(
+      db
+        .query(
+          "SELECT added_at, monitored, last_search_at, next_search_at, search_failures, tries FROM albums",
+        )
+        .get(),
+    ).toEqual({
+      added_at: 5,
+      monitored: 1,
+      last_search_at: null,
+      next_search_at: null,
+      search_failures: 0,
+      tries: 0,
+    });
+    close();
+  });
+
   const first = "CREATE TABLE a (x INTEGER) STRICT; INSERT INTO a VALUES (1);";
 
   test("runs what is new, after copying the database", () => {

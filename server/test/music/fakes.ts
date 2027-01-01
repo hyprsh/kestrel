@@ -22,6 +22,10 @@ export function sabnzbd() {
     added: async () => {},
     /** Waited for before a job is deleted. */
     deleting: async () => {},
+    /** Waited for before the jobs are listed. */
+    listing: async () => {},
+    /** Waited for before its settings are answered. */
+    configured: async () => {},
     completeDir: "/nowhere",
     url: "",
   };
@@ -31,13 +35,15 @@ export function sabnzbd() {
     const mode = query.get("mode");
     const done = (j: Job) => ["Completed", "Failed"].includes(j.status);
     if (mode === "version") return Response.json({ version: "4.5.0" });
-    if (mode === "get_config")
+    if (mode === "get_config") {
+      await sab.configured();
       return Response.json({
         config: {
           misc: { complete_dir: sab.completeDir },
           categories: ["*", ...sab.categories].map((name) => ({ name })),
         },
       });
+    }
     if (mode === "addfile") {
       const file = (await request.formData()).get("name") as File;
       const wanted = query.get("cat")!;
@@ -59,6 +65,7 @@ export function sabnzbd() {
       );
       return Response.json({ status: true });
     }
+    await sab.listing();
     const category = query.get("category");
     if (category && mode === "queue") sab.listed.push(category);
     const jobs = sab.jobs.filter((j) => !category || j.category === category);
@@ -106,6 +113,15 @@ export function newznab() {
     gone: false,
     fetched: 0,
     url: "",
+    /** Answers every search with HTTP 500. */
+    broken: false,
+    searched: 0,
+    /** Waited for before a search is answered. */
+    searching: async () => {},
+    offers: [
+      { name: flac, size: 400_000_000, category: 3040 },
+      { name: mp3, size: 400_000_000, category: 3010 },
+    ],
     /** Waited for before an NZB is answered. */
     fetching: async () => {},
   };
@@ -121,12 +137,15 @@ export function newznab() {
       return new Response(
         '<caps><limits max="100" default="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>',
       );
+    indexer.searched++;
+    await indexer.searching();
+    if (indexer.broken) return new Response("", { status: 500 });
     const origin = new URL(request.url).origin;
     return new Response(
-      `<rss><channel>${[flac, mp3]
+      `<rss><channel>${indexer.offers
         .map(
-          (name, i) =>
-            `<item><title>${name}</title><guid>${name}</guid><pubDate>Thu, 01 May 2025 10:00:00 +0000</pubDate><enclosure url="${origin}/nzb/${i}" length="400000000"/><attr name="category" value="${i ? 3010 : 3040}"/></item>`,
+          ({ name, size, category }, i) =>
+            `<item><title>${name}</title><guid>${name}</guid><pubDate>Thu, 01 May 2025 10:00:00 +0000</pubDate><enclosure url="${origin}/nzb/${i}" length="${size}"/><attr name="category" value="${category}"/></item>`,
         )
         .join("")}</channel></rss>`,
     );

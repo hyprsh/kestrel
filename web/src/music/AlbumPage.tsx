@@ -7,6 +7,7 @@ import {
   coverUrl,
   useAlbum,
   useAlbums,
+  useMonitorAlbum,
   useRemoveAlbum,
   type AlbumDetail,
 } from "../api/music";
@@ -19,6 +20,7 @@ import { useToasts } from "../components/Toast";
 import { plural } from "../format";
 import { size } from "../library/bits";
 import { TitleCorner } from "../layout/TitleHeader";
+import { MonitorToggle } from "../library/MonitorButton";
 import { BackToLibrary } from "../library/TitleDetail";
 import { AlbumDownload } from "./AlbumDownload";
 import { AlbumCover } from "./AlbumCover";
@@ -97,7 +99,7 @@ const quality = (f: NonNullable<AlbumDetail["files"]>) =>
     .join(" ");
 
 function Body({
-  detail: { album, tracks, files, failed },
+  detail: { album, tracks, files, failed, monitored, search },
   onClose,
   focusPage,
 }: {
@@ -107,6 +109,7 @@ function Body({
 }) {
   const phone = usePhone();
   const remove = useRemoveAlbum();
+  const monitor = useMonitorAlbum(album.id);
   const [removing, setRemoving] = useState(false);
   const toasts = useToasts();
   const [deleteFiles, setDeleteFiles] = useState(false);
@@ -148,6 +151,17 @@ function Body({
       MusicBrainz
     </a>
   );
+  // One that is there is not searched for, so there is nothing to switch.
+  const toggle = search && (
+    <span className="mt-1 self-start">
+      <MonitorToggle
+        size="small"
+        monitored={monitored}
+        pending={monitor.isPending}
+        onChange={(on) => monitor.mutateAsync(on)}
+      />
+    </span>
+  );
   const menu = (
     <DotsMenu size="medium" aria-label="Album actions">
       <MenuItem
@@ -171,6 +185,7 @@ function Body({
       id={album.id}
       files={files}
       failed={failed}
+      search={monitored ? search : null}
       focusPage={focusPage}
     />
   );
@@ -226,6 +241,7 @@ function Body({
               {name}
               {facts}
               {link}
+              {toggle}
             </div>
           </div>
           {/* The menu sits in the header, across from Back. */}
@@ -243,6 +259,7 @@ function Body({
             </div>
             {facts}
             {link}
+            {toggle}
             {download}
             {list}
           </div>

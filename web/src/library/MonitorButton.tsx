@@ -79,7 +79,6 @@ function Icon({ monitored }: { monitored: boolean }) {
 /** "Monitored · all episodes" / "Not monitored" for a Series; "Monitored" / "Not monitored" for a Movie. `short` drops the tail (a phone's button). */
 function monitorLabel(title: TitleDetail, short = false): ReactNode {
   if (!isMonitored(title)) return "Not monitored";
-  if (title.kind === "movie") return "Monitored";
   const tail = seriesModes.find(
     (m) => m.value === (title.series_monitor ?? "all"),
   )?.tail;
@@ -90,6 +89,38 @@ function monitorLabel(title: TitleDetail, short = false): ReactNode {
     <>
       Monitored <span className="font-normal">· {tail}</span>
     </>
+  );
+}
+
+/** The toggle of what is monitored as a whole: a Movie or an Album. */
+export function MonitorToggle({
+  monitored,
+  pending,
+  size = "medium",
+  onChange,
+}: {
+  monitored: boolean;
+  pending: boolean;
+  size?: "small" | "medium" | "large";
+  onChange: (monitored: boolean) => Promise<unknown>;
+}) {
+  const report = useReport();
+  return (
+    <Button
+      variant="secondary"
+      size={size}
+      style={monitored ? on : off}
+      aria-pressed={monitored}
+      disabled={pending}
+      prefix={<Icon monitored={monitored} />}
+      onClick={() =>
+        void report(onChange(!monitored), {
+          failed: "Could not change monitoring",
+        })
+      }
+    >
+      {monitored ? "Monitored" : "Not monitored"}
+    </Button>
   );
 }
 
@@ -116,21 +147,12 @@ export function MonitorButton({
   const style = monitored ? on : off;
   if (title.kind === "movie") {
     return (
-      <Button
-        variant="secondary"
+      <MonitorToggle
         size={size}
-        style={style}
-        aria-pressed={monitored}
-        disabled={pending}
-        prefix={<Icon monitored={monitored} />}
-        onClick={() =>
-          void report(movie.mutateAsync(!monitored), {
-            failed: "Could not change monitoring",
-          })
-        }
-      >
-        {monitorLabel(title)}
-      </Button>
+        monitored={monitored}
+        pending={pending}
+        onChange={(on) => movie.mutateAsync(on)}
+      />
     );
   }
   const mode = title.series_monitor ?? "all";

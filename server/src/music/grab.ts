@@ -1,4 +1,4 @@
-/** Sends a Release a search found for an Album to the download client. Only a person picks one. */
+/** Sends a Release a search found for an Album to the download client. */
 import { fetchNzb, ReleaseExpired } from "../acquire/grab.ts";
 import { cacheTtlMs } from "../acquire/releases.ts";
 import { conflict, notFound, Problem } from "../api/problem.ts";
@@ -6,7 +6,7 @@ import type { Store } from "../db/store.ts";
 import type { Downloads } from "../downloads/downloads.ts";
 import type { History } from "../history/history.ts";
 import type { Found, Indexers } from "../indexers/indexers.ts";
-import type { Match } from "./match.ts";
+import { type Match, qualities } from "./match.ts";
 
 /** A Release that is the Album, as far as its name says. */
 export interface AlbumRelease extends Match {
@@ -14,6 +14,23 @@ export interface AlbumRelease extends Match {
   id: string;
   release: Found;
   blocked: boolean;
+}
+
+/** Best first: not blocked, no words that hint at another album, then the quality, then the newest. */
+export const better = (a: AlbumRelease, b: AlbumRelease) =>
+  Number(a.blocked) - Number(b.blocked) ||
+  Number(a.extra !== "") - Number(b.extra !== "") ||
+  qualities.indexOf(a.quality) - qualities.indexOf(b.quality) ||
+  b.release.publishDate - a.release.publishDate;
+
+/** What tells a Grab by a person from one Kestrel made. */
+interface Sending {
+  /** The other Releases of the same search. */
+  copies: AlbumRelease[];
+  by: "by_hand" | "by_search";
+  why: string;
+  /** Called last, once the Release can be had: throws if it is not to be sent after all. */
+  ready?: () => Promise<void> | void;
 }
 
 export interface AlbumGrabDeps {
@@ -74,22 +91,12 @@ export function createAlbumGrabs({
   async function send(
     albumId: number,
     chosen: AlbumRelease,
-    replaces?: number,
+    { copies, by, why, ready }: Sending,
   ): Promise<number> {
     await downloads.musicReady();
-    const { entry, nzb } = await fetchNzb(
-      indexers,
-      blocked,
-      chosen,
-      fresh(albumId),
-    );
+    const { entry, nzb } = await fetchNzb(indexers, blocked, chosen, copies);
     const { release } = entry;
-    if (replaces !== undefined) {
-      // Only now that the new one can be had. Its Import is tried again by itself, so it may be filed by now.
-      mustBeFree(albumId, replaces);
-      await discard(replaces);
-      mustBeFree(albumId);
-    }
+    await ready?.();
     const job = await downloads.add({
       kind: "music",
       name: release.title,
@@ -114,7 +121,11 @@ export function createAlbumGrabs({
             release.indexerName,
             release.size,
             release.publishDate,
-            JSON.stringify({ quality: chosen.quality, extra: chosen.extra }),
+            JSON.stringify({
+              quality: chosen.quality,
+              extra: chosen.extra,
+              by,
+            }),
             job.instanceId,
             job.clientId,
             at,
@@ -135,10 +146,28 @@ export function createAlbumGrabs({
       albumId,
       grabId: id,
       message: `Sent ${release.title} to the download client`,
-      reason: "chosen by hand",
-      data: { by: "by_hand" },
+      reason: why,
+      data: { by },
     });
     return id;
+  }
+
+  /** An Album is downloaded once at a time: there is one copy of it. */
+  async function once(
+    albumId: number,
+    chosen: AlbumRelease,
+    how: Sending,
+    replaces?: number,
+  ): Promise<number> {
+    if (sending.has(albumId))
+      throw conflict("This album is being downloaded already");
+    mustBeFree(albumId, replaces);
+    sending.add(albumId);
+    try {
+      return await send(albumId, chosen, how);
+    } finally {
+      sending.delete(albumId);
+    }
   }
 
   return {
@@ -150,7 +179,7 @@ export function createAlbumGrabs({
 
     forget: (albumId: number) => void held.delete(albumId),
 
-    /** An Album is downloaded once at a time: there is one copy of it. `replaces` is the waiting Grab to discard for it. */
+    /** Grabs one a person picked. `replaces` is the waiting Grab to discard for it. */
     async grab(
       albumId: number,
       releaseId: string,
@@ -158,15 +187,41 @@ export function createAlbumGrabs({
     ): Promise<number> {
       const chosen = fresh(albumId).find((i) => i.id === releaseId);
       if (!chosen) throw new ReleaseExpired();
-      if (sending.has(albumId))
-        throw conflict("This album is being downloaded already");
-      mustBeFree(albumId, replaces);
-      sending.add(albumId);
-      try {
-        return await send(albumId, chosen, replaces);
-      } finally {
-        sending.delete(albumId);
-      }
+      return once(
+        albumId,
+        chosen,
+        {
+          copies: fresh(albumId),
+          by: "by_hand",
+          why: "chosen by hand",
+          async ready() {
+            if (replaces === undefined) return;
+            // Only now that the new one can be had. Its Import is tried again by itself, so it may be filed by now.
+            mustBeFree(albumId, replaces);
+            await discard(replaces);
+            mustBeFree(albumId);
+          },
+        },
+        replaces,
+      );
     },
+
+    /** Grabs one that Kestrel picked from `copies`, unless `wanted` says that it is no longer wanted. */
+    take: (
+      albumId: number,
+      chosen: AlbumRelease,
+      copies: AlbumRelease[],
+      wanted: () => boolean,
+    ): Promise<number> =>
+      once(albumId, chosen, {
+        copies,
+        by: "by_search",
+        why: "picked by itself: the best Release that is clearly this album",
+        ready() {
+          if (!wanted()) throw conflict("This album is no longer searched for");
+        },
+      }),
   };
 }
+
+export type AlbumGrabs = ReturnType<typeof createAlbumGrabs>;

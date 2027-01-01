@@ -11,7 +11,7 @@ import { createStream, type Stream, type StreamOptions } from "./api/stream.ts";
 import { activity, jobList, systemHandlers } from "./api/system.ts";
 import { createAccounts } from "./auth/accounts.ts";
 import { createAcquire } from "./acquire/acquire.ts";
-import { grabRows } from "./acquire/attention.ts";
+import { albumRows, grabRows } from "./acquire/attention.ts";
 import { createPause, pauseSection } from "./acquire/pause.ts";
 import { quietRow, quietRows } from "./requests/attention.ts";
 import { createRequests } from "./requests/requests.ts";
@@ -171,6 +171,7 @@ export interface Core {
 function changedBy(event: NewEvent): [Resource, number | null][] {
   const out: [Resource, number | null][] = [["log", null]];
   if (event.titleId) out.push(["title", event.titleId]);
+  if (event.albumId) out.push(["music", null]);
   if (event.grabId) out.push(["grab", event.grabId]);
   if (event.requestId) out.push(["request", event.requestId]);
   if (/^(grab|import)/.test(event.kind)) out.push(["queue", null]);
@@ -381,6 +382,12 @@ export function createApp({
     downloads,
     cancelAlbum: (id) => acquire.cancelAlbum(id),
     discard: (id) => acquire.discard(id),
+    grabsPaused: () => pause.paused(),
+    kickSearch: () => jobs.kick("search"),
+    changed: () => {
+      stream.changed("music");
+      stream.changed("attention");
+    },
   });
 
   const enabled = (contract: ContractId) =>
@@ -496,6 +503,7 @@ export function createApp({
     indexers,
     profiles,
     library,
+    albums: music.auto,
     grabsPaused: pause.paused,
     searchMoved: () => stream.changed("search"),
     queueMoved: () => stream.changed("queue"),
@@ -561,6 +569,7 @@ export function createApp({
 
   const liveRows = () => [
     ...grabRows(store, acquire, () => enabled("download_client.v1")[0]?.name),
+    ...albumRows(music),
     ...quietRows(requests),
   ];
   const configFile = createConfigFile(config.configFile ?? "");
@@ -616,6 +625,7 @@ export function createApp({
     if (
       [
         "title_added",
+        "album_added",
         "version_added",
         "version_changed",
         "monitoring",

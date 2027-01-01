@@ -15,7 +15,7 @@ import { createFacts, searchEnd, searchFailure } from "./facts.ts";
 import { createGather } from "./gather.ts";
 import { createSender, ReleaseExpired } from "./grab.ts";
 import { createSearchLog, type Searched } from "./searchlog.ts";
-import { createImporting, type Retry } from "./importing.ts";
+import { type AlbumEnds, createImporting, type Retry } from "./importing.ts";
 import { createOffers } from "./offers.ts";
 import { createBlocked, createCache } from "./releases.ts";
 import { createRss } from "./rss.ts";
@@ -44,6 +44,8 @@ export interface AcquireDeps {
     ): void;
     wantCopy: Library["wantCopy"];
   };
+  /** The search for Albums, which runs with that for Titles. */
+  albums?: AlbumEnds & { run(signal?: AbortSignal): Promise<void> };
   grabsPaused?: () => boolean;
   /** Told when the search status moved. */
   searchMoved?: () => void;
@@ -61,6 +63,7 @@ export function createAcquire({
   indexers,
   profiles,
   library,
+  albums,
   grabsPaused = () => false,
   searchMoved = () => {},
   queueMoved,
@@ -212,6 +215,7 @@ export function createAcquire({
     blocklist,
     cooldown,
     retry,
+    albums,
     queueMoved,
     now,
   });
@@ -244,7 +248,10 @@ export function createAcquire({
     downloads,
     blockGrab,
     retry: (g, why, canceled) => {
-      // An Album has neither: a person picks its next Release.
+      if (g.album_id !== null)
+        return canceled
+          ? albums?.next(g.album_id)
+          : albums?.failed({ id: g.id, album_id: g.album_id });
       if (g.title_id === null || g.version_id === null) return;
       // A canceled Release that was blocklisted waits like a rejected one; a failed download does not.
       if (canceled && !cooldown.note(g.version_id)) return;
@@ -279,6 +286,7 @@ export function createAcquire({
   const sweep = createSweep({
     schedule,
     search: searches.search,
+    albums: async (signal) => albums?.run(signal),
     indexers,
     logSearch,
     history,
@@ -539,6 +547,18 @@ export function createAcquire({
     );
   }
 
+  /** A person gives up on a Grab: once that is done, its Album is not searched for again right away. */
+  async function giveUp(
+    grabId: number,
+    how: (grabId: number) => Promise<boolean>,
+  ): Promise<boolean> {
+    // A canceled Grab has no row any more.
+    const albumId = grab(grabId)?.album_id;
+    const done = await how(grabId);
+    if (done && albumId) albums?.rest(albumId);
+    return done;
+  }
+
   /** Cancels what searching runs in the background and waits for it. */
   async function stop(): Promise<void> {
     stopped.abort();
@@ -556,12 +576,15 @@ export function createAcquire({
     releases: searches.releases,
     grab: searches.grab,
     active: tracking.active,
-    cancel: tracking.cancel,
+    cancel: (grabId: number, blocklist: boolean) =>
+      blocklist
+        ? tracking.cancel(grabId, true)
+        : giveUp(grabId, (id) => tracking.cancel(id, false)),
     cancelDownloads: tracking.cancelDownloads,
     cancelAlbum: tracking.cancelAlbum,
     stalled: tracking.stalled,
     retryImport: tracking.retryImport,
-    discard: tracking.discard,
+    discard: (grabId: number) => giveUp(grabId, tracking.discard),
     versionOf,
     searchNow,
     blockFile,

@@ -69,6 +69,11 @@ const stalled = (reason: string): ImportOutcome => ({
   status: "stalled",
   reason,
 });
+/** Files that are not the Album. A person can look at what they picked themselves. */
+const unfit = (
+  code: "not_the_album" | "no_music",
+  reason: string,
+): ImportOutcome => ({ status: "stalled", reason, unfit: code });
 const rejected = (reason: string): ImportOutcome => ({
   status: "rejected",
   reason,
@@ -226,7 +231,7 @@ export function createAlbumFiles({
     if (!found.files.length)
       return found.archives
         ? rejected("incomplete_archive")
-        : stalled("no music files");
+        : unfit("no_music", "no music files");
     checking?.(found.files.length);
     const infos = await probeAll(found.files, signal);
     if (!(infos instanceof Map)) return infos;
@@ -248,7 +253,9 @@ export function createAlbumFiles({
       throw error;
     }
     if (typeof edition === "string")
-      return found.archives ? rejected("incomplete_archive") : stalled(edition);
+      return found.archives
+        ? rejected("incomplete_archive")
+        : unfit("not_the_album", edition);
     const { tracks, files } = edition;
 
     try {
@@ -340,6 +347,9 @@ export function createAlbumFiles({
 
   return {
     existing,
+
+    /** Whether every music folder is there, without which nobody knows which Albums are. */
+    ready: () => roots().every(rootUsable),
 
     /** Deletes the hidden folders of Imports that died and whose Grab is gone. False if a music folder is not there. */
     tidy(): boolean {

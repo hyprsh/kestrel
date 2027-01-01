@@ -225,7 +225,7 @@ test("discarding several stalled Imports says what is searched for again", async
   );
   stalled("movie");
   expect(await confirm()).toBe(
-    "Discard 3 Grabs? Their downloaded files are deleted and the Versions are searched for again, but not the albums.",
+    "Discard 3 Grabs? Their downloaded files are deleted and the Versions are searched for again.",
   );
 });
 

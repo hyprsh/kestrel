@@ -178,6 +178,8 @@ const albums: Record<number, number> = {};
 for (const n of [3, 4, 2, 1]) {
   const mbid = `a1b0c000-0000-4000-8000-00000000000${n}`;
   const { id } = await call<Added>("POST", "/music/albums", { mbid });
+  // Until the next search is some hours away, or Kestrel would grab them all.
+  await call("PATCH", `/music/albums/${id}`, { monitored: false });
   albums[n] = id;
   copyFileSync(`${args.covers}/album-${mbid}.jpg`, `${covers}/${id}.jpg`);
 }
@@ -758,6 +760,11 @@ run(
 
 // Harbour Lights is filed; Paper Planets came down too, but its folder was there already, so its Import waits for a person.
 // Songs for a Long Winter has nothing yet, and Night Bus EP is grabbed at the end.
+run(
+  "UPDATE albums SET monitored = 1, last_search_at = ?, next_search_at = ?",
+  now - 6 * HOUR,
+  now + 18 * HOUR,
+);
 const harbour = `${ROOT}/music/The Lantern Keepers/Harbour Lights`;
 const planets = `${ROOT}/music/Mira Solano/Paper Planets`;
 for (const dir of [harbour, planets]) mkdirSync(dir, { recursive: true });
