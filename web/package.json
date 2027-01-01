@@ -8,8 +8,8 @@
     "typecheck": "bun check",
     "knip": "knip",
     "chrome": "bun scripts/chrome-check.ts",
-    "test": "bun test --parallel ./src ./scripts",
-    "test:watch": "bun test --watch ./src ./scripts"
+    "test": "bun test --parallel --timeout 20000 ./src ./scripts",
+    "test:watch": "bun test --watch --timeout 20000 ./src ./scripts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

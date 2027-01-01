@@ -237,3 +237,64 @@ it("shows Close on a phone on its side, where there is no backdrop to tap", () =
   window.matchMedia = real;
   expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
 });
+
+describe("the cursor", () => {
+  // The caller's render brings the menu's own with it, so the menu looks at the rows before its observer does.
+  const menu = (query: string, rows: [name: string, disabled?: boolean][]) => (
+    <CommandMenu
+      label="Commands"
+      query={query}
+      onQueryChange={() => {}}
+      onClose={() => {}}
+      inputRef={createRef<HTMLInputElement>()}
+    >
+      <CommandMenuInput />
+      <CommandMenuList>
+        {rows.map(([name, disabled]) => (
+          <CommandMenuItem key={name} disabled={disabled} onSelect={() => {}}>
+            {name}
+          </CommandMenuItem>
+        ))}
+      </CommandMenuList>
+    </CommandMenu>
+  );
+  const cursor = () =>
+    screen.getByRole("option", { selected: true }).textContent;
+  const down = () =>
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+
+  it("stays on its row when others become choosable in the menu's own render", () => {
+    const { rerender } = render(menu("", [["A"], ["B", true], ["C"]]));
+    down();
+    expect(cursor()).toBe("C");
+    rerender(menu("", [["A"], ["B"], ["C"]]));
+    expect(cursor()).toBe("C");
+  });
+
+  it("stays on the first row when one above it becomes choosable", () => {
+    const { rerender } = render(menu("", [["A", true], ["B"]]));
+    expect(cursor()).toBe("B");
+    rerender(menu("", [["A"], ["B"]]));
+    expect(cursor()).toBe("B");
+  });
+
+  it("stays on the row it was moved to when rows arrive", () => {
+    const { rerender } = render(menu("", [["A"], ["B"]]));
+    down();
+    rerender(menu("", [["New"], ["A"], ["B"]]));
+    expect(cursor()).toBe("B");
+  });
+
+  it("starts at the first row of other rows, and of the answer to a new text", () => {
+    const { rerender } = render(menu("", [["A"], ["B"]]));
+    down();
+    rerender(menu("", [["C"], ["D"]]));
+    expect(cursor()).toBe("C");
+    down();
+    rerender(menu("d", [["C"], ["D"]]));
+    expect(cursor()).toBe("C");
+    // The answer comes after the text, and can still hold the row the cursor is on.
+    rerender(menu("d", [["D"], ["C"]]));
+    expect(cursor()).toBe("D");
+  });
+});

@@ -5,5 +5,5 @@ bun = true
 [test]
 environment = "jsdom"
 preload = ["./src/test/setup.ts"]
-# A test is ~0.1-1 s alone but several times that while the whole suite runs at once; the default 5 s is too short.
-timeout = 20000
+# The time a test may take is set in package.json's test scripts: Bun ignores a `timeout` here. A test is ~0.1-1 s alone
+# but several times that while the whole suite runs at once; the default 5 s is too short.

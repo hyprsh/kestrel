@@ -60,6 +60,8 @@ export function CommandMenu({
   const [count, setCount] = useState(-1);
   const [list, setList] = useState<HTMLDivElement | null>(null);
   const seen = useRef("");
+  /** The row the cursor was moved to, by key or mouse, since the last new text. */
+  const chosen = useRef<string | null>(null);
   const listId = useId();
   // Focus goes back to whatever had it, even if Tab cannot reach it. Read before the field takes it, and given back
   // at once on closing, so that a screen the menu opened can still take focus after.
@@ -182,27 +184,35 @@ export function CommandMenu({
       ) ?? [],
     );
 
-  // After every render: keep the count current, and start again from the first row when the rows changed.
-  useLayoutEffect(() => {
+  // The cursor stays on its row while that row can be chosen. Only when rows come, go or change places does it start
+  // again from the first one, unless it was moved to where it is.
+  const settle = () => {
     if (!list) return;
+    const rows = Array.from(
+      list.querySelectorAll('[role="option"]'),
+      (o) => o.id,
+    ).join(" ");
+    const same = seen.current === rows;
+    seen.current = rows;
     const ids = options().map((o) => o.id);
-    if (count !== ids.length) setCount(ids.length);
-    const changed = seen.current !== ids.join(" ");
-    seen.current = ids.join(" ");
-    if (!active || !ids.includes(active) || (changed && active !== ids[0]))
-      setActive(ids[0] ?? null);
-  });
-  useLayoutEffect(() => setActive(options()[0]?.id ?? null), [query]);
+    setCount(ids.length);
+    setActive((now) =>
+      now && ids.includes(now) && (same || now === chosen.current)
+        ? now
+        : (ids[0] ?? null),
+    );
+  };
+  // A new text starts at the first row.
+  useLayoutEffect(() => {
+    seen.current = "";
+    chosen.current = null;
+  }, [query]);
+  useLayoutEffect(settle);
   // Rows can arrive or become choosable through a render of the caller's own (a lookup that answers), which does not
-  // render this menu. The cursor stays on its row.
+  // render this menu.
   useEffect(() => {
     if (!list) return;
-    const observer = new MutationObserver(() => {
-      const ids = options().map((o) => o.id);
-      seen.current = ids.join(" ");
-      setCount(ids.length);
-      setActive((now) => (now && ids.includes(now) ? now : (ids[0] ?? null)));
-    });
+    const observer = new MutationObserver(settle);
     observer.observe(list, {
       childList: true,
       subtree: true,
@@ -215,9 +225,13 @@ export function CommandMenu({
       document.getElementById(active)?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
+  const choose = (id: string) => {
+    chosen.current = id;
+    setActive(id);
+  };
   const move = (to: (at: number, length: number) => number) => {
     const ids = options().map((o) => o.id);
-    if (ids.length) setActive(ids[to(ids.indexOf(active ?? ""), ids.length)]!);
+    if (ids.length) choose(ids[to(ids.indexOf(active ?? ""), ids.length)]!);
   };
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(e);
@@ -269,7 +283,7 @@ export function CommandMenu({
     listId,
     list: setList,
     active,
-    setActive,
+    setActive: choose,
     count,
     query,
     setQuery: onQueryChange,
