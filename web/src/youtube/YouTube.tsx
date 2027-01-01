@@ -15,6 +15,7 @@ import { Input } from "../components/Input";
 import { Note } from "../components/Note";
 import { Select } from "../components/Select";
 import { useDebounced } from "../loading";
+import { clockTime } from "../time";
 import { ChannelGrid } from "./ChannelGrid";
 import { MatchFolders } from "./MatchFolders";
 import { ShowField } from "./ShowField";
@@ -100,7 +101,10 @@ function Queue() {
               <span
                 className={`block text-xs ${d.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}
               >
-                {d.status === "queued" && "Waiting"}
+                {d.status === "queued" &&
+                  (d.next_try_at
+                    ? `YouTube refuses for now${d.total ? `, ${d.done} of ${d.total} done` : ""}. Next try at ${clockTime(d.next_try_at)}`
+                    : "Waiting")}
                 {d.status === "running" &&
                   (d.total
                     ? `Downloading, ${d.done} of ${d.total} done`

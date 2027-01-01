@@ -60,12 +60,14 @@ const matchPlaylists = 100;
 const looseSeason = { number: 1, playlist: "", title: "Videos" };
 /** What YouTube says when it refuses this server, whatever it is asked for. */
 const blocked =
-  /HTTP Error 429|rate.?limit|confirm you.re not a bot|content isn.t available, try again later/i;
+  /HTTP Error 429|rate-limited by YouTube|confirm you.re not a bot|content isn.t available, try again later/i;
 /** What says YouTube cannot be asked just now, not that this channel or video is at fault. */
 const unreachable =
   /HTTP Error 5\d\d|Unable to download|timed out|getaddrinfo|not installed/i;
 /** The wait between two downloads, between these two: what yt-dlp advises against being refused (`-t sleep`). */
 const pauseMs = { least: 10_000, most: 20_000 };
+/** The waits after YouTube refused, one after the other; refused again after the last one, the requests fail. */
+const refusalWaitsMs = [5, 15, 60].map((minutes) => minutes * 60_000);
 /** How long a failed one waits for its next try. */
 const retryAfterMs = 3_600_000;
 /** Failed tries at a description and pictures before they are left as they are; also what "done" is stored as. */
@@ -160,6 +162,18 @@ export function createYoutube(deps: YoutubeDeps) {
   const wait = deps.sleep ?? ((ms, signal) => sleep(ms, undefined, { signal }));
   /** When the last download ended, in this run of the server. */
   let downloadedAt = -Infinity;
+  // YouTube refuses the server, not a video, so its wait holds the whole queue. It is not stored: after a restart
+  // YouTube is asked once, and refusing again starts the waits anew.
+  /** Refusals since YouTube last answered a request, by a video or to its end. */
+  let refusals = 0;
+  let waitUntil = 0;
+  const waiting = () => now() < waitUntil;
+  /** What each unfinished request has brought: one deleted while it waits does not come back. */
+  const brought = new Map<number, Set<string>>();
+  const shown = (d: DownloadRow) => ({
+    ...d,
+    next_try_at: d.status === "queued" && waiting() ? waitUntil : null,
+  });
   /** When each channel or video last failed to be described, in this run of the server. */
   const failedAt = new Map<string, number>();
   const changed = () => deps.changed?.();
@@ -866,7 +880,9 @@ export function createYoutube(deps: YoutubeDeps) {
       ).run(next.status, next.title, next.total, next.done, next.error, row.id);
       changed();
     };
-    update({ status: "running", done: 0, error: "" });
+    update({ status: "running", error: "" });
+    const had = brought.get(row.id) ?? new Set();
+    brought.set(row.id, had);
     let temp = join(row.root_folder, `.kestrel-youtube-${row.id}`);
     const failures: string[] = [];
     try {
@@ -895,13 +911,15 @@ export function createYoutube(deps: YoutubeDeps) {
       for (const ref of videos) {
         signal.throwIfAborted();
         try {
-          if (!known(ref.id)) {
+          if (!known(ref.id) && !had.has(ref.id)) {
             await pause(signal);
             try {
               await fetchOne(ref, row, listing, playlist, temp, signal);
             } finally {
               downloadedAt = now();
             }
+            refusals = 0;
+            had.add(ref.id);
           }
           update({ done: ++done });
         } catch (error) {
@@ -919,26 +937,54 @@ export function createYoutube(deps: YoutubeDeps) {
       if (chosen) remember(playlist.id, chosen);
       if (refusal) throw new Error(refusal);
       if (failures.length)
-        throw new Error(
+        // Not thrown: the titles in it are YouTube's, and could read like a refusal.
+        return fail(
+          row,
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
         );
       update({ status: "done" });
+      refusals = 0;
+      brought.delete(row.id);
     } catch (error) {
       if (signal.aborted) return;
-      const said = blocked.test(message(error))
-        ? `YouTube refuses for now. Paste the link again in a few hours. ${message(error)}`
-        : message(error);
-      update({ status: "failed", error: said });
-      history.record({
-        kind: "youtube_failed",
-        message: `A YouTube download failed: ${said}`,
-        reason: row.url,
-      });
+      const said = message(error);
+      if (!blocked.test(said)) return fail(row, said);
+      const wait = refusalWaitsMs[refusals++];
+      if (wait !== undefined) {
+        console.warn(`YouTube refuses for now: ${said}`);
+        waitUntil = now() + wait;
+        return update({ status: "queued" });
+      }
+      // The others would only be refused too.
+      update({ status: "queued" });
+      for (const queued of db
+        .query<DownloadRow, []>(
+          "SELECT * FROM youtube_downloads WHERE status = 'queued' ORDER BY id",
+        )
+        .all())
+        fail(
+          queued,
+          `YouTube still refuses after several tries. Paste the link again in a few hours. ${said}`,
+        );
     } finally {
       rmSync(temp, { recursive: true, force: true });
       // Once for the whole request, not per video.
-      deps.describeSoon();
+      if (!waiting()) deps.describeSoon();
     }
+  }
+
+  function fail(row: DownloadRow, error: string): void {
+    refusals = 0;
+    brought.delete(row.id);
+    db.query(
+      "UPDATE youtube_downloads SET status = 'failed', error = ? WHERE id = ?",
+    ).run(error, row.id);
+    changed();
+    history.record({
+      kind: "youtube_failed",
+      message: `A YouTube download failed: ${error}`,
+      reason: row.url,
+    });
   }
 
   /** The folders of the series Root folders that no Series and no channel has, and that hold no Root folder. */
@@ -1049,7 +1095,7 @@ export function createYoutube(deps: YoutubeDeps) {
   }
 
   return {
-    add(url: string, rootFolder?: string | null, asked = ""): DownloadRow {
+    add(url: string, rootFolder?: string | null, asked = "") {
       const show = showAsked(asked);
       if (!parseLink(url))
         throw invalidFields([
@@ -1068,12 +1114,12 @@ export function createYoutube(deps: YoutubeDeps) {
             message: "Choose one of the series Root folders",
           },
         ]);
-      const waiting = db
+      const same = db
         .query<DownloadRow, [string, string]>(
           "SELECT * FROM youtube_downloads WHERE url = ? AND show = ? AND status IN ('queued', 'running')",
         )
         .get(url.trim(), show);
-      if (waiting) return waiting;
+      if (same) return shown(same);
       const { lastInsertRowid } = db
         .query(
           "INSERT INTO youtube_downloads (url, show, root_folder, status, created_at) VALUES (?, ?, ?, 'queued', ?)",
@@ -1081,7 +1127,7 @@ export function createYoutube(deps: YoutubeDeps) {
         .run(url.trim(), show, root, now());
       changed();
       deps.kick();
-      return download(Number(lastInsertRowid));
+      return shown(download(Number(lastInsertRowid)));
     },
 
     downloads: () =>
@@ -1089,12 +1135,23 @@ export function createYoutube(deps: YoutubeDeps) {
         .query<DownloadRow, []>(
           "SELECT * FROM youtube_downloads ORDER BY id DESC LIMIT 200",
         )
-        .all(),
+        .all()
+        .map(shown),
 
     removeDownload(id: number): void {
       download(id);
       if (running?.id === id) running.abort.abort();
       db.query("DELETE FROM youtube_downloads WHERE id = ?").run(id);
+      brought.delete(id);
+      // The next request is not the one that was refused.
+      if (
+        !db
+          .query(
+            "SELECT 1 FROM youtube_downloads WHERE status IN ('queued', 'running')",
+          )
+          .get()
+      )
+        refusals = 0;
       changed();
     },
 
@@ -1102,6 +1159,7 @@ export function createYoutube(deps: YoutubeDeps) {
     async run(signal: AbortSignal): Promise<void> {
       for (;;) {
         signal.throwIfAborted();
+        if (waiting()) return;
         const row = db
           .query<DownloadRow, []>(
             "SELECT * FROM youtube_downloads WHERE status = 'queued' ORDER BY id LIMIT 1",
@@ -1305,6 +1363,7 @@ export function createYoutube(deps: YoutubeDeps) {
             console.warn(`YouTube rename of ${c.title}: ${message(error)}`);
         }
       }
+      if (waiting()) return;
       const channels = db
         .query<ChannelRow, [number]>(
           "SELECT * FROM youtube_channels WHERE details < ? AND youtube_id NOT LIKE 'show:%' ORDER BY id",

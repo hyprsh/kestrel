@@ -13,6 +13,8 @@ export const youtubeDownload = s.object({
   /** Why it, or some of its videos, failed; "" otherwise. */
   error: s.string(),
   created_at: s.instant(),
+  /** When a queued one is tried again because YouTube refuses for now; null otherwise. */
+  next_try_at: s.nullable(s.instant()),
 });
 
 export const youtubeChannel = s.object({

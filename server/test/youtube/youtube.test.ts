@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -165,7 +172,10 @@ describe("downloads", () => {
     pauses.length = 0;
     return start(fake());
   });
-  afterEach(() => server.stop());
+  afterEach(async () => {
+    setSystemTime();
+    await server.stop();
+  });
 
   test("a channel is a show, numbered oldest first", async () => {
     expect(await fetchLink("https://www.youtube.com/@TestKids")).toMatchObject({
@@ -236,7 +246,15 @@ describe("downloads", () => {
     }
   });
 
-  test("YouTube refusing ends the download, and asking again goes on from there", async () => {
+  /** Moves the clock on and makes a pass. */
+  const passAfter = (minutes: number) => {
+    setSystemTime(Date.now() + minutes * 60_000);
+    return pass();
+  };
+  const queue = async () =>
+    (await call("GET", "/youtube/downloads")).body.downloads;
+
+  test("YouTube refusing makes the download wait, and it goes on by itself", async () => {
     for (const refusal of [
       "HTTP Error 429: Too Many Requests",
       "[youtube] x: Sign in to confirm you’re not a bot",
@@ -254,33 +272,170 @@ describe("downloads", () => {
           return base.download(id, dir);
         },
       });
-      const stopped = await fetchLink("https://www.youtube.com/@TestKids");
-      expect(stopped).toMatchObject({ status: "failed", done: 1, total: 3 });
-      expect(stopped.error).toContain("YouTube refuses for now");
+      const waits = await fetchLink("https://www.youtube.com/@TestKids");
+      expect(waits).toMatchObject({
+        status: "queued",
+        done: 1,
+        total: 3,
+        error: "",
+      });
+      const left = Date.parse(waits.next_try_at) - Date.now();
+      expect(left).toBeGreaterThan(4 * 60_000);
+      expect(left).toBeLessThanOrEqual(5 * 60_000);
+      await passAfter(4);
       expect(tried).toEqual([ids.one, ids.two]);
       refuses = false;
-      expect(
-        await fetchLink("https://www.youtube.com/@TestKids"),
-      ).toMatchObject({ status: "done", done: 3 });
+      await passAfter(2);
+      expect(await queue()).toMatchObject([
+        { status: "done", done: 3, next_try_at: null },
+      ]);
       expect(tried).toEqual([ids.one, ids.two, ids.two, ids.three]);
     }
   });
 
-  test("YouTube refusing the look-up is said too, and files no video outside its playlist", async () => {
+  test("the whole queue waits, longer each time, and then fails", async () => {
     await server.stop();
+    let asked = 0;
     const refuse = async () => {
+      asked++;
       throw new Error("HTTP Error 429: Too Many Requests");
     };
     await start({ ...fake(), playlist: refuse, channel: refuse });
-    for (const url of [
-      "https://www.youtube.com/@TestKids",
-      `https://www.youtube.com/watch?v=${ids.one}&list=PLstories`,
-    ]) {
-      const refused = await fetchLink(url);
-      expect(refused.status).toBe("failed");
-      expect(refused.error).toContain("YouTube refuses for now");
+    await fetchLink("https://www.youtube.com/@TestKids");
+    // With a playlist it cannot read, the video would be filed outside its season.
+    const url = `https://www.youtube.com/watch?v=${ids.one}&list=PLstories`;
+    expect(await fetchLink(url)).toMatchObject({ status: "queued" });
+    expect((await queue())[0].next_try_at).not.toBeNull();
+    expect(asked).toBe(1);
+    for (const [minutes, times] of [
+      [6, 2],
+      [14, 2],
+      [2, 3],
+      [58, 3],
+    ] as const) {
+      await passAfter(minutes);
+      expect(asked).toBe(times);
+      expect(await queue()).toMatchObject([
+        { status: "queued" },
+        { status: "queued" },
+      ]);
+    }
+    await passAfter(3);
+    expect(asked).toBe(4);
+    for (const d of await queue()) {
+      expect(d).toMatchObject({ status: "failed", next_try_at: null });
+      expect(d.error).toContain("YouTube still refuses");
     }
     expect(await channels()).toEqual([]);
+  });
+
+  test("a video that comes starts the waits anew", async () => {
+    await server.stop();
+    const base = fake([ids.three, ids.two, ids.one]);
+    let turn = 0;
+    await start({
+      ...base,
+      async download(id, dir) {
+        // Each video is refused twice before it comes.
+        if (++turn % 3) throw new Error("HTTP Error 429: Too Many Requests");
+        return base.download(id, dir);
+      },
+    });
+    await fetchLink("https://www.youtube.com/@TestKids");
+    for (const minutes of [6, 16, 6, 16, 6, 16]) await passAfter(minutes);
+    expect(await queue()).toMatchObject([{ status: "done", done: 3 }]);
+  });
+
+  test("an earlier refusal does not shorten a later request's waits", async () => {
+    await server.stop();
+    let refuses = true;
+    await start({
+      ...fake(),
+      channel: async () => {
+        if (refuses) throw new Error("HTTP Error 429: Too Many Requests");
+        return listing([]);
+      },
+    });
+    const link = "https://www.youtube.com/@TestKids";
+    const minutesLeft = (d: { next_try_at: string }) =>
+      Math.round((Date.parse(d.next_try_at) - Date.now()) / 60_000);
+    const refusedTwice = async () => {
+      const first = await fetchLink(link);
+      expect(minutesLeft(first)).toBe(5);
+      await passAfter(6);
+      expect(minutesLeft((await queue())[0])).toBe(15);
+      return first.id;
+    };
+    await call("DELETE", `/youtube/downloads/${await refusedTwice()}`);
+    setSystemTime(Date.now() + 16 * 60_000);
+    // Removed, or ended for another reason: the next one starts with the short wait.
+    await refusedTwice();
+    refuses = false;
+    await passAfter(16);
+    expect(await queue()).toMatchObject([{ status: "failed" }]);
+    refuses = true;
+    expect(minutesLeft(await fetchLink(link))).toBe(5);
+  });
+
+  test("a title that reads like a refusal is not one", async () => {
+    await server.stop();
+    const list = listing([ids.bad, ids.one]);
+    list.videos[0]!.title = "HTTP Error 429 explained";
+    await start({ ...fake(), channel: async () => list });
+    expect(await fetchLink("https://www.youtube.com/@TestKids")).toMatchObject({
+      status: "failed",
+      done: 1,
+      next_try_at: null,
+    });
+  });
+
+  test("a wait keeps the count, and does not bring back what was deleted in it", async () => {
+    await server.stop();
+    const base = fake();
+    let refuses = true;
+    let listed = true;
+    await start({
+      ...base,
+      channel: async (...args) => {
+        if (!listed) throw new Error("HTTP Error 429: Too Many Requests");
+        return base.channel(...args);
+      },
+      async download(id, dir) {
+        if (refuses && id === ids.two)
+          throw new Error("HTTP Error 429: Too Many Requests");
+        return base.download(id, dir);
+      },
+    });
+    await fetchLink("https://www.youtube.com/@TestKids");
+    const [{ id, cover_video_id }] = await channels();
+    await call("DELETE", `/youtube/videos/${cover_video_id}`);
+    listed = false;
+    await passAfter(6);
+    expect(await queue()).toMatchObject([
+      { status: "queued", done: 1, total: 2 },
+    ]);
+    listed = true;
+    refuses = false;
+    await passAfter(16);
+    expect(await queue()).toMatchObject([{ status: "done", done: 2 }]);
+    const { body } = await call("GET", `/youtube/channels/${id}`);
+    expect(
+      body.seasons[0].videos.map((v: { title: string }) => v.title),
+    ).toEqual([titles[ids.two]]);
+  });
+
+  test("a download that waits for YouTube can be stopped", async () => {
+    await server.stop();
+    await start({
+      ...fake(),
+      channel: async () => {
+        throw new Error("HTTP Error 429: Too Many Requests");
+      },
+    });
+    const { id } = await fetchLink("https://www.youtube.com/@TestKids");
+    expect((await call("DELETE", `/youtube/downloads/${id}`)).status).toBe(204);
+    await passAfter(6);
+    expect(await queue()).toEqual([]);
   });
 
   test("a refused playlist still remembers the show chosen for it", async () => {
