@@ -21,6 +21,7 @@ Left out:
 - IMDb and Rotten Tomatoes ratings. Neither has a free API, and OMDb needs a key from every user. TMDB's score is shown.
 - Torrents.
 - Changing Custom Format Scores. Profiles use TRaSH's.
+- Renaming, merging and splitting Members, unless one person turns out to show up twice.
 
 ## Stack and conventions
 

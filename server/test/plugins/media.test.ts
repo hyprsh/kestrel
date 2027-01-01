@@ -249,6 +249,76 @@ describe("silo", () => {
     ).toEqual(["a", "a", "b", "b"]);
   });
 
+  test("lists what is on the watchlist of every profile on every account", async () => {
+    const base = "/api/v2/admin/users";
+    const last = { has_more: false };
+    const pages: Record<string, unknown> = {
+      [base]: {
+        items: [{ id: "1" }],
+        page: { has_more: true, next_cursor: "2" },
+      },
+      [`${base}?2`]: { items: [{ id: "7" }], page: last },
+      [`${base}/1/profiles`]: { items: [{ id: "a" }, { id: "b" }], page: last },
+      [`${base}/7/profiles`]: { items: [{ id: "c" }], page: last },
+      [`${base}/1/profiles/a/catalog`]: {
+        items: [{ type: "movie", tmdb_id: "603" }],
+        page: { has_more: true, next_cursor: "2" },
+      },
+      [`${base}/1/profiles/a/catalog?2`]: {
+        items: [{ type: "series", tvdb_id: "81189", tmdb_id: "1396" }],
+        page: last,
+      },
+      [`${base}/1/profiles/b/catalog`]: { items: [], page: last },
+      [`${base}/7/profiles/c/catalog`]: {
+        items: [{ type: "movie", tmdb_id: "27205" }],
+        page: last,
+      },
+    };
+    const keyOf = (call: Call) =>
+      call.path + (call.query.cursor ? `?${call.query.cursor}` : "");
+    serving((call) => Response.json(pages[keyOf(call)]));
+    expect(await silo.watchlist(c)).toEqual([
+      { kind: "movie", tmdbId: 603, tvdbId: null },
+      { kind: "series", tmdbId: 1396, tvdbId: 81189 },
+      { kind: "movie", tmdbId: 27205, tvdbId: null },
+    ]);
+    const asked = calls.find((call) => call.path.endsWith("/a/catalog"))!;
+    expect(asked.query.type).toBe("video");
+    expect(JSON.parse(asked.query.groups!)).toEqual([
+      {
+        match: "all",
+        rules: [{ field: "in_watchlist", op: "is", value: true }],
+      },
+    ]);
+
+    // Nothing that stops short may read as a shorter watchlist.
+    const all = { ...pages };
+    for (const key of Object.keys(all))
+      for (const broken of [
+        new Response("", { status: 404 }),
+        Response.json({}),
+        Response.json({ items: [] }),
+        Response.json({ items: [], page: { has_more: true } }),
+      ]) {
+        serving((call) =>
+          keyOf(call) === key ? broken : Response.json(all[keyOf(call)]),
+        );
+        await expect(silo.watchlist(c)).rejects.toMatchObject({
+          code: "unavailable",
+        });
+      }
+    serving((call) =>
+      Response.json(
+        call.path.endsWith("/a/catalog")
+          ? { items: [{ tmdb_id: "603" }], page: last }
+          : all[keyOf(call)],
+      ),
+    );
+    await expect(silo.watchlist(c)).rejects.toMatchObject({
+      code: "unavailable",
+    });
+  });
+
   test("looks items up as a profile that sees everything", async () => {
     serving(history({ items: [{ id: "kid", is_child: true }, { id: "all" }] }));
     await silo.catalog(c)("show-1");

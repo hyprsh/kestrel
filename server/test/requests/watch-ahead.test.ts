@@ -6,6 +6,7 @@ import type {
   Mark,
   Play,
   PlayHistory,
+  Watchlisted,
 } from "../../src/plugins/media-server.ts";
 import { createRegistry, type Plugin } from "../../src/plugins/plugin.ts";
 import { createWatchAhead } from "../../src/requests/watch-ahead.ts";
@@ -35,7 +36,11 @@ const play = (ref: string, over: Partial<Play> = {}): Play => ({
 });
 
 /** A store with one fake media server whose history is `plays`, and whose catalog knows a show and a movie. */
-function setup(plays: Play[], marks: Mark[] = []) {
+function setup(
+  plays: Play[],
+  marks: Mark[] = [],
+  watchlist: () => Watchlisted[] | Promise<Watchlisted[]> = () => [],
+) {
   const store = testStore();
   stores.push(store);
   const since: number[] = [];
@@ -58,6 +63,7 @@ function setup(plays: Play[], marks: Mark[] = []) {
       };
     },
     marks: async () => marks,
+    watchlist: async () => watchlist(),
     catalog: () => async (key: string) => {
       asked.push(key);
       if (key.startsWith("ep-"))
@@ -214,6 +220,45 @@ describe("marks", () => {
       { read_at: 0 },
     ]);
   });
+});
+
+describe("watchlists", () => {
+  test("are kept as last read, and one that cannot be read leaves the server unread", async () => {
+    const film: Watchlisted = { kind: "movie", tmdbId: 7, tvdbId: null };
+    const show: Watchlisted = { kind: "series", tmdbId: null, tvdbId: 8 };
+    let list = () => [film, show];
+    const { store, read } = setup([play("s1")], [], () => list());
+    const kept = () =>
+      rows(store, "SELECT kind, tmdb_id, tvdb_id FROM watchlisted");
+    await read();
+    expect(kept()).toHaveLength(2);
+    list = () => [show];
+    await read();
+    expect(kept()).toEqual([{ kind: "series", tmdb_id: null, tvdb_id: 8 }]);
+    store.db.run("UPDATE play_positions SET read_at = 0");
+    list = () => {
+      throw new Error("no watchlist");
+    };
+    await expect(read()).rejects.toThrow("no watchlist");
+    expect(kept()).toHaveLength(1);
+    expect(rows(store, "SELECT read_at FROM play_positions")).toEqual([
+      { read_at: 0 },
+    ]);
+  });
+});
+
+test("a read begun before another does not put its older watchlist over it", async () => {
+  const film: Watchlisted = { kind: "movie", tmdbId: 7, tvdbId: null };
+  const slow = Promise.withResolvers<Watchlisted[]>();
+  const answers = [slow.promise, Promise.resolve([film])];
+  const { store, read } = setup([play("s1")], [], () => answers.shift()!);
+  const both = [read(), read()];
+  await Bun.sleep(20);
+  slow.resolve([]);
+  await Promise.all(both);
+  expect(rows(store, "SELECT tmdb_id FROM watchlisted")).toEqual([
+    { tmdb_id: 7 },
+  ]);
 });
 
 describe("watch-ahead", () => {

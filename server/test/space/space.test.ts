@@ -48,6 +48,11 @@ function setup() {
       .run(silo.id, at);
   read(now);
   let reading = () => {};
+  const onRead = (then: () => void) => (reading = then);
+  const watchlisted = (kind: string, ids: { tmdb?: number; tvdb?: number }) =>
+    h.db
+      .query("INSERT INTO watchlisted VALUES (?, ?, ?, ?)")
+      .run(silo.id, kind, ids.tmdb ?? null, ids.tvdb ?? null);
   const failReads = () => {
     reading = () => {
       throw new Error("Silo is down");
@@ -124,7 +129,18 @@ function setup() {
   };
   const suggested = () =>
     space.overview().proposals.map((p) => [p.titleId, p.season, p.watched]);
-  return { ...h, space, played, file, movie, suggested, read, failReads };
+  return {
+    ...h,
+    space,
+    played,
+    file,
+    movie,
+    suggested,
+    read,
+    failReads,
+    onRead,
+    watchlisted,
+  };
 }
 
 describe("free up space", () => {
@@ -213,6 +229,43 @@ describe("free up space", () => {
       state: "reading",
       proposals: [],
     });
+  });
+
+  test("what is on a watchlist is not suggested, nor deleted once it is on one", async () => {
+    const h = setup();
+    const [listed, other, late] = [1, 2, 3].map((id) => h.movie(id, 800));
+    const show = h.series(1, "Show");
+    const { id: episode } = h.one<{ id: number }>(
+      "SELECT id FROM episodes WHERE title_id = ? AND season = 1",
+      show,
+    );
+    h.file(show, join(h.root, "Show", "e1.mkv"), 800, episode);
+    h.played({ tmdb: 99 }, 800);
+    expect(h.suggested()).toHaveLength(4);
+    h.watchlisted("movie", { tmdb: 1 });
+    // TMDB numbers movies and shows apart: this is not Movie 2.
+    h.watchlisted("series", { tmdb: 2 });
+    expect(h.suggested().map((p) => p[0])).toEqual(
+      expect.arrayContaining([other!.id, late!.id, show]),
+    );
+    expect(h.suggested()).toHaveLength(3);
+    h.watchlisted("series", { tvdb: 334824 });
+    expect(h.suggested()).toHaveLength(2);
+
+    // Put on a watchlist after the list was made: the read before the delete finds it.
+    h.onRead(() => h.watchlisted("movie", { tmdb: 3 }));
+    expect(
+      await h.byHand(() =>
+        h.space.delete([{ titleId: late!.id, season: null }]),
+      ),
+    ).toMatchObject({
+      deleted: 0,
+      failed: [{ title: "Movie 3", reason: "it is no longer suggested" }],
+    });
+    expect([listed, late].map((m) => existsSync(m!.path))).toEqual([
+      true,
+      true,
+    ]);
   });
 
   test("a season is listed once it is over, and a half-watched one only after a year", async () => {
