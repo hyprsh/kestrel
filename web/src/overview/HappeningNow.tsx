@@ -16,13 +16,16 @@ import {
 } from "../api/attention";
 import type { OriginalsAvailable } from "../api/offers";
 import { useQueue } from "../api/queue";
+import { useDownloads } from "../api/youtube";
 import { useOpenGrab } from "../activity/GrabSubject";
+import { useOpenDownload } from "../activity/YouTubeRows";
+import { isActive } from "../youtube/downloads";
 import { useCancel } from "../grabs/useCancel";
 import { planWaiting, useAdoption, type Adoption } from "../api/adoption";
 import { NowCard, NowList, NowRow } from "../layout/NowCard";
 import { useAttentionAction } from "./useAttentionAction";
 import { Offers } from "./OriginalsRow";
-import { DownloadingCard } from "./Downloads";
+import { DownloadingCard, type Downloading } from "./Downloads";
 import type { OverviewNav } from "./nav";
 import { firstFive, ViewAllHere } from "./Section";
 import { Button } from "../components/Button";
@@ -47,14 +50,23 @@ export function useHappeningNow(
   onOpenAdoption: () => void,
 ) {
   const openGrab = useOpenGrab(onOpenTitle);
+  const openDownload = useOpenDownload();
   const attention = useAttention();
   const queue = useQueue();
+  const youtube = useDownloads();
   const adoption = useAdoption().data;
   const [all, setAll] = useState(false);
   const [originalsOpen, setOriginalsOpen] = useState(false);
   const rows = attention.data?.rows ?? [];
   const shown = shownRows(rows, all);
-  const downloads = queue.data ?? [];
+  const downloads: Downloading[] = [
+    ...(queue.data ?? []).map((grab) => ({ grab })),
+    // The list is newest first; what was asked for first runs first.
+    ...(youtube.data ?? [])
+      .filter(isActive)
+      .reverse()
+      .map((d) => ({ youtube: d })),
+  ];
   const items = firstFive(downloads);
   const groups: Group[] = [];
   if (adoption && planWaiting(adoption.state)) groups.push("adoption");
@@ -69,7 +81,10 @@ export function useHappeningNow(
     ...groups.map(
       (g) => () => (g === "adoption" ? onOpenAdoption() : toggleOriginals()),
     ),
-    ...items.map((i) => () => openGrab(i)?.()),
+    ...items.map(
+      (i) => () =>
+        "grab" in i ? openGrab(i.grab)?.() : openDownload(i.youtube),
+    ),
   ];
   return {
     attention,
@@ -85,7 +100,7 @@ export function useHappeningNow(
     items,
     groups,
     enter,
-    loaded: !attention.isPending && !queue.isPending,
+    loaded: !attention.isPending && !queue.isPending && !youtube.isPending,
   };
 }
 

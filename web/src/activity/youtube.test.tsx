@@ -201,10 +201,7 @@ describe("YouTube downloads in Activity", () => {
     expect(removed).toEqual([4]);
     await waitFor(() => expect(screen.queryByText("Songs")).toBeNull());
     await userEvent.click(
-      screen.getByRole("button", { name: "More for Stories" }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Open Test Kids" }),
+      screen.getByRole("button", { name: "Open Test Kids" }),
     );
     const page = await screen.findByRole("region", { name: "Test Kids" });
     // What is on its way there, and only that.
@@ -229,7 +226,9 @@ describe("YouTube downloads in Activity", () => {
       screen.getByText("1 of 2 videos failed. One: gone", { exact: true }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Open Test Kids" }),
+      within(await section("History")).getByRole("button", {
+        name: "Open Test Kids",
+      }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     await findToast("YouTube download cleared");

@@ -171,6 +171,7 @@ export function LiveRow({
   gist,
   note,
   nav,
+  link,
   actions,
   more,
   below,
@@ -183,6 +184,8 @@ export function LiveRow({
   /** What a person has to do, on lines of its own. */
   note?: string;
   nav: RowNav;
+  /** A button that is always there on a wide screen. */
+  link?: React.ReactNode;
   actions: React.ReactNode;
   more: React.ReactNode;
   below?: React.ReactNode;
@@ -199,6 +202,7 @@ export function LiveRow({
       right={
         phone ? undefined : (
           <>
+            {link}
             {state}
             <span className="flex w-16 justify-end gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
               {actions}
