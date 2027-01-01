@@ -170,8 +170,20 @@ export function createYoutube(deps: YoutubeDeps) {
   const waiting = () => now() < waitUntil;
   /** What each unfinished request has brought: one deleted while it waits does not come back. */
   const brought = new Map<number, Set<string>>();
+  /** The show a waiting request will go into, as far as that is known without asking YouTube: its page lists it. */
+  function expected(d: DownloadRow): ChannelRow | null | undefined {
+    if (d.show) return showCalled(d.show);
+    const link = parseLink(d.url);
+    if (!link) return null;
+    return link.kind === "channel"
+      ? channelBy(link.path.replace(/^channel\//, ""))
+      : remembered(link.kind === "playlist" ? link.id : link.list);
+  }
   const shown = (d: DownloadRow) => ({
     ...d,
+    channel_id:
+      d.channel_id ??
+      (d.status === "queued" ? (expected(d)?.id ?? null) : null),
     next_try_at: d.status === "queued" && waiting() ? waitUntil : null,
   });
   /** When each channel or video last failed to be described, in this run of the server. */
@@ -954,11 +966,6 @@ export function createYoutube(deps: YoutubeDeps) {
           failures.push(`${ref.title}: ${message(error)}`);
         }
       }
-      // They were all there already, maybe in another show than asked for.
-      if (!had.size) {
-        const at = videos.map((v) => showOf(v.id)).find((id) => id !== null);
-        if (at) update({ channel_id: at });
-      }
       // Also when every video was there already, and so none was filed.
       const chosen = row.show && playlist.id ? showCalled(row.show) : null;
       if (chosen) remember(playlist.id, chosen);
@@ -967,7 +974,15 @@ export function createYoutube(deps: YoutubeDeps) {
         throw new Error(
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
         );
-      update({ status: "done", finished_at: now() });
+      // When they were all there already, maybe in another show than asked for, it is the one that has them.
+      const has = had.size
+        ? undefined
+        : videos.map((v) => showOf(v.id)).find((id) => id !== null);
+      update({
+        status: "done",
+        finished_at: now(),
+        ...(has && { channel_id: has }),
+      });
       refusals = 0;
       brought.delete(row.id);
     } catch (error) {
@@ -1120,8 +1135,7 @@ export function createYoutube(deps: YoutubeDeps) {
   return {
     add(url: string, rootFolder?: string | null, asked = "") {
       const show = showAsked(asked);
-      const link = parseLink(url);
-      if (!link)
+      if (!parseLink(url))
         throw invalidFields([
           {
             field: "url",
@@ -1144,17 +1158,11 @@ export function createYoutube(deps: YoutubeDeps) {
         )
         .get(url.trim(), show);
       if (same) return shown(same);
-      // As far as it is known without asking YouTube, so that its page lists it while it waits.
-      const there = show
-        ? showCalled(show)
-        : link.kind === "channel"
-          ? channelBy(link.path.replace(/^channel\//, ""))
-          : remembered(link.kind === "playlist" ? link.id : link.list);
       const { lastInsertRowid } = db
         .query(
-          "INSERT INTO youtube_downloads (url, show, root_folder, status, created_at, channel_id) VALUES (?, ?, ?, 'queued', ?, ?)",
+          "INSERT INTO youtube_downloads (url, show, root_folder, status, created_at) VALUES (?, ?, ?, 'queued', ?)",
         )
-        .run(url.trim(), show, root, now(), there?.id ?? null);
+        .run(url.trim(), show, root, now());
       changed();
       deps.kick();
       return shown(download(Number(lastInsertRowid)));

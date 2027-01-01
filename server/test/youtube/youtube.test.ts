@@ -270,6 +270,41 @@ describe("downloads", () => {
     });
   });
 
+  test("a playlist that waits stays in its show, as does one queued before the show was there", async () => {
+    await server.stop();
+    const base = fake();
+    await start({
+      ...base,
+      async download(id, dir) {
+        if (id === ids.three) throw new YoutubeRefused();
+        return base.download(id, dir);
+      },
+      playlist: async () => listing([ids.one, ids.two, ids.three], "Stories"),
+    });
+    const ask = (url: string, show: string) =>
+      call("POST", "/youtube/downloads", { url, show });
+    await ask(`https://youtu.be/${ids.one}`, "Bedtime");
+    await pass();
+    for (const list of ["PLa", "PLb"])
+      await ask(`https://www.youtube.com/playlist?list=${list}`, "Trips");
+    await pass();
+    const trips = (await channels()).find(
+      (c: { title: string }) => c.title === "Trips",
+    ).id;
+    expect(await queue()).toMatchObject([
+      { status: "queued", done: 0, channel_id: trips },
+      { status: "queued", done: 2, channel_id: trips },
+      { status: "done" },
+    ]);
+    // The other brings nothing before it is refused, and its first video is in another show.
+    await call("DELETE", `/youtube/downloads/${(await queue())[1].id}`);
+    await passAfter(6);
+    expect(await queue()).toMatchObject([
+      { status: "queued", done: 2, channel_id: trips },
+      { status: "done" },
+    ]);
+  });
+
   test("a failed download has its show and end too", async () => {
     await server.stop();
     await start(fake([ids.bad, ids.one]));
