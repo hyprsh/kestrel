@@ -162,6 +162,7 @@ const supports = (caps: SearchCaps, param: string) =>
 
 /** The ID search the indexer can serve, if any. */
 function idQuery(query: Query, caps: Caps): SearchQuery | null {
+  if (query.media === "music") return null;
   const can = query.media === "tv" ? caps.tv : caps.movie;
   if (!can.available) return null;
   const out: SearchQuery = {
@@ -180,7 +181,7 @@ function idQuery(query: Query, caps: Caps): SearchQuery | null {
 /** What a request asks for, in words for the debug lines. */
 const asks = (q: SearchQuery): string =>
   [
-    q.media === "tv" ? "Series" : "Movies",
+    { tv: "Series", movie: "Movies", music: "Music" }[q.media],
     q.mode === "rss" && "feed",
     q.text && JSON.stringify(q.text),
     q.imdbId && `imdb=${q.imdbId}`,

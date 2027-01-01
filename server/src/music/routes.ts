@@ -4,6 +4,8 @@ import { handle, type Handler } from "../api/router.ts";
 import { MetadataError } from "../metadata/error.ts";
 import type { AlbumRow, Music } from "./music.ts";
 
+const at = (ms: number) => new Date(ms).toISOString();
+
 const albumView = (a: AlbumRow) => ({
   id: a.id,
   mbid: a.mbid,
@@ -12,7 +14,7 @@ const albumView = (a: AlbumRow) => ({
   type: a.type,
   year: a.year,
   tracks: a.tracks,
-  added_at: new Date(a.added_at).toISOString(),
+  added_at: at(a.added_at),
 });
 
 async function upstream<T>(work: Promise<T>): Promise<T> {
@@ -61,6 +63,35 @@ export function musicHandlers(music: Music): Handler[] {
         })),
       };
     }),
+    handle(
+      contract.listAlbumReleases,
+      async ({ params, request, noTimeout }) => {
+        noTimeout();
+        const found = await music.releases(params.id, request.signal);
+        return {
+          items: found.items.map(({ release: r, quality, extra, blocked }) => ({
+            name: r.title,
+            indexer: r.indexerName,
+            indexer_id: r.indexerId,
+            size: r.size,
+            published_at: r.publishDate ? at(r.publishDate) : null,
+            quality,
+            extra,
+            blocked,
+            grabs: r.grabs,
+            info_url: r.infoUrl,
+          })),
+          failures: found.failures.map((f) => ({
+            indexer_id: f.indexerId,
+            indexer: f.indexerName,
+            code: f.code,
+            message: f.message,
+          })),
+          searched_at: at(found.at),
+          indexers_asked: found.asked,
+        };
+      },
+    ),
     handle(contract.removeAlbum, ({ params }) => music.remove(params.id), [
       "music",
     ]),

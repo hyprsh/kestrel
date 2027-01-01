@@ -326,6 +326,7 @@ export function createApp({
       configDir: config.configDir ?? dataDir,
       fetch: musicSource?.fetch,
     }),
+    indexers,
   });
 
   // A download client may never delete in or above where the Library lives.

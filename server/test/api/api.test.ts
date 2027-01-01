@@ -355,6 +355,7 @@ describe("the contract", () => {
       "/music/albums",
       "/music/albums/{id}",
       "/music/albums/{id}/cover",
+      "/music/albums/{id}/releases",
       "/music/search",
       "/original-offers",
       "/own/{size}",

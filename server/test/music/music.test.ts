@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { MusicBrainz, pickEdition } from "../../src/music/musicbrainz.ts";
+import { serve } from "../fakes.ts";
 import { startApp, tempDir } from "../support.ts";
 
 const id = (n: number) =>
@@ -379,4 +380,91 @@ test("the music folder keeps apart from Movies and Series", async () => {
   expect((await save({ music: [] })).body.music).toEqual([]);
   expect((await call("GET", "/music/search?q=paper")).status).toBe(409);
   expect((await save({ movies: [] })).status).toBe(422);
+});
+
+/** A Newznab indexer that answers every search with these names, and the searches it was asked. */
+function newznab(names: [name: string, mb: number, category: number][]) {
+  const asked: URLSearchParams[] = [];
+  const url = serve((_, { searchParams: query }) => {
+    if (query.get("t") === "caps")
+      return new Response(
+        '<caps><limits max="100" default="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>',
+      );
+    asked.push(query);
+    return new Response(
+      `<rss><channel>${names
+        .map(
+          ([name, mb, category], i) =>
+            `<item><title>${name}</title><guid>${name}</guid><enclosure url="http://indexer.example/${i}" length="${mb * 1e6}"/><attr name="category" value="${category}"/></item>`,
+        )
+        .join("")}</channel></rss>`,
+    );
+  });
+  return { url, asked };
+}
+
+test("an Album's Releases are searched for, best first, and a failing indexer is named", async () => {
+  const good = newznab([
+    ["The Examples-Paper Boats-2004-GRP", 90, 3010],
+    ["The Examples-Paper Boats-24BIT-WEB-FLAC-2004-GRP", 900, 3040],
+    ["The Examples-Paper Boats Live-CD-FLAC-2004-GRP", 400, 3040],
+    ["The Examples-Paper Boats-CD-FLAC-2004-GRP", 400, 3040],
+    ["The Examples-Tin Cars-CD-FLAC-2004-GRP", 400, 3040],
+  ]);
+  const bad = serve(() => new Response("", { status: 500 }));
+  const { call, app } = await start();
+  for (const [name, url] of [
+    ["Good", good.url],
+    ["Bad", bad],
+  ])
+    expect(
+      (
+        await call("POST", "/plugin-instances", {
+          plugin_id: "newznab",
+          name,
+          config: { url, api_key: "k", search_gap_seconds: 0 },
+        })
+      ).status,
+    ).toBe(201);
+  const { id: album } = (await call("POST", "/music/albums", { mbid: group }))
+    .body;
+  good.asked.length = 0;
+  const first = await call("GET", `/music/albums/${album}/releases`);
+  expect(first.status).toBe(200);
+  expect(
+    first.body.items.map((i: { name: string; quality: string }) => [
+      i.quality,
+      i.name.slice(13),
+    ]),
+  ).toEqual([
+    ["flac", "Paper Boats-CD-FLAC-2004-GRP"],
+    ["flac24", "Paper Boats-24BIT-WEB-FLAC-2004-GRP"],
+    ["unknown", "Paper Boats-2004-GRP"],
+    ["flac", "Paper Boats Live-CD-FLAC-2004-GRP"],
+  ]);
+  expect(first.body.items[3].extra).toBe("live");
+  expect(first.body.failures).toMatchObject([{ indexer: "Bad" }]);
+  expect(first.body.indexers_asked).toBe(2);
+  expect(good.asked.map((q) => [q.get("t"), q.get("cat"), q.get("q")])).toEqual(
+    [["search", "3010,3040", "The Examples Paper Boats"]],
+  );
+
+  // What is on the Blocklist goes last.
+  app.store.db
+    .query(
+      "INSERT INTO blocklist (release_name, guid, published_at, size, reason, created_at) VALUES (?1, ?1, 0, 0, 'test', 0)",
+    )
+    .run("The Examples-Paper Boats-CD-FLAC-2004-GRP");
+  const again = (await call("GET", `/music/albums/${album}/releases`)).body;
+  expect(again.items.at(-1)).toMatchObject({
+    blocked: true,
+    name: "The Examples-Paper Boats-CD-FLAC-2004-GRP",
+  });
+
+  const asked = good.asked.length;
+  await call("PATCH", "/settings/root-folders", { music: [] });
+  expect((await call("GET", `/music/albums/${album}/releases`)).status).toBe(
+    409,
+  );
+  expect(good.asked.length).toBe(asked);
 });
