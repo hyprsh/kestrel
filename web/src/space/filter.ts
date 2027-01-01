@@ -115,10 +115,12 @@ export const spaceQualifiers: Facet[] = [
 export const sortOf = (q: Query): string | null =>
   valuesOf(q, "sort")?.[0]?.split("-")[0] ?? null;
 
-/** The instant `months` before `now`. */
+/** The instant `months` before `now`, on the month's last day where it has no such day. */
 function before(now: number, months: number): number {
   const at = new Date(now);
+  const day = at.getDate();
   at.setMonth(at.getMonth() - months);
+  if (at.getDate() !== day) at.setDate(0);
   return at.getTime();
 }
 

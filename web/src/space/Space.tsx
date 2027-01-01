@@ -128,7 +128,8 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
   const keep = useSetKeep();
   const free = useFreeSpace();
   const [ticked, setTicked] = useState(() => new Set<string>());
-  const [confirming, setConfirming] = useState(false);
+  /** What was ticked and shown when Delete was pressed: nothing can join it while the question is open. */
+  const [confirming, setConfirming] = useState<Set<string> | null>(null);
   const [done, setDone] = useState<(Freed & { forGood: boolean }) | null>(null);
   // The list follows the field from a deferred copy, so that typing is not held up by thousands of suggestions.
   const applied = useDeferredValue(query);
@@ -145,7 +146,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
   const kind = picked?.length === 1 ? picked[0]! : "all";
   const shown = listed.slice(0, limit);
   // Only what is on screen: a row can drop out, or be filtered away, while it is ticked.
-  const chosen = shown.filter((p) => ticked.has(keyOf(p)));
+  const chosen = shown.filter((p) => (confirming ?? ticked).has(keyOf(p)));
   const bytes = chosen.reduce((n, p) => n + p.size, 0);
   const total = listed.reduce((n, p) => n + p.size, 0);
   const failed = keep.error;
@@ -342,7 +343,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
               onClick={() => {
                 setDone(null);
                 free.reset();
-                setConfirming(true);
+                setConfirming(new Set(chosen.map(keyOf)));
               }}
             >
               Delete {count} ({bytesText(bytes)})
@@ -380,8 +381,8 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
         </section>
       )}
       <DestructiveActionModal
-        open={confirming}
-        onCancel={() => setConfirming(false)}
+        open={confirming !== null}
+        onCancel={() => setConfirming(null)}
         onConfirm={() =>
           free.mutate(
             chosen.map((p) => ({
@@ -393,7 +394,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
               onSuccess: (result) => {
                 setDone({ ...result, forGood: false });
                 setTicked(new Set());
-                setConfirming(false);
+                setConfirming(null);
               },
             },
           )

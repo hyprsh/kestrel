@@ -77,6 +77,14 @@ test.each([
   expect(kept(query)).toEqual(expected);
 });
 
+test("six months before August 31 is the end of February", () => {
+  const march = proposal("Harbour", { arrived_at: "2027-03-02T12:00:00Z" });
+  const q = parseQuery("here:6m", spaceQualifiers);
+  const at = (day: string) =>
+    filterSpace([march], q, Date.parse(`${day}T12:00:00Z`)).length;
+  expect([at("2027-08-31"), at("2027-09-03")]).toEqual([0, 1]);
+});
+
 test.each([
   ["size-desc", ["Harbour", "Lantern10", "Arrivals", "Lantern2"]],
   ["size-asc", ["Lantern2", "Arrivals", "Lantern10", "Harbour"]],

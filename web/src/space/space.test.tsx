@@ -63,15 +63,12 @@ const trashed = (id: string, title: string, size: number) => ({
   expires_at: "2030-01-08T12:00:00Z",
 });
 
-function open(address = "/space") {
+function open(
+  address = "/space",
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   history.replaceState(null, "", address);
-  render(
-    <App
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    />,
-  );
+  render(<App client={client} />);
   return userEvent.setup();
 }
 
@@ -180,6 +177,54 @@ describe("Free up space", () => {
     expect(
       screen.getByRole("checkbox", { name: "Tick all shown" }),
     ).toBeDisabled();
+  });
+
+  it("adds nothing to a deletion while its question is open", async () => {
+    const sent: unknown[] = [];
+    const movie = overview.proposals[0]!;
+    // 51 rows, of which the last is not shown.
+    let proposals = Array.from({ length: 51 }, (_, i) => ({
+      ...movie,
+      title_id: i + 1,
+      title: `Movie ${i + 1}`,
+      size: 100 - i,
+    }));
+    server.use(
+      on(getSpace, ({ response }) =>
+        response(200).json({ ...overview, proposals }),
+      ),
+      on(freeSpace, async ({ request, response }) => {
+        sent.push(await request.clone().json());
+        return response(200).json({ deleted: 1, bytes: 1024, failed: [] });
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = open("/space?q=sort:size-asc", client);
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Delete Movie 51 (2014)" }),
+    );
+    await user.click(
+      screen.getByRole("checkbox", { name: "Delete Movie 2 (2014)" }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Sort/ }));
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Largest" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /^Delete 1 item/ }),
+    );
+    await screen.findByRole("alertdialog");
+    // Movie 1 drops out, which moves the ticked Movie 51 into view.
+    proposals = proposals.slice(1);
+    await client.invalidateQueries({ queryKey: ["space"] });
+    await screen.findByLabelText("Delete Movie 51 (2014)");
+    await user.click(screen.getByRole("button", { name: "Delete Files" }));
+    await screen.findByText(/Moved 1 item to the trash/);
+    expect(sent).toEqual([
+      { items: [{ title_id: 2, season: null, copy: null }] },
+    ]);
   });
 
   it("says which Version goes and which stays, and sends that one only", async () => {
