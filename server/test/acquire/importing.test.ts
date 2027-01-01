@@ -173,14 +173,18 @@ describe("the seam to Import", () => {
     let end: () => ImportOutcome = () => {
       throw new Error("broken");
     };
-    const loop = importLoop(acquire, {
-      import: async (_, run) => {
-        counts.push(await checking());
-        run!.checking!(2);
-        counts.push(await checking());
-        return end();
+    const loop = importLoop(
+      acquire,
+      {
+        import: async (_, run) => {
+          counts.push(await checking());
+          run!.checking!(2);
+          counts.push(await checking());
+          return end();
+        },
       },
-    });
+      { import: async () => end(), tidy: () => true },
+    );
     const pass = () =>
       loop.run({
         signal: new AbortController().signal,

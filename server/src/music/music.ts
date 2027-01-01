@@ -8,6 +8,7 @@ import { conflict, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
 import type { Failure, Indexers } from "../indexers/indexers.ts";
+import type { AlbumFiles } from "./import.ts";
 import type { Covers } from "./covers.ts";
 import {
   type AlbumGrabDeps,
@@ -53,6 +54,7 @@ export interface MusicDeps {
   covers: Covers;
   indexers: Pick<Indexers, "fetch" | "search" | "markFit">;
   downloads: AlbumGrabDeps["downloads"];
+  files: Pick<AlbumFiles, "existing" | "reachable" | "remove" | "tidy">;
   /** Cancels what is being downloaded for an Album. */
   cancelAlbum: (id: number) => Promise<void>;
 }
@@ -65,6 +67,7 @@ export function createMusic({
   covers,
   indexers,
   downloads,
+  files,
   cancelAlbum,
 }: MusicDeps) {
   const { db } = store;
@@ -75,6 +78,7 @@ export function createMusic({
     indexers,
     downloads,
     blocked,
+    existing: files.existing,
     now: Date.now,
   });
   const columns =
@@ -185,19 +189,26 @@ export function createMusic({
       return album(id);
     },
 
-    async remove(id: number): Promise<void> {
+    /** With `deleteFiles` what Kestrel filed goes too, if it is unchanged. Says which files were left for that. */
+    async remove(id: number, deleteFiles: boolean): Promise<string[]> {
       const { title, artist } = album(id);
+      // An unmounted disk looks like files already gone.
+      if (deleteFiles && !files.reachable(id))
+        throw conflict("The music folder with its files cannot be reached");
       // First, so that a client that cannot be reached leaves everything as it was.
       await cancelAlbum(id);
       grabs.forget(id);
+      files.tidy();
+      const left = deleteFiles ? files.remove(id) : [];
       db.query("DELETE FROM albums WHERE id = ?").run(id);
       history.record({
         kind: "album_removed",
-        message: `Removed ${title} by ${artist}`,
+        message: `Removed ${title} by ${artist}${deleteFiles ? " and deleted its files" : ""}${left.length ? `, leaving ${left.length} that were changed since` : ""}`,
         reason: "removed by hand",
-        data: { album_id: id },
+        data: { album_id: id, ...(left.length && { left }) },
       });
       await covers.remove(id);
+      return left;
     },
 
     /** Asks every indexer for an Album. Releases that are not it are left out. */

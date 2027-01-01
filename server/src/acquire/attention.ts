@@ -102,7 +102,9 @@ export function grabRows(
             action("retry", "Retry now", `/grabs/${one.id}/retry-import`),
             action("discard", "Discard", `/grabs/${one.id}/discard`, {
               confirm:
-                "Discard this Grab? Its downloaded files are deleted and the Version is searched for again.",
+                one.album_id === null
+                  ? "Discard this Grab? Its downloaded files are deleted and the Version is searched for again."
+                  : "Discard this Grab? Its downloaded files are deleted.",
             }),
             stalledLog,
           ]

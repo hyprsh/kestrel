@@ -134,8 +134,14 @@ export const removeAlbum = route({
   method: "DELETE",
   path: "/music/albums/:id",
   operationId: "removeAlbum",
-  summary: "Take an Album out of the Library",
+  summary:
+    "Remove an Album and cancel its download. With `delete_files` the files Kestrel filed go too, except those changed since",
   params: s.object({ id: s.int() }),
+  query: s.object({ delete_files: s.optional(s.boolean()) }),
+  response: s.object({
+    /** The files that were changed since, and so were kept. */
+    left: s.array(s.string()),
+  }),
 });
 
 export const getAlbumCover = route({

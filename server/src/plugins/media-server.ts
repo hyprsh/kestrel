@@ -78,6 +78,8 @@ export interface Watchlisted {
 }
 
 export interface MediaServer extends Plugin {
+  /** It plays music too. One that does not is not told of album folders. */
+  music?: true;
   /** A folder the server cannot place is `not_found`, naming it; the other changes are still sent. */
   refresh(
     conn: Connection,

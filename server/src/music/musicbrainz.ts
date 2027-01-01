@@ -22,6 +22,7 @@ const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const maxName = 500;
 /** No real album comes near it. */
 const maxTracks = 1000;
+const maxEditions = 5;
 
 export const isMbid = (id: string) => uuid.test(id);
 
@@ -229,6 +230,41 @@ export class MusicBrainz {
       .flatMap((g) => albumOf(g) ?? []);
   }
 
+  async #editions(mbid: string): Promise<Edition[]> {
+    const { releases } = await this.#get("release", {
+      "release-group": mbid,
+      inc: "media",
+      limit: "100",
+    });
+    return objects(releases).flatMap((r) => editionOf(r) ?? []);
+  }
+
+  async #tracks(releaseMbid: string): Promise<Track[] | null> {
+    const release = await this.#get(`release/${releaseMbid}`, {
+      inc: "recordings artist-credits",
+    });
+    const tracks = tracksOf(release);
+    return tracks.length && tracks.length <= maxTracks ? tracks : null;
+  }
+
+  /**
+   * The album's editions with this many tracks, official ones first, without the one held already. Each costs a request,
+   * and editions with as many tracks are mostly the same, so only a few are read.
+   */
+  async *editions(
+    mbid: string,
+    count: number,
+    held: string,
+  ): AsyncGenerator<{ mbid: string; tracks: Track[] }> {
+    const fit = (await this.#editions(mbid))
+      .filter((e) => e.tracks === count && e.mbid !== held)
+      .sort((a, b) => Number(b.official) - Number(a.official));
+    for (const edition of fit.slice(0, maxEditions)) {
+      const tracks = await this.#tracks(edition.mbid);
+      if (tracks) yield { mbid: edition.mbid, tracks };
+    }
+  }
+
   /** The album with its tracks. Its `mbid` can differ from the one asked for, when MusicBrainz joined two entries. */
   async album(mbid: string): Promise<FullAlbum> {
     const album = albumOf(
@@ -239,24 +275,14 @@ export class MusicBrainz {
         "unavailable",
         "MusicBrainz sent an answer without the album",
       );
-    const { releases } = await this.#get("release", {
-      "release-group": album.mbid,
-      inc: "media",
-      limit: "100",
-    });
-    const edition = pickEdition(
-      objects(releases).flatMap((r) => editionOf(r) ?? []),
-    );
+    const edition = pickEdition(await this.#editions(album.mbid));
     if (!edition)
       throw new MetadataError(
         "not_found",
         "MusicBrainz has no track list for this album",
       );
-    const release = await this.#get(`release/${edition.mbid}`, {
-      inc: "recordings artist-credits",
-    });
-    const tracks = tracksOf(release);
-    if (!tracks.length || tracks.length > maxTracks)
+    const tracks = await this.#tracks(edition.mbid);
+    if (!tracks)
       throw new MetadataError(
         "not_found",
         "MusicBrainz has no track list for this album",

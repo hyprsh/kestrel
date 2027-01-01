@@ -30,7 +30,7 @@ export function createMediaRefresher({
   delayMs: delay = delayMs,
   retryBaseMs: base = retryBaseMs,
 }: RefresherDeps) {
-  const pending = new Set<string>();
+  const pending = { titles: new Set<string>(), albums: new Set<string>() };
   const sending = new Set<Promise<void>>();
   const stopping = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -117,31 +117,34 @@ export function createMediaRefresher({
     }
   }
 
-  async function send(folders: string[]): Promise<void> {
+  async function send(folders: string[], music: boolean): Promise<void> {
     const changes = folders.map((path): Change => ({
       path,
       kind: existsSync(path) ? "modified" : "deleted",
     }));
-    // The feed comes first, so it is written with no media server configured.
-    for (const change of changes)
-      feed.record(change.path, change.kind !== "deleted");
+    // The feed comes first, so it is written with no media server configured. Silo reads it, which plays no music.
+    if (!music)
+      for (const change of changes)
+        feed.record(change.path, change.kind !== "deleted");
     await Promise.all(
-      servers().map(async (server) => {
-        const batches = Array.from(
-          { length: Math.ceil(changes.length / batchSize) },
-          (_, i) => changes.slice(i * batchSize, (i + 1) * batchSize),
-        );
-        await Promise.all(
-          Array.from({ length: inFlight }, async () => {
-            for (
-              let batch = batches.shift();
-              batch && !stopping.signal.aborted;
-              batch = batches.shift()
-            )
-              await tell(server, batch);
-          }),
-        );
-      }),
+      servers()
+        .filter((s) => !music || s.plugin.music)
+        .map(async (server) => {
+          const batches = Array.from(
+            { length: Math.ceil(changes.length / batchSize) },
+            (_, i) => changes.slice(i * batchSize, (i + 1) * batchSize),
+          );
+          await Promise.all(
+            Array.from({ length: inFlight }, async () => {
+              for (
+                let batch = batches.shift();
+                batch && !stopping.signal.aborted;
+                batch = batches.shift()
+              )
+                await tell(server, batch);
+            }),
+          );
+        }),
     );
   }
 
@@ -149,10 +152,11 @@ export function createMediaRefresher({
   async function flush(): Promise<void> {
     clearTimeout(timer);
     timer = undefined;
-    if (pending.size) {
-      const folders = [...pending];
-      pending.clear();
-      const task: Promise<void> = send(folders)
+    for (const [kind, folders] of Object.entries(pending)) {
+      if (!folders.size) continue;
+      const changed = [...folders];
+      folders.clear();
+      const task: Promise<void> = send(changed, kind === "albums")
         .catch((error) => console.warn("media server refresh failed:", error))
         .finally(() => sending.delete(task));
       sending.add(task);
@@ -160,13 +164,17 @@ export function createMediaRefresher({
     await Promise.all(sending);
   }
 
+  function note(folders: Set<string>, folder: string): void {
+    if (stopping.signal.aborted) return;
+    folders.add(folder);
+    timer ??= setTimeout(() => void flush(), delay);
+  }
+
   return {
     /** Never blocks and never fails the change it follows. */
-    changed(folder: string): void {
-      if (stopping.signal.aborted) return;
-      pending.add(folder);
-      timer ??= setTimeout(() => void flush(), delay);
-    },
+    changed: (folder: string) => note(pending.titles, folder),
+    /** The same for an album's folder, which only the servers that play music are told of. */
+    albumChanged: (folder: string) => note(pending.albums, folder),
     flush,
     /** Sends what is pending, and cuts off what no server has taken in time. */
     async stop(): Promise<void> {
