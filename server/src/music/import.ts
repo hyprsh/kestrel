@@ -38,7 +38,7 @@ import {
   trackName,
 } from "./folders.ts";
 import type { MusicBrainz, Track } from "./musicbrainz.ts";
-import { matchTracks, type TrackFile } from "./tracks.ts";
+import { matchMixed, matchTracks, type TrackFile } from "./tracks.ts";
 
 interface AlbumRecord extends NamedAlbum {
   id: number;
@@ -147,15 +147,21 @@ export function createAlbumFiles({
         "SELECT disc, number, title, artist, length_ms AS lengthMs FROM album_tracks WHERE album_id = ? ORDER BY disc, number",
       )
       .all(album.id);
+    const all = [{ mbid: album.release_mbid, tracks: held }];
     const order = matchTracks(files, held);
-    if (order) return { mbid: album.release_mbid, tracks: held, files: order };
-    for await (const { mbid, tracks } of musicbrainz.editions(
+    if (order) return { ...all[0]!, files: order };
+    for await (const edition of musicbrainz.editions(
       album.mbid,
       files.length,
       album.release_mbid,
     )) {
-      const order = matchTracks(files, tracks);
-      if (order) return { mbid, tracks, files: order };
+      const order = matchTracks(files, edition.tracks);
+      if (order) return { ...edition, files: order };
+      all.push(edition);
+    }
+    for (const edition of all) {
+      const order = matchMixed(files, edition.tracks);
+      if (order) return { ...edition, files: order };
     }
     return files.length === held.length
       ? "not the tracks of this album: their titles or lengths differ"

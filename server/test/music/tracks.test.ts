@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
@@ -8,7 +8,11 @@ import {
   trackName,
 } from "../../src/music/folders.ts";
 import type { Track } from "../../src/music/musicbrainz.ts";
-import { matchTracks, type TrackFile } from "../../src/music/tracks.ts";
+import {
+  matchMixed,
+  matchTracks,
+  type TrackFile,
+} from "../../src/music/tracks.ts";
 import { parseAudio } from "../../src/probe/probe.ts";
 import { tempDir } from "../fakes.ts";
 
@@ -36,6 +40,9 @@ const file = (
 });
 const order = (files: TrackFile[], tracks: Track[]) =>
   matchTracks(files, tracks)?.map((f) => f.path.slice(3)) ?? null;
+
+const mixedOrder = (files: TrackFile[], tracks: Track[]) =>
+  matchMixed(files, tracks)?.map((f) => f.path.slice(3)) ?? null;
 
 test("files find their tracks by tags, by name, by title or by their order", () => {
   const one = disc(1, [3, 4, 5]);
@@ -183,6 +190,140 @@ test("titles that say another order or another album are believed", () => {
     "Float.flac",
     "Sink.flac",
   ]);
+});
+
+describe("discs thrown together, with each number there twice", () => {
+  const two = [...disc(1, [3, 4, 5, 3.5]), ...disc(2, [3.5, 3, 4])];
+  /** As one release group names them: the title of the last disc on every file of a number. */
+  const thrown = (minutes: number[] = [3, 4, 5, 3.5, 3.5, 3, 4]) =>
+    minutes.map((m, i) => {
+      const { number, title } = two[i]!;
+      const last = two.findLast((t) => t.number === number)!;
+      return file(`0${number}-x-${title.at(-2)}${i}.flac`, m + 0.03, {
+        number,
+        title: last.title,
+      });
+    });
+  const right = thrown().map((f) => f.path.slice(3));
+
+  test("the lengths tell them apart, by the tags' numbers or the names'", () => {
+    expect(mixedOrder(thrown().reverse(), two)).toEqual(right);
+    const untagged = thrown().map((f) => ({ ...f, number: null, title: "" }));
+    expect(mixedOrder(untagged.reverse(), two)).toEqual(right);
+    // A tag that gives every file the same disc says nothing.
+    const one = thrown().map((f) => ({ ...f, disc: 1 }));
+    expect(mixedOrder(one.reverse(), two)).toEqual(right);
+  });
+
+  test("only when two tracks of a number differ enough in length", () => {
+    // The second disc's first track is this much longer than the first disc's.
+    const apart = (seconds: number) => {
+      const tracks = two.map((t, i) =>
+        i === 4 ? { ...t, lengthMs: two[0]!.lengthMs! + seconds * 1000 } : t,
+      );
+      const files = thrown([3, 4, 5, 3.5, 3 + seconds / 60, 3, 4]);
+      return mixedOrder(files.reverse(), tracks);
+    };
+    expect(apart(9)).toEqual(right);
+    for (const seconds of [0, 1, 3, 6]) expect(apart(seconds)).toBeNull();
+  });
+
+  test("not when one is missing, double, too long or of unknown length", () => {
+    expect(matchMixed(thrown().slice(1), two)).toBeNull();
+    const files = thrown();
+    expect(
+      matchMixed([...files.slice(1), { ...files[1]! }].reverse(), two),
+    ).toBeNull();
+    expect(matchMixed(thrown([3, 4, 5.1, 3.5, 3.5, 3, 4]), two)).toBeNull();
+    const unknown = two.map((t, i) => (i === 2 ? { ...t, lengthMs: null } : t));
+    expect(matchMixed(thrown().reverse(), unknown)).toBeNull();
+  });
+
+  test("not when they are another edition with as many tracks", () => {
+    // The same songs, divided otherwise.
+    const other = [...disc(1, [3, 4, 5]), ...disc(2, [3.5, 3.5, 3, 4])];
+    expect(matchMixed(thrown().reverse(), other)).toBeNull();
+    // Two songs of like length in another order: the titles say so.
+    const swapped = two.map((t, i) =>
+      i === 2
+        ? { ...t, title: two[3]!.title, lengthMs: 5 * minute }
+        : i === 3
+          ? { ...t, title: two[2]!.title }
+          : t,
+    );
+    expect(matchMixed(thrown().reverse(), swapped)).toBeNull();
+    // Each file of a number has the title the other should have.
+    const crossed = thrown().map((f, i) =>
+      i === 0 || i === 4 ? { ...f, title: two[4 - i]!.title } : f,
+    );
+    expect(matchMixed(crossed.reverse(), two)).toBeNull();
+  });
+
+  test("not when folders, tags or names say other discs", () => {
+    const wrong = (i: number) => (i < 4 ? 2 : 1);
+    for (const say of [
+      (f: TrackFile, i: number) => ({
+        ...f,
+        path: f.path.replace("/d/", `/d/CD${wrong(i)}/`),
+      }),
+      (f: TrackFile, i: number) => ({ ...f, disc: wrong(i) }),
+      (f: TrackFile, i: number) => ({
+        ...f,
+        path: f.path.replace("/d/", `/d/CD${wrong(i)}-`),
+      }),
+      (f: TrackFile, i: number) => ({
+        ...f,
+        path: f.path.replace("/d/", `/d/Disc_${wrong(i)}-`),
+      }),
+      (f: TrackFile, i: number) => ({
+        ...f,
+        path: f.path.replace("/d/", `/d/CD_${wrong(i)}/`),
+      }),
+      (f: TrackFile, i: number) => ({
+        ...f,
+        path: f.path.replace("/d/", `/d/${wrong(i)}-`),
+      }),
+    ])
+      expect(matchMixed(thrown().map(say).reverse(), two)).toBeNull();
+    // Here the names only look as if they did.
+    const digits = thrown().map((f) => ({
+      ...f,
+      path: f.path.replace("-x-", "-10 apples-"),
+    }));
+    expect(matchMixed(digits.reverse(), two)).toHaveLength(7);
+  });
+
+  test("an exact title counts before one that is nearly the same", () => {
+    const tracks = [...disc(1, [3]), ...disc(2, [3.5])].map((t, i) => ({
+      ...t,
+      title: ["Blue (Studio)", "Blue (Live)"][i]!,
+    }));
+    const files = (titles: string[]) =>
+      titles.map((title, i) =>
+        file(`01-${title}.flac`, [3, 3.5][i]!, { number: 1, title }),
+      );
+    expect(matchMixed(files(["Blue (Live)", "Blue (Studio)"]), tracks)).toBe(
+      null,
+    );
+    expect(
+      matchMixed(files(["Blue (Live)", "Blue (Live)"]).reverse(), tracks),
+    ).toHaveLength(2);
+  });
+
+  test("a title that is there once more on another number is no obstacle", () => {
+    const tracks = [...disc(1, [3, 4]), ...disc(2, [3.5])].map((t, i) => ({
+      ...t,
+      title: ["Alpha", "Intro", "Intro"][i]!,
+    }));
+    const files = [3, 4, 3.5].map((m, i) =>
+      file(`${i}.flac`, m, { number: [1, 2, 1][i]!, title: "Intro" }),
+    );
+    expect(mixedOrder(files.toReversed(), tracks)).toEqual([
+      "0.flac",
+      "1.flac",
+      "2.flac",
+    ]);
+  });
 });
 
 test("names are made from outside text without leaving their folder", () => {
