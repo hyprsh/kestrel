@@ -464,7 +464,7 @@ The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel chang
 
 ## YouTube
 
-Kestrel downloads a YouTube video, playlist or channel when you ask. Open **Library**, choose **YouTube**, paste the link and, with more than one series Root folder, choose where it goes. A channel brings its newest 50 videos. No new videos are fetched on their own.
+Kestrel downloads a YouTube video, playlist or channel when you ask. Open **Library**, choose **YouTube**, paste the link and, with more than one series Root folder, choose where it goes. A channel brings its newest 50 videos. Videos only for a channel's paying members are left out. No new videos are fetched on their own.
 
 A channel is filed like a series, so put its folder where your media server looks for series:
 
@@ -476,6 +476,8 @@ A channel is filed like a series, so put its folder where your media server look
 ```
 
 Episodes are numbered in playlist order, a channel's oldest first, and a number is never given out twice. A video is kept once, where it was first asked for. Videos are 1080p H.264 in MP4 where YouTube has it.
+
+Kestrel waits 10 to 20 seconds between two videos, so that YouTube is less likely to refuse your server. If YouTube does refuse, the download stops and says so. Paste the link again a few hours later: videos that are there already are not downloaded again.
 
 Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it; Kestrel refuses while the folder holds videos it did not file.
 

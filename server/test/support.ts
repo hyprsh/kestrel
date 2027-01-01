@@ -17,6 +17,7 @@ export function startApp(
     prober?: AppOptions["prober"];
     ytdlp?: AppOptions["ytdlp"];
     pictureFetch?: AppOptions["pictureFetch"];
+    youtubeSleep?: AppOptions["youtubeSleep"];
   } = {},
 ) {
   const dir = options.dir ?? tempDir();
@@ -28,6 +29,7 @@ export function startApp(
     prober: options.prober,
     ytdlp: options.ytdlp,
     pictureFetch: options.pictureFetch,
+    youtubeSleep: options.youtubeSleep ?? (async () => {}),
   });
   const base = options.config?.baseUrl ?? "";
 

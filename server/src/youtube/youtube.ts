@@ -14,6 +14,7 @@ import {
   copyFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { conflict, invalidFields, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
@@ -57,9 +58,14 @@ const matchVideos = 5000;
 const matchPlaylists = 100;
 /** The season of the videos asked for without a playlist. */
 const looseSeason = { number: 1, playlist: "", title: "Videos" };
+/** What YouTube says when it refuses this server, whatever it is asked for. */
+const blocked =
+  /HTTP Error 429|rate.?limit|confirm you.re not a bot|content isn.t available, try again later/i;
 /** What says YouTube cannot be asked just now, not that this channel or video is at fault. */
-const unreachableYoutube =
-  /HTTP Error (429|5\d\d)|rate.?limit|confirm you.re not a bot|Unable to download|timed out|getaddrinfo|not installed/i;
+const unreachable =
+  /HTTP Error 5\d\d|Unable to download|timed out|getaddrinfo|not installed/i;
+/** The wait between two downloads, between these two: what yt-dlp advises against being refused (`-t sleep`). */
+const pauseMs = { least: 10_000, most: 20_000 };
 /** How long a failed one waits for its next try. */
 const retryAfterMs = 3_600_000;
 /** Failed tries at a description and pictures before they are left as they are; also what "done" is stored as. */
@@ -127,6 +133,7 @@ export interface YoutubeDeps {
   describeSoon: () => void;
   fetch: typeof fetch;
   now?: () => number;
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
 /** A show that is not a channel: it takes videos of any, and has no pictures or description of its own. */
@@ -150,6 +157,9 @@ export function createYoutube(deps: YoutubeDeps) {
   const { store, history, ytdlp, folderChanged } = deps;
   const { db } = store;
   const now = deps.now ?? Date.now;
+  const wait = deps.sleep ?? ((ms, signal) => sleep(ms, undefined, { signal }));
+  /** When the last download ended, in this run of the server. */
+  let downloadedAt = -Infinity;
   /** When each channel or video last failed to be described, in this run of the server. */
   const failedAt = new Map<string, number>();
   const changed = () => deps.changed?.();
@@ -744,12 +754,22 @@ export function createYoutube(deps: YoutubeDeps) {
         const list = await ytdlp.playlist(link.list, signal);
         playlist = { id: link.list, title: list.title };
         listing = { ...list, videos: listing.videos };
-      } catch {
-        // A private list: the video itself is still there to fetch.
+      } catch (error) {
         signal.throwIfAborted();
+        // Filed now, the video would stay outside its playlist's season.
+        if (blocked.test(message(error))) throw error;
+        // A private list: the video itself is still there to fetch.
       }
     }
     return { listing, playlist };
+  }
+
+  /** Keeps downloads apart, also those of two requests. The first one starts at once. */
+  async function pause(signal: AbortSignal): Promise<void> {
+    const { least, most } = pauseMs;
+    const since = Math.max(0, now() - downloadedAt);
+    const left = least + Math.random() * (most - least) - since;
+    if (left > 0) await wait(left, signal);
   }
 
   async function fetchOne(
@@ -863,30 +883,41 @@ export function createYoutube(deps: YoutubeDeps) {
         temp = join(there.root_folder, `.kestrel-youtube-${row.id}`);
       }
       // A channel lists its newest first; numbered oldest first, later videos go on at the end.
-      const videos =
-        link.kind === "channel"
-          ? [...listing.videos].reverse()
-          : listing.videos;
+      const videos = listing.videos.filter((v) => !v.membersOnly);
+      if (link.kind === "channel") videos.reverse();
       if (!videos.length) throw new Error("there is no video to download here");
       update({
         title: listing.title || listing.channelName,
         total: videos.length,
       });
       let done = 0;
+      let refusal = "";
       for (const ref of videos) {
         signal.throwIfAborted();
         try {
-          if (!known(ref.id))
-            await fetchOne(ref, row, listing, playlist, temp, signal);
+          if (!known(ref.id)) {
+            await pause(signal);
+            try {
+              await fetchOne(ref, row, listing, playlist, temp, signal);
+            } finally {
+              downloadedAt = now();
+            }
+          }
           update({ done: ++done });
         } catch (error) {
           signal.throwIfAborted();
+          // Asking on for the others would only make YouTube refuse for longer.
+          if (blocked.test(message(error))) {
+            refusal = message(error);
+            break;
+          }
           failures.push(`${ref.title}: ${message(error)}`);
         }
       }
       // Also when every video was there already, and so none was filed.
       const chosen = row.show && playlist.id ? showCalled(row.show) : null;
       if (chosen) remember(playlist.id, chosen);
+      if (refusal) throw new Error(refusal);
       if (failures.length)
         throw new Error(
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
@@ -894,10 +925,13 @@ export function createYoutube(deps: YoutubeDeps) {
       update({ status: "done" });
     } catch (error) {
       if (signal.aborted) return;
-      update({ status: "failed", error: message(error) });
+      const said = blocked.test(message(error))
+        ? `YouTube refuses for now. Paste the link again in a few hours. ${message(error)}`
+        : message(error);
+      update({ status: "failed", error: said });
       history.record({
         kind: "youtube_failed",
-        message: `A YouTube download failed: ${message(error)}`,
+        message: `A YouTube download failed: ${said}`,
         reason: row.url,
       });
     } finally {
@@ -1251,7 +1285,8 @@ export function createYoutube(deps: YoutubeDeps) {
           // A folder that is away says nothing about YouTube: the try does not count.
           if (error instanceof Problem && error.status === 409) return true;
           console.warn(`YouTube details: ${message(error)}`);
-          if (unreachableYoutube.test(message(error))) return false;
+          const said = message(error);
+          if (blocked.test(said) || unreachable.test(said)) return false;
           failedAt.set(key, now());
           db.query(
             `UPDATE ${table} SET details = details + 1 WHERE id = ?`,

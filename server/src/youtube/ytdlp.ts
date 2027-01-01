@@ -14,6 +14,8 @@ import { channelUrl, playlistUrl, videoUrl } from "./links.ts";
 export interface Ref {
   id: string;
   title: string;
+  /** Only for the channel's paying members, as far as the listing says. */
+  membersOnly?: boolean;
 }
 
 export interface Listing {
@@ -84,6 +86,7 @@ interface Info {
   description?: string;
   upload_date?: string;
   live_status?: string;
+  availability?: string | null;
   entries?: (Info | null)[];
   thumbnails?: { id?: string; url?: string }[];
 }
@@ -92,7 +95,13 @@ interface Info {
 const refs = (info: Info): Ref[] =>
   (info.entries ?? []).flatMap((e) =>
     e?.id && e.live_status !== "is_live" && e.live_status !== "is_upcoming"
-      ? [{ id: e.id, title: e.title ?? e.id }]
+      ? [
+          {
+            id: e.id,
+            title: e.title ?? e.id,
+            ...(e.availability === "subscriber_only" && { membersOnly: true }),
+          },
+        ]
       : [],
   );
 
