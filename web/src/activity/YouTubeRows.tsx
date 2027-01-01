@@ -63,6 +63,19 @@ export function YouTubeRow({
         pct: downloadPercent(d),
       }}
       nav={nav}
+      link={
+        channel && (
+          <Button
+            variant="secondary"
+            size="tiny"
+            className="max-lg:hidden"
+            aria-label={`Open ${channel.title}`}
+            onClick={() => open(d)}
+          >
+            Open Channel
+          </Button>
+        )
+      }
       actions={
         <Button
           variant="tertiary"

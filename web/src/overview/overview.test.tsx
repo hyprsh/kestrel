@@ -1,5 +1,11 @@
 import { on } from "../test/v2";
 import { cancelGrab } from "@contract/acquire.ts";
+import {
+  getYoutubeChannel,
+  listYoutubeChannels,
+  listYoutubeDownloads,
+  removeYoutubeDownload,
+} from "@contract/youtube.ts";
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,6 +15,8 @@ import { fakeLibrary, row } from "../test/library";
 import { fakeQueue, queueItem as item } from "../test/queue";
 import { server } from "../test/server";
 import { findToast } from "../test/toasts";
+import { youtubeChannel, youtubeDownload } from "../test/youtube";
+import { clockTime } from "../time";
 
 const renderApp = () =>
   render(
@@ -46,6 +54,73 @@ describe("Overview", () => {
       within(row).getByRole("img", { name: "HD: Downloading 75%" }),
     ).toBeInTheDocument(); // the Slot's chip, for a Movie
     expect(within(row).queryByText("Upgrade")).not.toBeInTheDocument();
+  });
+
+  it("lists the YouTube downloads that wait or run after the Grabs, opens their channel and stops them", async () => {
+    fakeQueue([item()]);
+    const removed: number[] = [];
+    const nextTry = "2026-03-04T12:00:00Z";
+    let list = [
+      youtubeDownload({
+        id: 3,
+        title: "Songs",
+        total: 4,
+        done: 1,
+        next_try_at: nextTry,
+      }),
+      youtubeDownload({
+        id: 2,
+        title: "Stories",
+        status: "running",
+        total: 13,
+        done: 4,
+        channel_id: 1,
+      }),
+      youtubeDownload({ id: 1, title: "Crafts", status: "done" }),
+    ];
+    server.use(
+      on(listYoutubeDownloads, ({ response }) =>
+        response(200).json({ downloads: list }),
+      ),
+      on(listYoutubeChannels, ({ response }) =>
+        response(200).json({ channels: [youtubeChannel()] }),
+      ),
+      on(getYoutubeChannel, ({ response }) =>
+        response(200).json({ channel: youtubeChannel(), seasons: [] }),
+      ),
+      on(removeYoutubeDownload, ({ params, response }) => {
+        removed.push(Number(params.id));
+        list = list.filter((d) => d.id !== Number(params.id));
+        return response(204).empty();
+      }),
+    );
+    renderApp();
+
+    const card = within(
+      await screen.findByRole("region", { name: "Downloading" }),
+    );
+    await card.findByText("Downloading · 4 of 13 videos");
+    const rows = card.getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Paddington");
+    expect(rows[1]).toHaveTextContent("Stories");
+    expect(rows[2]).toHaveTextContent(
+      `SongsYouTube refuses · next try at ${clockTime(nextTry)} · 1 of 4 videos`,
+    );
+
+    await userEvent.click(
+      card.getByRole("button", { name: "Actions for Songs" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Stop" }),
+    );
+    await findToast("YouTube download stopped");
+    expect(removed).toEqual([3]);
+
+    await userEvent.click(card.getByRole("button", { name: /^Stories/ }));
+    expect(
+      await screen.findByRole("region", { name: "Test Kids" }),
+    ).toBeInTheDocument();
   });
 
   it("names the episodes of a Series Grab after the Title", async () => {
