@@ -389,6 +389,7 @@ describe("the contract", () => {
       "/settings/trash",
       "/settings/updates",
       "/settings/version-defaults",
+      "/settings/youtube",
       "/setup",
       "/setup/account",
       "/setup/complete",

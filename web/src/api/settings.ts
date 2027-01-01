@@ -11,6 +11,7 @@ import {
   metadata,
   pauseGrabs,
   rootFolders,
+  youtube,
 } from "@contract/settings.ts";
 import {
   getTrashSettings,
@@ -90,6 +91,11 @@ export type DisplayPatch = Body<typeof display.patch>;
 const keys = section("metadata", metadata, ["status", "attention"]);
 export const useMetadata = keys.use;
 export const useSaveMetadata = keys.useSave;
+
+const account = section("youtube", youtube);
+export const useYoutubeAccount = account.use;
+export const useSaveYoutubeAccount = account.useSave;
+export type YoutubeAccount = Reply<typeof youtube.get>;
 
 const grabs = section("pause-grabs", pauseGrabs, ["status", "attention"]);
 export const usePauseGrabs = grabs.use;

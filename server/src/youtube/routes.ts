@@ -1,6 +1,10 @@
+import * as settings from "../api/contract/settings.ts";
 import * as contract from "../api/contract/youtube.ts";
 import { Problem } from "../api/problem.ts";
 import { handle, type Handler } from "../api/router.ts";
+import type { History } from "../history/history.ts";
+import { recordChange } from "../settings/changes.ts";
+import type { YoutubeAccount } from "./account.ts";
 import type { ChannelRow, DownloadRow, Youtube } from "./youtube.ts";
 
 const at = (ms: number) => new Date(ms).toISOString();
@@ -52,8 +56,27 @@ async function upstream<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-export function youtubeHandlers(youtube: Youtube): Handler[] {
+export function youtubeHandlers(
+  youtube: Youtube,
+  account: YoutubeAccount,
+  history: History,
+): Handler[] {
+  const signIn = () => {
+    const { state, accepted_at } = account.status();
+    return {
+      state,
+      accepted_at: accepted_at === null ? null : at(accepted_at),
+    };
+  };
   return [
+    handle(settings.youtube.get, signIn),
+    handle(settings.youtube.patch, ({ body }) => {
+      account.set(body.cookies);
+      // The cookies are a login: the Log says only that they changed.
+      recordChange(history, ["youtube.cookies"]);
+      if (account.ready()) youtube.tryNow();
+      return signIn();
+    }),
     handle(
       contract.addYoutubeDownload,
       ({ body }) =>

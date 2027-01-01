@@ -54,6 +54,7 @@ import { DownloadClientSection } from "../plugins/DownloadClientSection";
 import { IndexerSection } from "../plugins/IndexerSection";
 import { MediaServers } from "../plugins/MediaServers";
 import { ProviderKeysForm } from "../metadata/ProviderKeys";
+import { YouTubeSignInForm } from "../youtube/SignIn";
 import { TrashForm } from "../trash/Trash";
 import { RootFoldersForm } from "../rootfolders/RootFolders";
 import { SiloSettingsForm } from "./SiloSettings";
@@ -151,6 +152,11 @@ const pages: Page[] = [
       { id: "download-client", title: "Download client", rows: [] },
       { id: "indexers", title: "Indexers", rows: [] },
       { id: "grabs", title: "Automatic Grabs", rows: ["Grab automatically"] },
+      {
+        id: "youtube",
+        title: "YouTube sign-in",
+        rows: ["Account cookies"],
+      },
     ],
   },
   {
@@ -365,6 +371,16 @@ export function Settings({
     "download-client": <DownloadClientSection />,
     indexers: <IndexerSection />,
     grabs: <AutomaticGrabsRow />,
+    youtube: (
+      <SettingsCard>
+        <StackedSetting
+          label="Account cookies"
+          help="Optional. Kestrel downloads from YouTube without an account. Only when YouTube refuses does it sign in with these cookies, for an hour at a time."
+        >
+          <YouTubeSignInForm />
+        </StackedSetting>
+      </SettingsCard>
+    ),
     "media-servers": <MediaServers />,
     silo: <SiloSettingsForm />,
     account: (

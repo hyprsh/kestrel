@@ -33,6 +33,21 @@ Kestrel works with the answers you gave in the setup screen. To change something
 - **TRaSH** (Settings > Profiles): **Check TRaSH daily and update automatically** and **Update from TRaSH**.
 - **Display** (Settings > General): season order, how Manual search sorts and how Upcoming starts, for the whole household.
 
+### YouTube sign-in
+
+Kestrel downloads from [YouTube](#youtube) without an account. If YouTube often refuses your server, you can give Kestrel the cookies of a YouTube account in Settings > Downloads > YouTube sign-in.
+
+**YouTube may ban the account, for a time or for good.** Use a separate one, not your family's main account. To put it at less risk, Kestrel signs in only after YouTube refused without it, and then for an hour.
+
+1. In your browser, add an extension that exports cookies as `cookies.txt`, and allow it in private windows. yt-dlp names [Get cookies.txt LOCALLY](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp) for Chrome and cookies.txt for Firefox. An extension like this can read your logins, so take care which one you add.
+2. Open a private window and sign in to YouTube with the separate account.
+3. In the same tab, open `https://www.youtube.com/robots.txt`. Have no other YouTube tab open in this window.
+4. Export the cookies of youtube.com with the extension.
+5. Close the private window and do not use it again. Otherwise YouTube changes the cookies and Kestrel's stop working.
+6. In Kestrel, choose the file or paste its text, and save. Then delete the file.
+
+Kestrel keeps only YouTube's cookies from the file, and never shows them again. Like the API keys, they are in the database and its backups. Settings says whether YouTube accepts them, once it answered a request made with them. If YouTube stops accepting them, Kestrel deletes them and you export new ones. Videos for a channel's paying members are still left out.
+
 ### What you can't change
 
 The naming scheme, Custom Formats and their Scores, the download client (SABnzbd), the kind of indexer (Newznab; no torrents), the Primary Languages on offer (English, German and French) and any Profile outside a recipe TRaSH backs.
@@ -231,7 +246,7 @@ With every section declared, setup is complete at startup and the first page is 
 - **Declared sections are read-only.** The UI shows them disabled. The API answers `409 conflict` to every write to a declared section, a declared instance or the declared account, including the password change and `POST /setup/account`. GET responses report `from_config_file`. `kestrel reset-password` refuses a declared account. To change a declared value, change the file and restart.
 - **A section dropped from the file keeps its last value** and is the UI's to change again.
 - **Secrets are never in the file.** A secret field is given only as `<field>_env`, naming the environment variable that holds it. A secret written inline, an unset or empty variable, or a value that isn't a variable name fails startup.
-- **Not in the file:** TRaSH's daily update (`trash.auto_update`) and the TMDB and TheTVDB key overrides stay in the UI. Use `KESTREL_TMDB_API_KEY` and `KESTREL_TVDB_API_KEY` for your own keys, and `KESTREL_API_KEY` for the API key.
+- **Not in the file:** TRaSH's daily update (`trash.auto_update`), the TMDB and TheTVDB key overrides and the YouTube cookies, which YouTube changes as they are used, stay in the UI. Use `KESTREL_TMDB_API_KEY` and `KESTREL_TVDB_API_KEY` for your own keys, and `KESTREL_API_KEY` for the API key.
 
 ### Sections
 
