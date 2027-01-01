@@ -4,12 +4,20 @@ import * as contract from "../api/contract/library.ts";
 import type { Infer } from "../api/contract/schema.ts";
 import { invalidFields, Problem } from "../api/problem.ts";
 import { handle, type Handler } from "../api/router.ts";
+import {
+  type History,
+  nameTitles,
+  type NewEvent,
+  resolutionName,
+} from "../history/history.ts";
+import { triggerNow, withTrigger } from "../history/trigger.ts";
 import type { Profiles } from "../profiles/service.ts";
 import type { Refresher } from "./refresh.ts";
 import type { Library, TitleDetail } from "./service.ts";
 
 export interface BulkDeps {
   library: Library;
+  history: History;
   profiles: Profiles;
   refresher: Refresher;
   acquire: Pick<Acquire, "searchWanted">;
@@ -42,6 +50,7 @@ const messages: Record<
 
 export function bulkHandler({
   library,
+  history,
   profiles,
   refresher,
   acquire,
@@ -80,6 +89,11 @@ export function bulkHandler({
       };
       if (!body.title_ids.length) throw missing("title_ids");
 
+      const ids = [...new Set(body.title_ids)];
+      /** What the Log says of it: `message` ends before the Titles' names. Null for an action the Log has no entry of. */
+      let entry:
+        | ((titles: string) => Pick<NewEvent, "kind" | "message" | "data">)
+        | null = null;
       let act: (d: TitleDetail) => Item | Promise<Item>;
       if (body.action === "monitor") {
         const monitored = need(body.monitored, "monitored");
@@ -93,6 +107,11 @@ export function bulkHandler({
             },
           ]);
         }
+        entry = (titles) => ({
+          kind: "monitoring",
+          message: `Turned monitoring ${monitored ? "on" : "off"} for ${titles}`,
+          data: { monitored, series_monitor: mode },
+        });
         act = (d) => {
           if (d.kind === "movie") {
             if (d.monitored === monitored) return skipped(d.id, "unchanged");
@@ -124,6 +143,19 @@ export function bulkHandler({
             },
           ]);
         }
+        const version = resolutionName(resolution);
+        entry = (titles) => ({
+          ...(body.action === "add_version"
+            ? {
+                kind: "version_added",
+                message: `Added a Version in ${version} under ${profile.name} to ${titles}`,
+              }
+            : {
+                kind: "version_changed",
+                message: `Switched the ${version} Version of ${titles} to ${profile.name}`,
+              }),
+          data: { resolution, profile: key },
+        });
         act = (d) => {
           const current = d.versions[resolution];
           if (body.action === "add_version" && current)
@@ -143,6 +175,11 @@ export function bulkHandler({
         };
       } else if (body.action === "remove_version") {
         const resolution = need(body.resolution, "resolution");
+        entry = (titles) => ({
+          kind: "version_removed",
+          message: `Removed the ${resolutionName(resolution)} Version from ${titles}`,
+          data: { resolution, delete_files: body.delete_files || undefined },
+        });
         act = async (d) => {
           if (!d.versions[resolution]) return skipped(d.id, "no_version");
           await removeVersion(d.id, resolution, !!body.delete_files);
@@ -168,6 +205,11 @@ export function bulkHandler({
           return changed(d.id);
         };
       } else {
+        entry = (titles) => ({
+          kind: "title_removed",
+          message: `Removed ${titles} from the Library`,
+          data: { delete_files: body.delete_files || undefined },
+        });
         act = async (d) => {
           await remove(d.id, !!body.delete_files);
           return changed(d.id);
@@ -175,9 +217,13 @@ export function bulkHandler({
       }
 
       const items: Item[] = [];
-      for (const id of new Set(body.title_ids)) {
+      const titles: { id: number; name: string }[] = [];
+      const change = async (id: number) => {
         try {
-          items.push(await act(library.detail(id)));
+          const d = library.detail(id);
+          const item = await act(d);
+          items.push(item);
+          if (item.outcome === "changed") titles.push({ id, name: d.title });
         } catch (error) {
           if (error instanceof Problem && error.status === 404)
             items.push(skipped(id, "not_found"));
@@ -201,6 +247,25 @@ export function bulkHandler({
             });
           }
         }
+      };
+      // One Title's change is that Title's own entry.
+      const recorded: NewEvent[] | undefined =
+        entry && ids.length > 1 ? [] : undefined;
+      await withTrigger({ ...triggerNow()!, bulk: recorded }, async () => {
+        for (const id of ids) await change(id);
+      });
+      if (entry && recorded && titles.length) {
+        const { text, data } = nameTitles(titles);
+        const said = entry(
+          `${titles.length} Title${titles.length > 1 ? "s" : ""}`,
+        );
+        const misfits = recorded.filter((e) => e.kind === "file_misfit").length;
+        history.record({
+          kind: said.kind,
+          message: `${said.message}${misfits ? `; ${misfits} file${misfits > 1 ? "s" : ""} no longer fit${misfits > 1 ? "" : "s"}` : ""}: ${text}`,
+          reason: "chosen by hand: a bulk change",
+          data: { ...said.data, ...data },
+        });
       }
       return { items };
     },

@@ -841,18 +841,23 @@ export function createIndexers({
       return free;
     },
 
-    /** Why a sweep cannot search: `budget` when only the 80 % stop blocks it, `names` the indexers with the cause. */
-    sweepBlock(): { budget: boolean; names: string[] } {
+    /**
+     * Why a sweep cannot search: `budget` when only the 80 % stop blocks it, `names` the indexers with the cause.
+     * `all` when none is blocked by that stop alone, so that a search which is not a sweep is refused too.
+     */
+    sweepBlock(): { budget: boolean; all: boolean; names: string[] } {
       const at = now();
       let budget = true;
+      let all = true;
       const names: string[] = [];
       for (const instance of enabled()) {
         const why = blocked(instance, stateOf(instance), at);
         if (!why) continue;
-        if (why !== "80 % of budget") budget = false;
+        if (why === "80 % of budget") all = false;
+        else budget = false;
         names.push(`${instance.name} (${why})`);
       }
-      return { budget: budget && names.length > 0, names };
+      return { budget: budget && names.length > 0, all, names };
     },
 
     /** Whether the indexer's Grabs are paused now. */

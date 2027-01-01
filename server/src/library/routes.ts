@@ -11,6 +11,7 @@ import { providerId } from "../metadata/ids.ts";
 import type { Links } from "../metadata/links.ts";
 import type { Posters } from "../metadata/posters.ts";
 import { certificationFor } from "../metadata/release-dates.ts";
+import type { History } from "../history/history.ts";
 import type { Tmdb } from "../metadata/tmdb.ts";
 import { seriesIn, type TvdbProvider } from "../metadata/tvdb.ts";
 import type { Brief, SearchResult } from "../metadata/types.ts";
@@ -26,6 +27,7 @@ import type { UpcomingViews } from "./upcoming.ts";
 
 export interface LibraryRoutesDeps {
   library: Library;
+  history: History;
   profiles: Profiles;
   documents: Documents;
   dataDir: string;
@@ -96,6 +98,7 @@ export async function provider<T>(call: Promise<T>): Promise<T> {
 
 export function libraryHandlers({
   library,
+  history,
   profiles,
   documents,
   dataDir,
@@ -186,6 +189,7 @@ export function libraryHandlers({
   return [
     bulkHandler({
       library,
+      history,
       profiles,
       refresher,
       acquire,

@@ -2,7 +2,6 @@
 // still goes through.
 import * as schema from "../api/contract/schema.ts";
 import type { History } from "../history/history.ts";
-import { recordChange } from "../settings/changes.ts";
 import { configSection } from "../settings/config-file.ts";
 import type { Documents } from "../settings/documents.ts";
 
@@ -35,10 +34,22 @@ export function createPause(
 
 export type Pause = ReturnType<typeof createPause>;
 
+/** The switch's own Log entry, once it has moved. */
+export const recordPause = (
+  history: History,
+  paused: boolean,
+  reason = "switched by hand in Settings",
+) =>
+  history.record({
+    kind: paused ? "grabs_paused" : "grabs_resumed",
+    message: paused ? "Grabs paused" : "Grabs resumed",
+    reason,
+  });
+
 /** The Config File's `pause_grabs`. */
 export const pauseSection = (pause: Pause, history: History) =>
   configSection("pause_grabs", schema.boolean(), (declared: boolean) => {
     if (pause.paused() === declared) return;
     pause.set(declared);
-    recordChange(history, ["pause_grabs"], "declared in the Config File");
+    recordPause(history, declared, "declared in the Config File");
   });

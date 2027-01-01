@@ -274,6 +274,8 @@ export function createAcquire({
     search: searches.search,
     indexers,
     logSearch,
+    history,
+    grabsPaused,
     describe: (titleId) => {
       const t = db
         .query<{ title: string; poster_path: string | null }, [number]>(
@@ -389,6 +391,7 @@ export function createAcquire({
           tail: `${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? "s" : ""}` : nothing}${grabsPaused() && !grabbed ? " while Grabs are paused" : ""}${silent}${failed}`,
           releases: out.entries.length,
           grabbed,
+          heldBack: out.heldBack.includes(versionId),
           result: searchEnd(versionId, out, indexers.enabledCount()),
         });
       })

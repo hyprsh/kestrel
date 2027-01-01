@@ -1,9 +1,12 @@
 // The sweep: searches what is due, new Versions first, then what is missing, then a few Upgrades.
+import type { History } from "../history/history.ts";
+import { withTrigger } from "../history/trigger.ts";
 import type { Indexers } from "../indexers/indexers.ts";
 import type { Due, Schedule } from "../library/due.ts";
 import { searchEnd } from "./facts.ts";
-import type { Outcome, Progress, Search } from "./search.ts";
+import type { Outcome, Progress, Search, SearchOptions } from "./search.ts";
 import type { SearchLog } from "./searchlog.ts";
+import { createSkips } from "./skips.ts";
 
 /** Keeps the Upgrade sweep from searching a whole library in one pass; the rest follow on later passes. */
 export const upgradesPerPass = 5;
@@ -52,8 +55,11 @@ export interface SweepDeps {
     "missing" | "upgrades" | "searchedMissing" | "searchedUpgrade"
   >;
   search: Search["search"];
-  indexers: Pick<Indexers, "canSweep" | "enabledCount">;
+  indexers: Pick<Indexers, "canSweep" | "enabledCount" | "sweepBlock">;
   logSearch: SearchLog;
+  history: Pick<History, "record">;
+  /** The Pause Grabs switch. */
+  grabsPaused: () => boolean;
   /** What the status shows of the Title being searched. */
   describe: (titleId: number) => {
     title_id: number;
@@ -89,11 +95,20 @@ export function createSweep({
   search,
   indexers,
   logSearch,
+  history,
+  grabsPaused,
   describe,
   resolutionOf,
   changed,
   now,
 }: SweepDeps) {
+  const skips = createSkips({
+    history,
+    nameOf: (titleId) => describe(titleId).title,
+    now,
+  });
+  /** Whether a sweep's search got an answer in this pass. */
+  let answered = false;
   // What the last pass found due and has not searched yet; `missing` holds each Version's Wanted episodes.
   let missingDue = new Map<number, number>();
   let upgradeDue = new Set<number>();
@@ -114,25 +129,33 @@ export function createSweep({
   /** The Log's line for each Version the indexers were asked about. */
   function note(
     titleId: number,
+    own: Due[],
     out: Outcome,
     upgrade: boolean,
     why: string,
   ): void {
     for (const versionId of out.searched) {
+      // Only the Title's other Version had something to look for.
+      const resolution = resolutionOf(versionId);
+      if (!out.wanted.some((v) => v.resolution === resolution)) continue;
       const grabbed = out.grabbed.filter(
         (g) => g.versionId === versionId,
       ).length;
       const failed = out.failures.length;
-      logSearch({
+      const asked = own.find((d) => d.versionId === versionId)?.asked;
+      const line: Parameters<SearchLog>[0] = {
         said: upgrade ? "Searched for Upgrades" : "Searched",
         titleId,
         versionId,
-        why,
+        why: asked?.why ?? why,
         tail: `${grabbed ? `grabbed ${grabbed} Release${grabbed > 1 ? "s" : ""}` : "nothing to grab"}${failed ? `; ${failed} indexer(s) did not answer` : ""}`,
         releases: out.entries.length,
         grabbed,
+        heldBack: out.heldBack.includes(versionId),
         result: searchEnd(versionId, out, indexers.enabledCount()),
-      });
+      };
+      if (asked) withTrigger(asked.trigger, () => logSearch(line));
+      else logSearch(line);
     }
   }
 
@@ -141,16 +164,29 @@ export function createSweep({
     upgrade: boolean,
     signal?: AbortSignal,
   ): Promise<void> {
-    for (const [titleId, own] of Map.groupBy(due, (d) => d.titleId)) {
+    const titles = [...Map.groupBy(due, (d) => d.titleId)];
+    for (const [i, [titleId, own]] of titles.entries()) {
       signal?.throwIfAborted();
       const fresh = own.every((d) => d.fresh);
       // Asked before every Title, so that the budget stop leaves the rest due.
-      if (!fresh && !indexers.canSweep()) return;
+      if (!fresh && !indexers.canSweep()) {
+        const left = titles.slice(i).flatMap(([, own]) => own);
+        skips.blocked(left, indexers.sweepBlock());
+        return;
+      }
       const why = upgrade
         ? "due: its next Upgrade search came"
         : fresh
           ? "new: the first search of a Version just added"
           : "due: its next search time came";
+      // A Grab it makes names who asked only if that one asked for all it searches for.
+      const { asked } = own[0]!;
+      const shared = own.every((d) => d.asked?.trigger === asked?.trigger)
+        ? asked
+        : undefined;
+      // The search on add asks all the same, and is refused where every indexer is paused or backing off.
+      const block =
+        fresh && !indexers.canSweep() ? indexers.sweepBlock() : null;
       const at = now();
       const [season, other] = new Set(own.flatMap((d) => d.seasons ?? []));
       const current: NonNullable<SweepPass["current"]> = {
@@ -170,27 +206,45 @@ export function createSweep({
       };
       changed();
       try {
-        const out = await search(
-          titleId,
-          own.map((d) => d.versionId),
+        const options: SearchOptions = {
+          upgrade,
+          why: shared?.why ?? why,
           // The search on add is not a sweep, so the 80 % budget stop does not apply to it.
-          {
-            upgrade,
-            why,
-            how: { sweep: !fresh, signal },
-            progress({ wanted, releases }) {
-              Object.assign(current, episodesOf(wanted));
-              saw(releases);
-              // An indexer may still answer after its search broke off.
-              if (pass?.current === current) changedSoon();
-            },
+          how: { sweep: !fresh, signal },
+          progress({ wanted, releases }) {
+            Object.assign(current, episodesOf(wanted));
+            saw(releases);
+            // An indexer may still answer after its search broke off.
+            if (pass?.current === current) changedSoon();
           },
-        );
+        };
+        const ask = () =>
+          search(
+            titleId,
+            own.map((d) => d.versionId),
+            options,
+          );
+        const out = await (shared ? withTrigger(shared.trigger, ask) : ask());
         for (const error of out.errors)
           console.warn(
             `acquire: a Grab for Title ${titleId} could not be sent: ${error}`,
           );
-        if (out.asked) note(titleId, out, upgrade, why);
+        if (block?.all && !out.entries.length)
+          skips.blocked(
+            own.filter((d) => !out.covered.includes(d.versionId)),
+            block,
+          );
+        else if (out.asked) note(titleId, own, out, upgrade, why);
+        const those = (ids: number[]) =>
+          own.filter((d) => ids.includes(d.versionId));
+        skips.add("active_grab", those(out.covered));
+        skips.add("pause_grabs", those(out.heldBack));
+        if (
+          !fresh &&
+          out.queried &&
+          (out.entries.length || !out.failures.length)
+        )
+          answered = true;
         const failed = out.errors.length > 0 || out.failures.length > 0;
         saw(out.entries.length);
         if (pass) pass.grabbed += out.grabbed.length;
@@ -240,6 +294,9 @@ export function createSweep({
       upgradesTotal: 0,
     };
     searched = upgraded = 0;
+    answered = false;
+    if (!grabsPaused()) skips.over("pause_grabs");
+    const due = new Set(missingDue.keys());
     changed();
     try {
       await searchDue(
@@ -248,20 +305,22 @@ export function createSweep({
         signal,
       );
       // Where no indexer may be asked, what is due stays due.
-      if (indexers.canSweep()) {
-        await searchDue(
-          missing.filter((d) => !d.fresh),
-          false,
-          signal,
-        );
-      }
+      const waiting = missing.filter((d) => !d.fresh);
+      if (indexers.canSweep()) await searchDue(waiting, false, signal);
+      else skips.blocked(waiting, indexers.sweepBlock());
       // All of them, to count what waits; the pass searches the first few. Read after the searches above, which take time.
       const upgrades = schedule.upgrades(Number.MAX_SAFE_INTEGER);
       upgradeDue = new Set(upgrades.map((d) => d.versionId));
-      if (!indexers.canSweep()) return;
-      pass.upgradesTotal = Math.min(upgrades.length, upgradesPerPass);
-      await searchDue(upgrades.slice(0, upgradesPerPass), true, signal);
+      for (const id of upgradeDue) due.add(id);
+      const next = upgrades.slice(0, upgradesPerPass);
+      if (!indexers.canSweep()) {
+        skips.blocked(next, indexers.sweepBlock());
+        return;
+      }
+      pass.upgradesTotal = next.length;
+      await searchDue(next, true, signal);
     } finally {
+      if (!signal?.aborted) skips.flush(due, answered);
       const finishedAt = now();
       last = {
         finishedAt,

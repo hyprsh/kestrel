@@ -7,6 +7,7 @@ import { bytesText } from "../format";
 import { manualSearchPath } from "../place";
 import { rejectionText } from "../rejection";
 import { clock } from "./rows";
+import { whoText } from "./trigger";
 
 /** How an event reads: red for an error, amber for a warning, plain otherwise. */
 export type Severity = "plain" | "warning" | "error";
@@ -202,6 +203,7 @@ export function searchResult(message: string): SearchResult | null {
 export function searchEnd(data: Record<string, unknown>): string | undefined {
   const grabbed = typeof data.grabbed === "number" ? data.grabbed : 0;
   if (grabbed > 0) return plural(grabbed, "Grab");
+  if (data.held_back === true) return "not grabbed, as Grabs are paused";
   switch (data.result) {
     case "nothing_fit":
       return "none fit";
@@ -227,9 +229,14 @@ export function searchParts(e: LogEvent): string[] {
       ? plural(data.releases, "release")
       : undefined;
   const end = releases ? searchEnd(data) : undefined;
-  return [str(data.scope) ?? r.scope, r.slot, releases ?? r.result, end].filter(
-    (p): p is string => !!p,
-  );
+  const who = whoText(e.trigger);
+  return [
+    str(data.scope) ?? r.scope,
+    r.slot,
+    releases ?? r.result,
+    end,
+    who && `asked for by ${who}`,
+  ].filter((p): p is string => !!p);
 }
 
 /** The failure of a failed Grab: "Download failed (encrypted): R" -> "encrypted". */
@@ -245,6 +252,16 @@ const between = (message: string, prefix: RegExp, suffix?: RegExp) => {
   const cut = suffix ? rest.search(suffix) : -1;
   return cut >= 0 ? rest.slice(0, cut) : rest;
 };
+
+/** The Titles an entry about several of them names (a bulk change, skipped searches); null for any other. */
+export function titlesOf(
+  e: LogEvent,
+): { count: number; names: string[] } | null {
+  const { count, titles } = (e.data ?? {}) as Record<string, unknown>;
+  if (typeof count !== "number" || !Array.isArray(titles)) return null;
+  const names = titles.flatMap((t: { name?: unknown }) => str(t?.name) ?? []);
+  return names.length ? { count, names } : null;
+}
 
 /**
  * The sentence for `e`. `title` is the name of its Title, when the Library has it. Every kind the server records has a
@@ -270,6 +287,22 @@ export function sentence(
     severity,
     ...(withTitle && title ? { title } : {}),
   });
+
+  // "What was done to how many: the first Titles", in the message's own words.
+  const named = titlesOf(e);
+  const at = named ? m.indexOf(`: ${named.names[0]}`) : -1;
+  if (at > 0)
+    return make(
+      m.slice(0, at),
+      e.kind === "search_skipped"
+        ? "search"
+        : e.kind.endsWith("_removed")
+          ? "delete"
+          : "event",
+      details(m.slice(at + 2)),
+      "plain",
+      false,
+    );
 
   switch (e.kind) {
     case "grab": {
@@ -473,6 +506,11 @@ export function sentence(
         r.result.startsWith("failed") ? "warning" : "plain",
       );
     }
+    case "grabs_paused":
+    case "grabs_resumed": {
+      const who = whoText(e.trigger);
+      return make(m, "event", details(who && `by ${who}`), "plain", false);
+    }
     case "original_offered": {
       const m2 = /^(.+?) has the Original Language only: (.+)$/.exec(m);
       return m2
@@ -582,6 +620,7 @@ export const kindNames: Record<string, string> = {
   delete: "Files deleted",
   title_refreshed: "Title refreshed",
   search: "Search",
+  search_skipped: "Searches skipped",
   adoption: "Adoption",
   adoption_scanned: "Adoption scan",
   cleanup: "Clean up",
@@ -609,6 +648,8 @@ export const kindNames: Record<string, string> = {
   profile_changed: "Profile changed",
   profile_deleted: "Profile deleted",
   settings_changed: "Settings changed",
+  grabs_paused: "Grabs paused",
+  grabs_resumed: "Grabs resumed",
   blocklist_removed: "Blocklist entry removed",
   trash_updated: "TRaSH update",
   trash_rejected: "TRaSH update rejected",
@@ -694,6 +735,7 @@ const foldNames: Record<string, [string, string]> = {
   title_refreshed: ["Title refreshed", "Titles refreshed"],
   adoption_scanned: ["Adoption scan", "Adoption scans"],
   original_offered: ["Original Offer", "Original Offers"],
+  search_skipped: ["search skipped", "searches skipped"],
 };
 
 /**
@@ -705,7 +747,11 @@ export function foldSummary(events: readonly LogEvent[]): string {
   let grabbed = 0;
   let checked = 0;
   for (const e of events) {
-    counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+    // One entry stands for all the searches a pass skipped.
+    const skipped = (e.data as Record<string, unknown> | null)?.searches;
+    const n =
+      e.kind === "search_skipped" && typeof skipped === "number" ? skipped : 1;
+    counts.set(e.kind, (counts.get(e.kind) ?? 0) + n);
     if (e.kind !== "search") continue;
     const data = (e.data ?? {}) as Record<string, unknown>;
     checked += typeof data.releases === "number" ? data.releases : 0;

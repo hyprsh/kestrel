@@ -629,6 +629,7 @@ export function createApp({
     ...downloadHandlers(instances, store),
     ...libraryHandlers({
       library,
+      history,
       profiles,
       documents,
       dataDir,

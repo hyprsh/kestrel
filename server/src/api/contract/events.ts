@@ -18,6 +18,7 @@ export const eventKinds = [
   "blocklist",
   "blocklist_removed",
   "search",
+  "search_skipped",
   "original_offered",
   "title_added",
   "title_removed",
@@ -39,6 +40,8 @@ export const eventKinds = [
   "profile_changed",
   "profile_deleted",
   "settings_changed",
+  "grabs_paused",
+  "grabs_resumed",
   "trash_updated",
   "trash_rejected",
   "indexer_paused",
@@ -76,6 +79,10 @@ export const event = s.object({
     via: s.nullable(s.string()),
   }),
   reason: s.string(),
+  /**
+   * Shaped by kind. An entry about several Titles has `count` and `titles` (`id` and `name`, 500 at most). One a bulk
+   * change wrote for a single Title has `bulk_part`, and is listed only when asked for by `title_id`.
+   */
   data: s.nullable(s.record()),
 });
 

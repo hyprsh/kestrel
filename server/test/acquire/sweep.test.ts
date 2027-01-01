@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { createDue } from "../../src/library/due.ts";
 import { createSweep } from "../../src/acquire/sweep.ts";
 import type { Outcome } from "../../src/acquire/search.ts";
+import type { NewEvent } from "../../src/history/history.ts";
+import { withTrigger } from "../../src/history/trigger.ts";
 import { createProfiles } from "../../src/profiles/service.ts";
 import { embeddedSnapshot } from "../../src/scoring/snapshot.ts";
 import { release } from "../fakes.ts";
@@ -18,8 +20,16 @@ const outcome = (versionId: number, grabbed: number): Outcome => ({
   failures: [],
   entries: Array.from({ length: 3 }, () => ({}) as Outcome["entries"][number]),
   wanted: [],
+  covered: [],
+  heldBack: [],
   errors: [],
 });
+
+const free = {
+  canSweep: () => true,
+  enabledCount: () => 1,
+  sweepBlock: () => ({ budget: false, all: false, names: [] }),
+};
 
 test("the status follows a pass through what is due, then the Upgrades, and keeps how it went", async () => {
   const due = (versionId: number, episodes = 0) => ({
@@ -43,7 +53,9 @@ test("the status follows a pass through what is due, then the Upgrades, and keep
       at += 1_000;
       return outcome(versionId!, versionId === 1 ? 1 : 0);
     },
-    indexers: { canSweep: () => true, enabledCount: () => 1 },
+    indexers: free,
+    history: { record: () => {} },
+    grabsPaused: () => false,
     logSearch: () => {},
     describe: (titleId) => ({
       title_id: titleId,
@@ -95,7 +107,9 @@ test("a Title whose search throws is not counted as waiting", async () => {
     search: async () => {
       throw new Error("broken");
     },
-    indexers: { canSweep: () => true, enabledCount: () => 1 },
+    indexers: free,
+    history: { record: () => {} },
+    grabsPaused: () => false,
     logSearch: () => {},
     describe: (titleId) => ({
       title_id: titleId,
@@ -271,7 +285,9 @@ test("the pass's Releases include the running search's, and none twice once it h
       // The outcome holds 3: the last one was not reported on the way.
       return outcome(id!, 0);
     },
-    indexers: { canSweep: () => true, enabledCount: () => 1 },
+    indexers: free,
+    history: { record: () => {} },
+    grabsPaused: () => false,
     logSearch: () => {},
     describe: (titleId) => ({
       title_id: titleId,
@@ -316,7 +332,9 @@ test("a burst of answers is one hint", async () => {
       hints.push(changes - before);
       return outcome(1, 0);
     },
-    indexers: { canSweep: () => true, enabledCount: () => 1 },
+    indexers: free,
+    history: { record: () => {} },
+    grabsPaused: () => false,
     logSearch: () => {},
     describe: (titleId) => ({
       title_id: titleId,
@@ -329,4 +347,342 @@ test("a burst of answers is one hint", async () => {
   });
   await sweep.run();
   expect(hints).toEqual([0, 1]);
+});
+
+test("a Version its Grab covers is not also said to be searched, when the other one is", async () => {
+  const { add, acquire, app, loop, store, call, fake } = await startAcquire();
+  const series = await add("series", 1396);
+  await call("PUT", `/titles/${series.id}/versions/uhd`, {
+    profile_key: "4k-primary",
+  });
+  await loop("search");
+  fake.releases = [];
+  store.db.run(
+    `INSERT INTO grabs (id, title_id, version_id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_job_id, state, created_at, updated_at)
+     VALUES (900, ?, ?, 'g', 'r', 'i', 1, 1, 1, '{}', '{}', 'j', 'downloading', 1, 1)`,
+    [series.id, acquire.versionOf(series.id, "hd")!.versionId],
+  );
+  store.db.run(
+    "INSERT INTO grab_episodes (grab_id, episode_id) SELECT 900, id FROM episodes WHERE title_id = ?",
+    [series.id],
+  );
+  store.db.run("DELETE FROM events");
+  store.db.run("UPDATE search_state SET next_missing_at = 1");
+  await loop("search");
+  expect(app.history.list({ routine: true }).map((e) => e.message)).toEqual([
+    "1 due search did not run, as a Grab is already on its way: Breaking Bad",
+    "Searched in 4K: nothing to grab",
+  ]);
+});
+
+test("an Upgrade search is logged for the Version it was for, not for one at its Cutoff", async () => {
+  const log: number[] = [];
+  const due = (versionId: number) => ({ versionId, titleId: 1, fresh: false });
+  const sweep = createSweep({
+    schedule: {
+      missing: () => [],
+      upgrades: () => [due(1), due(2)],
+      searchedMissing: () => {},
+      searchedUpgrade: () => {},
+    },
+    search: async () => ({
+      ...outcome(1, 0),
+      asked: true,
+      searched: [1, 2],
+      wanted: [{ resolution: "uhd", units: [] }],
+    }),
+    indexers: free,
+    history: { record: () => {} },
+    grabsPaused: () => false,
+    logSearch: ({ versionId }) => log.push(versionId),
+    describe: () => ({ title_id: 1, title: "x", has_poster: false }),
+    resolutionOf: (id) => (id === 1 ? "hd" : "uhd"),
+    changed: () => {},
+    now: () => 0,
+  });
+  await sweep.run();
+  expect(log).toEqual([2]);
+});
+
+test("the search on add says when every indexer is paused", async () => {
+  const { add, app, loop, fake } = await startAcquire();
+  await add("movie", 116149);
+  fake.spent.set("search", 60 * 60_000);
+  await loop("search");
+  const last = () => app.history.list({ routine: true, limit: 1 })[0]!;
+  // That one was asked, and failed.
+  expect(last().kind).toBe("search");
+  await add("series", 1396);
+  await loop("search");
+  expect(
+    app.history
+      .list({ routine: true })
+      .filter((e) => e.kind === "search" || e.kind === "search_skipped")
+      .map((e) => [e.kind, e.message])[0],
+  ).toEqual([
+    "search_skipped",
+    "1 due search did not run, as every indexer is paused, backing off or out of budget: Breaking Bad",
+  ]);
+});
+
+test.each([
+  [
+    true,
+    [
+      "1 due search did not run, as every indexer",
+      "1 due search did not run, as a Grab",
+    ],
+    [],
+  ],
+  // One at 80 % of its budget is asked all the same, so its failure is a search's.
+  [false, ["1 due search did not run, as a Grab"], [2]],
+])(
+  "a new Title's failed search, with every indexer refusing: %p",
+  async (all, skipped, searched) => {
+    const log: string[] = [];
+    const said: number[] = [];
+    const due = (versionId: number) => ({ versionId, titleId: 1, fresh: true });
+    const sweep = createSweep({
+      schedule: {
+        missing: () => [due(1), due(2)],
+        upgrades: () => [],
+        searchedMissing: () => {},
+        searchedUpgrade: () => {},
+      },
+      search: async () => ({
+        ...outcome(1, 0),
+        asked: true,
+        searched: [1, 2],
+        covered: [1],
+        entries: [],
+        wanted: [{ resolution: "uhd", units: [] }],
+      }),
+      indexers: {
+        canSweep: () => false,
+        enabledCount: () => 2,
+        sweepBlock: () => ({ budget: false, all, names: [] }),
+      },
+      history: { record: (e) => log.push(e.message) },
+      grabsPaused: () => false,
+      logSearch: ({ versionId }) => said.push(versionId),
+      describe: () => ({ title_id: 1, title: "x", has_poster: false }),
+      resolutionOf: (id) => (id === 1 ? "hd" : "uhd"),
+      changed: () => {},
+      now: () => 0,
+    });
+    await sweep.run();
+    expect(log.map((m) => m.split(" ").slice(0, 8).join(" "))).toEqual(
+      skipped.map((m) => m.split(" ").slice(0, 8).join(" ")),
+    );
+    expect(said).toEqual(searched);
+  },
+);
+
+describe("searches that did not run", () => {
+  const hour = 60 * 60_000;
+  const budget = {
+    sweepBlock: () => ({
+      budget: true,
+      all: false,
+      names: ["Indexer 0 (80 % of budget)"],
+    }),
+    enabledCount: () => 1,
+  };
+
+  /** A sweep over what `state` says is due, and what it writes to the Log. */
+  function rig(ids: number[]) {
+    const state = {
+      at: 0,
+      due: ids,
+      upgrades: [] as number[],
+      paused: false,
+      /** How many more Titles may be searched before the budget is spent. */
+      left: Infinity,
+      out: (id: number): Outcome => outcome(id, 0),
+    };
+    const log: NewEvent[] = [];
+    const due = (id: number) => ({ versionId: id, titleId: id, fresh: false });
+    const sweep = createSweep({
+      schedule: {
+        missing: () => state.due.map(due),
+        upgrades: () => state.upgrades.map(due),
+        searchedMissing: (id) =>
+          (state.due = state.due.filter((d) => d !== id)),
+        searchedUpgrade: () => {},
+      },
+      search: async (_, [id]) => {
+        state.left--;
+        return state.out(id!);
+      },
+      indexers: { ...budget, canSweep: () => state.left > 0 },
+      logSearch: () => {},
+      history: { record: (event) => log.push(event) },
+      grabsPaused: () => state.paused,
+      describe: (id) => ({
+        title_id: id,
+        title: `Title ${id}`,
+        has_poster: false,
+      }),
+      resolutionOf: () => "hd",
+      changed: () => {},
+      now: () => state.at,
+    });
+    const pass = async (after = 0) => {
+      state.at += after;
+      log.length = 0;
+      await sweep.run();
+      return log.map((e) => e.message);
+    };
+    return { state, log, pass };
+  }
+
+  test("one entry names the reason, the count and the first Titles", async () => {
+    const { state, log, pass } = rig([1, 2, 3, 4, 5]);
+    state.left = 1;
+    expect(await pass()).toEqual([
+      "4 due searches did not run, as every indexer has used 80 % of its daily search budget: Title 2, Title 3, Title 4 and 1 more",
+    ]);
+    expect(log[0]).toMatchObject({
+      kind: "search_skipped",
+      data: {
+        why: "budget",
+        searches: 4,
+        count: 4,
+        indexers: ["Indexer 0 (80 % of budget)"],
+      },
+    });
+    expect(log[0]!.data!.titles).toHaveLength(4);
+  });
+
+  test("a reason that lasts is told once a day, also while a search gets through now and then", async () => {
+    const { state, pass } = rig([1, 2, 3, 4, 5]);
+    state.left = 0;
+    expect(await pass()).toHaveLength(1);
+    expect(await pass(hour)).toEqual([]);
+    state.left = 1;
+    expect(await pass(hour)).toEqual([]);
+    // Two were searched since the first entry.
+    expect((await pass(23 * hour))[0]).toStartWith("4 due searches did not");
+    // Everything was searched: the next stop is a new one.
+    state.left = Infinity;
+    expect(await pass(hour)).toEqual([]);
+    state.left = 0;
+    state.due = [7];
+    expect(await pass(hour)).toEqual([
+      "1 due search did not run, as every indexer has used 80 % of its daily search budget: Title 7",
+    ]);
+  });
+
+  test("an Upgrade pass held back counts the few it would have searched", async () => {
+    const { state, pass } = rig([]);
+    state.upgrades = [1, 2, 3, 4, 5, 6, 7];
+    state.left = 0;
+    expect((await pass())[0]).toStartWith("5 due searches did not run");
+  });
+
+  test("while Grabs are paused, what could not be sent is told once a day, and anew after a resume", async () => {
+    const { state, pass } = rig([1]);
+    state.paused = true;
+    state.out = (id) => ({ ...outcome(id, 0), heldBack: [id] });
+    expect(await pass()).toEqual([
+      "1 due search sent nothing, as Grabs are paused: Title 1",
+    ]);
+    state.due = [2];
+    expect(await pass(hour)).toEqual([]);
+    state.due = [3];
+    // Those since the last entry are in the next.
+    expect(await pass(24 * hour)).toEqual([
+      "2 due searches sent nothing, as Grabs are paused: Title 2, Title 3",
+    ]);
+    state.paused = false;
+    state.out = (id) => outcome(id, 0);
+    await pass(hour);
+    state.paused = true;
+    state.out = (id) => ({ ...outcome(id, 0), heldBack: [id] });
+    state.due = [4];
+    expect(await pass(hour)).toHaveLength(1);
+  });
+
+  test("a Version waiting for its Grab is told once", async () => {
+    const { state, pass } = rig([1]);
+    // As for a Movie: not searched, so it stays due.
+    state.out = () => ({ ...outcome(1, 0), searched: [], covered: [1] });
+    expect(await pass()).toEqual([
+      "1 due search did not run, as a Grab is already on its way: Title 1",
+    ]);
+    expect(await pass(48 * hour)).toEqual([]);
+    state.due = [];
+    await pass(hour);
+    state.due = [1];
+    expect(await pass(hour)).toHaveLength(1);
+  });
+
+  test("the real search says which Versions a Grab covers, and which were held back", async () => {
+    const { add, fake, loop, store, switches, app } = await startAcquire();
+    const skipped = () =>
+      app.history
+        .list({ routine: true, kinds: ["search_skipped"] })
+        .map((e) => e.message);
+    await add("movie", 116149);
+    const again = () =>
+      store.db.run("UPDATE search_state SET next_missing_at = 0");
+    fake.releases = [movieRelease(web)];
+    switches.paused = true;
+    await loop("search");
+    expect(skipped()).toEqual([
+      "1 due search sent nothing, as Grabs are paused: Paddington",
+    ]);
+    switches.paused = false;
+    again();
+    await loop("search");
+    again();
+    await loop("search");
+    await loop("search");
+    expect(skipped()).toHaveLength(2);
+    expect(skipped()[0]).toEndWith("already on its way: Paddington");
+  });
+});
+
+test("a search someone asked for names them, and one that was due anyway does not", async () => {
+  const { add, acquire, app, loop, store, fake } = await startAcquire();
+  await add("movie", 116149);
+  await add("series", 1396);
+  await loop("search");
+  const version = (kind: string) =>
+    store.db
+      .query<{ id: number }, [string]>(
+        "SELECT v.id FROM versions v JOIN titles t ON t.id = v.title_id WHERE t.kind = ?",
+      )
+      .get(kind)!.id;
+  store.db.run(
+    "UPDATE search_state SET next_missing_at = 1 WHERE version_id = ?",
+    [version("series")],
+  );
+  const by = (actor: string) =>
+    withTrigger({ kind: "person", actor, via: "searchAllWanted" }, () =>
+      acquire.searchWanted(),
+    );
+  by("Navi");
+  // Asked for already, so the second ask changes nothing.
+  by("Ellie");
+  fake.releases = [movieRelease(web)];
+  await loop("search");
+  const last = (versionId: number, kind = "search") =>
+    app.history
+      .list({ routine: true, kinds: [kind] })
+      .find((e) => e.versionId === versionId)!;
+  expect(last(version("movie"))).toMatchObject({
+    trigger: { kind: "person", actor: "Navi", via: "searchAllWanted" },
+    reason: "asked for: Search All Wanted",
+  });
+  expect(last(version("movie"), "grab").trigger.actor).toBe("Navi");
+  expect(last(version("series"))).toMatchObject({
+    trigger: { actor: null },
+    reason: "due: its next search time came",
+  });
+  // The one after that is the schedule's again.
+  store.db.run("DELETE FROM grabs");
+  store.db.run("UPDATE search_state SET next_missing_at = 1");
+  await loop("search");
+  expect(last(version("movie")).trigger.actor).toBeNull();
 });

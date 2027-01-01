@@ -14,7 +14,6 @@ import { NoClient } from "../downloads/downloads.ts";
 import type { History } from "../history/history.ts";
 import { PluginError } from "../plugins/plugin.ts";
 import { isAbsoluteNumbering } from "../release/index.ts";
-import { recordChange } from "../settings/changes.ts";
 import type { ConfigFile } from "../settings/config-file.ts";
 import { sizeLimit } from "../scoring/profile.ts";
 import { grabSteps } from "./steps.ts";
@@ -22,7 +21,7 @@ import type { Acquire } from "./acquire.ts";
 import { overridable } from "./decide.ts";
 import { episodesOf } from "./episodes.ts";
 import { AlreadyGrabbed, ReleaseExpired, ReleaseGone } from "./grab.ts";
-import type { Pause } from "./pause.ts";
+import { type Pause, recordPause } from "./pause.ts";
 import { Rejected } from "./search.ts";
 import type { Tracked } from "./track.ts";
 
@@ -649,7 +648,7 @@ export function acquireHandlers({
       const before = pause.paused();
       if (body.paused !== undefined && body.paused !== before) {
         pause.set(body.paused);
-        recordChange(history, ["pause_grabs"]);
+        recordPause(history, body.paused);
       }
       return pauseView();
     }),

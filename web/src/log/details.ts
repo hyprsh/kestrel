@@ -6,8 +6,14 @@ import type { LogEvent } from "../api/log";
 import { plural } from "../format";
 import { rejectionText } from "../rejection";
 import { clock } from "./rows";
-import { kindNames, searchEnd, searchResult, type Recovery } from "./sentence";
-import { reasonText, triggerText } from "./trigger";
+import {
+  kindNames,
+  searchEnd,
+  searchResult,
+  titlesOf,
+  type Recovery,
+} from "./sentence";
+import { isBulkPart, reasonText, triggerText } from "./trigger";
 
 /** One line of the opened event. `mono` is for values that are names, paths and errors; `href` makes the value a link. */
 export type Field = {
@@ -147,7 +153,14 @@ export function fields(
             r.result,
           r.result.startsWith("failed"),
         );
-        use("scope", "resolution", "releases", "grabbed", "result");
+        use(
+          "scope",
+          "resolution",
+          "releases",
+          "grabbed",
+          "held_back",
+          "result",
+        );
       } else add("Message", m);
       break;
     }
@@ -222,6 +235,17 @@ export function fields(
       add("Message", m);
   }
   if (e.kind === "grab") use("by");
+  const named = titlesOf(e);
+  if (named) {
+    const more = named.count - named.names.length;
+    add(
+      "Titles",
+      `${named.names.join(", ")}${more > 0 ? ` and ${more} more` : ""}`,
+    );
+    use("count", "titles", "why", "searches");
+  }
+  if (isBulkPart(e)) add("Part of", "A bulk change");
+  use("bulk_part");
   for (const [k, v] of Object.entries(data))
     if (!used.has(k) && v !== null && v !== undefined && v !== "")
       add(
