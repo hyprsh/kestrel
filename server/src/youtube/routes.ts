@@ -13,6 +13,7 @@ const downloadView = (d: DownloadRow & { next_try_at: number | null }) => ({
   ...d,
   created_at: at(d.created_at),
   next_try_at: d.next_try_at === null ? null : at(d.next_try_at),
+  finished_at: d.finished_at === null ? null : at(d.finished_at),
 });
 
 const channelView = (

@@ -114,7 +114,7 @@ Example: a rare 4K Release of an old film that no indexer has. Three months afte
 
 ## Grab
 
-Choosing a Release for a Version and handing it to the download client. Every download Kestrel tracks traces back to one Grab. Activity shows each Grab from searching to Import, grouped by stage.
+Choosing a Release for a Version and handing it to the download client. Every download Kestrel tracks traces back to one Grab. Activity shows each Grab from searching to Import, grouped by stage. YouTube downloads are not Grabs, but Activity shows them too.
 
 Example: Kestrel searches for _Paddington 2_, scores 12 Releases, and picks the best one that fits. It sends that NZB to SABnzbd. That is a Grab. If the download fails because of the Release, it goes on the **Blocklist**, so Kestrel never grabs it again, and Kestrel looks for another at once. A failure of the download client itself blocklists nothing.
 

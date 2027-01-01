@@ -16,6 +16,7 @@ import {
   SidePanelViews,
 } from "../layout/SidePanel";
 import { manualSearchPath, useOpenPlace } from "../place";
+import { plural } from "../format";
 import { usePhone } from "../responsive";
 import { activityQualifiers } from "./filter";
 import { usePluginInstances } from "../api/queries";
@@ -24,7 +25,7 @@ import type { Stage } from "./stages";
 import { useSearchAll } from "./useSearchAll";
 import { DotsMenu, MenuItem, MenuSection } from "../components/Menu";
 
-/** A Views row: the stages it shows (none is every stage). In progress is the search pass and every Grab that has not ended. */
+/** A Views row: the stages it shows (none is every stage). In progress is the search pass and everything that has not ended. */
 const views: {
   key: string;
   label: string;
@@ -175,9 +176,9 @@ function ActivityMenu() {
   );
 }
 
-/** The footer line: how many Grabs there are and how far back the history goes, "12 Grabs · since Mar 3, 2026". */
+/** The footer line: how many downloads there are and how far back the history goes, "12 downloads · since Mar 3, 2026". */
 function footer(total: number, oldest: string | null): string {
-  const n = total === 1 ? "1 Grab" : `${total} Grabs`;
+  const n = plural(total, "download");
   return oldest
     ? `${n} · since ${new Date(oldest).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}`
     : n;
@@ -217,7 +218,7 @@ export function Activity({
       <FilterBar
         id="activity-filter"
         label="Filter Activity"
-        placeholder="Filter grabs, e.g. stage:failed  /"
+        placeholder="Filter downloads, e.g. stage:failed  /"
         value={query}
         onChange={onQuery}
         qualifiers={activityFacets}

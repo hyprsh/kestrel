@@ -147,7 +147,7 @@ describe("Activity", () => {
       "2",
     );
     expect(
-      screen.getByText(/^6 Grabs · since [A-Z][a-z]{2} \d{1,2}, \d{4}$/),
+      screen.getByText(/^6 downloads · since [A-Z][a-z]{2} \d{1,2}, \d{4}$/),
     ).toBeInTheDocument();
   });
 
@@ -444,7 +444,7 @@ describe("Activity", () => {
     expect(
       views.getByRole("button", { name: /^Everything/ }),
     ).toHaveTextContent("61");
-    expect(screen.getByText(/^61 Grabs · since /)).toBeInTheDocument();
+    expect(screen.getByText(/^61 downloads · since /)).toBeInTheDocument();
     expect(screen.queryByText(/Ancient/)).not.toBeInTheDocument(); // beyond the first page
 
     await userEvent.click(views.getByRole("button", { name: /^Failed/ }));

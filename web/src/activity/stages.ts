@@ -1,9 +1,11 @@
-// Activity's pipeline: which stage each Grab is in, from the queue, GET /grabs and the Blocklist.
+// Activity's pipeline: which stage each Grab and YouTube download is in, from the queue, GET /grabs, the Blocklist and the
+// YouTube downloads.
 import type { listBlocklist } from "@contract/acquire.ts";
 import type { Reply } from "@contract/route.ts";
 import type { GrabEntry } from "../api/activity";
 import type { TitleRow } from "../api/queries";
 import type { QueueItem } from "../api/queue";
+import type { Download } from "../api/youtube";
 
 import { phases } from "../grabs/phase";
 
@@ -33,7 +35,7 @@ export const stageLabel: Record<Stage, string> = {
   failed: "Failed",
 };
 
-/** A row of the list: an active Grab, a stalled or finished one, or a Release blocklisted without a Grab left. */
+/** A row of the list: an active Grab, a stalled or finished one, a Release blocklisted without a Grab left, or a YouTube download. */
 export type Entry =
   | { type: "active"; key: string; stage: Stage; item: QueueItem }
   | { type: "grab"; key: string; stage: Stage; grab: GrabEntry }
@@ -43,12 +45,23 @@ export type Entry =
       stage: Stage;
       entry: BlocklistEntry;
       title?: TitleRow;
-    };
+    }
+  | { type: "youtube"; key: string; stage: Stage; download: Download };
+
+const youtubeStage: Record<Download["status"], Stage> = {
+  queued: "queued",
+  running: "downloading",
+  done: "done",
+  failed: "failed",
+};
+
+/** When a YouTube download ended; one from before that was kept has only the time it was asked for. */
+export const downloadEnd = (d: Download) => d.finished_at ?? d.created_at;
 
 /**
  * Every row in stage order: active Grabs as the queue lists them (oldest first), stalled
  * Imports, then Done and Failed newest first. Failed also holds the Blocklist entries no Grab is
- * left for, such as a Release canceled and blocklisted. `reach` is the time the loaded Done and
+ * left for, such as a Release canceled and blocklisted. YouTube downloads come in whole, like the Blocklist. `reach` is the time the loaded Done and
  * Failed pages go back to while older ones are still to load (null when they are all loaded):
  * such an entry waits until the list reaches it, so the rows stay in order as pages come in.
  */
@@ -58,8 +71,19 @@ export function entriesOf(
   finished: readonly GrabEntry[],
   blocked: readonly BlocklistEntry[],
   titles: readonly TitleRow[],
+  youtube: readonly Download[],
   reach: number | null,
 ): Entry[] {
+  const videos = youtube.map((download) => ({
+    type: "youtube" as const,
+    key: `y${download.id}`,
+    stage: youtubeStage[download.status],
+    download,
+    at: downloadEnd(download),
+  }));
+  const isEnded = (e: { stage: Stage }) =>
+    e.stage === "done" || e.stage === "failed";
+  const reached = (at: string) => reach === null || Date.parse(at) >= reach;
   const active: Entry[] = queue.map((item) => ({
     type: "active",
     key: `g${item.grab_id}`,
@@ -82,11 +106,7 @@ export function entriesOf(
       at: grab.updated_at,
     })),
     ...blocked
-      .filter(
-        (b) =>
-          b.grab_id === null &&
-          (reach === null || Date.parse(b.created_at) >= reach),
-      )
+      .filter((b) => b.grab_id === null && reached(b.created_at))
       .map((entry) => ({
         type: "blocked" as const,
         key: `b${entry.id}`,
@@ -95,6 +115,7 @@ export function entriesOf(
         title: titles.find((t) => t.id === entry.title_id),
         at: entry.created_at,
       })),
+    ...videos.filter((v) => isEnded(v) && reached(v.at)),
   ];
   // Newest first by the minute the row shows, then by key (the Grab's id, numerically), so rows that ended in the same
   // minute keep one order however the pages arrive.
@@ -104,7 +125,9 @@ export function entriesOf(
       minute(b.at) - minute(a.at) ||
       a.key.localeCompare(b.key, undefined, { numeric: true }),
   );
-  return [...active, ...held, ...ended];
+  // The list is newest first; what waits or runs is oldest first, as the queue is.
+  const going = videos.filter((v) => !isEnded(v)).reverse();
+  return [...active, ...going, ...held, ...ended];
 }
 
 /** What the filters look at: the Grab's id, the Title's kind and the Slot, when known, and the words to match. */
@@ -135,6 +158,13 @@ export function facetsOf(e: Entry): {
         kind: e.title?.kind ?? null,
         slot: null,
         text: [e.title?.title ?? "", e.entry.release_name, e.entry.reason],
+      };
+    case "youtube":
+      return {
+        grab: null,
+        kind: "youtube",
+        slot: null,
+        text: [e.download.title, e.download.url],
       };
   }
 }

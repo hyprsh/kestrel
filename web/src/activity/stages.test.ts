@@ -3,7 +3,7 @@ import { grabEntry } from "../test/grabs";
 import { entriesOf } from "./stages";
 
 const order = (...finished: ReturnType<typeof grabEntry>[]) =>
-  entriesOf([], [], finished, [], [], null).map((e) => e.key);
+  entriesOf([], [], finished, [], [], [], null).map((e) => e.key);
 
 describe("the History order", () => {
   it("is newest first by the minute the row shows", () => {

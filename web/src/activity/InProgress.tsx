@@ -32,7 +32,7 @@ import { DotsMenu, MenuItem } from "../components/Menu";
 type Pass = NonNullable<SearchStatus["pass"]>;
 
 /** The part of a live row that says where the Grab is: its state words, tone and Progress bar. */
-type Gist = {
+export type Gist = {
   text: string;
   tone: "blue" | "amber" | "red";
   pct: number | null;
@@ -164,8 +164,9 @@ function State({
  * on hover or focus. On a phone the row is the Entity's disclosure row and the actions are its detail, because the
  * expandable row holds no controls of its own.
  */
-function LiveRow({
+export function LiveRow({
   grab: g,
+  poster,
   gist,
   nav,
   actions,
@@ -176,6 +177,8 @@ function LiveRow({
     QueueItem,
     "title_id" | "has_poster" | "title" | "episodes" | "release_name"
   > & { slot: string | null };
+  /** In place of the Title's. */
+  poster?: React.ReactNode;
   gist: Gist;
   nav: RowNav;
   actions: React.ReactNode;
@@ -191,11 +194,12 @@ function LiveRow({
       current={nav.index === nav.sel}
       data-nav={`${nav.scope}-${nav.index}`}
       left={
-        g.title_id != null ? (
+        poster ??
+        (g.title_id != null ? (
           <TitlePoster id={g.title_id} hasPoster={g.has_poster} size="xs" />
         ) : (
           <span className="w-7" />
-        )
+        ))
       }
       right={
         phone ? undefined : (

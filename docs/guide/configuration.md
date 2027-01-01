@@ -495,7 +495,7 @@ The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel chang
 
 ## YouTube
 
-Kestrel downloads a YouTube video, playlist or channel when you ask. Paste the link into the command menu (<kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux, or the **Search** tab on a phone) and choose **Download from YouTube**. Its page has the show the videos go into and, with more than one series Root folder, where that is filed; **Download** starts it. <kbd>⌘</kbd> <kbd>↵</kbd> on the link downloads with the defaults at once. **Library** > **YouTube** shows how the download goes. A channel brings its newest 50 videos. Videos only for a channel's paying members are left out. No new videos are fetched on their own.
+Kestrel downloads a YouTube video, playlist or channel when you ask. Paste the link into the command menu (<kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux, or the **Search** tab on a phone) and choose **Download from YouTube**. Its page has the show the videos go into and, with more than one series Root folder, where that is filed; **Download** starts it. <kbd>⌘</kbd> <kbd>↵</kbd> on the link downloads with the defaults at once. **Activity** shows how the download goes. A channel brings its newest 50 videos. Videos only for a channel's paying members are left out. No new videos are fetched on their own.
 
 A channel is filed like a series, so put its folder where your media server looks for series:
 
@@ -508,7 +508,9 @@ A channel is filed like a series, so put its folder where your media server look
 
 Episodes are numbered in playlist order, a channel's oldest first, and a number is never given out twice. A video is kept once, where it was first asked for. Videos are 1080p H.264 in MP4 where YouTube has it.
 
-Kestrel waits 10 to 20 seconds between two videos, so that YouTube is less likely to refuse your server. If YouTube does refuse, all YouTube downloads wait and then go on by themselves: after 5 minutes, then 15, then an hour. The queue shows the time of the next try. Only if YouTube still refuses after that do they fail. Then paste the link again a few hours later: videos that are there already are not downloaded again.
+Kestrel waits 10 to 20 seconds between two videos, so that YouTube is less likely to refuse your server. If YouTube does refuse, all YouTube downloads wait and then go on by themselves: after 5 minutes, then 15, then an hour. Activity shows the time of the next try. Only if YouTube still refuses after that do they fail. Then paste the link again a few hours later: videos that are there already are not downloaded again.
+
+**In Activity.** YouTube downloads stand among the others: **In progress** says how many videos are done ("4 of 13 videos"), and **History** has the finished and failed ones, which open to the full reason. **Stop** ends one that waits or runs, and **Clear** takes an ended one off the list; videos that arrived stay. **Open** goes to its channel or show, whose page also lists what is on its way there. Type `kind:youtube` in the filter, or pick **YouTube** under **Kind**, to see only these. Downloads from before Kestrel kept where they went and when they ended have no **Open** and show the time you asked for them.
 
 Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it; Kestrel refuses while the folder holds videos it did not file.
 

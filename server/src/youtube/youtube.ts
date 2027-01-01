@@ -103,6 +103,9 @@ export interface DownloadRow {
   created_at: number;
   /** The show asked for, "" for the channel's own or what the playlist was last put into. */
   show: string;
+  /** The show its videos went into, null while there is none. */
+  channel_id: number | null;
+  finished_at: number | null;
 }
 
 interface VideoRow {
@@ -167,8 +170,20 @@ export function createYoutube(deps: YoutubeDeps) {
   const waiting = () => now() < waitUntil;
   /** What each unfinished request has brought: one deleted while it waits does not come back. */
   const brought = new Map<number, Set<string>>();
+  /** The show a waiting request will go into, as far as that is known without asking YouTube: its page lists it. */
+  function expected(d: DownloadRow): ChannelRow | null | undefined {
+    if (d.show) return showCalled(d.show);
+    const link = parseLink(d.url);
+    if (!link) return null;
+    return link.kind === "channel"
+      ? channelBy(link.path.replace(/^channel\//, ""))
+      : remembered(link.kind === "playlist" ? link.id : link.list);
+  }
   const shown = (d: DownloadRow) => ({
     ...d,
+    channel_id:
+      d.channel_id ??
+      (d.status === "queued" ? (expected(d)?.id ?? null) : null),
     next_try_at: d.status === "queued" && waiting() ? waitUntil : null,
   });
   /** When each channel or video last failed to be described, in this run of the server. */
@@ -212,6 +227,14 @@ export function createYoutube(deps: YoutubeDeps) {
         "SELECT 1 FROM youtube_videos WHERE youtube_id = ?1 OR copy_of = ?1",
       )
       .get(youtubeId);
+
+  /** The show that has a video, null for none. */
+  const showOf = (youtubeId: string) =>
+    db
+      .query<{ channel_id: number }, [string]>(
+        "SELECT channel_id FROM youtube_videos WHERE youtube_id = ?1 OR copy_of = ?1 ORDER BY youtube_id IS NULL",
+      )
+      .get(youtubeId)?.channel_id ?? null;
 
   const folderOf = (c: ChannelRow) => join(c.root_folder, c.folder);
   /**
@@ -855,6 +878,10 @@ export function createYoutube(deps: YoutubeDeps) {
       },
       detailTries,
     );
+    db.query("UPDATE youtube_downloads SET channel_id = ? WHERE id = ?").run(
+      c.id,
+      row.id,
+    );
     db.query("UPDATE youtube_videos SET kids = ? WHERE youtube_id = ?").run(
       kids,
       ref.id,
@@ -873,11 +900,25 @@ export function createYoutube(deps: YoutubeDeps) {
     const update = (set: Partial<DownloadRow>) => {
       const next = { ...download(row.id), ...set };
       db.query(
-        "UPDATE youtube_downloads SET status = ?, title = ?, total = ?, done = ?, error = ? WHERE id = ?",
-      ).run(next.status, next.title, next.total, next.done, next.error, row.id);
+        "UPDATE youtube_downloads SET status = ?, title = ?, total = ?, done = ?, error = ?, channel_id = ?, finished_at = ? WHERE id = ?",
+      ).run(
+        next.status,
+        next.title,
+        next.total,
+        next.done,
+        next.error,
+        next.channel_id,
+        next.finished_at,
+        row.id,
+      );
       changed();
     };
-    update({ status: "running", error: "" });
+    // Kept from here on: looking the link up can take a while, or fail.
+    update({
+      status: "running",
+      error: "",
+      channel_id: row.channel_id ?? expected(row)?.id ?? null,
+    });
     const had = brought.get(row.id) ?? new Set();
     brought.set(row.id, had);
     let temp = join(row.root_folder, `.kestrel-youtube-${row.id}`);
@@ -892,6 +933,7 @@ export function createYoutube(deps: YoutubeDeps) {
         : (remembered(playlist.id) ??
           (listing.channelId ? channelBy(listing.channelId) : null));
       if (there) {
+        update({ channel_id: there.id });
         reachable(there);
         temp = join(there.root_folder, `.kestrel-youtube-${row.id}`);
       }
@@ -937,7 +979,15 @@ export function createYoutube(deps: YoutubeDeps) {
         throw new Error(
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
         );
-      update({ status: "done" });
+      // When they were all there already, maybe in another show than asked for, it is the one that has them.
+      const has = had.size
+        ? undefined
+        : videos.map((v) => showOf(v.id)).find((id) => id !== null);
+      update({
+        status: "done",
+        finished_at: now(),
+        ...(has && { channel_id: has }),
+      });
       refusals = 0;
       brought.delete(row.id);
     } catch (error) {
@@ -970,8 +1020,8 @@ export function createYoutube(deps: YoutubeDeps) {
     refusals = 0;
     brought.delete(row.id);
     db.query(
-      "UPDATE youtube_downloads SET status = 'failed', error = ? WHERE id = ?",
-    ).run(error, row.id);
+      "UPDATE youtube_downloads SET status = 'failed', error = ?, finished_at = ? WHERE id = ?",
+    ).run(error, now(), row.id);
     changed();
     history.record({
       kind: "youtube_failed",
@@ -1126,7 +1176,7 @@ export function createYoutube(deps: YoutubeDeps) {
     downloads: () =>
       db
         .query<DownloadRow, []>(
-          "SELECT * FROM youtube_downloads ORDER BY id DESC LIMIT 200",
+          "SELECT * FROM youtube_downloads ORDER BY id DESC",
         )
         .all()
         .map(shown),

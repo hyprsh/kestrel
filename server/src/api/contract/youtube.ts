@@ -15,6 +15,10 @@ export const youtubeDownload = s.object({
   created_at: s.instant(),
   /** When a queued one is tried again because YouTube refuses for now; null otherwise. */
   next_try_at: s.nullable(s.instant()),
+  /** The channel or show its videos go into; null while it is not there, and for a download from before this was kept. */
+  channel_id: s.nullable(s.int()),
+  /** When it was done or failed; null before, and for a download from before this was kept. */
+  finished_at: s.nullable(s.instant()),
 });
 
 export const youtubeChannel = s.object({

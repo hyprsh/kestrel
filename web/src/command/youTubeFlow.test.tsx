@@ -10,6 +10,7 @@ import { server } from "../test/server";
 import { settingsDefaults, settingsHandlers } from "../test/settings";
 import { findToast } from "../test/toasts";
 import { on } from "../test/v2";
+import { youtubeDownload } from "../test/youtube";
 import { fakeTmdb, openMenu, renderApp } from "./testkit";
 
 const url = "https://youtu.be/aaaaaaaaaa1";
@@ -72,18 +73,7 @@ function fakeYouTube({
           },
           { status: 422 },
         );
-      return response(201).json({
-        id: 1,
-        url,
-        root_folder: "/data/tv",
-        status: "queued",
-        title: "",
-        total: 0,
-        done: 0,
-        error: "",
-        created_at: "2026-03-04T00:00:00Z",
-        next_try_at: null,
-      });
+      return response(201).json(youtubeDownload({ url }));
     }),
   );
   return { sent, looked, queries };
@@ -144,7 +134,7 @@ describe("a YouTube link in the command menu", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Open" }));
     expect(
-      await screen.findByRole("tab", { name: "YouTube", selected: true }),
+      await screen.findByRole("combobox", { name: "Filter Activity" }),
     ).toBeInTheDocument();
   });
 

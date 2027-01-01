@@ -1,6 +1,7 @@
-// Activity's pipeline: In progress (the search pass and every live Grab) above History (Imported and Failed Grabs by day).
-// It stays live through the stream: the queue from `queue` frames, the stalled and finished Grabs from the `grab` hints,
-// the search pass from `search` frames.
+// Activity's pipeline: In progress (the search pass, every live Grab and YouTube download) above History (the Imported and
+// Failed ones by day).
+// It stays live through the stream: the queue from `queue` frames, the stalled and finished Grabs from the `grab` hints, the YouTube downloads
+// from the `youtube` hints, the search pass from `search` frames.
 // chrome: domain-visual
 import { parseQuery, valuesOf } from "../filter/query";
 import { EntityList } from "../components/Entity";
@@ -18,6 +19,7 @@ import { useBlocklist } from "../api/log";
 import { useTitles } from "../api/queries";
 import { useQueue } from "../api/queue";
 import { useSearchStatus } from "../api/search";
+import { useDownloads } from "../api/youtube";
 import { useKey, useListNav } from "../keys";
 import { SkeletonRows } from "../loading";
 import { useNow } from "../time";
@@ -25,21 +27,25 @@ import { activityFilter, activityQualifiers } from "./filter";
 import {
   byDay,
   DayHeader,
+  endedAt,
   HistoryHead,
   HistoryRow,
   type Ended,
 } from "./History";
 import { ActiveRow, SearchPassRow, StalledRow } from "./InProgress";
 import { entriesOf, stages, type Entry, type Stage } from "./stages";
+import { useOpenDownload, YouTubeRow } from "./YouTubeRows";
 import { Button } from "../components/Button";
 
 /** The part of a filter the server applies to the Done and Failed history: its words, kinds, Slots, Grab ids, days and indexers. */
 function historyFilter(q: ReturnType<typeof parseQuery>): GrabsFilter {
-  const grabs = valuesOf(q, "grab");
+  const kinds = valuesOf(q, "kind")?.filter((k) => k !== "youtube");
+  // Only YouTube is asked for, and that is no Grab: a Grab id there is none of matches none.
+  const grabs = kinds?.length === 0 ? ["none"] : valuesOf(q, "grab");
   const indexers = valuesOf(q, "indexer");
   return {
     q: q.text,
-    kind: valuesOf(q, "kind"),
+    kind: kinds?.length ? kinds : null,
     slot: valuesOf(q, "resolution"),
     // A value that is not an id matches no Grab.
     grab: grabs && grabs.map((g) => (/^\d+$/.test(g) ? Number(g) : 0)),
@@ -55,6 +61,7 @@ export function usePipeline(query: string) {
   const queue = useQueue();
   const stalled = useStalledGrabs();
   const blocked = useBlocklist();
+  const youtube = useDownloads();
   const titles = useTitles().data;
   const search = useSearchStatus().data;
 
@@ -95,9 +102,18 @@ export function usePipeline(query: string) {
         grabs,
         blocked.data ?? [],
         titles ?? [],
+        youtube.data ?? [],
         reach,
       ),
-    [queue.data, stalled.data, grabs, blocked.data, titles, reach],
+    [
+      queue.data,
+      stalled.data,
+      grabs,
+      blocked.data,
+      titles,
+      youtube.data,
+      reach,
+    ],
   );
   // The finished Grabs are filtered by the server, over the whole history; the rest here.
   const matching = useMemo(
@@ -109,26 +125,37 @@ export function usePipeline(query: string) {
       ),
     [all, filter],
   );
-  // Blocklist entries no Grab is left for are not in the server's count: they come in whole.
-  const orphans = useMemo(
+  // Blocklist entries no Grab is left for and YouTube downloads are not in the server's count: they come in whole.
+  const uncounted = useMemo(
     () =>
-      entriesOf([], [], [], blocked.data ?? [], titles ?? [], null).filter(
-        filter.matches,
+      entriesOf(
+        [],
+        [],
+        [],
+        blocked.data ?? [],
+        titles ?? [],
+        youtube.data ?? [],
+        null,
+      ).filter(
+        (e): e is Ended =>
+          (e.stage === "done" || e.stage === "failed") && filter.matches(e),
       ),
-    [blocked.data, titles, filter],
+    [blocked.data, titles, youtube.data, filter],
   );
   const loadedCount = (s: Stage) =>
     matching.filter((e) => e.stage === s).length;
+  const loadedGrabs = (s: Stage) =>
+    matching.filter((e) => e.stage === s && e.type === "grab").length;
+  const uncountedIn = (s: Stage) =>
+    uncounted.filter((e) => e.stage === s).length;
   // The search pass is one row of In progress while it runs; a kind, Slot or text filter cannot narrow it.
   const pass = search?.pass && !filter.narrowed ? search.pass : null;
   const count = (s: Stage) => {
     if (s === "searching") return pass ? 1 : 0;
-    if (s === "done") return summary.data?.imported ?? loadedCount(s);
+    if (s === "done")
+      return (summary.data?.imported ?? loadedGrabs(s)) + uncountedIn(s);
     if (s === "failed")
-      return (
-        (summary.data?.failed ?? loadedCount(s) - orphans.length) +
-        orphans.length
-      );
+      return (summary.data?.failed ?? loadedGrabs(s)) + uncountedIn(s);
     return loadedCount(s);
   };
   const live = chosen
@@ -140,10 +167,9 @@ export function usePipeline(query: string) {
   );
   const shownPass = chosen.includes("searching") ? pass : null;
   const rows = [...live, ...ended];
-  const oldests = [
-    summary.data?.oldest,
-    ...orphans.map((o) => (o.type === "blocked" ? o.entry.created_at : null)),
-  ].filter((d): d is string => Boolean(d));
+  const oldests = [summary.data?.oldest, ...uncounted.map(endedAt)].filter(
+    (d): d is string => Boolean(d),
+  );
   return {
     search,
     count,
@@ -155,7 +181,7 @@ export function usePipeline(query: string) {
     total: stages
       .filter((s) => s !== "searching")
       .reduce((n, s) => n + count(s), 0),
-    /** When the oldest Done or Failed Grab happened, null when there is none. */
+    /** When the oldest Done or Failed one happened, null when there is none. */
     oldest:
       oldests.length > 0
         ? oldests.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b))
@@ -164,15 +190,21 @@ export function usePipeline(query: string) {
       queue.data &&
       stalled.data &&
       blocked.data &&
+      youtube.data &&
       (states.length === 0 || finished.data),
     ),
     pending:
       queue.isPending ||
       stalled.isPending ||
       (states.length > 0 && finished.isPending) ||
-      blocked.isPending,
+      blocked.isPending ||
+      youtube.isPending,
     failed:
-      queue.isError || stalled.isError || finished.isError || blocked.isError,
+      queue.isError ||
+      stalled.isError ||
+      finished.isError ||
+      blocked.isError ||
+      youtube.isError,
     history:
       states.length > 0
         ? {
@@ -201,11 +233,13 @@ export function Pipeline({
   const [sel, setSel] = useState(0);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
+  const openDownload = useOpenDownload();
   const toggle = (e: Entry | undefined) => {
     if (e && (e.stage === "done" || e.stage === "failed")) {
-      if (e.type === "grab") setOpenKey((k) => (k === e.key ? null : e.key));
+      if (e.type !== "blocked") setOpenKey((k) => (k === e.key ? null : e.key));
       return;
     }
+    if (e?.type === "youtube") return openDownload(e.download);
     const id =
       e &&
       (e.type === "active"
@@ -270,6 +304,8 @@ export function Pipeline({
                   nav={navOf(e)}
                   onOpenTitle={onOpenTitle}
                 />
+              ) : e.type === "youtube" ? (
+                <YouTubeRow key={e.key} download={e.download} nav={navOf(e)} />
               ) : null,
             )}
           </EntityList>

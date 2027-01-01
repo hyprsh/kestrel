@@ -27,8 +27,14 @@ export const activityQualifiers = (
   },
   {
     ...kindQualifier(),
+    help: "Movies, Series or YouTube",
     label: "Kind",
-    options: { movie: { label: "Movies" }, series: { label: "Series" } },
+    values: ["movie", "series", "youtube"],
+    options: {
+      movie: { label: "Movies" },
+      series: { label: "Series" },
+      youtube: { label: "YouTube" },
+    },
   },
   resolutionQualifier({
     label: "Version",
