@@ -1,4 +1,5 @@
 // The rows Import reads and the file rows it writes.
+import type { Resolution } from "../profiles/service.ts";
 import { join, relative } from "node:path";
 import { isInside, recordedPaths } from "./files.ts";
 import type { Store } from "../db/store.ts";
@@ -27,6 +28,7 @@ export interface EpisodeOf {
   airDate: string | null;
   monitored: number;
   uhd: number;
+  dropped: Resolution | null;
   placeholder: number;
 }
 
@@ -130,7 +132,7 @@ export function createRecords({ db }: Store, now: () => number) {
       ),
     episodesOf: (titleId: number) =>
       all<EpisodeOf>(
-        "SELECT id, season, number, name, air_date AS airDate, monitored, uhd, placeholder_at IS NOT NULL AS placeholder FROM episodes WHERE title_id = ? ORDER BY season, number",
+        "SELECT id, season, number, name, air_date AS airDate, monitored, uhd, dropped, placeholder_at IS NOT NULL AS placeholder FROM episodes WHERE title_id = ? ORDER BY season, number",
         titleId,
       ),
     file,

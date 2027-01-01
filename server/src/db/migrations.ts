@@ -10,6 +10,7 @@ import youtubeShows from "./migrations/0009_youtube_shows.sql" with { type: "tex
 import rereadPlays from "./migrations/0010_reread_plays.sql" with { type: "text" };
 import trash from "./migrations/0011_trash.sql" with { type: "text" };
 import watchlisted from "./migrations/0012_watchlisted.sql" with { type: "text" };
+import droppedCopy from "./migrations/0013_dropped_copy.sql" with { type: "text" };
 
 // In order: a database's schema version is how many of these it has run. Listed by import so that
 // `bun build --compile` puts them in the executable.
@@ -26,4 +27,5 @@ export const migrations: readonly string[] = [
   rereadPlays,
   trash,
   watchlisted,
+  droppedCopy,
 ];

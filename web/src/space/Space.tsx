@@ -19,10 +19,12 @@ import { ShowMore } from "../components/ShowMore";
 import { Tabs } from "../components/Tabs";
 import { bytesText } from "../format";
 import { PanelContent, SidePanel } from "../layout/SidePanel";
+import { slotNames } from "../library/slots";
 import { PageSkeleton } from "../loading";
 import { day, items, nameOf, Trash } from "./Trash";
 
-const keyOf = (p: Proposal) => `${p.title_id}:${p.season ?? ""}`;
+const keyOf = (p: Proposal) =>
+  `${p.title_id}:${p.season ?? ""}:${p.copy ?? ""}`;
 
 const month = (instant: string) =>
   new Date(instant).toLocaleDateString(undefined, {
@@ -34,6 +36,7 @@ const why = (p: Proposal) => {
   if (p.watched === "never")
     return `no play found, since ${month(p.arrived_at)}`;
   const last = day(p.last_played_at!);
+  if (p.copy) return `last played ${last}`;
   return p.watched === "partly"
     ? `partly watched, ${last}`
     : `last watched ${last}`;
@@ -91,6 +94,8 @@ function Loaded({ data }: { data: Overview }) {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         What takes the most room and has gone unwatched the longest comes first.
+        Where only the HD or only the 4K Version was played in the last year,
+        the other one is listed by itself, even if the first was watched today.
         What you delete waits 7 days in the trash, where you can undo it, and
         Kestrel stops monitoring it. Nothing is deleted until you confirm.
         Titles requested in the last year or on a Silo watchlist, anything
@@ -226,6 +231,15 @@ function Loaded({ data }: { data: Overview }) {
                     <>
                       {bytesText(p.size)}
                       <br />
+                      {p.copy && (
+                        // The name above is cut short on a phone.
+                        <>
+                          {slotNames.name(p.copy)} goes,{" "}
+                          {slotNames.name(p.copy === "uhd" ? "hd" : "uhd")}{" "}
+                          stays
+                          <br />
+                        </>
+                      )}
                       {why(p)}
                     </>
                   }
@@ -291,7 +305,11 @@ function Loaded({ data }: { data: Overview }) {
         onCancel={() => setConfirming(false)}
         onConfirm={() =>
           free.mutate(
-            chosen.map((p) => ({ title_id: p.title_id, season: p.season })),
+            chosen.map((p) => ({
+              title_id: p.title_id,
+              season: p.season,
+              copy: p.copy,
+            })),
             {
               onSuccess: (result) => {
                 setDone({ ...result, forGood: false });
@@ -302,7 +320,7 @@ function Loaded({ data }: { data: Overview }) {
           )
         }
         title="Delete Files"
-        description={`Delete ${count} (${bytesText(bytes)}) and stop monitoring them. The files wait 7 days in the trash, where you can undo this, and take up their space until then.`}
+        description={`Delete ${count} (${bytesText(bytes)}) and stop monitoring them. Of one Version, only its own files go and the other stays. The files wait 7 days in the trash, where you can undo this, and take up their space until then.`}
         confirmLabel="Delete Files"
         loading={free.isPending}
         error={free.error?.message ?? null}

@@ -79,7 +79,11 @@ export interface SearchDeps {
   cache: Cache;
   placeholders: Placeholders;
   /** Turns UHD on for these episodes. */
-  takeInUhd: (titleId: number, episodeIds: number[]) => void;
+  takeIn: (
+    titleId: number,
+    resolution: Resolution,
+    episodeIds: number[],
+  ) => void;
   subjectOf: (titleId: number) => Subject | null;
   /** Keeps the Original Offers among what a search saw. */
   noteOffers: (subject: Subject, input: Input, entries: Entry[]) => void;
@@ -189,7 +193,7 @@ export function createSearch({
   send,
   cache,
   placeholders,
-  takeInUhd,
+  takeIn,
   subjectOf,
   noteOffers,
   recordFacts,
@@ -222,6 +226,7 @@ export function createSearch({
       const own = active.filter((g) => g.version_id === v.id);
       let units: Unit[];
       if (subject.title.kind === "movie") {
+        if (subject.title.dropped === v.resolution) continue;
         const dateless =
           !upgrade && v.state === "unreleased" && subject.awaitingRelease;
         if (v.state !== want && !dateless) continue;
@@ -704,12 +709,14 @@ export function createSearch({
       },
       signal,
     );
-    // Someone who grabs an episode for UHD wants it there: without this its Import would turn it down.
-    const leftOut =
-      resolution === "uhd"
-        ? covered.filter((e) => !e.uhd).map((e) => e.id)
-        : [];
-    if (leftOut.length) takeInUhd(titleId, leftOut);
+    // Someone who grabs for a Version that left it out wants it there: without this an episode's Import would turn it down.
+    const leftOut = covered
+      .filter(
+        (e) => e.dropped === resolution || (resolution === "uhd" && !e.uhd),
+      )
+      .map((e) => e.id);
+    if (leftOut.length || subject.title.dropped === resolution)
+      takeIn(titleId, resolution, leftOut);
     return sent!;
   }
 

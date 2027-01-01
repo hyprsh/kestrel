@@ -212,7 +212,9 @@ export function createUpcoming({
       const known = dates.get(t.id) ?? [];
       const release = movieReleased(known, country, t.release_seen_at);
       const states = movieVersions(t, own, filled, release, at);
-      const unfilled = own.some((v) => !filled.has(v.id));
+      const unfilled = own.some(
+        (v) => v.resolution !== t.dropped && !filled.has(v.id),
+      );
       const searchable = releasedOn(known, country);
       if (!searchable && unfilled) {
         if (monitored)

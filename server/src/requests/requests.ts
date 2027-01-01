@@ -585,6 +585,7 @@ export function createRequests({
             chosen,
             seasons,
             given.some((a) => a.resolution === "uhd"),
+            asked.map((a) => a.resolution),
           );
         const folder = pickRootFolder(
           rootFolders(documents, dataDir),
@@ -652,8 +653,11 @@ export function createRequests({
     chosen: Map<Resolution, string>,
     seasons: number[] | undefined,
     uhd: boolean,
+    asked: Resolution[],
   ): number {
     const id = before.id;
+    for (const resolution of asked)
+      library.wantCopy(id, resolution, { seasons });
     for (const [resolution, profile] of chosen)
       library.putVersion(id, resolution, profile);
     if (before.kind !== "series") {

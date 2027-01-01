@@ -685,7 +685,9 @@ export function createLibrary({
       ).map((s) => ({
         number: s.number,
         monitored: s.monitored === 1,
-        uhd: eps.some((e) => e.season === s.number && e.uhd === 1),
+        uhd: eps.some(
+          (e) => e.season === s.number && e.uhd === 1 && e.dropped !== "uhd",
+        ),
       })),
       release_dates: dates.map((d) => ({
         country: d.country,
@@ -792,7 +794,7 @@ export function createLibrary({
         primary_name: e.primaryName || e.name,
         air_date: e.airDate,
         monitored: e.monitored === 1,
-        uhd: e.uhd === 1,
+        uhd: e.uhd === 1 && e.dropped !== "uhd",
         placeholder: e.placeholderAt !== null,
         versions: cells,
       };
@@ -1114,7 +1116,7 @@ export function createLibrary({
     monitored: boolean,
   ): void {
     run(
-      "INSERT INTO episodes (title_id, season, number, tvdb_id, name, primary_name, overview, air_date, monitored, uhd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT uhd_new_episodes FROM titles WHERE id = ?))",
+      "INSERT INTO episodes (title_id, season, number, tvdb_id, name, primary_name, overview, air_date, monitored, uhd, dropped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT uhd_new_episodes FROM titles WHERE id = ?), (SELECT dropped FROM seasons WHERE title_id = ? AND number = ?))",
       titleId,
       e.season,
       e.number,
@@ -1125,6 +1127,8 @@ export function createLibrary({
       e.aired,
       monitored ? 1 : 0,
       titleId,
+      titleId,
+      e.season,
     );
   }
 
@@ -1204,6 +1208,7 @@ export function createLibrary({
     if (!v) throw notFound("no such Version");
     const files = filesOf(v.id);
     run("DELETE FROM versions WHERE id = ?", v.id);
+    forgetDropped(titleId, resolution); // Added again, it is wanted
     // The Version's row is gone, so the entry names it in data only.
     history.record({
       kind: "version_removed",
@@ -1477,6 +1482,100 @@ export function createLibrary({
     );
   }
 
+  /** No longer dropped, in all of the Title or in what is named. Whether that changed anything. */
+  function forgetDropped(
+    titleId: number,
+    resolution: Resolution,
+    { seasons, episodeIds }: { seasons?: number[]; episodeIds?: number[] } = {},
+  ): boolean {
+    const those = (column: string, ids?: number[]): [string, string[]] =>
+      ids
+        ? [
+            ` AND ${column} IN (SELECT value FROM json_each(?))`,
+            [JSON.stringify(ids)],
+          ]
+        : ["", []];
+    const clear = (
+      table: string,
+      key: string,
+      [where, args]: [string, string[]],
+    ) =>
+      run(
+        `UPDATE ${table} SET dropped = NULL WHERE ${key} = ? AND dropped = ?${where}`,
+        titleId,
+        resolution,
+        ...args,
+      ).changes;
+    if (episodeIds && title(titleId).kind === "series")
+      return clear("episodes", "title_id", those("id", episodeIds)) > 0;
+    return (
+      clear("titles", "id", ["", []]) +
+        clear("seasons", "title_id", those("number", seasons)) +
+        clear("episodes", "title_id", those("season", seasons)) >
+      0
+    );
+  }
+
+  const scopeName = (t: TitleRecord, season: number | null) =>
+    `${label(t.kind, t.title)}${season === null ? "" : ` season ${season}`}`;
+
+  /** One Version stops wanting a Movie or a season, which another holds. Its new episodes follow. */
+  function dropCopy(
+    id: number,
+    season: number | null,
+    resolution: Resolution,
+  ): void {
+    const t = title(id);
+    if (season === null)
+      run("UPDATE titles SET dropped = ? WHERE id = ?", resolution, id);
+    else {
+      run(
+        "UPDATE seasons SET dropped = ? WHERE title_id = ? AND number = ?",
+        resolution,
+        id,
+        season,
+      );
+      run(
+        "UPDATE episodes SET dropped = ? WHERE title_id = ? AND season = ?",
+        resolution,
+        id,
+        season,
+      );
+    }
+    recordMonitoring(
+      id,
+      season === null ? "title" : "season",
+      `${scopeName(t, season)}: no longer wanted in ${resolutionName(resolution)}`,
+      { season, resolution, dropped: true },
+    );
+  }
+
+  /** A Version wants again what was dropped from it, all of it or what is named, and is due a search if anything was. */
+  function wantCopy(
+    id: number,
+    resolution: Resolution,
+    scope: { seasons?: number[]; episodeIds?: number[] } = {},
+  ): void {
+    const t = title(id);
+    const back = db.transaction(() => {
+      if (!forgetDropped(id, resolution, scope)) return false;
+      run(
+        "UPDATE search_state SET next_missing_at = ?1 WHERE version_id IN (SELECT id FROM versions WHERE title_id = ?2 AND resolution = ?3)",
+        now(),
+        id,
+        resolution,
+      );
+      return true;
+    })();
+    if (back)
+      recordMonitoring(
+        id,
+        "options",
+        `${label(t.kind, t.title)}: wanted in ${resolutionName(resolution)} again`,
+        { ...scope, resolution, dropped: false },
+      );
+  }
+
   /** An id that is not one of the Series' episodes changes nothing. */
   function monitorEpisodes(
     id: number,
@@ -1688,6 +1787,16 @@ export function createLibrary({
         e.id,
       );
     }
+    // One that moved into a season dropped from a Version is a new episode of it. Its own drop goes first: the other
+    // Version is the one that holds it.
+    for (const [f, e] of matched)
+      if (e.season !== f.season)
+        run(
+          "UPDATE episodes SET dropped = coalesce(dropped, (SELECT dropped FROM seasons WHERE title_id = ? AND number = ?)) WHERE id = ?",
+          t.id,
+          f.season,
+          e.id,
+        );
     for (const f of added) insertEpisode(t.id, f, f.on);
     run(
       `DELETE FROM episodes WHERE title_id = ? AND placeholder_at IS NOT NULL
@@ -1764,8 +1873,8 @@ export function createLibrary({
         )
           throw notFound(`the Series has no season ${season}`);
         run(
-          `INSERT INTO episodes (title_id, season, number, monitored, uhd, placeholder_at)
-           VALUES (?1, ?2, ?3, 1, (SELECT uhd_new_episodes FROM titles WHERE id = ?1), ?4) ON CONFLICT (title_id, season, number) DO NOTHING`,
+          `INSERT INTO episodes (title_id, season, number, monitored, uhd, dropped, placeholder_at)
+           VALUES (?1, ?2, ?3, 1, (SELECT uhd_new_episodes FROM titles WHERE id = ?1), (SELECT dropped FROM seasons WHERE title_id = ?1 AND number = ?2), ?4) ON CONFLICT (title_id, season, number) DO NOTHING`,
           titleId,
           season,
           number,
@@ -1856,6 +1965,8 @@ export function createLibrary({
     patch,
     monitorSeason,
     monitorEpisodes,
+    dropCopy,
+    wantCopy,
     adoptUhd,
     inLibrary,
     has,

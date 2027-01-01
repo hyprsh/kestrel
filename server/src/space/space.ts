@@ -6,19 +6,24 @@ import type { Store } from "../db/store.ts";
 import { historyServers } from "../history/plays.ts";
 import type { Context } from "../imports/context.ts";
 import type { Library } from "../library/service.ts";
+import { markRef } from "../plugins/media-server.ts";
+import type { Resolution } from "../profiles/service.ts";
+import { resolutionName } from "../history/history.ts";
 import type { createInstances } from "../plugins/instances.ts";
-import { type Disk, freed, type Trash } from "./trash.ts";
+import { type Disk, freed, staysWithout, type Trash } from "./trash.ts";
 
 const day = 24 * 60 * 60 * 1000;
 /** How long something just watched or downloaded is left alone. */
 const recentDays = 30;
-/** How long a half-watched season, or a requested Title, is left alone. */
+/** How long a half-watched season, or a requested Title, is left alone, and how long a Version goes unplayed. */
 const longDays = 365;
 /** A history read longer ago than this is too old to delete by. */
 const freshMs = day;
 export interface Proposal {
   titleId: number;
   season: number | null;
+  /** The one Version it is about, while the other stays; null for the whole Movie or season. */
+  copy: Resolution | null;
   title: string;
   year: number | null;
   watched: "never" | "partly" | "all";
@@ -31,6 +36,17 @@ export interface Proposal {
 export interface Item {
   titleId: number;
   season: number | null;
+  copy?: Resolution | null;
+}
+
+/**
+ * The Version a play was of, by how the media server words its resolution. Silo says 480p, 720p, 1080p (up to 2560x1440),
+ * 2160p or 4320p (its ResolutionLabel in internal/scanner/probe.go), and may hold an older SD, 4K, UHD or 8K.
+ */
+function versionPlayed(resolution: string | null): Resolution | null {
+  const said = resolution?.trim().toLowerCase() ?? "";
+  if (/^(sd|480p|576p|720p|1080p)$/.test(said)) return "hd";
+  return /^(2160p|4320p|4k|8k|uhd)$/.test(said) ? "uhd" : null;
 }
 
 export interface SpaceDeps {
@@ -58,6 +74,10 @@ interface FileRow {
   grabbed: number;
   season: number | null;
   episode: number | null;
+  resolution: Resolution;
+  misfit: number;
+  /** Whether Silo takes the file for 4K by its size; null while that is not known. */
+  large: number | null;
 }
 
 interface Played {
@@ -120,7 +140,8 @@ export function createSpace(deps: SpaceDeps) {
     const files = db
       .query<FileRow, [number | null, number]>(
         `SELECT t.id AS titleId, t.kind, t.title, t.year, f.id, f.path, f.size, f.imported_at AS importedAt,
-                f.grab_id IS NOT NULL AS grabbed, e.season, e.number AS episode
+                f.grab_id IS NOT NULL AS grabbed, e.season, e.number AS episode, v.resolution, f.misfit,
+                json_extract(f.probe, '$.width') > 2560 OR json_extract(f.probe, '$.height') > 1440 AS large
          FROM titles t
          JOIN versions v ON v.title_id = t.id
          JOIN files f ON f.version_id = v.id
@@ -196,6 +217,16 @@ export function createSpace(deps: SpaceDeps) {
       seasonsOfFile.get(file.id)!.add(file.season);
     }
 
+    // A file a Grab brought arrived when it was imported. One found on disk is as old as the file itself says: Adoption
+    // dates everything to the day it ran.
+    const arrived = (r: FileRow) =>
+      r.grabbed
+        ? r.importedAt
+        : Math.min(
+            r.importedAt,
+            Math.round(Number(changedAt(r.path) ?? r.importedAt)),
+          );
+
     const out: (Proposal & { rank: number })[] = [];
     for (const [unit, rows] of units) {
       const { titleId, kind, title, year, season } = rows[0]!;
@@ -226,15 +257,6 @@ export function createSpace(deps: SpaceDeps) {
       }
       const half = kind === "series" && watched === "partly";
       if (last !== null && last > (half ? long : recent)) continue;
-      // A file a Grab brought arrived when it was imported. One found on disk is as old as the file itself says:
-      // Adoption dates everything to the day it ran.
-      const arrived = (r: FileRow) =>
-        r.grabbed
-          ? r.importedAt
-          : Math.min(
-              r.importedAt,
-              Math.round(Number(changedAt(r.path) ?? r.importedAt)),
-            );
       const newest = Math.max(...rows.map(arrived));
       if (newest > recent) continue;
       // It was there by its first play at the latest, whatever the files say.
@@ -248,6 +270,7 @@ export function createSpace(deps: SpaceDeps) {
       out.push({
         titleId,
         season,
+        copy: null,
         title,
         year,
         watched,
@@ -259,9 +282,139 @@ export function createSpace(deps: SpaceDeps) {
         rank: size * Math.max(1, idle),
       });
     }
-    return out
+
+    // Of what stays, the Version nobody plays while the other is played. In doubt about either, nothing is said.
+    const { at: firstPlay } = db
+      .query<{ at: number | null }, [string]>(
+        "SELECT min(ended_at) AS at FROM plays WHERE ref NOT LIKE ? || '%'",
+      )
+      .get(markRef)!;
+    if (firstPlay === null || firstPlay > long) return ranked(out);
+    const listedWhole = new Set(
+      out.map((p) => `${p.titleId}:${p.season ?? ""}`),
+    );
+    const played = versionPlays(titleId);
+    // A reported file may be why the other Version is not enough.
+    const reported = new Set(
+      db
+        .query<{ id: number }, []>(
+          "SELECT v.title_id AS id FROM reports r JOIN versions v ON v.id = r.version_id WHERE r.status = 'open'",
+        )
+        .all()
+        .map((r) => r.id),
+    );
+    // Dropped from one Version already: dropping the other too would leave something that neither wants.
+    const dropped = new Set(
+      db
+        .query<{ unit: string }, []>(
+          `SELECT id || ':' AS unit FROM titles WHERE kind = 'movie' AND dropped IS NOT NULL
+           UNION SELECT title_id || ':' || number FROM seasons WHERE dropped IS NOT NULL
+           UNION SELECT title_id || ':' || season FROM episodes WHERE dropped IS NOT NULL`,
+        )
+        .all()
+        .map((r) => r.unit),
+    );
+    for (const [unit, rows] of units) {
+      const { titleId, kind, title, year, season } = rows[0]!;
+      if (
+        listedWhole.has(unit) ||
+        reported.has(titleId) ||
+        dropped.has(unit) ||
+        deps.imports.importing(titleId)
+      )
+        continue;
+      if (
+        kind === "series" &&
+        (!season ||
+          airing.has(unit) ||
+          rows.some((r) => seasonsOfFile.get(r.id)!.size > 1))
+      )
+        continue;
+      // Silo would name a play of such a file after the other Version, or may.
+      if (rows.some((r) => r.large !== (r.resolution === "uhd" ? 1 : 0)))
+        continue;
+      const last = (of: Resolution | null) =>
+        played.get(`${unit}:${of}`) ?? null;
+      const lately = (of: Resolution | null) => (last(of) ?? 0) > long;
+      if (lately(null) || lately("hd") === lately("uhd")) continue;
+      // A play that does not say which season it was of could be of this one.
+      if (season && (played.get(`${titleId}::any`) ?? 0) > long) continue;
+      const copy = lately("hd") ? "uhd" : "hd";
+      const own = [
+        ...new Map(
+          rows.filter((r) => r.resolution === copy).map((r) => [r.id, r]),
+        ).values(),
+      ];
+      const going = own.map((r) => r.path);
+      if (!going.every((path) => staysWithout(path, []))) continue;
+      const stays = new Set(
+        rows
+          .filter(
+            (r) =>
+              r.resolution !== copy && !r.misfit && staysWithout(r.path, going),
+          )
+          .map((r) => r.episode),
+      );
+      if (
+        !own.length ||
+        !rows.every((r) => r.resolution !== copy || stays.has(r.episode))
+      )
+        continue;
+      const arrivedAt = Math.max(...own.map(arrived));
+      if (arrivedAt > long) continue;
+      const size = freed(
+        own.map((r) => r.path),
+        disk,
+      );
+      const lastPlayedAt = last(copy);
+      out.push({
+        titleId,
+        season,
+        copy,
+        title,
+        year,
+        watched: lastPlayedAt === null ? "never" : "partly",
+        size,
+        files: own.length,
+        lastPlayedAt,
+        arrivedAt,
+        rank: size * ((now() - (lastPlayedAt ?? arrivedAt)) / day),
+      });
+    }
+    return ranked(out);
+  }
+
+  const ranked = (out: (Proposal & { rank: number })[]): Proposal[] =>
+    out
       .sort((a, b) => b.rank - a.rank)
       .map(({ rank: _, ...proposal }) => proposal);
+
+  /**
+   * When each Version of a Movie or a season was last played, by `title:season:resolution`, under `null` for the plays
+   * that do not say which it was, and under `title::any` for those that name no season. A mark is no play of a file.
+   */
+  function versionPlays(titleId: number | null): Map<string, number> {
+    const last = new Map<string, number>();
+    for (const p of db
+      .query<
+        {
+          titleId: number;
+          season: number | null;
+          resolution: string | null;
+          at: number;
+        },
+        [number | null, string]
+      >(
+        `SELECT t.id AS titleId, p.season, p.resolution, max(p.ended_at) AS at
+         FROM titles t JOIN plays p ON p.kind = CASE t.kind WHEN 'movie' THEN 'movie' ELSE 'episode' END AND (p.tmdb_id = t.tmdb_id OR p.tvdb_id = t.tvdb_id)
+         WHERE (?1 IS NULL OR t.id = ?1) AND p.ref NOT LIKE ?2 || '%' GROUP BY t.id, p.season, p.resolution`,
+      )
+      .all(titleId, markRef)) {
+      const key = `${p.titleId}:${p.season ?? ""}:${versionPlayed(p.resolution)}`;
+      for (const k of p.season === null ? [key, `${p.titleId}::any`] : [key])
+        last.set(k, Math.max(last.get(k) ?? 0, p.at));
+    }
+    return last;
   }
 
   return {
@@ -304,7 +457,8 @@ export function createSpace(deps: SpaceDeps) {
 
     /**
      * Moves what is named to the trash, as far as it is still suggested: someone may have played, requested or
-     * watchlisted it since the list was made. It is unmonitored first, so that no search brings it back.
+     * watchlisted it since the list was made. It is unmonitored first, or one Version is dropped, so that no search
+     * brings it back.
      */
     async delete(items: Item[]) {
       let deleted = 0;
@@ -319,7 +473,7 @@ export function createSpace(deps: SpaceDeps) {
       }
       for (const item of items) {
         const found = propose(item.titleId).find(
-          (p) => p.season === item.season,
+          (p) => p.season === item.season && p.copy === (item.copy ?? null),
         );
         if (!found) {
           const { title } = db
@@ -330,9 +484,7 @@ export function createSpace(deps: SpaceDeps) {
           failed.push({ title, reason: "it is no longer suggested" });
           continue;
         }
-        const name = found.season
-          ? `${found.title}, season ${found.season}`
-          : found.title;
+        const name = `${found.title}${found.season ? `, season ${found.season}` : ""}${found.copy ? `, ${resolutionName(found.copy)} Version` : ""}`;
         if (deps.imports.importing(item.titleId)) {
           failed.push({ title: name, reason: "an Import into it is running" });
           continue;
@@ -350,11 +502,12 @@ export function createSpace(deps: SpaceDeps) {
           const { moved, left } = await deps.trash.put(
             item.titleId,
             found.season,
+            found.copy,
           );
           if (left.length)
             failed.push({
               title: name,
-              reason: `${left[0]}${left.length > 1 ? ` and ${left.length - 1} more` : ""}${moved ? "; the rest is in the trash and it is no longer monitored" : ""}`,
+              reason: `${left[0]}${left.length > 1 ? ` and ${left.length - 1} more` : ""}${moved ? `; the rest is in the trash and it is no longer ${found.copy ? "wanted" : "monitored"}` : ""}`,
             });
           else if (moved) {
             deleted++;

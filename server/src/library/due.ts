@@ -211,6 +211,7 @@ export function createDue({
       const { held, filed } = holdings(db, { titleId: id });
       const released = releasedOf(episodes, filed, clockOf(title));
       for (const version of versions) {
+        if (title.dropped === version.resolution) continue;
         const states = own.filter((s) => s.version_id === version.id);
         if (!isSeries) {
           const released = movieReleased(dates, country, title.release_seen_at);

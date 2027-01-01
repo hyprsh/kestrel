@@ -12,14 +12,16 @@ import { DestructiveActionModal } from "../components/DestructiveActionModal";
 import { Entity } from "../components/Entity";
 import { ShowMore } from "../components/ShowMore";
 import { bytesText } from "../format";
+import { slotNames } from "../library/slots";
 import { useReport } from "../toasts";
 
 export const nameOf = (p: {
   title: string;
   year: number | null;
   season: number | null;
+  copy: "hd" | "uhd" | null;
 }) =>
-  `${p.title}${p.year ? ` (${p.year})` : ""}${p.season ? `, season ${p.season}` : ""}`;
+  `${p.title}${p.year ? ` (${p.year})` : ""}${p.season ? `, season ${p.season}` : ""}${p.copy ? `, ${slotNames.name(p.copy)} Version` : ""}`;
 
 export const day = (instant: string) =>
   new Date(instant).toLocaleDateString(undefined, {

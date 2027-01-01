@@ -385,7 +385,17 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 
 ## Free up space
 
-**More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. Show all, only Movies or only Series. It only suggests: tick what should go, then confirm. Both Versions' files and their subtitles go to the trash, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
+**More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. Show all, only Movies or only Series. It only suggests: tick what should go, then confirm. The files of both Versions and their subtitles go to the trash, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
+
+**One unused Version** can go by itself. When a Movie or a season is not listed as a whole, and you have it in HD and in 4K but only play one of them, the other is listed: "4K goes, HD stays". That takes all of this:
+
+- The Version that stays was played in the last 365 days, and its files are on the disk. For a season it has every episode the other one has.
+- The Version that goes was not played in the last 365 days and has been here at least that long, and the history reaches back that far.
+- Every play of it in the last 365 days says which Version it was. Kestrel goes by the resolution Silo gives: 2160p or more is 4K, 1080p or less is HD, and without one, or with one it does not know, both stay. Marks and imports never name a Version, so they do not count here.
+- Silo would call both by the same name as Kestrel. It calls a file wider than 2560 or higher than 1440 pixels 2160p; Kestrel's line lies elsewhere, so a file between the two keeps both.
+- Nobody has reported a file of the Title and waits for another.
+
+Only that Version's files and its own subtitles go to the trash. The Title stays monitored and the Version that stays is upgraded as before. Kestrel no longer fetches the one that went: not from RSS, not as an Upgrade, not for new episodes of that season. Undo brings its files back and makes it wanted again. So does a new Request for that Version, grabbing a Release for it yourself (for the episodes in it), removing the Version and adding it again, or turning it on by hand: **Monitor** on the Movie's Version, **Get in 4K** for a season or its episodes, or for HD tick them and choose **Monitor**. Monitoring many Titles at once does not, so that it cannot fetch every dropped Version again.
 
 **The trash** keeps them for 7 days, then Kestrel deletes them for good. Until then they still take up their space. The screen lists what is in it, how large it is and when it goes:
 
@@ -401,8 +411,8 @@ Never listed:
 - What you **Keep** with the button on its row (undo it under **Kept**, at the foot of the screen).
 - A Title requested in the last 365 days or being downloaded.
 - A Title on the Silo watchlist of any profile on any account. A season counts as its series.
-- What was watched or downloaded in the last 30 days, and a partly watched season for a year after its last play.
-- Every season of a series with an episode watched in the last 30 days.
+- What was watched or downloaded in the last 30 days, and a partly watched season for a year after its last play. One unused Version goes by the rules above instead.
+- Every season of a series with an episode watched in the last 30 days, but for an unused Version of it.
 - A season with episodes still to air, and Specials.
 - YouTube channels. They are not Titles, and a video deleted here might not be on YouTube any more.
 

@@ -6,6 +6,7 @@ import { withTrigger } from "../history/trigger.ts";
 import type { Indexers } from "../indexers/indexers.ts";
 import type { Loop } from "../jobs/runner.ts";
 import { createDue } from "../library/due.ts";
+import type { Library } from "../library/service.ts";
 import type { Profiles, Resolution } from "../profiles/service.ts";
 import { createBlocklist } from "./blocklist.ts";
 import { createCooldown } from "./cooldown.ts";
@@ -41,6 +42,7 @@ export interface AcquireDeps {
       episodeIds: number[],
       change: { uhd: boolean },
     ): void;
+    wantCopy: Library["wantCopy"];
   };
   grabsPaused?: () => boolean;
   /** Told when the search status moved. */
@@ -108,8 +110,11 @@ export function createAcquire({
     }),
     cache,
     placeholders: createPlaceholders({ library, history }),
-    takeInUhd: (titleId, episodeIds) =>
-      library.monitorEpisodes(titleId, episodeIds, { uhd: true }),
+    takeIn(titleId, resolution, episodeIds) {
+      library.wantCopy(titleId, resolution, { episodeIds });
+      if (resolution === "uhd" && episodeIds.length)
+        library.monitorEpisodes(titleId, episodeIds, { uhd: true });
+    },
     subjectOf,
     blocked,
     grabsPaused,

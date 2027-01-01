@@ -65,7 +65,11 @@ export interface Subject {
   originalLanguage: Language;
   versions: SubjectVersion[];
   episodes: SubjectEpisode[];
-  seasons: { number: number; monitored: boolean }[];
+  seasons: {
+    number: number;
+    monitored: boolean;
+    dropped: Resolution | null;
+  }[];
   /** A Movie with no release date anywhere and no Release seen yet: searched though it counts as unreleased. */
   awaitingRelease: boolean;
 }
@@ -141,7 +145,7 @@ export function createSubjects({
           );
         const last = files.findLast((f) => f.version_id === v.id);
         const unit = {
-          monitored: title.monitored === 1,
+          monitored: title.monitored === 1 && title.dropped !== v.resolution,
           hasFile: !!last && !last.misfit,
           released: movieRelease,
           addedAt: v.added_at,
@@ -206,11 +210,12 @@ export function createSubjects({
       versions,
       episodes,
       seasons: db
-        .query<{ number: number; monitored: number }, [number]>(
-          "SELECT number, monitored FROM seasons WHERE title_id = ?",
-        )
+        .query<
+          { number: number; monitored: number; dropped: Resolution | null },
+          [number]
+        >("SELECT number, monitored, dropped FROM seasons WHERE title_id = ?")
         .all(titleId)
-        .map((r) => ({ number: r.number, monitored: r.monitored === 1 })),
+        .map((r) => ({ ...r, monitored: r.monitored === 1 })),
       awaitingRelease:
         !isSeries &&
         title.monitored === 1 &&

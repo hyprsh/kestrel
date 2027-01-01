@@ -69,13 +69,21 @@ export function planUnlisted(
     // A UHD Version that takes no new episodes takes no unlisted one either.
     if (v.resolution === "uhd" && subject.title.uhd_new_episodes !== 1)
       continue;
+    // Nor one of a season it was dropped for.
+    const dropped = new Set(
+      subject.seasons.flatMap((s) =>
+        s.dropped === v.resolution ? [s.number] : [],
+      ),
+    );
     v.units = [
       ...v.units,
-      ...[...found.values()].map((ref) => ({
-        ...ref,
-        held: null,
-        unlisted: true,
-      })),
+      ...[...found.values()]
+        .filter((ref) => !dropped.has(ref.season))
+        .map((ref) => ({
+          ...ref,
+          held: null,
+          unlisted: true,
+        })),
     ];
   }
 }

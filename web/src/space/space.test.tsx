@@ -22,6 +22,7 @@ const overview: Space = {
     {
       title_id: 1,
       season: null,
+      copy: null,
       title: "Paddington",
       year: 2014,
       watched: "never",
@@ -33,6 +34,7 @@ const overview: Space = {
     {
       title_id: 2,
       season: 1,
+      copy: null,
       title: "Dark",
       year: 2017,
       watched: "all",
@@ -52,6 +54,7 @@ const trashed = (id: string, title: string, size: number) => ({
   title,
   year: 2014,
   season: null,
+  copy: null,
   size,
   files: 1,
   reachable: true,
@@ -105,7 +108,55 @@ describe("Free up space", () => {
     );
     const done = await screen.findByText(/Moved 1 item to the trash/);
     expect(done).toHaveTextContent("will be free once deleted for good");
-    expect(sent).toEqual([{ items: [{ title_id: 2, season: 1 }] }]);
+    expect(sent).toEqual([{ items: [{ title_id: 2, season: 1, copy: null }] }]);
+  });
+
+  it("says which Version goes and which stays, and sends that one only", async () => {
+    const sent: unknown[] = [];
+    const dark = overview.proposals[1]!;
+    server.use(
+      on(getSpace, ({ response }) =>
+        response(200).json({
+          ...overview,
+          proposals: [
+            { ...dark, copy: "uhd", watched: "never", last_played_at: null },
+            { ...dark, season: 2, copy: "hd", watched: "partly" },
+          ],
+          trash: [{ ...trashed("a", "Up", 1024), copy: "uhd" }],
+          trash_size: 1024,
+        }),
+      ),
+      on(freeSpace, async ({ request, response }) => {
+        sent.push(await request.clone().json());
+        return response(200).json({ deleted: 1, bytes: 1024, failed: [] });
+      }),
+    );
+    const user = open();
+    const list = await screen.findByRole("list", {
+      name: "Suggested to delete",
+    });
+    expect(list).toHaveTextContent(
+      "4K goes, HD staysno play found, since Feb 2025",
+    );
+    expect(list).toHaveTextContent("HD goes, 4K stayslast played Mar 1, 2025");
+    expect(
+      screen.getByRole("button", {
+        name: "Undo deleting Up (2014), 4K Version",
+      }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: "Delete Dark (2017), season 1, 4K Version",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Delete 1 item/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Delete Files" }),
+    );
+    await screen.findByText(/Moved 1 item to the trash/);
+    expect(sent).toEqual([
+      { items: [{ title_id: 2, season: 1, copy: "uhd" }] },
+    ]);
   });
 
   it("lists the trash, puts back on Undo and says why it could not", async () => {
