@@ -15,6 +15,7 @@ import {
   type GrabEntry,
   type GrabsFilter,
 } from "../api/activity";
+import { useMusicOn } from "../api/music";
 import { useBlocklist } from "../api/log";
 import { useTitles } from "../api/queries";
 import { useQueue } from "../api/queue";
@@ -33,6 +34,7 @@ import {
   type Ended,
 } from "./History";
 import { ActiveRow, SearchPassRow, StalledRow } from "./InProgress";
+import { useOpenGrab } from "./GrabSubject";
 import { entriesOf, stages, type Entry, type Stage } from "./stages";
 import { useOpenDownload, YouTubeRow } from "./YouTubeRows";
 import { Button } from "../components/Button";
@@ -64,10 +66,11 @@ export function usePipeline(query: string) {
   const youtube = useDownloads();
   const titles = useTitles().data;
   const search = useSearchStatus().data;
+  const music = useMusicOn();
 
   const parsed = useMemo(
-    () => parseQuery(query, activityQualifiers()),
-    [query],
+    () => parseQuery(query, activityQualifiers({}, music)),
+    [query, music],
   );
   const filter = useMemo(() => activityFilter(parsed), [parsed]);
   const history = useMemo(() => historyFilter(parsed), [parsed]);
@@ -234,20 +237,15 @@ export function Pipeline({
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const openDownload = useOpenDownload();
+  const openGrab = useOpenGrab(onOpenTitle);
   const toggle = (e: Entry | undefined) => {
     if (e && (e.stage === "done" || e.stage === "failed")) {
       if (e.type !== "blocked") setOpenKey((k) => (k === e.key ? null : e.key));
       return;
     }
     if (e?.type === "youtube") return openDownload(e.download);
-    const id =
-      e &&
-      (e.type === "active"
-        ? e.item.title_id
-        : e.type === "grab"
-          ? e.grab.title_id
-          : e.entry.title_id);
-    if (id != null) onOpenTitle(id);
+    if (e?.type === "active") openGrab(e.item)?.();
+    else if (e?.type === "grab") openGrab(e.grab)?.();
   };
   useListNav(
     "act",

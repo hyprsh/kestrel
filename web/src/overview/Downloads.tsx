@@ -14,7 +14,7 @@ import {
   NowTitle,
 } from "../layout/NowCard";
 import { SlotTag } from "../library/SlotPills";
-import { TitlePoster } from "../poster";
+import { GrabPoster, useOpenGrab } from "../activity/GrabSubject";
 import { cx } from "../ui";
 import { useOpenPlace } from "../place";
 import { usePhone } from "../responsive";
@@ -73,6 +73,7 @@ export function DownloadingCard({
   onOpenTitle: (id: number) => void;
 }) {
   const openPlace = useOpenPlace();
+  const openGrab = useOpenGrab(onOpenTitle);
   const phone = usePhone();
   const speed = totalSpeed(all);
   return (
@@ -99,16 +100,8 @@ export function DownloadingCard({
                 navIndex={index}
                 current={index === nav.sel}
                 onSelect={() => nav.select(index)}
-                onOpen={() => g.title_id != null && onOpenTitle(g.title_id)}
-                lead={
-                  g.title_id != null ? (
-                    <TitlePoster
-                      id={g.title_id}
-                      hasPoster={g.has_poster}
-                      size="xs"
-                    />
-                  ) : undefined
-                }
+                onOpen={openGrab(g)}
+                lead={<GrabPoster grab={g} />}
                 right={
                   <span className="flex items-center gap-2">
                     {g.slot && (

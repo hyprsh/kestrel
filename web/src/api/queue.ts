@@ -37,6 +37,10 @@ export type QueueItem = Omit<Raw, "grab" | "eta"> &
     eta: number | null;
   };
 
+/** "Artist – Album". */
+export const albumName = (a: { artist: string; title: string }) =>
+  `${a.artist} – ${a.title}`;
+
 const runsOf = (codes: string[]) =>
   codes.length ? codeRuns(codes).replaceAll("\u2013", "-").split(", ") : [];
 
@@ -64,7 +68,7 @@ export const grabFields = ({
     title_id,
     album,
     version_id,
-    title: album ? `${album.artist} – ${album.title}` : title,
+    title: album ? albumName(album) : title,
     year,
     kind,
     has_poster,

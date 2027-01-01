@@ -27,6 +27,8 @@ import {
   type LogEvent,
 } from "../api/log";
 import { useTitles } from "../api/queries";
+import { albumName } from "../api/queue";
+import type { BlocklistEntry } from "../activity/stages";
 import { matchText } from "../fuzzy";
 import { FilterBar } from "../filter/FilterBar";
 import { filterChips } from "../filter/chips";
@@ -701,6 +703,10 @@ function Blocklist({
       failed: "Could not remove the Release from the Blocklist",
     });
   const { names } = useTitleNames();
+  const blockedFor = (b: BlocklistEntry) => {
+    const name = b.album ? albumName(b.album) : names.get(b.title_id ?? -1);
+    return name ? `${name} · ` : "";
+  };
   const [sel, setSel] = useState(0);
   const items = list.data ?? [];
   useListNav("block", items.length, sel, setSel);
@@ -764,9 +770,7 @@ function Blocklist({
                       {b.release_name}
                     </div>
                     <div className="text-[13px]/4 mt-0.5 text-muted-foreground">
-                      {b.title_id && names.get(b.title_id)
-                        ? `${names.get(b.title_id)} · `
-                        : ""}
+                      {blockedFor(b)}
                       {reasonWords(b.reason)} · {when(b.created_at)}
                     </div>
                   </div>
@@ -811,9 +815,7 @@ function Blocklist({
                         {b.release_name}
                       </div>
                       <div className="text-[13px]/4 truncate text-muted-foreground">
-                        {b.title_id && names.get(b.title_id)
-                          ? `${names.get(b.title_id)} · `
-                          : ""}
+                        {blockedFor(b)}
                         {reasonWords(b.reason)} · {when(b.created_at)}
                       </div>
                     </Table.Cell>

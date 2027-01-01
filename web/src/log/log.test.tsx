@@ -50,6 +50,7 @@ const blocked: Blocked = {
   created_at: "2026-10-17T12:00:00Z",
   title_id: null,
   title: null,
+  album: null,
   grab_id: null,
 };
 
@@ -699,6 +700,26 @@ describe("Log", () => {
       await screen.findByRole("menuitemradio", { name: "Oldest first" }),
     );
     expect(rows()[0]).toContain("Imported");
+  });
+
+  it("names the Album a Release was blocklisted for", async () => {
+    const items = [
+      {
+        ...blocked,
+        album: { id: 3, artist: "The Examples", title: "Paper Boats" },
+      },
+    ];
+    server.use(
+      on(listBlocklist, ({ response }) => response(200).json({ items })),
+    );
+    const user = await openLog();
+    await user.click(screen.getByRole("button", { name: "Log actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Blocklist" }),
+    );
+    expect(
+      await screen.findByText(/^The Examples – Paper Boats · /),
+    ).toBeInTheDocument();
   });
 
   it("removes a Blocklist entry from the Blocklist view", async () => {

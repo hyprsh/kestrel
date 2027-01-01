@@ -17,13 +17,14 @@ import { percent, plural } from "../format";
 import { useCancel } from "../grabs/useCancel";
 import { phases } from "../grabs/phase";
 import type { RowNav } from "../keys";
-import { TitlePoster } from "../poster";
+import { whatToDo } from "../music/download";
 import { usePhone } from "../responsive";
 import { useReport } from "../toasts";
 import { span, useNow } from "../time";
 import { cx } from "../ui";
 import { passLines, gapWaitLine, nowLine } from "./SearchProgress";
 import { SlotTag } from "../library/SlotPills";
+import { GrabPoster, useOpenGrab } from "./GrabSubject";
 import { speed, stuckText, whatOf } from "./words";
 import { Button } from "../components/Button";
 import { DestructiveActionModal } from "../components/DestructiveActionModal";
@@ -168,18 +169,19 @@ export function LiveRow({
   grab: g,
   poster,
   gist,
+  note,
   nav,
   actions,
   more,
   below,
 }: {
-  grab: Pick<
-    QueueItem,
-    "title_id" | "has_poster" | "title" | "episodes" | "release_name"
-  > & { slot: string | null };
-  /** In place of the Title's. */
-  poster?: React.ReactNode;
+  grab: Pick<QueueItem, "title" | "episodes" | "release_name"> & {
+    slot: string | null;
+  };
+  poster: React.ReactNode;
   gist: Gist;
+  /** What a person has to do, on lines of its own. */
+  note?: string;
   nav: RowNav;
   actions: React.ReactNode;
   more: React.ReactNode;
@@ -193,14 +195,7 @@ export function LiveRow({
       className="group"
       current={nav.index === nav.sel}
       data-nav={`${nav.scope}-${nav.index}`}
-      left={
-        poster ??
-        (g.title_id != null ? (
-          <TitlePoster id={g.title_id} hasPoster={g.has_poster} size="xs" />
-        ) : (
-          <span className="w-7" />
-        ))
-      }
+      left={poster}
       right={
         phone ? undefined : (
           <>
@@ -232,6 +227,7 @@ export function LiveRow({
           <span className="font-mono text-xs">{g.release_name}</span>
         }
       >
+        {note && <span className="text-xs text-muted-foreground">{note}</span>}
         {phone && state}
       </EntityContent>
     </Entity>
@@ -266,10 +262,12 @@ export function ActiveRow({
   const client = useDownloadClient();
   const gist = activeGist(i, now);
   const name = i.title || "Deleted Title";
+  const open = useOpenGrab(onOpenTitle)(i);
   const run = (blocklist: boolean) => void cancel.run(i.grab_id, blocklist);
   return (
     <LiveRow
       grab={i}
+      poster={<GrabPoster grab={i} />}
       gist={gist}
       nav={nav}
       actions={cross(`Cancel ${name}`, () => run(false), cancel.pending)}
@@ -286,11 +284,7 @@ export function ActiveRow({
               onSelect={() => window.open(client.url!, "_blank", "noopener")}
             >{`Open in ${client.name}`}</MenuItem>
           )}
-          {i.title_id != null && (
-            <MenuItem
-              onSelect={() => onOpenTitle(i.title_id!)}
-            >{`Open ${name}`}</MenuItem>
-          )}
+          {open && <MenuItem onSelect={open}>{`Open ${name}`}</MenuItem>}
         </DotsMenu>
       }
       below={
@@ -311,11 +305,11 @@ export function ActiveRow({
           >
             Cancel and Blocklist
           </Button>
-          {i.title_id != null && (
+          {open && (
             <Button
               variant="tertiary"
               size="small"
-              onClick={() => onOpenTitle(i.title_id!)}
+              onClick={open}
             >{`Open ${name}`}</Button>
           )}
         </>
@@ -338,13 +332,15 @@ export function StalledRow({
   const report = useReport();
   const [asking, setAsking] = useState(false);
   const name = g.title || "Deleted Title";
+  const open = useOpenGrab(onOpenTitle)(g);
+  const { reason } = g.stalled!;
   const retry = () =>
     void report(act.mutateAsync({ id: g.grab_id, action: "retry" }), {
       done: "Import retried",
       failed: "Could not retry the import",
     });
   const gist: Gist = {
-    text: `Stalled · ${g.stalled!.reason}`,
+    text: g.album ? "Stalled" : `Stalled · ${reason}`,
     tone: "red",
     pct: 100,
   };
@@ -352,7 +348,9 @@ export function StalledRow({
     <>
       <LiveRow
         grab={g}
+        poster={<GrabPoster grab={g} />}
         gist={gist}
+        note={g.album ? `${reason}. ${whatToDo(reason)}` : undefined}
         nav={nav}
         actions={cross(`Discard ${name}`, () => setAsking(true), act.isPending)}
         more={
@@ -363,11 +361,7 @@ export function StalledRow({
             <MenuItem disabled={act.isPending} onSelect={() => setAsking(true)}>
               Discard
             </MenuItem>
-            {g.title_id != null && (
-              <MenuItem
-                onSelect={() => onOpenTitle(g.title_id!)}
-              >{`Open ${name}`}</MenuItem>
-            )}
+            {open && <MenuItem onSelect={open}>{`Open ${name}`}</MenuItem>}
           </DotsMenu>
         }
         below={
@@ -388,6 +382,13 @@ export function StalledRow({
             >
               Discard
             </Button>
+            {g.album && open && (
+              <Button
+                variant="tertiary"
+                size="small"
+                onClick={open}
+              >{`Open ${name}`}</Button>
+            )}
           </>
         }
       />
@@ -395,7 +396,11 @@ export function StalledRow({
         open={asking}
         title="Discard this Grab"
         confirmLabel="Discard"
-        description="Its downloaded files are deleted and the Version is searched for again."
+        description={
+          g.album
+            ? "Its downloaded files are deleted. Nothing in the music folder changes."
+            : "Its downloaded files are deleted and the Version is searched for again."
+        }
         loading={act.isPending}
         onCancel={() => setAsking(false)}
         onConfirm={() => {

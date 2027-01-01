@@ -51,7 +51,7 @@ interface GrabRow extends Tracked {
   score_delta: number | null;
   replaces_files: number | null;
   title: string | null;
-  kind: "movie" | "series" | null;
+  kind: "movie" | "series" | "music" | null;
   year: number | null;
   poster_path: string | null;
   resolution: "hd" | "uhd" | null;
@@ -128,6 +128,10 @@ export async function answered<T>(call: Promise<T>): Promise<T> {
   }
 }
 
+// A Grab of an Album that is gone is known by its empty `parsed`, which a Title's never is.
+const kindOf =
+  "coalesce(t.kind, iif(g.album_id IS NOT NULL OR g.parsed = '{}', 'music', NULL))";
+
 export function acquireHandlers({
   store,
   acquire,
@@ -144,7 +148,7 @@ export function acquireHandlers({
   const grabs = (where: string, ...args: (number | string | null)[]) =>
     db
       .query<GrabRow, (number | string | null)[]>(
-        `SELECT g.*, t.title, t.kind, t.year, t.poster_path, v.resolution, a.artist AS album_artist, a.title AS album_title,
+        `SELECT g.*, t.title, ${kindOf} AS kind, t.year, t.poster_path, v.resolution, a.artist AS album_artist, a.title AS album_title,
            (SELECT b.reason FROM blocklist b WHERE b.grab_id = g.id ORDER BY b.id DESC LIMIT 1) AS blocklist_reason
          FROM grabs g
          LEFT JOIN titles t ON t.id = g.title_id LEFT JOIN versions v ON v.id = g.version_id LEFT JOIN albums a ON a.id = g.album_id ${where}`,
@@ -163,7 +167,7 @@ export function acquireHandlers({
     const any = (column: string, param: number) =>
       `(?${param} IS NULL OR ${column} IN (SELECT value FROM json_each(?${param})))`;
     const rows = grabs(
-      `WHERE g.id < ?1 AND (?2 IS NULL OR g.title_id = ?2) AND ${any("g.state", 3)} AND ${any("t.kind", 4)} AND ${any("v.resolution", 5)}
+      `WHERE g.id < ?1 AND (?2 IS NULL OR g.title_id = ?2) AND ${any("g.state", 3)} AND ${any(kindOf, 4)} AND ${any("v.resolution", 5)}
        AND ${any("g.id", 6)} AND ${any("g.indexer_id", 7)} AND ${any(day, 8)} AND (?9 IS NULL OR ${day} >= ?9) AND (?10 IS NULL OR ${day} <= ?10)
        ORDER BY g.id DESC`,
       before,

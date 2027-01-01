@@ -14,6 +14,10 @@ export const failureText: Record<string, string> = {
   discarded: "its stalled Import was discarded",
 };
 
+/** The words of a failure, the download's or the Import's. */
+export const failureWords = (failure: string) =>
+  failureText[failure] ?? rejectionText(failure);
+
 /** What a Grab covers beside its Title: "S05E07 – E08"; empty for a Movie (its Slot is the row's chip). */
 export function whatOf(g: { episodes: readonly string[] }): string {
   return g.episodes.join(", ").replace("-", " – ");
@@ -21,10 +25,7 @@ export function whatOf(g: { episodes: readonly string[] }): string {
 
 /** The short reason for the Result column: the download client's own words, the words of a known failure, or what the Import rejected. */
 export const shortWhy = (g: Pick<GrabEntry, "failure" | "failure_message">) =>
-  g.failure_message ??
-  (g.failure
-    ? (failureText[g.failure] ?? rejectionText(g.failure))
-    : "it failed");
+  g.failure_message ?? (g.failure ? failureWords(g.failure) : "it failed");
 
 /** The full reason a Grab failed: the short one and its Blocklist note, which would only repeat the client's own words. */
 export function whyFailed(

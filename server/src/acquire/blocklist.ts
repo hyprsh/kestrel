@@ -39,15 +39,25 @@ export function createBlocklist({
             reason: string;
             title_id: number | null;
             title: string | null;
+            album_id: number | null;
+            album_artist: string | null;
+            album_title: string | null;
             grab_id: number | null;
             created_at: number;
           },
           [number | null]
         >(
-          `SELECT b.id, b.release_name, b.indexer_id, b.size, b.published_at, b.reason, b.title_id, t.title, b.grab_id, b.created_at
-           FROM blocklist b LEFT JOIN titles t ON t.id = b.title_id WHERE ?1 IS NULL OR b.title_id = ?1 ORDER BY b.created_at DESC, b.id DESC`,
+          `SELECT b.id, b.release_name, b.indexer_id, b.size, b.published_at, b.reason, b.title_id, t.title, b.album_id, a.artist AS album_artist, a.title AS album_title, b.grab_id, b.created_at
+           FROM blocklist b LEFT JOIN titles t ON t.id = b.title_id LEFT JOIN albums a ON a.id = b.album_id WHERE ?1 IS NULL OR b.title_id = ?1 ORDER BY b.created_at DESC, b.id DESC`,
         )
-        .all(titleId ?? null),
+        .all(titleId ?? null)
+        .map(({ album_id, album_artist, album_title, ...b }) => ({
+          ...b,
+          album:
+            album_id === null
+              ? null
+              : { id: album_id, artist: album_artist!, title: album_title! },
+        })),
 
     /** Takes an entry off, so that the Release can be grabbed again; false when there is none. */
     remove(id: number): boolean {
@@ -57,17 +67,19 @@ export function createBlocklist({
             release_name: string;
             reason: string;
             title_id: number | null;
+            album_id: number | null;
             grab_id: number | null;
           },
           [number]
         >(
-          "DELETE FROM blocklist WHERE id = ? RETURNING release_name, reason, title_id, grab_id",
+          "DELETE FROM blocklist WHERE id = ? RETURNING release_name, reason, title_id, album_id, grab_id",
         )
         .get(id);
       if (!entry) return false;
       history.record({
         kind: "blocklist_removed",
         titleId: entry.title_id ?? undefined,
+        albumId: entry.album_id ?? undefined,
         grabId: entry.grab_id ?? undefined,
         message: `Took ${entry.release_name} off the Blocklist`,
         reason: "taken off the Blocklist by hand: it can be grabbed again",
@@ -82,7 +94,7 @@ export function createBlocklist({
 
     block(e: BlockEntry): void {
       db.query(
-        "INSERT INTO blocklist (release_name, indexer_id, guid, published_at, size, reason, title_id, grab_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO blocklist (release_name, indexer_id, guid, published_at, size, reason, title_id, album_id, grab_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       ).run(
         e.releaseName,
         e.indexerId,
@@ -91,6 +103,7 @@ export function createBlocklist({
         e.size,
         e.reason,
         e.titleId ?? null,
+        e.albumId ?? null,
         e.grabId ?? null,
         now(),
       );

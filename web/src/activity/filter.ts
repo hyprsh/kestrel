@@ -15,6 +15,8 @@ const dayHelp = "A UTC day, like 2026-10-18";
 /** `indexers` names the indexers by id for the chips; any id is accepted as typed, such as one of an indexer since removed. */
 export const activityQualifiers = (
   indexers: Readonly<Record<string, string>> = {},
+  /** Whether Music is on: nothing names it while it is off. */
+  music = false,
 ): Facet[] => [
   {
     // No label, so no menu section: the Views are the stages, and a phone's Filter menu opens with them.
@@ -27,12 +29,15 @@ export const activityQualifiers = (
   },
   {
     ...kindQualifier(),
-    help: "Movies, Series or YouTube",
+    help: music
+      ? "Movies, Series, Music or YouTube"
+      : "Movies, Series or YouTube",
     label: "Kind",
-    values: ["movie", "series", "youtube"],
+    values: ["movie", "series", ...(music ? ["music"] : []), "youtube"],
     options: {
       movie: { label: "Movies" },
       series: { label: "Series" },
+      ...(music && { music: { label: "Music" } }),
       youtube: { label: "YouTube" },
     },
   },

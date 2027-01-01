@@ -42,13 +42,15 @@ function useGrabFields(e: LogEvent): { fields: Field[]; now?: string } {
       { key: "Indexer", value: grab.indexer },
     );
     const formats = steps?.formats ?? [];
-    out.push({
-      key: "Score",
-      value: [
-        grab.score.toLocaleString(),
-        ...formats.map((f) => `${f.name} ${signed(f.points)}`),
-      ].join(" · "),
-    });
+    // An Album's Release has no Score.
+    if (grab.kind !== "music")
+      out.push({
+        key: "Score",
+        value: [
+          grab.score.toLocaleString(),
+          ...formats.map((f) => `${f.name} ${signed(f.points)}`),
+        ].join(" · "),
+      });
   }
   const why = whyText(steps?.grabbed_by, steps?.why);
   if (why) out.push({ key: "Why", value: why });

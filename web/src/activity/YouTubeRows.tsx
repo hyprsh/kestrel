@@ -51,8 +51,6 @@ export function YouTubeRow({
   return (
     <LiveRow
       grab={{
-        title_id: null,
-        has_poster: false,
         title: name,
         episodes: [],
         release_name: downloadLink(d),

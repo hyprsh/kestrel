@@ -1,7 +1,8 @@
 import { route } from "./route.ts";
 import * as s from "./schema.ts";
 
-const kind = s.oneOf("movie", "series");
+/** `music` is the Grab of an Album, also once the Album is gone. */
+const grabKind = s.oneOf("movie", "series", "music");
 const resolution = s.oneOf("hd", "uhd");
 const id = s.object({ id: s.int() });
 /** A Title's Version: `id` is the Title's. */
@@ -142,17 +143,21 @@ const state = s.oneOf(
   "failed",
 );
 
+const albumName = s.object({
+  id: s.int(),
+  artist: s.string(),
+  title: s.string(),
+});
+
 const grab = s.object({
   id: s.int(),
   title_id: s.nullable(s.int()),
   version_id: s.nullable(s.int()),
   /** What a Grab for Music is for. It has no Title. */
-  album: s.nullable(
-    s.object({ id: s.int(), artist: s.string(), title: s.string() }),
-  ),
+  album: s.nullable(albumName),
   /** "" when the Title is gone. */
   title: s.string(),
-  kind: s.nullable(kind),
+  kind: s.nullable(grabKind),
   year: s.nullable(s.int()),
   has_poster: s.boolean(),
   resolution: s.nullable(resolution),
@@ -223,7 +228,7 @@ const grabFilter = {
   /** Words, each found in the Title or Album, the Release name or the indexer. */
   q: s.optional(s.string()),
   state: s.optional(s.array(state, { max: 6 })),
-  kind: s.optional(s.array(kind, { max: 2 })),
+  kind: s.optional(s.array(grabKind, { max: 3 })),
   resolution: s.optional(s.array(resolution, { max: 2 })),
   grab: s.optional(s.array(s.int(), { max: 500 })),
   indexer: s.optional(s.array(s.int(), { max: 100 })),
@@ -355,6 +360,8 @@ const blocked = s.object({
   reason: s.string(),
   title_id: s.nullable(s.int()),
   title: s.nullable(s.string()),
+  /** The Album it was blocklisted for, in place of a Title. */
+  album: s.nullable(albumName),
   /** The Grab it was blocklisted from, while there is one. */
   grab_id: s.nullable(s.int()),
   created_at: s.instant(),

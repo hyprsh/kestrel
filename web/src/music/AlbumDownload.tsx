@@ -10,7 +10,7 @@ import {
   type AlbumRelease,
 } from "../api/music";
 import type { QueueItem } from "../api/queue";
-import { failureText } from "../activity/words";
+import { failureWords } from "../activity/words";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { DestructiveActionModal } from "../components/DestructiveActionModal";
@@ -21,7 +21,6 @@ import { percent, plural } from "../format";
 import { useCancel } from "../grabs/useCancel";
 import { size } from "../library/bits";
 import { ageShort } from "../library/releaseView";
-import { rejectionText } from "../rejection";
 import { useReport } from "../toasts";
 import { downloadText, useAlbumGrabs, whatToDo } from "./download";
 
@@ -62,7 +61,7 @@ export function AlbumDownload({
     <div className="mt-4 flex min-w-0 flex-col gap-3">
       {failed && (
         <Note variant="error" size="small">
-          {`The last download failed: ${failed.message ?? whyFailed(failed.failure)}. No other Release is tried by itself.`}
+          {`The last download failed: ${failed.message ?? failureWords(failed.failure)}. No other Release is tried by itself.`}
           <span className="block text-muted-foreground">
             {failed.release_name}
           </span>
@@ -72,11 +71,6 @@ export function AlbumDownload({
     </div>
   );
 }
-
-const whyFailed = (failure: string) =>
-  failure === "invalid"
-    ? "one of its files is broken"
-    : (failureText[failure] ?? rejectionText(failure));
 
 function Active({ item }: { item: QueueItem }) {
   const cancel = useCancel();

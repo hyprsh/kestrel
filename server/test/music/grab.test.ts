@@ -83,7 +83,7 @@ test("a Grab goes to the music category and is followed until it is done", async
       grab: {
         id,
         title_id: null,
-        kind: null,
+        kind: "music",
         album: { id: 1, artist: "The Examples", title: "Paper Boats" },
         release_name: flac,
       },
@@ -173,6 +173,60 @@ test("a canceled Grab leaves SABnzbd, and with blocklist its Release is not offe
   expect(grabs()).toEqual([]);
   const { items } = (await call("GET", "/music/albums/1/releases")).body;
   expect(items.at(-1)).toMatchObject({ name: flac, blocked: true });
+
+  // The Grab is gone, and the Blocklist still knows what it was for.
+  const entry = async () => (await call("GET", "/blocklist")).body.items[0];
+  expect(await entry()).toMatchObject({
+    release_name: flac,
+    grab_id: null,
+    title_id: null,
+    album: { id: 1, artist: "The Examples", title: "Paper Boats" },
+  });
+  expect((await call("DELETE", "/music/albums/1")).status).toBe(200);
+  expect(await entry()).toMatchObject({ release_name: flac, album: null });
+  expect(
+    (await call("DELETE", `/blocklist/${(await entry()).id}`)).status,
+  ).toBe(204);
+  expect(await entry()).toBeUndefined();
+});
+
+test("the Grabs of Albums are a kind of their own", async () => {
+  const { grab_id } = (await grab()).body;
+  const ids = async (query: string) =>
+    (await call("GET", `/grabs?${query}`)).body.items.map(
+      (g: { id: number }) => g.id,
+    );
+  expect(await ids("kind=music")).toEqual([grab_id]);
+  expect(await ids("kind=music&kind=movie&kind=series")).toEqual([grab_id]);
+  expect(await ids("kind=movie&kind=series")).toEqual([]);
+  sab.jobs[0]!.status = "Failed";
+  await poll();
+  expect((await call("DELETE", "/music/albums/1")).status).toBe(200);
+  expect((await call("GET", "/grabs?kind=music")).body.items).toMatchObject([
+    { id: grab_id, kind: "music", album: null },
+  ]);
+});
+
+test("discarding several stalled Imports says what is searched for again", async () => {
+  const stalled = (name: string) =>
+    app.store.db.run(
+      `INSERT INTO grabs (album_id, release_guid, release_name, indexer_name, size, published_at, score, parsed, verdict, client_instance_id, client_job_id, state, stalled_reason, stalled_since, created_at, updated_at)
+       VALUES (?1, ?2, ?2, '', 1, 0, 0, '{}', '{}', 1, ?2, 'importing', 'disk full', 1, 0, 0)`,
+      [name === "movie" ? null : 1, name],
+    );
+  const confirm = async () =>
+    (await call("GET", "/attention")).body.rows
+      .find((r: { kind: string }) => r.kind === "stalled_imports")
+      .actions.find((a: { key: string }) => a.key === "discard").confirm;
+  stalled("a");
+  stalled("b");
+  expect(await confirm()).toBe(
+    "Discard 2 Grabs? Their downloaded files are deleted.",
+  );
+  stalled("movie");
+  expect(await confirm()).toBe(
+    "Discard 3 Grabs? Their downloaded files are deleted and the Versions are searched for again, but not the albums.",
+  );
 });
 
 test("an Album is downloaded once at a time", async () => {

@@ -553,7 +553,7 @@ To add an album, type the artist and the name into the command menu (<kbd>⌘</k
 
 Kestrel reads the tags and never changes them. It files all tracks or none, and always into a new folder: what is there already is never changed or replaced.
 
-**When an album cannot be filed**, its download waits. The Home screen lists it under Needs attention, **Library** > **Music** marks the album, and the album's page says why and what to do:
+**When an album cannot be filed**, its download waits. The Home screen lists it under Needs attention, **Activity** shows it under In progress, **Library** > **Music** marks the album, and the album's page says why and what to do:
 
 | It says                      | What to do                                                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -561,6 +561,8 @@ Kestrel reads the tags and never changes them. It files all tracks or none, and 
 | not the tracks of this album | The download is another album or another edition. **Discard** it and grab another Release.                                  |
 | download folder not found    | Kestrel does not see SABnzbd's folder. Both need it [at the same path](getting-started.md).                                 |
 | root folder unavailable      | The disk with the music folder is not there. Kestrel goes on by itself once it is back.                                     |
+
+**In Activity.** Album downloads stand among the others, and **Open** goes to the album's page. One that waits says why and what to do. Type `kind:music` in the filter, or pick **Music** under **Kind**, to see only these.
 
 **Removing one.** **Remove Album** takes it out of the Library and stops a download of it. **Also delete files** deletes the files Kestrel filed, except those changed since.
 
