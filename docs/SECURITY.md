@@ -27,4 +27,6 @@ Kestrel keeps who watched what for every profile on the household's Silo. It is 
 - A channel's pictures are fetched only over HTTPS from YouTube's picture hosts, without following redirects, up to 20 MB, and saved only if they are a JPEG or PNG.
 - A video's watch page is fetched over HTTPS from `www.youtube.com` by the video's id, following at most three redirects and only to `www.youtube.com`, and read up to 5 MB for one value: whether the video is made for kids.
 - yt-dlp updates itself from its GitHub releases, over HTTPS and against the sums published with them, into the config folder. It runs as Kestrel does, so whoever can publish a yt-dlp release can run code there.
+- Music asks MusicBrainz over HTTPS, only while a music Root folder is set, and follows no redirect. An id is used in an address only if it has the form of one, names and types are cut at 500 characters, and an album of more than 1,000 tracks is refused.
+- Album covers are fetched only over HTTPS from the Cover Art Archive and the Internet Archive, following at most four redirects and only to them, up to 20 MB, and saved only if they are a JPEG or PNG.
 - TRaSH's data is downloaded from GitHub and is untrusted too. The server unpacks only the JSON under `docs/json`, keeps the files it needs if each is at most 8 MB, writes none of them to disk, and takes a set whole or not at all.

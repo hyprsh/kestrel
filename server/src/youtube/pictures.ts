@@ -23,6 +23,11 @@ export async function fetchPicture(
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
+  return readPicture(response);
+}
+
+/** The JPEG or PNG an answer holds. Throws for anything else. */
+export async function readPicture(response: Response): Promise<Picture> {
   if (!response.ok || !response.body)
     throw new Error(`the picture answered ${response.status}`);
   const parts: Uint8Array[] = [];

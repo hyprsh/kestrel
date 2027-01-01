@@ -26,6 +26,7 @@ import {
 } from "./display.ts";
 import type { Documents } from "./documents.ts";
 import {
+  checkMusicApart,
   checkRootFolders,
   type RootFolders,
   rootFolders,
@@ -85,9 +86,17 @@ export function settingsSections({
     ),
     configSection(
       "root_folders",
-      s.object({ movies: s.array(s.string()), series: s.array(s.string()) }),
-      (declared: RootFolders) => {
-        refuseAny("root_folders", checkRootFolders(declared));
+      s.object({
+        movies: s.array(s.string()),
+        series: s.array(s.string()),
+        music: s.optional(s.array(s.string())),
+      }),
+      ({ music = [], ...rest }) => {
+        const declared: RootFolders = { ...rest, music };
+        refuseAny("root_folders", [
+          ...checkRootFolders(declared),
+          ...checkMusicApart(declared),
+        ]);
         // Saved even when it equals the unsaved default, so that setup sees it.
         const keys = documents.get(rootFoldersKey)
           ? changedKeys(
@@ -95,7 +104,11 @@ export function settingsSections({
               rootFolders(documents, dataDir),
               declared,
             )
-          : ["root_folders.movies", "root_folders.series"];
+          : [
+              "root_folders.movies",
+              "root_folders.series",
+              ...(music.length ? ["root_folders.music"] : []),
+            ];
         if (!keys.length) return;
         documents.put(rootFoldersKey, declared);
         record(keys);

@@ -1,12 +1,15 @@
-import { rmSync, statSync, writeFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
 import type { FieldError } from "../api/problem.ts";
+import { isInside } from "../imports/files.ts";
 import type { Documents } from "./documents.ts";
 
 /** Where Imports put Titles: absolute paths per kind, the first being the default when adding a Title. */
 export interface RootFolders {
   movies: string[];
   series: string[];
+  /** Where albums go. None turns Music off. */
+  music: string[];
 }
 
 export const rootFoldersKey = "root_folders";
@@ -16,12 +19,12 @@ export function rootFolders(
   documents: Documents,
   dataDir: string,
 ): RootFolders {
-  return (
-    documents.get<RootFolders>(rootFoldersKey) ?? {
-      movies: [join(dataDir, "media", "movies")],
-      series: [join(dataDir, "media", "tv")],
-    }
-  );
+  return {
+    movies: [join(dataDir, "media", "movies")],
+    series: [join(dataDir, "media", "tv")],
+    music: [],
+    ...documents.get<Partial<RootFolders>>(rootFoldersKey),
+  };
 }
 
 /** The Root folder a new Title goes in: the requested one if it is one of them, else the first. null when neither. */
@@ -38,10 +41,10 @@ export function pickRootFolder(
 /** What is wrong with the lists named: each folder must exist, be a directory and be writable. */
 export function checkRootFolders(change: Partial<RootFolders>): FieldError[] {
   const errors: FieldError[] = [];
-  for (const kind of ["movies", "series"] as const) {
+  for (const kind of ["movies", "series", "music"] as const) {
     const list = change[kind];
     if (!list) continue;
-    if (!list.length)
+    if (!list.length && kind !== "music")
       errors.push({
         field: kind,
         code: "required",
@@ -58,6 +61,33 @@ export function checkRootFolders(change: Partial<RootFolders>): FieldError[] {
     }
   }
   return errors;
+}
+
+/** A music folder may not be, hold or lie in a movies or series folder: what scans those would take its files for videos. */
+export function checkMusicApart(folders: RootFolders): FieldError[] {
+  const real = (path: string) => {
+    try {
+      return realpathSync(path);
+    } catch {
+      return resolve(path);
+    }
+  };
+  const others = [...folders.movies, ...folders.series].map(real);
+  return folders.music.flatMap((path, i) => {
+    const music = real(path);
+    return others.some(
+      (other) =>
+        other === music || isInside(other, music) || isInside(music, other),
+    )
+      ? [
+          {
+            field: `music[${i}]`,
+            code: "overlaps",
+            message: "Use a folder apart from the Movies and Series folders",
+          },
+        ]
+      : [];
+  });
 }
 
 export function checkFolder(path: string): [string, string] | null {

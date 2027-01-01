@@ -31,6 +31,7 @@ export const settingsDefaults = (): SettingsDocuments => ({
   "root-folders": {
     movies: ["/data/media/movies"],
     series: ["/data/media/tv"],
+    music: [],
     from_config_file: false,
   },
   display: { ...displayDefaults, from_config_file: noDisplayDeclared },

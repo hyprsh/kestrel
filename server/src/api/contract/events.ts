@@ -58,6 +58,8 @@ export const eventKinds = [
   "youtube_failed",
   "youtube_deleted",
   "youtube_matched",
+  "album_added",
+  "album_removed",
 ] as const;
 export type EventKind = (typeof eventKinds)[number];
 

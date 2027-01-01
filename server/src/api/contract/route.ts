@@ -7,6 +7,7 @@ export type Resource =
   | "blocklist"
   | "grab"
   | "log"
+  | "music"
   | "queue"
   | "request"
   | "search"

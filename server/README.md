@@ -230,6 +230,12 @@ Config File under the same name) switches that and the daily TRaSH check off.
 `KESTREL_TVDB_API_URL` point it at stand-ins. Its keys are set at `/settings/metadata`. The release build passes the project's keys (`--define KESTREL_EMBEDDED_TMDB_KEY` and
 `..._TVDB_KEY`, see `keys.ts`).
 
+## Music
+
+`src/music/` keeps the Albums, which are not Titles: `music.ts` adds and removes them, `musicbrainz.ts` asks MusicBrainz
+(one request at a time, a second apart, and again when it is busy) and `covers.ts` caches covers. An Album is a release
+group; its tracks are those of the edition `pickEdition` takes. Without a music Root folder nothing outside is asked.
+
 ## Plugins, indexers and downloads
 
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,

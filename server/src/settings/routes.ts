@@ -15,6 +15,7 @@ import type { ConfigFile } from "./config-file.ts";
 import { display, displayKey, patchDisplay } from "./display.ts";
 import type { Documents } from "./documents.ts";
 import {
+  checkMusicApart,
   checkRootFolders,
   rootFolders,
   rootFoldersKey,
@@ -91,7 +92,10 @@ export function settingsHandlers({
       const after = {
         movies: body.movies ?? before.movies,
         series: body.series ?? before.series,
+        music: body.music ?? before.music,
       };
+      const overlaps = checkMusicApart(after);
+      if (overlaps.length) throw invalidFields(overlaps);
       documents.put(rootFoldersKey, after);
       recordChange(history, changedKeys("root_folders", before, after));
       return roots();

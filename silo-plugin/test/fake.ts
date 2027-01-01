@@ -92,6 +92,7 @@ const defaults = {
   getRootFolders: (): Reply<typeof rootFolders.get> => ({
     movies: ["/media/movies"],
     series: ["/media/series"],
+    music: [],
     from_config_file: false,
   }),
   listRequests: (): Reply<typeof listRequests> => ({

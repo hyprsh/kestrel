@@ -1,0 +1,266 @@
+/**
+ * MusicBrainz, which names the albums and their tracks. It allows one request per second per address, and answers 503
+ * when it is busy, often several times in a row: requests wait in one line, and a busy answer is asked again.
+ */
+import { MetadataError } from "../metadata/error.ts";
+import { type Fetch, getJson } from "../metadata/http.ts";
+import {
+  type Json,
+  object,
+  objects,
+  positive,
+  strings,
+  text,
+} from "../metadata/read.ts";
+
+const provider = "MusicBrainz";
+const baseUrl = "https://musicbrainz.org/ws/2";
+const gapMs = 1100;
+/** How long one answer is waited for while MusicBrainz is busy, the turns of others included. */
+const patienceMs = 45_000;
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const maxName = 500;
+/** No real album comes near it. */
+const maxTracks = 1000;
+
+export const isMbid = (id: string) => uuid.test(id);
+
+/** An album as the search finds it: a release group, which stands for all editions of one album. */
+export interface FoundAlbum {
+  mbid: string;
+  artist: string;
+  title: string;
+  type: string;
+  year: number | null;
+}
+
+export interface Track {
+  disc: number;
+  number: number;
+  title: string;
+  artist: string;
+  lengthMs: number | null;
+}
+
+export interface FullAlbum extends FoundAlbum {
+  releaseMbid: string;
+  tracks: Track[];
+}
+
+const name = (v: unknown) => text(v).trim().slice(0, maxName);
+
+function artistOf(record: Json): string {
+  const parts = objects(record["artist-credit"]).map(
+    (part) =>
+      (text(part.name) || text(object(part.artist).name)) +
+      text(part.joinphrase),
+  );
+  return name(parts.join(""));
+}
+
+/** null for a record without an id, a title or an artist. */
+function albumOf(record: Json): FoundAlbum | null {
+  const mbid = text(record.id);
+  const title = name(record.title);
+  const artist = artistOf(record);
+  if (!isMbid(mbid) || !title || !artist) return null;
+  return {
+    mbid,
+    artist,
+    title,
+    type: name(
+      [text(record["primary-type"]), ...strings(record["secondary-types"])]
+        .filter(Boolean)
+        .join(", "),
+    ),
+    year:
+      Number(
+        /^(\d{4})(-|$)/.exec(text(record["first-release-date"]))?.[1] ?? 0,
+      ) || null,
+  };
+}
+
+interface Edition {
+  mbid: string;
+  tracks: number;
+  official: boolean;
+  video: boolean;
+  date: string;
+}
+
+function editionOf(record: Json): Edition | null {
+  const mbid = text(record.id);
+  const media = objects(record.media);
+  const tracks = media.reduce(
+    (sum, m) => sum + (positive(m["track-count"]) ?? 0),
+    0,
+  );
+  if (!isMbid(mbid) || !tracks || tracks > maxTracks) return null;
+  return {
+    mbid,
+    tracks,
+    official: text(record.status) === "Official",
+    video: media.some((m) => /dvd|blu-ray|vhs/i.test(text(m.format))),
+    // Without a date it sorts last.
+    date: text(record.date) || "9999",
+  };
+}
+
+/**
+ * The edition that stands for the album: official and without a video disc if there is one, with the number of tracks
+ * most editions have, and of those the oldest.
+ */
+export function pickEdition(all: Edition[]): Edition | null {
+  const only = (list: Edition[], keep: (e: Edition) => boolean) => {
+    const kept = list.filter(keep);
+    return kept.length ? kept : list;
+  };
+  const fit = only(
+    only(all, (e) => e.official),
+    (e) => !e.video,
+  );
+  const count = new Map<number, number>();
+  for (const e of fit) count.set(e.tracks, (count.get(e.tracks) ?? 0) + 1);
+  return (
+    fit.toSorted(
+      (a, b) =>
+        count.get(b.tracks)! - count.get(a.tracks)! ||
+        a.tracks - b.tracks ||
+        (a.date < b.date ? -1 : a.date > b.date ? 1 : 0),
+    )[0] ?? null
+  );
+}
+
+/** The tracks of every disc, by their place on it: a record's own numbers can be "A1". */
+function tracksOf(release: Json): Track[] {
+  const albumArtist = artistOf(release);
+  return objects(release.media).flatMap((medium, m) =>
+    objects(medium.tracks).map((track, t) => ({
+      disc: m + 1,
+      number: t + 1,
+      title: name(track.title) || `Track ${t + 1}`,
+      artist: artistOf(track) || albumArtist,
+      lengthMs: positive(track.length),
+    })),
+  );
+}
+
+export interface MusicBrainzOptions {
+  version: string;
+  fetch?: Fetch;
+  /** The time between two requests, and how long a busy MusicBrainz is waited for; tests shorten them. */
+  gapMs?: number;
+  patienceMs?: number;
+}
+
+export class MusicBrainz {
+  #fetch: Fetch;
+  #gapMs: number;
+  #patienceMs: number;
+  #agent: string;
+  #line: Promise<unknown> = Promise.resolve();
+
+  constructor(options: MusicBrainzOptions) {
+    this.#fetch = options.fetch ?? fetch;
+    this.#gapMs = options.gapMs ?? gapMs;
+    this.#patienceMs = options.patienceMs ?? patienceMs;
+    // MusicBrainz blocks programs that do not say what they are and where they come from.
+    this.#agent = `Kestrel/${options.version} ( https://github.com/hyprsh/kestrel )`;
+  }
+
+  /** Waits for its turn: the next request starts a gap after this one did, and not before this one is answered. */
+  #turn<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+    const turn = this.#line.then(async () => {
+      signal.throwIfAborted();
+      const gap = Bun.sleep(this.#gapMs);
+      try {
+        return await work();
+      } finally {
+        await gap;
+      }
+    });
+    this.#line = turn.catch(() => {});
+    return turn;
+  }
+
+  async #get(path: string, query: Record<string, string>): Promise<Json> {
+    const patience = AbortSignal.timeout(this.#patienceMs);
+    const url = `${baseUrl}/${path}?${new URLSearchParams({ ...query, fmt: "json" })}`;
+    const busyError = () =>
+      new MetadataError("unavailable", "MusicBrainz is busy, try again later");
+    for (;;) {
+      let busy = false;
+      try {
+        return object(
+          await this.#turn(patience, () =>
+            getJson({
+              provider,
+              fetch: this.#fetch,
+              url,
+              init: {
+                headers: { "User-Agent": this.#agent },
+                redirect: "error",
+              },
+              signal: patience,
+              onResponse: (response) => {
+                busy = response.status === 503 || response.status === 429;
+              },
+            }),
+          ),
+        );
+      } catch (error) {
+        if (patience.aborted) throw busyError();
+        // It says to come back after a second, which the turns keep.
+        if (!busy) throw error;
+      }
+    }
+  }
+
+  /** What a typed artist and album could mean, best first. Single songs are left out. */
+  async search(query: string): Promise<FoundAlbum[]> {
+    // dismax takes the text as words, so nothing in it is read as search syntax.
+    const found = await this.#get("release-group", {
+      query,
+      dismax: "true",
+      limit: "50",
+    });
+    return objects(found["release-groups"])
+      .filter((g) => text(g["primary-type"]) !== "Single")
+      .flatMap((g) => albumOf(g) ?? []);
+  }
+
+  /** The album with its tracks. Its `mbid` can differ from the one asked for, when MusicBrainz joined two entries. */
+  async album(mbid: string): Promise<FullAlbum> {
+    const album = albumOf(
+      await this.#get(`release-group/${mbid}`, { inc: "artist-credits" }),
+    );
+    if (!album)
+      throw new MetadataError(
+        "unavailable",
+        "MusicBrainz sent an answer without the album",
+      );
+    const { releases } = await this.#get("release", {
+      "release-group": album.mbid,
+      inc: "media",
+      limit: "100",
+    });
+    const edition = pickEdition(
+      objects(releases).flatMap((r) => editionOf(r) ?? []),
+    );
+    if (!edition)
+      throw new MetadataError(
+        "not_found",
+        "MusicBrainz has no track list for this album",
+      );
+    const release = await this.#get(`release/${edition.mbid}`, {
+      inc: "recordings artist-credits",
+    });
+    const tracks = tracksOf(release);
+    if (!tracks.length || tracks.length > maxTracks)
+      throw new MetadataError(
+        "not_found",
+        "MusicBrainz has no track list for this album",
+      );
+    return { ...album, releaseMbid: edition.mbid, tracks };
+  }
+}

@@ -211,7 +211,12 @@ export function settingsWithRoots(movies: string[]) {
   server.use(
     ...settingsHandlers({
       ...settingsDefaults(),
-      "root-folders": { movies, series: ["/data/tv"], from_config_file: false },
+      "root-folders": {
+        movies,
+        series: ["/data/tv"],
+        music: [],
+        from_config_file: false,
+      },
     }),
   );
 }
