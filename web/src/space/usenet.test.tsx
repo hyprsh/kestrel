@@ -62,9 +62,9 @@ describe("what Check Usenet says", () => {
     expect(said([episode, several], 2)).toBe(
       "No Release of the whole season found, only single episodes or parts of it (1 Release) and packs of several seasons that may not hold it (1 Release).",
     );
-    expect(said([release("Dark.S02.Extras.1080p", pack)], 2)).toBe(
-      "Nothing found.",
-    );
+    for (const name of ["Dark.S02.Extras.1080p", "Dark_S02_EXTRAS_1080p"])
+      expect(said([release(name, pack)], 2)).toBe("Nothing found.");
+    expect(said([release("Extras.S02.1080p", pack)], 2)).toStartWith("1 Rel");
   });
 
   test("never that nothing was found when an indexer did not answer", () => {

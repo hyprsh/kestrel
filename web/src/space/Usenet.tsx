@@ -29,11 +29,13 @@ const ofSomethingElse = new Set([
   "episode_not_listed",
 ]);
 
+/** Listed as a whole season, but with none of its episodes. As in the server's parser the word follows the season: there is a Series called Extras. */
+const extras = /(?:s|season[\W_]*)\d{1,4}(?:\W+|_)(?:extras|subpack)/i;
+
 /** A Release of this Title for the Version asked for that Kestrel could still take, if only by hand. */
 const counts = (r: Found) =>
   r.fits === "this_version" &&
-  // Listed as a whole season, but with none of its episodes.
-  !(r.series?.pack && /\b(extras|subpack)\b/i.test(r.name)) &&
+  !(r.series?.pack && extras.test(r.name)) &&
   !r.rejections.some(
     ({ code }) => ofSomethingElse.has(code) || code === "blocklisted",
   );
