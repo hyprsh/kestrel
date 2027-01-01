@@ -30,7 +30,8 @@ const ofSomethingElse = new Set([
 ]);
 
 /** Listed as a whole season, but with none of its episodes. As in the server's parser the word follows the season: there is a Series called Extras. */
-const extras = /(?:s|season[\W_]*)\d{1,4}(?:\W+|_)(?:extras|subpack)/i;
+const extras =
+  /[\W_](?:s|season|saison|series|stagione)[-_. ]?\d{1,4}[\W_]+(?:extras|subpack)/i;
 
 /** A Release of this Title for the Version asked for that Kestrel could still take, if only by hand. */
 const counts = (r: Found) =>
