@@ -6,7 +6,8 @@
 // <media>/movies-family, <media>/tv and <media>/music, the fake indexer, SABnzbd and Plex, HD as the Version default, setup completed, then
 // Paddington (HD) and Breaking Bad (HD and 4K), and without files Paddington 2, Paddington in Peru, El Camino and Better
 // Call Saul. Four invented Albums: one filed, one downloading, one whose Import waits for a
-// person, and one with nothing.
+// person, and one with nothing. Two invented YouTube shows: one that follows its channel and one of its two
+// playlists, and one followed just now, with no video yet.
 //
 // Straight into SQLite, since Imports would need real downloads: the files of both, as empty files on disk, each with its
 // parse and a probe (English audio, Paddington's German too), so the file popover shows its video codec, HDR, audio
@@ -940,6 +941,116 @@ await searchesDone();
 
 // The API stamps them all with now: move them back, and the fulfilled ones' Versions to some hours after the ask.
 ({ db, all, one, run } = open());
+
+const demoPicture = `${args.covers}/album-a1b0c000-0000-4000-8000-000000000001.jpg`;
+/** A YouTube show and its folder. The demo has no yt-dlp, so its description and pictures count as filled in. */
+function youtubeShow(youtubeId: string, title: string, description: string) {
+  const folder = `${title} (YouTube)`;
+  mkdirSync(`${ROOT}/tv/${folder}/Season 01`, { recursive: true });
+  copyFileSync(demoPicture, `${ROOT}/tv/${folder}/poster.jpg`);
+  writeFileSync(
+    `${ROOT}/tv/${folder}/tvshow.nfo`,
+    `<tvshow>\n  <title>${title} (YouTube)</title>\n  <mpaa>TV-Y</mpaa>\n</tvshow>\n`,
+  );
+  return run(
+    "INSERT INTO youtube_channels (youtube_id, title, root_folder, folder, added_at, description, details, written_rating) VALUES (?, ?, ?, ?, ?, ?, 3, 'TV-Y')",
+    youtubeId,
+    title,
+    `${ROOT}/tv`,
+    folder,
+    now - 20 * DAY,
+    description,
+  );
+}
+const tales = youtubeShow(
+  "UCdemoHarbourTales0000000",
+  "Harbour Tales",
+  "Short stories from a small harbour, read aloud.",
+);
+const seasons: [string, string, string[]][] = [
+  ["", "Videos", ["The Lighthouse Cat", "A Boat Called Tuesday"]],
+  [
+    "PLdemoBedtime",
+    "Bedtime Stories",
+    ["The Sleepy Crane", "Fog Horn Lullaby", "Seven Small Anchors"],
+  ],
+  ["PLdemoSeaSongs", "Sea Songs", ["Row, Row, Rest"]],
+];
+for (const [s, [playlist, title, videos]] of seasons.entries()) {
+  run(
+    "INSERT INTO youtube_seasons (channel_id, number, playlist_id, title, next_number) VALUES (?, ?, ?, ?, ?)",
+    tales,
+    s + 1,
+    playlist,
+    title,
+    videos.length + 1,
+  );
+  for (const [v, name] of videos.entries()) {
+    const path = `${ROOT}/tv/Harbour Tales (YouTube)/Season 0${s + 1}/Harbour Tales (YouTube) - S0${s + 1}E0${v + 1} - ${name}.mp4`;
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "");
+    copyFileSync(demoPicture, path.replace(/\.mp4$/, "-thumb.jpg"));
+    run(
+      "INSERT INTO youtube_videos (youtube_id, channel_id, season, number, title, path, size, added_at, details, kids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 3, 1)",
+      `demoVideo${s}${v}`,
+      tales,
+      s + 1,
+      v + 1,
+      name,
+      path,
+      (180 + 40 * v) * 1_000_000,
+      now - (12 - v) * DAY,
+    );
+  }
+}
+/** A follow last checked some hours ago, with videos in these states. */
+function youtubeFollow(
+  kind: string,
+  youtubeId: string,
+  title: string,
+  show: number,
+  ago: number,
+  states: string[],
+) {
+  const id = run(
+    "INSERT INTO youtube_follows (kind, youtube_id, title, channel_id, checked_at, next_check_at) VALUES (?, ?, ?, ?, ?, ?)",
+    kind,
+    youtubeId,
+    title,
+    show,
+    now - ago * HOUR,
+    now + (12 - ago) * HOUR,
+  );
+  for (const [n, state] of states.entries())
+    run(
+      "INSERT INTO youtube_follow_videos (follow_id, youtube_id, title, state, next_try_at) VALUES (?, ?, ?, ?, ?)",
+      id,
+      `demoFollow${n}`,
+      "A new story",
+      state,
+      now + 6 * HOUR,
+    );
+}
+youtubeFollow(
+  "channel",
+  "UCdemoHarbourTales0000000",
+  "Harbour Tales",
+  tales,
+  3,
+  ["failed", "skipped", "skipped"],
+);
+youtubeFollow("playlist", "PLdemoBedtime", "Bedtime Stories", tales, 3, [
+  "waiting",
+]);
+youtubeFollow(
+  "channel",
+  "UCdemoTinyWorkshop000000",
+  "Tiny Workshop",
+  youtubeShow("UCdemoTinyWorkshop000000", "Tiny Workshop", "Small repairs."),
+  0,
+  [],
+);
+
 for (const [n, [, , daysAgo, tookHours]] of requests.entries()) {
   const created = atDay(daysAgo, 14);
   const id = one<{ id: number }>(
@@ -1238,5 +1349,5 @@ db.transaction(() => {
 db.close();
 
 console.log(
-  `seed: 6 Titles, 4 Albums, ${files.length} files, ${fills} fills, 2 Grabs downloading, ${requests.length} Requests`,
+  `seed: 6 Titles, 4 Albums, 2 YouTube shows, ${files.length} files, ${fills} fills, 2 Grabs downloading, ${requests.length} Requests`,
 );

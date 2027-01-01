@@ -67,6 +67,18 @@ const screens = {
       await h.page.getByRole("list", { name: "Releases" }).waitFor();
     },
   },
+  "library-youtube": "/library?q=kind:youtube",
+  // One that follows its channel and a playlist, one with no video yet, and the dialog that follows.
+  youtube: { path: (ids) => `/library/youtube/${ids.youtube}` },
+  "youtube-empty": { path: (ids) => `/library/youtube/${ids.youtubeEmpty}` },
+  "youtube-follow": {
+    path: (ids) => `/library/youtube/${ids.youtube}`,
+    prepare: async (h) => {
+      await h.page
+        .getByRole("button", { name: "Follow Sea Songs", exact: true })
+        .click();
+    },
+  },
   upcoming: "/upcoming",
   requests: "/requests",
   activity: "/activity",
@@ -131,6 +143,14 @@ const screens = {
       await h.page.getByRole("option", { name: /^Monitor/ }).click();
     },
   },
+  "menu-youtube": {
+    path: "/",
+    prepare: async (h) => {
+      await menuOpen(h);
+      await h.page.keyboard.insertText("https://www.youtube.com/@demo");
+      await h.page.getByRole("option", { name: /^Download from/ }).click();
+    },
+  },
   "phone-more": { path: "/more", phoneOnly: true },
 };
 
@@ -166,7 +186,12 @@ try {
   const { albums } = await h.page.evaluate(async () =>
     (await fetch("api/v2/music/albums")).json(),
   );
+  const { channels } = await h.page.evaluate(async () =>
+    (await fetch("api/v2/youtube/channels")).json(),
+  );
   const ids = {
+    youtube: channels.find((c) => c.title === "Harbour Tales")?.id,
+    youtubeEmpty: channels.find((c) => c.title === "Tiny Workshop")?.id,
     // The one with two discs.
     album: albums.find((a) => a.title === "Songs for a Long Winter")?.id,
     filed: albums.find((a) => a.title === "Harbour Lights")?.id,

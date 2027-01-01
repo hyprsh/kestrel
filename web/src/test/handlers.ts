@@ -24,6 +24,7 @@ import {
   listYoutubeChannels,
   listYoutubeDownloads,
   listYoutubeFolders,
+  listYoutubeFollows,
 } from "@contract/youtube.ts";
 import type { PluginManifest } from "../api/queries";
 import { getAdoption } from "@contract/adoption.ts";
@@ -222,6 +223,7 @@ export const handlers = [
     response(200).json({ downloads: [] }),
   ),
   on(listYoutubeFolders, ({ response }) => response(200).json({ folders: [] })),
+  on(listYoutubeFollows, ({ response }) => response(200).json({ follows: [] })),
   on(listOffers, ({ response }) => response(200).json({ items: [] })),
   on(listQueue, ({ response }) =>
     response(200).json({ items: [], stalled: [] }),

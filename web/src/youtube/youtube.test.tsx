@@ -52,6 +52,7 @@ describe("YouTube in the Library", () => {
             {
               number: 1,
               title: "Videos",
+              playlist_id: "",
               videos: [
                 {
                   id: 3,

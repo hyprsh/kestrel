@@ -1,11 +1,17 @@
-import { Download, Folder, Plus, Tv } from "lucide-react";
+import { Bell, Download, Folder, Plus, Tv } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { useRootFolders } from "../api/settings";
-import { useChannels, useLinkShow, type useAddDownload } from "../api/youtube";
+import {
+  useChannels,
+  useLinkShow,
+  type useAddDownload,
+  type useFollow,
+} from "../api/youtube";
 import { CommandMenuGroup, CommandMenuList } from "../components/CommandMenu";
 import { Note } from "../components/Note";
 import { Separator } from "../components/ui/separator";
 import { usePhone } from "../responsive";
+import { existingLabel } from "../youtube/Following";
 import type { LinkKind } from "../youtube/link";
 import { useChoiceLabel, type Choice } from "./AddFlow";
 import { matches, Page, PhoneAction, RootRows } from "./Page";
@@ -29,7 +35,7 @@ export const linkNote: Record<LinkKind, string> = {
 
 /**
  * A YouTube link as a page inside the menu, like a Title's: the show its videos go into, the Root folder when there is more
- * than one, and the row that downloads. What is left alone is not sent, so that the server decides.
+ * than one, and the rows that download and follow. What is left alone is not sent, so that the server decides.
  */
 export function YouTubeFlow({
   link,
@@ -38,7 +44,9 @@ export function YouTubeFlow({
   inputRef,
   addRef,
   request,
+  following,
   onDownload,
+  onFollow,
   onPush,
   onPop,
 }: {
@@ -49,7 +57,13 @@ export function YouTubeFlow({
   /** Receives the function that downloads with the choices as they stand (⌘↵ on the page). */
   addRef: RefObject<(() => void) | null>;
   request: ReturnType<typeof useAddDownload>;
+  following: ReturnType<typeof useFollow>;
   onDownload: (choices: { show?: string; root_folder?: string }) => void;
+  onFollow: (choices: {
+    show?: string;
+    root_folder?: string;
+    existing: boolean;
+  }) => void;
   onPush: (c: Choice) => void;
   onPop: () => void;
 }) {
@@ -69,11 +83,13 @@ export function YouTubeFlow({
   const summary = [show ?? lookup.data, root ?? roots[0]]
     .filter(Boolean)
     .join(" · ");
-  const download = () =>
-    onDownload({
-      ...(show !== null && { show }),
-      ...(root !== null && { root_folder: root }),
-    });
+  const choices = {
+    ...(show !== null && { show }),
+    ...(root !== null && { root_folder: root }),
+  };
+  const download = () => onDownload(choices);
+  const followed = following.variables?.url === link.url;
+  const { kind } = link;
   useEffect(() => {
     addRef.current = download;
     return () => {
@@ -113,16 +129,27 @@ export function YouTubeFlow({
         {rows.length > 0 && (
           <CommandMenuGroup heading="Choices">{rows}</CommandMenuGroup>
         )}
-        {!phone && (
+        {(!phone || kind !== "video") && (
           <CommandMenuGroup>
-            <Row
-              icon={<Download />}
-              title="Download"
-              sub={summary}
-              keys={[{ meta: true, key: "↵" }]}
-              disabled={pending}
-              run={download}
-            />
+            {!phone && (
+              <Row
+                icon={<Download />}
+                title="Download"
+                sub={summary}
+                keys={[{ meta: true, key: "↵" }]}
+                disabled={pending}
+                run={download}
+              />
+            )}
+            {kind !== "video" && (
+              <Row
+                icon={<Bell />}
+                title="Follow"
+                sub="New videos come by themselves"
+                chevron
+                run={() => onPush({ id: "follow" })}
+              />
+            )}
           </CommandMenuGroup>
         )}
       </>
@@ -178,6 +205,27 @@ export function YouTubeFlow({
     );
   };
 
+  const followRows = () =>
+    kind !== "video" && (
+      <CommandMenuGroup>
+        {[false, true].map((existing) => {
+          const title = existing ? existingLabel[kind] : "Only new videos";
+          return (
+            matches(query, title) && (
+              <Row
+                key={title}
+                icon={existing ? <Download /> : <Bell />}
+                title={title}
+                sub={summary}
+                disabled={followed && following.isPending}
+                run={() => onFollow({ ...choices, existing })}
+              />
+            )
+          );
+        })}
+      </CommandMenuGroup>
+    );
+
   const level = trail.at(-1);
   return (
     <Page
@@ -195,7 +243,7 @@ export function YouTubeFlow({
             <p className="text-xs truncate text-muted-foreground">{link.url}</p>
             {link.kind === "channel" && (
               <p className="text-xs text-muted-foreground">
-                Brings its newest 50 videos.
+                Download brings its newest 50 videos.
               </p>
             )}
           </div>
@@ -216,11 +264,20 @@ export function YouTubeFlow({
           </Note>
         </div>
       )}
+      {followed && following.isError && (
+        <div className="shrink-0 px-3 pt-2">
+          <Note variant="error" size="small">
+            {following.error.message}
+          </Note>
+        </div>
+      )}
       <CommandMenuList>
         {!level ? (
           pageRows()
         ) : level.id === "show" ? (
           showRows()
+        ) : level.id === "follow" ? (
+          followRows()
         ) : (
           <RootRows
             roots={roots}

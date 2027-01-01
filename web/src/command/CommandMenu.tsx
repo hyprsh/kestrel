@@ -45,7 +45,8 @@ import {
   useMusicOn,
   type FoundAlbum,
 } from "../api/music";
-import { useAddDownload } from "../api/youtube";
+import { useAddDownload, useFollow } from "../api/youtube";
+import { useOpenPlace } from "../place";
 import { rank } from "../fuzzy";
 import { slotVersions, useSlotNames } from "../library/slots";
 import { Poster, TitlePoster } from "../poster";
@@ -173,6 +174,8 @@ export function CommandMenu({
   const choiceLabel = useChoiceLabel();
   const create = useCreateTitle();
   const request = useAddDownload();
+  const following = useFollow();
+  const openPlace = useOpenPlace();
   /** The links asked for and not yet answered. */
   const requesting = useRef(new Set<string>());
   const toasts = useToasts();
@@ -352,6 +355,34 @@ export function CommandMenu({
     });
     // The menu may have moved on to something else, or be another one, before the answer.
     if (shown.current.url === url) onClose();
+  };
+  // Follows a link once; asking YouTube what it names takes some seconds.
+  const follow = async (
+    { url }: PastedLink,
+    choices: { show?: string; root_folder?: string; existing: boolean },
+  ) => {
+    const key = `follow ${url}`;
+    if (requesting.current.has(key)) return;
+    requesting.current.add(key);
+    try {
+      const f = await following.mutateAsync({ url, ...choices });
+      toasts.success({
+        text: `Following ${f.title}`,
+        action: {
+          label: "Open",
+          onClick: () => openPlace(`/library/youtube/${f.channel_id}`),
+        },
+      });
+      if (shown.current.url === url) onClose();
+    } catch (e) {
+      // The page shows it while it is open.
+      if (!shown.current.page || shown.current.url !== url)
+        toasts.error(
+          `Couldn’t follow it. ${e instanceof ApiError ? e.message : "Try again."}`,
+        );
+    } finally {
+      requesting.current.delete(key);
+    }
   };
   const downloadFailed = (e: unknown) =>
     toasts.error(
@@ -687,6 +718,8 @@ export function CommandMenu({
           inputRef={inputRef}
           addRef={addRef}
           request={request}
+          following={following}
+          onFollow={(choices) => void follow(flow.link, choices)}
           onDownload={(choices) =>
             void download(flow.link, choices).catch((e: unknown) => {
               // The page shows it while it is open.
@@ -782,6 +815,7 @@ export function CommandMenu({
                   sub={linkNote[link.kind]}
                   run={() => {
                     if (!requesting.current.has(link.url)) request.reset();
+                    if (!following.isPending) following.reset();
                     startFlow({ link });
                   }}
                 />

@@ -46,6 +46,8 @@ export const youtubeChannel = s.object({
 export const youtubeSeason = s.object({
   number: s.int(),
   title: s.string(),
+  /** The playlist it came from; "" for the videos of none. */
+  playlist_id: s.string(),
   videos: s.array(
     s.object({
       id: s.int(),

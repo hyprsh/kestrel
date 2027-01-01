@@ -55,6 +55,7 @@ export type Choice =
   | { id: "monitor" }
   | { id: "seasons" }
   | { id: "show" }
+  | { id: "follow" }
   | { id: "root" };
 
 /** What adding a Title did, for the Toast that confirms it. */
@@ -77,7 +78,9 @@ export function useChoiceLabel() {
           ? "Pick Seasons"
           : c.id === "show"
             ? "Show"
-            : "Root Folder";
+            : c.id === "follow"
+              ? "Follow"
+              : "Root Folder";
 }
 
 /**

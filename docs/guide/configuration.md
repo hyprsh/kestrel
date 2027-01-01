@@ -496,7 +496,7 @@ The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel chang
 
 ## YouTube
 
-Kestrel downloads a YouTube video, playlist or channel when you ask. Paste the link into the command menu (<kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux, or the **Search** tab on a phone) and choose **Download from YouTube**. Its page has the show the videos go into and, with more than one series Root folder, where that is filed; **Download** starts it. <kbd>⌘</kbd> <kbd>↵</kbd> on the link downloads with the defaults at once. **Activity** shows how the download goes. A channel brings its newest 50 videos. Videos only for a channel's paying members are left out. No new videos are fetched on their own.
+Kestrel downloads a YouTube video, playlist or channel when you ask. Paste the link into the command menu (<kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux, or the **Search** tab on a phone) and choose **Download from YouTube**. Its page has the show the videos go into and, with more than one series Root folder, where that is filed; **Download** starts it. <kbd>⌘</kbd> <kbd>↵</kbd> on the link downloads with the defaults at once. **Activity** shows how the download goes. A channel brings its newest 50 videos. Videos only for a channel's paying members are left out. New videos come by themselves only from what you [follow](#following-a-channel-or-playlist).
 
 A channel is filed like a series, so put its folder where your media server looks for series:
 
@@ -529,9 +529,24 @@ Delete a video or a whole channel from the channel's page. Deleting a channel re
 
 **yt-dlp.** The image carries [yt-dlp](https://github.com/yt-dlp/yt-dlp). YouTube changes often, so once a day Kestrel updates its own copy in `/config/bin` with `yt-dlp -U`, which takes the newest release from GitHub. If that fails, it tries again an hour later. If an update does not start, the image's copy is used.
 
-Downloading from YouTube is against its terms of service, even for your own viewing.
+Downloading from YouTube is against its terms of service, even for your own viewing, and following does it without you asking each time.
 
-From a script, `POST /api/v2/youtube/downloads` with `{"url": "…"}` and your API key queues a link.
+From a script, `POST /api/v2/youtube/downloads` with `{"url": "…"}` and your API key queues a link, and `POST /api/v2/youtube/follows` follows one.
+
+### Following a channel or playlist
+
+**Follow** brings the new videos of a channel or playlist by themselves. Paste its link and choose **Follow** under **Download**, or press **Follow** on a show's page: beside the channel, or on a season that came from a playlist. Choose **Only new videos**, or also what is there now: a channel's newest 50 videos, or the whole playlist.
+
+- Kestrel looks at each list twice a day, and downloads a new video some hours after it first saw it, because YouTube has 1080p only some time after the upload. So a new video can take most of a day.
+- New in a playlist is every video added to it, also an old one. From a channel come its videos, not its Shorts or streams, and at most 50 per look.
+- A video in a followed channel and a followed playlist goes to the playlist's season.
+- A video you deleted in Kestrel does not come back by itself, nor does one whose download you stopped. You can still paste its link.
+- A show that is rated TV-Y [by itself](#youtube) takes only videos made for kids. The page says how many were skipped.
+- A video that fails is tried three times, about 12 hours apart.
+- If YouTube refuses, what you follow waits by itself: 5 minutes, 15, an hour, then 12, 24 and 48 hours. Downloads you ask for go first and do not wait for it.
+- New videos also wait while the disk has less free space than Health warns about.
+
+**Following** on a show's page lists what it follows, when Kestrel last looked, and why nothing new comes if something is wrong. **Unfollow** keeps the videos. Deleting the show ends what it follows too. No video is ever deleted by itself, so a followed channel takes more and more space.
 
 ## Music
 

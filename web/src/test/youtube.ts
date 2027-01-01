@@ -1,4 +1,4 @@
-import type { Channel, Download } from "../api/youtube";
+import type { Channel, Download, Follow } from "../api/youtube";
 
 /** A YouTube download as the server lists it: waiting for its first try. */
 export const youtubeDownload = (over: Partial<Download> = {}): Download => ({
@@ -32,5 +32,20 @@ export const youtubeChannel = (over: Partial<Channel> = {}): Channel => ({
   size: 5_000_000,
   cover_video_id: 3,
   added_at: "2026-03-04T00:00:00Z",
+  ...over,
+});
+
+export const youtubeFollow = (over: Partial<Follow> = {}): Follow => ({
+  id: 1,
+  kind: "channel",
+  youtube_id: "UCx",
+  title: "Test Kids",
+  channel_id: 1,
+  checked_at: "2026-03-04T00:00:00Z",
+  next_check_at: "2026-03-04T12:00:00Z",
+  error: "",
+  waiting: 0,
+  failed: 0,
+  skipped: 0,
   ...over,
 });

@@ -224,6 +224,11 @@ describe("following", () => {
     inList = "axb";
     await day();
     expect(await filed()).toBe("2:x");
+    const page = await call(
+      "GET",
+      `/youtube/channels/${(await shown())[0].id}`,
+    );
+    expect(page.body.seasons).toMatchObject([{ playlist_id: "PLstories" }]);
     expect(await shown()).toMatchObject([{ title: "Bedtime" }]);
     // A download by hand goes there too.
     const { body } = await call(
