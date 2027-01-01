@@ -26,6 +26,7 @@ async function openBreakingBad(overview?: Promise<"ok" | "down">) {
   renderApp();
   const menu = await openMenu();
   await userEvent.keyboard("break");
+  await waitFor(() => expect(f.queries).toContain("break"));
   await userEvent.click(
     await within(menu).findByRole("option", { name: /^Breaking Bad/ }),
   );
