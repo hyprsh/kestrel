@@ -29,14 +29,19 @@ const ofSomethingElse = new Set([
   "episode_not_listed",
 ]);
 
-/** Listed as a whole season, but with none of its episodes. As in the server's parser the word follows the season: there is a Series called Extras. */
+/** What the server's parser takes out of a name before it looks for the season (`simpleTitleRegexSeries`). */
+const tags =
+  /(?:480|540|576|720|1080|2160)[ip]|[xh][\W_]?26[45]|DD\W?5\W1|[<>?*|]|848x480|1280x720|1920x1080|3840x2160|4096x2160|(?<![a-f0-9])(?:8|10)(?:b(?![a-z0-9])|bit)|10-bit/gi;
 const extras =
   /[\W_](?:s|season|saison|series|stagione)[-_. ]?\d{1,4}[\W_]+(?:extras|subpack)/i;
+/** Listed as a whole season, but with none of its episodes. As in the parser the word follows the season: there is a Series called Extras. */
+const onlyExtras = (r: Found) =>
+  !!r.series?.pack && extras.test(r.name.replace(tags, ""));
 
 /** A Release of this Title for the Version asked for that Kestrel could still take, if only by hand. */
 const counts = (r: Found) =>
   r.fits === "this_version" &&
-  !(r.series?.pack && extras.test(r.name)) &&
+  !onlyExtras(r) &&
   !r.rejections.some(
     ({ code }) => ofSomethingElse.has(code) || code === "blocklisted",
   );

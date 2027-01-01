@@ -66,6 +66,7 @@ describe("what Check Usenet says", () => {
       "Dark.S02.Extras.1080p",
       "Dark_S02_EXTRAS_1080p",
       "Dark.S.02__EXTRAS.1080p",
+      "Dark.S02.1080p.EXTRAS.BluRay",
       "Dark.Saison.02.SUBPACK.1080p",
     ])
       expect(said([release(name, pack)], 2)).toBe("Nothing found.");
