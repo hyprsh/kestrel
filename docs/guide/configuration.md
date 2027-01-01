@@ -526,7 +526,7 @@ Delete a video or a whole channel from the channel's page. Deleting a channel re
 
 **What Silo shows.** Kestrel writes NFO files and pictures beside the videos, and the media server reads those. Each video has its title, description, date and thumbnail. The show has the channel's name and description, its picture as `poster` and its banner as `fanart`; a `poster` of your own is kept. These are filled in shortly after a download or match, and for channels already there. One that keeps failing is left as it is after three tries.
 
-**yt-dlp.** The image carries [yt-dlp](https://github.com/yt-dlp/yt-dlp). YouTube changes often, so once a day Kestrel updates its own copy in `/config/bin` with `yt-dlp -U`, which takes the newest release from GitHub. If an update does not start, the image's copy is used. No YouTube account is used.
+**yt-dlp.** The image carries [yt-dlp](https://github.com/yt-dlp/yt-dlp). YouTube changes often, so once a day Kestrel updates its own copy in `/config/bin` with `yt-dlp -U`, which takes the newest release from GitHub. If that fails, it tries again an hour later. If an update does not start, the image's copy is used.
 
 Downloading from YouTube is against its terms of service, even for your own viewing.
 

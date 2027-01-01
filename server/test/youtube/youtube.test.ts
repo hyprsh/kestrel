@@ -17,6 +17,8 @@ import {
   symlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { openStore } from "../../src/db/store.ts";
+import { createDocuments } from "../../src/settings/documents.ts";
 import { episodeStem, safeName, withMissing } from "../../src/youtube/files.ts";
 import { madeForKids } from "../../src/youtube/kids.ts";
 import { parseLink } from "../../src/youtube/links.ts";
@@ -25,6 +27,7 @@ import {
   YoutubeRefused,
   type YtDlp,
   ytDlpCopy,
+  ytDlpUpdates,
 } from "../../src/youtube/ytdlp.ts";
 import { startApp, tempDir } from "../support.ts";
 
@@ -1383,6 +1386,37 @@ describe("yt-dlp", () => {
     await expect(copy.update()).rejects.toThrow("did not start");
     expect(copy.path()).toBe(shipped);
   });
+});
+
+test("yt-dlp is updated once a day, also across restarts, and a failed update is tried again", async () => {
+  const documents = createDocuments(openStore(tempDir()));
+  const hour = 3_600_000;
+  let at = Date.UTC(2026, 2, 4);
+  let asked = 0;
+  let fails = true;
+  const update = async () => {
+    asked++;
+    if (fails) throw new Error("rate limit exceeded");
+    return "2";
+  };
+  // A new loop each time, as after a restart.
+  const pass = async () =>
+    ytDlpUpdates({ update }, documents, () => at).run({
+      signal: new AbortController().signal,
+      progress() {},
+      outcome() {},
+    });
+
+  await expect(pass()).rejects.toThrow("rate limit");
+  fails = false;
+  at += hour;
+  await pass();
+  at += 23 * hour;
+  await pass();
+  expect(asked).toBe(2);
+  at += hour;
+  await pass();
+  expect(asked).toBe(3);
 });
 
 test("made for kids is read off the watch page, and unknown without it", async () => {
