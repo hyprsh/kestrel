@@ -88,17 +88,24 @@ const sortOfQuery = (q: Query): Sort =>
   sortOf(q.terms.find((t) => t.name === "sort")?.values[0]);
 
 /** The Library's qualifiers, given the Profiles to offer. `is:` has no menu: the state tabs set it. */
-export function libraryQualifiers(profiles: readonly ProfileChoice[]): Facet[] {
+export function libraryQualifiers(
+  profiles: readonly ProfileChoice[],
+  /** Whether Music is on; it is not offered while it is off. */
+  music = false,
+): Facet[] {
   return [
     {
       ...kindQualifier(true),
       label: "Kind",
-      help: "Movies, Series or YouTube channels",
-      values: ["movie", "series", "youtube"],
+      help: music
+        ? "Movies, Series, YouTube channels or albums"
+        : "Movies, Series or YouTube channels",
+      values: ["movie", "series", "youtube", ...(music ? ["music"] : [])],
       options: {
         movie: { label: "Movies" },
         series: { label: "Series" },
         youtube: { label: "YouTube" },
+        ...(music && { music: { label: "Music" } }),
       },
     },
     {
@@ -207,13 +214,14 @@ export const segments = [
   { value: "movie", label: "Movies" },
   { value: "series", label: "Series" },
   { value: "youtube", label: "YouTube" },
+  { value: "music", label: "Music" },
   { value: "wanted", label: "Wanted" },
 ] as const;
 
 export type Segment = (typeof segments)[number]["value"];
 
 /** The segments that are a `kind:` term. */
-const kinds = ["movie", "series", "youtube"] as const;
+const kinds = ["movie", "series", "youtube", "music"] as const;
 
 /** The segment a query is on, "" for a filter none of them stands for. */
 export function segmentOf(q: Query): Segment | "" {

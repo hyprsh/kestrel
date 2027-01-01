@@ -80,6 +80,16 @@ export const sabnzbd: PluginManifest = {
       options: [],
       live: true,
     },
+    {
+      key: "music_category",
+      label: "Music category",
+      type: "text",
+      required: false,
+      default: "music",
+      help: "",
+      options: [],
+      live: true,
+    },
   ],
 };
 

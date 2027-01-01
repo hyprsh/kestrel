@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   Command,
+  Disc3,
   Download,
   Eraser,
   FolderInput,
@@ -37,6 +38,13 @@ import {
   type LookupResult,
   type TitleRow,
 } from "../api/queries";
+import {
+  useAddAlbum,
+  useAlbums,
+  useAlbumSearch,
+  useMusicOn,
+  type FoundAlbum,
+} from "../api/music";
 import { useAddDownload } from "../api/youtube";
 import { rank } from "../fuzzy";
 import { slotVersions, useSlotNames } from "../library/slots";
@@ -45,6 +53,7 @@ import { useAfter, useDebounced } from "../loading";
 import { usePhone } from "../responsive";
 import { shownState } from "../ui/slotState";
 import { linkKind } from "../youtube/link";
+import { AlbumFlow, albumLine } from "./AlbumFlow";
 import { AddFlow, useChoiceLabel, type Added, type Choice } from "./AddFlow";
 import {
   allEpisodes,
@@ -122,7 +131,8 @@ function stateLine(t: TitleRow): string {
  * The ⌘K menu: one stack of same-size rows. The empty menu lists Recent Titles, Actions and Go To; typing searches the Library, the
  * commands and TMDB together. A TMDB result is a page inside the menu (see AddFlow) whose choices each open their own list, and
  * Esc goes back one level, closing at the root. A result already in the Library opens that Title instead. A YouTube link is not
- * searched for: it is the one row, with a page of its own (see YouTubeFlow).
+ * searched for: it is the one row, with a page of its own (see YouTubeFlow). While Music is on, albums from MusicBrainz follow as
+ * the last group, which loads on its own because MusicBrainz is slow (see AlbumFlow).
  */
 export function CommandMenu({
   initialMode,
@@ -132,6 +142,7 @@ export function CommandMenu({
   onGo,
   onOpenTitle,
   onOpenActivity,
+  onOpenAlbum,
 }: {
   initialMode: MenuMode;
   actions: MenuAction[];
@@ -141,15 +152,18 @@ export function CommandMenu({
   onOpenTitle: (id: number) => void;
   /** Opens Activity, where a YouTube download shows. */
   onOpenActivity: () => void;
+  onOpenAlbum: (id: number) => void;
 }) {
   const phone = usePhone();
   const [mode, setMode] = useState<MenuMode>(initialMode);
   const [query, setQuery] = useState("");
-  // The page of a TMDB result or a YouTube link and the lists opened from it; null is the root. The root's query waits
-  // in `saved`.
+  // The page of a TMDB result, an album or a YouTube link and the lists opened from it; null is the root. The root's query
+  // waits in `saved`.
   const [flow, setFlow] = useState<
     | ({ trail: Choice[] } & (
-        { result: LookupResult; link?: undefined } | { link: PastedLink }
+        | { result: LookupResult; link?: undefined; album?: undefined }
+        | { link: PastedLink; album?: undefined }
+        | { album: FoundAlbum; link?: undefined }
       ))
     | null
   >(null);
@@ -189,6 +203,20 @@ export function CommandMenu({
   const lookup = useLookup(
     flow || link || linkKind(debounced) ? "" : debounced,
   );
+  const music = useMusicOn();
+  const addAlbum = useAddAlbum();
+  const typed = (flow ? saved : query).trim();
+  // MusicBrainz takes one request a second, so it waits for a longer pause than TMDB.
+  const settled = useDebounced(typed, 700);
+  const albumText =
+    music && settled === typed && settled.length > 2 && !linkKind(settled)
+      ? settled
+      : "";
+  const albums = useAlbumSearch(albumText);
+  // The search can be from before an album was added or removed.
+  const library = useAlbums().data;
+  const inLibrary = (a: FoundAlbum) =>
+    library ? (library.find((l) => l.mbid === a.mbid)?.id ?? null) : a.album_id;
   const searching =
     !flow &&
     !link &&
@@ -212,7 +240,10 @@ export function CommandMenu({
       setFlow({ ...flow, trail: flow.trail.slice(0, -1) });
     }
   };
-  const startFlow = (page: { result: LookupResult } | { link: PastedLink }) => {
+  const startFlow = (
+    page:
+      { result: LookupResult } | { link: PastedLink } | { album: FoundAlbum },
+  ) => {
     setSaved(query);
     setQuery("");
     setFlow({ ...page, trail: [] });
@@ -260,6 +291,41 @@ export function CommandMenu({
       toasts.error(
         `Couldn’t add ${r.title}. ${e instanceof ApiError ? e.message : "Try again."}`,
       );
+    }
+  };
+
+  // Adds an album once, however often it is pressed. It takes some seconds, in which the menu may be closed or used for
+  // something else, and then it is left alone.
+  const addingAlbums = useRef(new Set<string>());
+  const view = JSON.stringify([typed, flow?.album?.mbid]);
+  const shownView = useRef<string | null>(view);
+  useEffect(() => {
+    shownView.current = view;
+    return () => {
+      shownView.current = null;
+    };
+  }, [view]);
+  const addFound = async (a: FoundAlbum) => {
+    if (addingAlbums.current.has(a.mbid)) return;
+    addingAlbums.current.add(a.mbid);
+    try {
+      const album = await addAlbum.mutateAsync(a.mbid);
+      toasts.success({
+        text: (
+          <span className="flex flex-col">
+            <span className="font-medium">Added {album.title}</span>
+            <span className="opacity-80">{album.artist}</span>
+          </span>
+        ),
+        action: { label: "Open", onClick: () => onOpenAlbum(album.id) },
+      });
+      if (shownView.current === view) onClose();
+    } catch (e) {
+      toasts.error(
+        `Couldn’t add ${a.title}. ${e instanceof ApiError ? e.message : "Try again."}`,
+      );
+    } finally {
+      addingAlbums.current.delete(a.mbid);
     }
   };
 
@@ -334,13 +400,17 @@ export function CommandMenu({
     const addAction: Entry = {
       id: "action-add",
       label: "Add Title…",
-      keywords: "movie series new search add title tmdb",
+      keywords: `movie series new search add title tmdb${music ? " music album" : ""}`,
       node: (
         <Row
           key="action-add"
           icon={<Plus />}
           title="Add Title…"
-          sub="Search TMDB for a Movie or Series"
+          sub={
+            music
+              ? "Search for a Movie, Series or album"
+              : "Search TMDB for a Movie or Series"
+          }
           run={() => {
             setQuery("");
             setMode("add");
@@ -445,7 +515,7 @@ export function CommandMenu({
       .filter((g) => g.rows.length > 0)
       .sort((a, b) => b.score - a.score); // the group holding the best match first; ties keep this order
     return { groups, count: groups.reduce((n, g) => n + g.rows.length, 0) };
-  }, [flow, q, actions, places, titles.data, onGo, onOpenTitle]);
+  }, [flow, q, actions, places, titles.data, onGo, onOpenTitle, music]);
 
   // TMDB's results follow the Library and the commands, as one more group.
   const meant = results && lookup.data?.did_you_mean;
@@ -467,6 +537,57 @@ export function CommandMenu({
           ...(results ?? []).map(resultRow),
         ]
       : [];
+  // Albums come last and late: their group only ever grows at the foot, so no row above it moves.
+  const albumRows: ReactNode[] = [];
+  const findsAlbums = music && !flow && !link && typed.length > 2;
+  const searchingAlbums =
+    findsAlbums && (settled !== typed || albums.isPending);
+  if (findsAlbums) {
+    if (settled === typed && albums.isError)
+      albumRows.push(
+        <Row
+          key="albums-failed"
+          icon={<Disc3 />}
+          title="No albums for now"
+          sub={
+            albums.error instanceof ApiError
+              ? albums.error.message
+              : "MusicBrainz could not be searched"
+          }
+          disabled
+          run={() => {}}
+        />,
+      );
+    else if (searchingAlbums)
+      albumRows.push(
+        <Row
+          key="albums-loading"
+          icon={<Disc3 />}
+          title="Searching MusicBrainz…"
+          disabled
+          run={() => {}}
+        />,
+      );
+    else
+      for (const a of (albums.data ?? []).slice(0, 10)) {
+        const held = inLibrary(a);
+        albumRows.push(
+          <Row
+            key={a.mbid}
+            id={`album-${a.mbid}`}
+            icon={<Disc3 />}
+            title={a.title}
+            year={a.year}
+            sub={albumLine(a)}
+            trail={held !== null ? "In Library" : undefined}
+            closes={held !== null}
+            run={() =>
+              held !== null ? onOpenAlbum(held) : startFlow({ album: a })
+            }
+          />,
+        );
+      }
+  }
   const groups = mode === "add" || link ? [] : rootRows.groups;
   const rowCount = (mode === "add" ? 0 : rootRows.count) + found.length;
 
@@ -502,6 +623,15 @@ export function CommandMenu({
           onClose();
         } else if (r.addable) void quickAdd(r);
       }
+      const album = albums.data?.find((a) => `album-${a.mbid}` === id);
+      if (album) {
+        e.preventDefault();
+        const held = inLibrary(album);
+        if (held !== null) {
+          onOpenAlbum(held);
+          onClose();
+        } else void addFound(album);
+      }
       return;
     }
     // Esc goes back one level; at the root it closes.
@@ -528,7 +658,9 @@ export function CommandMenu({
 
   const crumbs = flow
     ? [
-        flow.link ? linkName[flow.link.kind] : flow.result.title,
+        flow.link
+          ? linkName[flow.link.kind]
+          : (flow.album ?? flow.result).title,
         ...flow.trail.map(choiceLabel),
       ]
     : [];
@@ -565,6 +697,16 @@ export function CommandMenu({
           onPush={push}
           onPop={pop}
         />
+      ) : flow?.album ? (
+        <AlbumFlow
+          album={flow.album}
+          query={query}
+          inputRef={inputRef}
+          addRef={addRef}
+          pending={addAlbum.isPending && addAlbum.variables === flow.album.mbid}
+          onAdd={() => void addFound(flow.album)}
+          onPop={pop}
+        />
       ) : flow ? (
         <AddFlow
           result={flow.result}
@@ -586,15 +728,23 @@ export function CommandMenu({
             }
             aria-label={
               mode === "add"
-                ? "Search a Movie or Series to add"
+                ? music
+                  ? "Search a Movie, Series or album to add"
+                  : "Search a Movie or Series to add"
                 : "Search, add or run a command"
             }
             placeholder={
               mode === "add"
-                ? "Type a title or paste a YouTube link…"
+                ? music
+                  ? "Type a title or album, or paste a YouTube link…"
+                  : "Type a title or paste a YouTube link…"
                 : phone
-                  ? "Title or YouTube link"
-                  : "Search, add a Title, paste a YouTube link, run a command…"
+                  ? music
+                    ? "Title, album or YouTube link"
+                    : "Title or YouTube link"
+                  : music
+                    ? "Search, add a Title or album, paste a YouTube link, run a command…"
+                    : "Search, add a Title, paste a YouTube link, run a command…"
             }
             hideClose={phone}
             action={
@@ -614,6 +764,8 @@ export function CommandMenu({
                     ? lookup.error.message
                     : "The search failed."}
                 </Note>
+              ) : searchingAlbums ? (
+                false
               ) : undefined
             }
           >
@@ -638,12 +790,18 @@ export function CommandMenu({
             {found.length > 0 && (
               <CommandMenuGroup heading="Add a Title">{found}</CommandMenuGroup>
             )}
+            {albumRows.length > 0 && (
+              <CommandMenuGroup heading="Add an Album">
+                {albumRows}
+              </CommandMenuGroup>
+            )}
           </CommandMenuList>
           <Hints
             hints={[
               { label: "Move", keys: [{ key: "↑" }, { key: "↓" }] },
               { label: "Open", keys: [{ key: "↵" }] },
-              ...(results && results.length > 0
+              ...((results && results.length > 0) ||
+              (albumRows.length > 0 && albums.data?.length)
                 ? [
                     {
                       label: "Add with Defaults",

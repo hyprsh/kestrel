@@ -11,6 +11,7 @@ import {
   type PluginManifest,
   type PluginOption,
 } from "../api/queries";
+import { useMusicOn } from "../api/music";
 import { useReport } from "../toasts";
 import { Note } from "../components/Note";
 import { Select } from "../components/Select";
@@ -97,6 +98,11 @@ export function InstanceForm({
     priority: String(instance?.priority ?? 0),
   }));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const music = useMusicOn();
+  // While Music is off its category is not shown, and saved as it was.
+  const fields = manifest.fields.filter(
+    (f) => music || f.key !== "music_category",
+  );
   const test = useTestPlugin();
   const save = useSavePluginInstance();
   const toggle = useSetInstanceEnabled();
@@ -216,7 +222,7 @@ export function InstanceForm({
         </>
       )}
       <fieldset disabled={declared} className="contents">
-        {manifest.fields.map((f) => (
+        {fields.map((f) => (
           <Control
             key={f.key}
             field={f}

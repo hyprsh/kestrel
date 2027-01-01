@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { MusicBrainz, pickEdition } from "../../src/music/musicbrainz.ts";
@@ -279,6 +279,60 @@ test("requests to MusicBrainz go one after the other, a gap apart", async () => 
   expect(starts).toHaveLength(3);
   for (const i of [1, 2])
     expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(38);
+});
+
+test("a search nobody waits for any more costs no request", async () => {
+  const { fetch, calls } = outside();
+  const musicbrainz = new MusicBrainz({ version: "1", fetch, gapMs: 20 });
+  const typed = new AbortController();
+  const first = musicbrainz.search("p");
+  const left = musicbrainz.search("pa", typed.signal);
+  const last = musicbrainz.search("paper");
+  typed.abort();
+  await expect(left).rejects.toThrow();
+  expect(await first).toHaveLength(1);
+  expect(await last).toHaveLength(1);
+  expect(calls.map((c) => c.url.searchParams.get("query"))).toEqual([
+    "p",
+    "paper",
+  ]);
+});
+
+test("a search whose page has gone is no error in the log", async () => {
+  const asked = Promise.withResolvers<void>();
+  const app = startApp({
+    music: {
+      gapMs: 1,
+      fetch: (_, init) =>
+        new Promise((_, reject) => {
+          asked.resolve();
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal!.reason),
+          );
+        }),
+    },
+  });
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const call = await app.admin();
+    await call("PATCH", "/settings/root-folders", { music: [tempDir()] });
+    const page = new AbortController();
+    const search = call(
+      "GET",
+      "/music/search?q=paper",
+      undefined,
+      {},
+      page.signal,
+    );
+    await asked.promise;
+    page.abort();
+    await expect(search).rejects.toThrow();
+    await Bun.sleep(100);
+    expect(log).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+    await app.stop();
+  }
 });
 
 test("the edition most others agree with stands for the album", () => {

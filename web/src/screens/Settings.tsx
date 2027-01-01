@@ -336,7 +336,7 @@ export function Settings({
       <SettingsCard>
         <StackedSetting
           label="Folders"
-          help="Where Imports put Movies and Series. The first of each kind is the default when adding a Title."
+          help="Where Imports put Movies, Series and albums. The first of each kind is the default."
         >
           <RootFoldersForm compact />
         </StackedSetting>

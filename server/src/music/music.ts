@@ -131,6 +131,7 @@ export function createMusic({
     /** Albums by name, each with its id in the Library if it is there. */
     async search(
       query: string,
+      signal?: AbortSignal,
     ): Promise<(FoundAlbum & { albumId: number | null })[]> {
       mustBeOn();
       const q = query.trim();
@@ -140,7 +141,7 @@ export function createMusic({
           "validation",
           `Enter an artist or album of at most ${maxQuery} characters`,
         );
-      return (await musicbrainz.search(q)).map((found) => ({
+      return (await musicbrainz.search(q, signal)).map((found) => ({
         ...found,
         albumId: byMbid(found.mbid)?.id ?? null,
       }));

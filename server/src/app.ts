@@ -342,7 +342,11 @@ export function createApp({
         )
         .get() !== null,
   });
-  const musicbrainz = new MusicBrainz({ version, ...musicSource });
+  const musicbrainz = new MusicBrainz({
+    version,
+    baseUrl: config.musicbrainzUrl || undefined,
+    ...musicSource,
+  });
   const musicRoots = () => rootFolders(documents, dataDir).music;
   const albumFiles = createAlbumFiles({
     store,

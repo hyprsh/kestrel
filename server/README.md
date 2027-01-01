@@ -232,11 +232,13 @@ Config File under the same name) switches that and the daily TRaSH check off.
 
 ## Music
 
+`KESTREL_MUSICBRAINZ_URL` points it at a stand-in for MusicBrainz.
+
 `src/music/` keeps the Albums, which are not Titles: `music.ts` adds and removes them, `musicbrainz.ts` asks MusicBrainz
 (one request at a time, a second apart, and again when it is busy) and `covers.ts` caches covers. An Album is a release
 group; its tracks are those of the edition `pickEdition` takes. `match.ts` looks for the Album in a Release's name and reads
-the quality from it. `grab.ts` sends the Release a person picked to the download client, in the category `music`, which
-must exist there. From then on it is a Grab like any other, with an `album_id` and no Title, except that no next Release is
+the quality from it. `grab.ts` sends the Release a person picked to the download client, in the category of its
+`music_category` setting, which must exist there. From then on it is a Grab like any other, with an `album_id` and no Title, except that no next Release is
 grabbed by itself. Without a music Root folder nothing outside is asked, and the download client is asked about the
 category only while an Album is being downloaded.
 

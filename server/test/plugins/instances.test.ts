@@ -36,7 +36,11 @@ test("creates with defaults and validates", () => {
     enabled: true,
     priority: 0,
     lastCheck: null,
-    config: { movie_category: "movies", tv_category: "tv" },
+    config: {
+      movie_category: "movies",
+      tv_category: "tv",
+      music_category: "music",
+    },
   });
   expect(
     problems(() =>
@@ -91,6 +95,7 @@ test("keeps, replaces and clears a secret, and never shows one", () => {
       url: "http://sab:8080",
       movie_category: "movies",
       tv_category: "tv",
+      music_category: "music",
     },
     secretsSet: ["api_key"],
   });
@@ -105,7 +110,11 @@ test("lays a form over the stored config", () => {
   ).toMatchObject({ url: "http://other", api_key: "secret" });
   expect(
     instances.resolve("sabnzbd", null, {}, false).connection.config,
-  ).toEqual({ movie_category: "movies", tv_category: "tv" });
+  ).toEqual({
+    movie_category: "movies",
+    tv_category: "tv",
+    music_category: "music",
+  });
   expect(problems(() => instances.resolve("sabnzbd", null, {}, true))).toEqual([
     "config.url required",
     "config.api_key required",

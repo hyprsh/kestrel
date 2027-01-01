@@ -64,16 +64,16 @@ export interface DownloadsDeps {
   music?: () => boolean;
 }
 
-const musicCategory = "music";
+const categories = {
+  movie: { field: "movie_category", unset: "movies" },
+  series: { field: "tv_category", unset: "tv" },
+  music: { field: "music_category", unset: "music" },
+} as const;
 
 const categoryOf = (conn: Connection, kind: Kind): string => {
-  if (kind === "music") return musicCategory;
-  const set = conn.config[kind === "movie" ? "movie_category" : "tv_category"];
-  return typeof set === "string" && set
-    ? set
-    : kind === "movie"
-      ? "movies"
-      : "tv";
+  const { field, unset } = categories[kind];
+  const set = conn.config[field];
+  return typeof set === "string" && set ? set : unset;
 };
 
 export function createDownloads({
@@ -125,18 +125,16 @@ export function createDownloads({
     async musicReady(signal?: AbortSignal): Promise<void> {
       const found = enabled();
       if (!found) throw new NoClient();
-      const categories = await observed(
+      const conn = connectionOf(found.instance);
+      const wanted = categoryOf(conn, "music");
+      const there = await observed(
         found.instance,
         async () =>
-          found.client.listOptions?.(
-            connectionOf(found.instance),
-            "movie_category",
-            signal,
-          ),
+          found.client.listOptions?.(conn, categories.music.field, signal),
         signal,
       );
-      if (categories && !categories.some((c) => c.value === musicCategory))
-        throw new NoCategory(musicCategory);
+      if (there && !there.some((c) => c.value === wanted))
+        throw new NoCategory(wanted);
     },
 
     /** Hands the job to the enabled client, in the category of its kind. */
@@ -162,7 +160,7 @@ export function createDownloads({
         ...new Set([
           categoryOf(conn, "movie"),
           categoryOf(conn, "series"),
-          ...(music() ? [musicCategory] : []),
+          ...(music() ? [categoryOf(conn, "music")] : []),
         ]),
       ];
       return observed(

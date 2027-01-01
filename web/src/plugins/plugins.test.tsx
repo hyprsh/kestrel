@@ -231,6 +231,7 @@ describe("the wizard SABnzbd section", () => {
           api_key: "good-key",
           movie_category: "films",
           tv_category: "tv",
+          music_category: "music",
         },
       },
     });
@@ -400,6 +401,7 @@ describe("Settings download client", () => {
         url: "http://sab:8080",
         movie_category: "movies",
         tv_category: "tv",
+        music_category: "music",
       }, // no api_key: the server uses the stored one
     });
 
@@ -416,6 +418,7 @@ describe("Settings download client", () => {
           url: "http://sab:8080",
           movie_category: "movies",
           tv_category: "tv",
+          music_category: "music",
         },
       },
     });

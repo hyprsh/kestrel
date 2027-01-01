@@ -113,7 +113,12 @@ export function apiRoutes({
           changed,
         );
       } catch (error) {
-        if (!(error instanceof Problem))
+        // Who asked has left, and took the work along.
+        const left =
+          request.signal.aborted &&
+          error instanceof Error &&
+          error.name === "AbortError";
+        if (!(error instanceof Problem) && !left)
           console.error(`${handler.route.operationId} failed:`, error);
         response = (
           error instanceof Problem

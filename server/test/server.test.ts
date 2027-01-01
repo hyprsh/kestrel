@@ -39,6 +39,7 @@ test("reads the environment", () => {
     tmdbApiUrl: "",
     tmdbImageUrl: "",
     tvdbApiUrl: "",
+    musicbrainzUrl: "",
     umask: 2,
     logLevel: "info",
   });

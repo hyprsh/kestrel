@@ -301,6 +301,14 @@ export const sabnzbd: DownloadClient = {
         live: true,
         help: "The SABnzbd category Series downloads go to.",
       },
+      {
+        key: "music_category",
+        label: "Music category",
+        type: "text",
+        default: "music",
+        live: true,
+        help: "The SABnzbd category albums go to. Used only while a Music Root folder is set.",
+      },
     ],
   },
 
@@ -314,7 +322,7 @@ export const sabnzbd: DownloadClient = {
   },
 
   async listOptions(conn, field, signal) {
-    if (field !== "movie_category" && field !== "tv_category")
+    if (!["movie_category", "tv_category", "music_category"].includes(field))
       throw new PluginError("invalid", `no live options for "${field}"`);
     return (await categories(conn, signal)).map((name) => ({
       value: name,

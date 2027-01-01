@@ -4,7 +4,11 @@ import { KeyboardInput } from "../components/KeyboardInput";
 import { EmptyState } from "../components/EmptyState";
 import { Note } from "../components/Note";
 import { Plus } from "lucide-react";
+import { useAlbums, useMusicOn } from "../api/music";
 import { useChannels } from "../api/youtube";
+import { AlbumGrid } from "../music/AlbumGrid";
+import { AlbumPage } from "../music/AlbumPage";
+import { Music } from "../music/Music";
 import { ChannelGrid } from "../youtube/ChannelGrid";
 import { ChannelPage } from "../youtube/ChannelPage";
 import { YouTube } from "../youtube/YouTube";
@@ -17,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { useProfiles, useTitles, type TitleRow } from "../api/queries";
 import { useQueue } from "../api/queue";
@@ -96,9 +101,9 @@ export function Library({
   titleOpen,
   onOpenTitle,
   onCloseTitle,
-  channelId,
-  onOpenChannel,
-  onCloseChannel,
+  ownPage: ownPageAt,
+  onOpenOwnPage,
+  onCloseOwnPage,
   onAdd,
   onAdopt,
   query,
@@ -112,10 +117,10 @@ export function Library({
   titleOpen: boolean;
   onOpenTitle: (id: number) => void;
   onCloseTitle: () => void;
-  /** The YouTube channel whose page shows instead of the list; null: none. */
-  channelId: number | null;
-  onOpenChannel: (id: number) => void;
-  onCloseChannel: () => void;
+  /** The YouTube channel or album whose page shows instead of the list; null: none. */
+  ownPage: { kind: "youtube" | "music"; id: number } | null;
+  onOpenOwnPage: (page: { kind: "youtube" | "music"; id: number }) => void;
+  onCloseOwnPage: () => void;
   onAdd: () => void;
   onAdopt: () => void;
   /** The filter field's text, kept by the Shell so it can live in the address bar. */
@@ -138,6 +143,9 @@ export function Library({
 
   const all = useMemo(() => titles.data ?? [], [titles.data]);
   const slots = useSlotNames();
+  const musicOn = useMusicOn();
+  // An album's address shows the list while Music is off.
+  const ownPage = ownPageAt?.kind === "music" && !musicOn ? null : ownPageAt;
   const qualifiers = useMemo(
     () =>
       libraryQualifiers(
@@ -145,12 +153,16 @@ export function Library({
           name: p.name,
           description: slots.name(p.resolution),
         })),
+        musicOn,
       ),
-    [profiles, slots],
+    [profiles, slots, musicOn],
   );
   // From the query itself, not the deferred copy, so a tapped segment is marked at once.
   const segment = segmentOf(parseQuery(query, qualifiers));
+  // These two have a list of their own.
   const youtube = segment === "youtube";
+  const music = segment === "music";
+  const tabs = segments.filter((s) => s.value !== "music" || musicOn);
   const grabs = useMemo(() => grabsByTitle(queue), [queue]);
   const grabbing = useMemo(() => new Set(grabs.keys()), [grabs]);
   // The field shows what is typed at once; the list follows from a deferred copy, so a keystroke is not held up by
@@ -267,7 +279,7 @@ export function Library({
   }, [titleOpen, current?.id, selectedId, titles.isSuccess]);
   // Where the list was scrolled to, for the way back from a Title's page.
   const listScroll = useRef(0);
-  const keys = !searching && !titleOpen && !youtube && channelId === null;
+  const keys = !searching && !titleOpen && !youtube && !music && !ownPage;
   useListNav(
     "lib",
     hits.length + rows.length,
@@ -317,19 +329,38 @@ export function Library({
     keys && hit !== null,
   );
 
-  // Under All the channels follow the Titles; a filter is about Titles, so it hides them.
+  // Under All the channels and albums follow the Titles; a filter is about Titles, so it hides them.
   const channels = useChannels().data ?? [];
-  const channelStrip =
-    query.trim() === "" && channels.length > 0 ? (
-      <section className={phone ? "px-4 pb-4" : "px-4 pb-4 pt-2"}>
-        <h2 className="pb-2 text-sm font-medium text-muted-foreground">
-          YouTube
-        </h2>
-        <ChannelGrid channels={channels} onOpen={onOpenChannel} />
-      </section>
+  const allAlbums = useAlbums().data;
+  const albums = (musicOn && allAlbums) || [];
+  const openChannel = (id: number) => onOpenOwnPage({ kind: "youtube", id });
+  const openAlbum = (id: number) => onOpenOwnPage({ kind: "music", id });
+  const strip = (heading: string, grid: ReactNode) => (
+    <section className={phone ? "px-4 pb-4" : "px-4 pb-4 pt-2"}>
+      <h2 className="pb-2 text-sm font-medium text-muted-foreground">
+        {heading}
+      </h2>
+      {grid}
+    </section>
+  );
+  const others =
+    query.trim() === "" && (channels.length > 0 || albums.length > 0) ? (
+      <>
+        {channels.length > 0 &&
+          strip(
+            "YouTube",
+            <ChannelGrid channels={channels} onOpen={openChannel} />,
+          )}
+        {albums.length > 0 &&
+          strip("Music", <AlbumGrid albums={albums} onOpen={openAlbum} />)}
+      </>
     ) : null;
 
-  const empty = titles.isSuccess && all.length === 0 && channels.length === 0;
+  const empty =
+    titles.isSuccess &&
+    all.length === 0 &&
+    channels.length === 0 &&
+    albums.length === 0;
   const total = rows.reduce((n, r) => n + r.size, 0);
   const counted = titles.isPending
     ? null
@@ -494,12 +525,12 @@ export function Library({
     // An empty list says why.
     foot: (
       <>
-        {channelStrip}
+        {others}
         {!phone &&
         rows.length === 0 &&
         hits.length === 0 &&
         !titles.isPending &&
-        !channelStrip
+        !others
           ? nothing
           : bulk}
       </>
@@ -569,13 +600,15 @@ export function Library({
       nothing
     );
 
-  if (channelId !== null) {
+  // An album's address shows nothing of Music while it is off.
+  if (ownPage) {
+    const Page = ownPage.kind === "music" ? AlbumPage : ChannelPage;
     const page = (
-      <ChannelPage key={channelId} id={channelId} onClose={onCloseChannel} />
+      <Page key={ownPage.id} id={ownPage.id} onClose={onCloseOwnPage} />
     );
     return phone ? (
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <TitleBack onClick={onCloseChannel} />
+        <TitleBack onClick={onCloseOwnPage} />
         {page}
       </div>
     ) : (
@@ -636,9 +669,19 @@ export function Library({
                   onQuery(withSegment(query, v as Segment, qualifiers));
                 }}
               >
-                <TabsList aria-label="Show" className="w-full">
-                  {segments.map((s) => (
-                    <TabsTrigger key={s.value} value={s.value}>
+                {/* Six tabs only fit a phone when they sit closer, and the smallest phones scroll them. */}
+                <TabsList
+                  aria-label="Show"
+                  className={
+                    musicOn ? "w-full justify-start overflow-x-auto" : "w-full"
+                  }
+                >
+                  {tabs.map((s) => (
+                    <TabsTrigger
+                      key={s.value}
+                      value={s.value}
+                      className={musicOn ? "px-1.5" : undefined}
+                    >
                       {s.label}
                     </TabsTrigger>
                   ))}
@@ -649,7 +692,7 @@ export function Library({
                 chips={filterChips(query, onQuery, qualifiers, [
                   "sort",
                   ...(segment === "wanted" ? ["is"] : []),
-                  ...(segment === "movie" || segment === "series" || youtube
+                  ...(["movie", "series", "youtube", "music"].includes(segment)
                     ? ["kind"]
                     : []),
                 ])}
@@ -662,9 +705,11 @@ export function Library({
             <YouTube
               search={parsed.text}
               onAdd={onAdd}
-              onOpenChannel={onOpenChannel}
+              onOpenChannel={openChannel}
             />
-          ) : rows.length === 0 && !titles.isPending && !channelStrip ? (
+          ) : music ? (
+            <Music search={parsed.text} onAdd={onAdd} onOpenAlbum={openAlbum} />
+          ) : rows.length === 0 && !titles.isPending && !others ? (
             nothing
           ) : (
             items
@@ -708,7 +753,7 @@ export function Library({
             }}
           >
             <TabsList aria-label="Show">
-              {segments.map((t) => (
+              {tabs.map((t) => (
                 <TabsTrigger key={t.value} value={t.value}>
                   {t.label}
                 </TabsTrigger>
@@ -726,14 +771,16 @@ export function Library({
         <YouTube
           search={parsed.text}
           onAdd={onAdd}
-          onOpenChannel={onOpenChannel}
+          onOpenChannel={openChannel}
         />
+      ) : music ? (
+        <Music search={parsed.text} onAdd={onAdd} onOpenAlbum={openAlbum} />
       ) : (
         items
       )}
       <footer className="flex shrink-0 items-center justify-between gap-3 px-4 py-2">
         {hints}
-        {!youtube && count}
+        {!youtube && !music && count}
       </footer>
     </div>
   );
