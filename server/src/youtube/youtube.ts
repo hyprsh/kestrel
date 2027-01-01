@@ -49,7 +49,7 @@ import {
   videoFiles,
 } from "./matcher.ts";
 import { fetchPicture, type Picture } from "./pictures.ts";
-import type { Listing, Ref, YtDlp } from "./ytdlp.ts";
+import { type Listing, type Ref, YoutubeRefused, type YtDlp } from "./ytdlp.ts";
 
 /** How many of a channel's newest videos one request brings. */
 export const channelLimit = 50;
@@ -58,9 +58,6 @@ const matchVideos = 5000;
 const matchPlaylists = 100;
 /** The season of the videos asked for without a playlist. */
 const looseSeason = { number: 1, playlist: "", title: "Videos" };
-/** What YouTube says when it refuses this server, whatever it is asked for. */
-const blocked =
-  /HTTP Error 429|rate-limited by YouTube|confirm you.re not a bot|content isn.t available, try again later/i;
 /** What says YouTube cannot be asked just now, not that this channel or video is at fault. */
 const unreachable =
   /HTTP Error 5\d\d|Unable to download|timed out|getaddrinfo|not installed/i;
@@ -771,7 +768,7 @@ export function createYoutube(deps: YoutubeDeps) {
       } catch (error) {
         signal.throwIfAborted();
         // Filed now, the video would stay outside its playlist's season.
-        if (blocked.test(message(error))) throw error;
+        if (error instanceof YoutubeRefused) throw error;
         // A private list: the video itself is still there to fetch.
       }
     }
@@ -907,7 +904,7 @@ export function createYoutube(deps: YoutubeDeps) {
         total: videos.length,
       });
       let done = 0;
-      let refusal = "";
+      let refusal: YoutubeRefused | null = null;
       for (const ref of videos) {
         signal.throwIfAborted();
         try {
@@ -925,8 +922,8 @@ export function createYoutube(deps: YoutubeDeps) {
         } catch (error) {
           signal.throwIfAborted();
           // Asking on for the others would only make YouTube refuse for longer.
-          if (blocked.test(message(error))) {
-            refusal = message(error);
+          if (error instanceof YoutubeRefused) {
+            refusal = error;
             break;
           }
           failures.push(`${ref.title}: ${message(error)}`);
@@ -935,11 +932,9 @@ export function createYoutube(deps: YoutubeDeps) {
       // Also when every video was there already, and so none was filed.
       const chosen = row.show && playlist.id ? showCalled(row.show) : null;
       if (chosen) remember(playlist.id, chosen);
-      if (refusal) throw new Error(refusal);
+      if (refusal) throw refusal;
       if (failures.length)
-        // Not thrown: the titles in it are YouTube's, and could read like a refusal.
-        return fail(
-          row,
+        throw new Error(
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
         );
       update({ status: "done" });
@@ -947,11 +942,9 @@ export function createYoutube(deps: YoutubeDeps) {
       brought.delete(row.id);
     } catch (error) {
       if (signal.aborted) return;
-      const said = message(error);
-      if (!blocked.test(said)) return fail(row, said);
+      if (!(error instanceof YoutubeRefused)) return fail(row, message(error));
       const wait = refusalWaitsMs[refusals++];
       if (wait !== undefined) {
-        console.warn(`YouTube refuses for now: ${said}`);
         waitUntil = now() + wait;
         return update({ status: "queued" });
       }
@@ -964,7 +957,7 @@ export function createYoutube(deps: YoutubeDeps) {
         .all())
         fail(
           queued,
-          `YouTube still refuses after several tries. Paste the link again in a few hours. ${said}`,
+          `YouTube still refuses after several tries. Paste the link again in a few hours. ${error.advice}`.trim(),
         );
     } finally {
       rmSync(temp, { recursive: true, force: true });
@@ -1137,6 +1130,14 @@ export function createYoutube(deps: YoutubeDeps) {
         )
         .all()
         .map(shown),
+
+    /** Ends a wait: there are new cookies to ask with. */
+    tryNow(): void {
+      waitUntil = 0;
+      refusals = 0;
+      changed();
+      deps.kick();
+    },
 
     removeDownload(id: number): void {
       download(id);
@@ -1343,8 +1344,11 @@ export function createYoutube(deps: YoutubeDeps) {
           // A folder that is away says nothing about YouTube: the try does not count.
           if (error instanceof Problem && error.status === 409) return true;
           console.warn(`YouTube details: ${message(error)}`);
-          const said = message(error);
-          if (blocked.test(said) || unreachable.test(said)) return false;
+          if (
+            error instanceof YoutubeRefused ||
+            unreachable.test(message(error))
+          )
+            return false;
           failedAt.set(key, now());
           db.query(
             `UPDATE ${table} SET details = details + 1 WHERE id = ?`,

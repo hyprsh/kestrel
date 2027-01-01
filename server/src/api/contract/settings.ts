@@ -165,6 +165,20 @@ export const metadata = section(
   }),
 );
 
+export const youtube = section(
+  "youtube",
+  "Youtube",
+  "A YouTube account's cookies, asked with after YouTube refused without them. They are never returned",
+  s.object({
+    /** `new` until YouTube accepted them once; `rejected` ones are deleted. */
+    state: s.oneOf("none", "new", "accepted", "rejected"),
+    /** When YouTube last accepted them. */
+    accepted_at: s.nullable(s.instant()),
+  }),
+  /** The text of a cookies.txt; "" removes them. */
+  s.object({ cookies: s.string() }),
+);
+
 export const pauseGrabs = section(
   "pause-grabs",
   "PauseGrabs",

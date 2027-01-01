@@ -20,7 +20,12 @@ import { join } from "node:path";
 import { episodeStem, safeName, withMissing } from "../../src/youtube/files.ts";
 import { madeForKids } from "../../src/youtube/kids.ts";
 import { parseLink } from "../../src/youtube/links.ts";
-import { createYtDlp, type YtDlp, ytDlpCopy } from "../../src/youtube/ytdlp.ts";
+import {
+  createYtDlp,
+  YoutubeRefused,
+  type YtDlp,
+  ytDlpCopy,
+} from "../../src/youtube/ytdlp.ts";
 import { startApp, tempDir } from "../support.ts";
 
 const ids = {
@@ -255,42 +260,36 @@ describe("downloads", () => {
     (await call("GET", "/youtube/downloads")).body.downloads;
 
   test("YouTube refusing makes the download wait, and it goes on by itself", async () => {
-    for (const refusal of [
-      "HTTP Error 429: Too Many Requests",
-      "[youtube] x: Sign in to confirm you’re not a bot",
-      "[youtube] x: Video unavailable. This content isn’t available, try again later",
-    ]) {
-      await server.stop();
-      const tried: string[] = [];
-      let refuses = true;
-      const base = fake([ids.three, ids.two, ids.one]);
-      await start({
-        ...base,
-        async download(id, dir) {
-          tried.push(id);
-          if (refuses && id !== ids.one) throw new Error(refusal);
-          return base.download(id, dir);
-        },
-      });
-      const waits = await fetchLink("https://www.youtube.com/@TestKids");
-      expect(waits).toMatchObject({
-        status: "queued",
-        done: 1,
-        total: 3,
-        error: "",
-      });
-      const left = Date.parse(waits.next_try_at) - Date.now();
-      expect(left).toBeGreaterThan(4 * 60_000);
-      expect(left).toBeLessThanOrEqual(5 * 60_000);
-      await passAfter(4);
-      expect(tried).toEqual([ids.one, ids.two]);
-      refuses = false;
-      await passAfter(2);
-      expect(await queue()).toMatchObject([
-        { status: "done", done: 3, next_try_at: null },
-      ]);
-      expect(tried).toEqual([ids.one, ids.two, ids.two, ids.three]);
-    }
+    await server.stop();
+    const tried: string[] = [];
+    let refuses = true;
+    const base = fake([ids.three, ids.two, ids.one]);
+    await start({
+      ...base,
+      async download(id, dir) {
+        tried.push(id);
+        if (refuses && id !== ids.one) throw new YoutubeRefused();
+        return base.download(id, dir);
+      },
+    });
+    const waits = await fetchLink("https://www.youtube.com/@TestKids");
+    expect(waits).toMatchObject({
+      status: "queued",
+      done: 1,
+      total: 3,
+      error: "",
+    });
+    const left = Date.parse(waits.next_try_at) - Date.now();
+    expect(left).toBeGreaterThan(4 * 60_000);
+    expect(left).toBeLessThanOrEqual(5 * 60_000);
+    await passAfter(4);
+    expect(tried).toEqual([ids.one, ids.two]);
+    refuses = false;
+    await passAfter(2);
+    expect(await queue()).toMatchObject([
+      { status: "done", done: 3, next_try_at: null },
+    ]);
+    expect(tried).toEqual([ids.one, ids.two, ids.two, ids.three]);
   });
 
   test("the whole queue waits, longer each time, and then fails", async () => {
@@ -298,7 +297,7 @@ describe("downloads", () => {
     let asked = 0;
     const refuse = async () => {
       asked++;
-      throw new Error("HTTP Error 429: Too Many Requests");
+      throw new YoutubeRefused();
     };
     await start({ ...fake(), playlist: refuse, channel: refuse });
     await fetchLink("https://www.youtube.com/@TestKids");
@@ -337,7 +336,7 @@ describe("downloads", () => {
       ...base,
       async download(id, dir) {
         // Each video is refused twice before it comes.
-        if (++turn % 3) throw new Error("HTTP Error 429: Too Many Requests");
+        if (++turn % 3) throw new YoutubeRefused();
         return base.download(id, dir);
       },
     });
@@ -352,7 +351,7 @@ describe("downloads", () => {
     await start({
       ...fake(),
       channel: async () => {
-        if (refuses) throw new Error("HTTP Error 429: Too Many Requests");
+        if (refuses) throw new YoutubeRefused();
         return listing([]);
       },
     });
@@ -397,12 +396,11 @@ describe("downloads", () => {
     await start({
       ...base,
       channel: async (...args) => {
-        if (!listed) throw new Error("HTTP Error 429: Too Many Requests");
+        if (!listed) throw new YoutubeRefused();
         return base.channel(...args);
       },
       async download(id, dir) {
-        if (refuses && id === ids.two)
-          throw new Error("HTTP Error 429: Too Many Requests");
+        if (refuses && id === ids.two) throw new YoutubeRefused();
         return base.download(id, dir);
       },
     });
@@ -429,7 +427,7 @@ describe("downloads", () => {
     await start({
       ...fake(),
       channel: async () => {
-        throw new Error("HTTP Error 429: Too Many Requests");
+        throw new YoutubeRefused();
       },
     });
     const { id } = await fetchLink("https://www.youtube.com/@TestKids");
@@ -443,7 +441,7 @@ describe("downloads", () => {
     await start({
       ...fake(),
       download: async () => {
-        throw new Error("HTTP Error 429: Too Many Requests");
+        throw new YoutubeRefused();
       },
     });
     server.store.db.run(
@@ -682,7 +680,7 @@ describe("downloads", () => {
       ...fake(),
       about: async () => {
         asked++;
-        throw new Error("HTTP Error 429: Too Many Requests");
+        throw new YoutubeRefused();
       },
     });
     await fetchLink(`https://youtu.be/${ids.one}`);
@@ -1207,6 +1205,28 @@ describe("yt-dlp", () => {
     await expect(createYtDlp(() => path).video(ids.one)).rejects.toThrow(
       "Video unavailable",
     );
+  });
+
+  test("a refusal of the server is told from a video's own trouble", async () => {
+    const asks = (said: string) =>
+      createYtDlp(() =>
+        script(tempDir(), `echo "ERROR: [youtube] x: ${said}" >&2; exit 1`),
+      ).video(ids.one);
+    for (const refusal of [
+      "HTTP Error 429: Too Many Requests",
+      "Sign in to confirm you’re not a bot. Use --cookies-from-browser",
+      "Video unavailable. This content isn’t available, try again later",
+    ]) {
+      const error = await asks(refusal).catch((e) => e);
+      expect(error).toBeInstanceOf(YoutubeRefused);
+      expect(error.message).toContain("YouTube sign-in");
+      expect(error.message).not.toContain("--cookies");
+    }
+    const age = await asks(
+      "Sign in to confirm your age. Use --cookies-from-browser",
+    ).catch((e) => e);
+    expect(age).not.toBeInstanceOf(YoutubeRefused);
+    expect(age.message).toBe("[youtube] x: Sign in to confirm your age.");
   });
 
   test("a stream on air is not recorded", async () => {

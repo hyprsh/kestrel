@@ -56,6 +56,7 @@ import { Covers } from "./music/covers.ts";
 import { createMusic } from "./music/music.ts";
 import { MusicBrainz } from "./music/musicbrainz.ts";
 import { musicHandlers } from "./music/routes.ts";
+import { createYoutubeAccount } from "./youtube/account.ts";
 import { youtubeHandlers } from "./youtube/routes.ts";
 import { createYoutube } from "./youtube/youtube.ts";
 import { createYtDlp, type YtDlp, ytDlpCopy } from "./youtube/ytdlp.ts";
@@ -304,10 +305,14 @@ export function createApp({
   });
   const rescorer = createRescorer(imports);
   const ytdlpCopy = ytDlpCopy(config.configDir ?? dataDir);
+  const youtubeAccount = createYoutubeAccount({
+    documents,
+    dir: join(config.configDir ?? dataDir, "youtube-cookies"),
+  });
   const youtube = createYoutube({
     store,
     history,
-    ytdlp: ytdlp ?? createYtDlp(ytdlpCopy.path),
+    ytdlp: ytdlp ?? createYtDlp(ytdlpCopy.path, youtubeAccount),
     roots: () => rootFolders(documents, dataDir),
     folderChanged: media.changed,
     changed: () => stream.changed("youtube"),
@@ -753,7 +758,7 @@ export function createApp({
     }),
     ...requestHandlers({ requests, silo, configFile }),
     ...reportHandlers(reports),
-    ...youtubeHandlers(youtube),
+    ...youtubeHandlers(youtube, youtubeAccount, history),
     ...musicHandlers(music),
     ...importsHandlers({ library, organiser, cleanup, feed }),
     ...spaceHandlers(space, spaceTrash),

@@ -9,6 +9,7 @@ import {
   rmSync,
 } from "node:fs";
 import { join } from "node:path";
+import type { YoutubeAccount } from "./account.ts";
 import { channelUrl, playlistUrl, videoUrl } from "./links.ts";
 
 export interface Ref {
@@ -119,8 +120,75 @@ const listing = (info: Info, title: string, videos: Ref[]): Listing => ({
   videos,
 });
 
-export function createYtDlp(bin: () => string | null): YtDlp {
+/** What YouTube says when it refuses this server, whatever it is asked for. */
+const blocked =
+  /HTTP Error 429|rate-limited by YouTube|confirm you.re not a bot|content isn.t available, try again later/i;
+
+/** YouTube refuses this server, not a video. `advice` says what can be done. */
+export class YoutubeRefused extends Error {
+  constructor(readonly advice = "") {
+    super(`YouTube refuses this server for now. ${advice}`.trim());
+  }
+}
+
+/** How long the account is asked with after YouTube refused to answer without it. */
+const signedInMs = 3_600_000;
+
+export function createYtDlp(
+  bin: () => string | null,
+  account?: YoutubeAccount,
+  now = Date.now,
+): YtDlp {
+  let signedInUntil = 0;
+
+  /**
+   * The account is asked with only after YouTube refused without it, and then for an hour: the less it is used, the
+   * less likely YouTube bans it, and asking without it each time first would be refused for longer.
+   */
   async function run(args: string[], signal?: AbortSignal): Promise<string> {
+    if (!account?.ready() || now() >= signedInUntil) {
+      const { out, error } = await ask(args, signal);
+      if (!error) return out;
+      if (!blocked.test(error)) throw new Error(error);
+      if (!account?.ready()) throw refused(error);
+      signedInUntil = now() + signedInMs;
+    }
+    const asked = account.id();
+    const { out, error } = await account.withFile((file, redact) =>
+      ask(["--cookies", file, ...args], signal, redact),
+    );
+    if (!error) return out;
+    // Its error quotes the line it cannot read, which is a cookie.
+    if (/cookies file/i.test(error))
+      throw new Error(
+        "yt-dlp cannot read the YouTube cookies. Export them again in Settings > Downloads > YouTube sign-in",
+      );
+    if (!blocked.test(error)) throw new Error(error);
+    // Others were saved meanwhile: this refusal says nothing about them.
+    if (account.ready() && account.id() !== asked) return run(args, signal);
+    signedInUntil = 0;
+    throw refused(error);
+  }
+
+  function refused(said: string): YoutubeRefused {
+    console.warn(`YouTube refuses for now: ${said}`);
+    const place = "Settings > Downloads > YouTube sign-in";
+    const state = account?.status().state;
+    return new YoutubeRefused(
+      !state || state === "none"
+        ? `Signing in to YouTube can help: ${place}.`
+        : state === "rejected"
+          ? `It no longer accepts the cookies you gave Kestrel. Export new ones: ${place}.`
+          : "It refuses your YouTube account too.",
+    );
+  }
+
+  /** One run of yt-dlp: what it printed, or what went wrong. Throws only when it was stopped or is not there. */
+  async function ask(
+    args: string[],
+    signal?: AbortSignal,
+    redact = (text: string) => text,
+  ) {
     const path = bin();
     if (!path) throw new Error("yt-dlp is not installed");
     signal?.throwIfAborted();
@@ -155,15 +223,21 @@ export function createYtDlp(bin: () => string | null): YtDlp {
       child.exited,
     ]).finally(() => signal?.removeEventListener("abort", stop));
     signal?.throwIfAborted();
-    if (code !== 0) {
-      const line = err
-        .split("\n")
-        .findLast((l) => l.startsWith("ERROR:"))
-        ?.slice("ERROR:".length)
-        .trim();
-      throw new Error(line?.slice(0, 300) || `yt-dlp exited with ${code}`);
-    }
-    return out;
+    const line = err
+      .split("\n")
+      .findLast((l) => l.startsWith("ERROR:"))
+      ?.slice("ERROR:".length)
+      // Its advice is about its own command line.
+      .replace(/Use --cookies.*/, "")
+      .trim();
+    const said = line || `yt-dlp exited with ${code}`;
+    return {
+      out,
+      error: code === 0 ? "" : redact(said).slice(0, 300),
+      succeeded: code === 0,
+      // Above, it was killed.
+      ended: code < 128,
+    };
   }
 
   const dump = async (

@@ -5,6 +5,7 @@ import {
   metadata,
   pauseGrabs,
   rootFolders,
+  youtube,
 } from "@contract/settings.ts";
 import { getTrashSettings, patchTrashSettings } from "@contract/trash.ts";
 import { getUpdatesSettings, patchUpdatesSettings } from "@contract/updates.ts";
@@ -17,6 +18,7 @@ export type SettingsDocuments = {
   "root-folders": Reply<typeof rootFolders.get>;
   display: Reply<typeof display.get>;
   metadata: Reply<typeof metadata.get>;
+  youtube: Reply<typeof youtube.get>;
   "pause-grabs": Reply<typeof pauseGrabs.get>;
   updates: Reply<typeof getUpdatesSettings>;
   trash: Reply<typeof getTrashSettings>;
@@ -36,6 +38,7 @@ export const settingsDefaults = (): SettingsDocuments => ({
   },
   display: { ...displayDefaults, from_config_file: noDisplayDeclared },
   metadata: { tmdb_api_key_set: false, tvdb_api_key_set: false },
+  youtube: { state: "none", accepted_at: null },
   "pause-grabs": { paused: false, from_config_file: false },
   updates: { check_github_updates: true, from_config_file: false },
   trash: {
@@ -71,6 +74,7 @@ export function settingsHandlers(
     "root-folders": rootFolders,
     display,
     metadata,
+    youtube,
     "pause-grabs": pauseGrabs,
     updates: { get: getUpdatesSettings, patch: patchUpdatesSettings },
     trash: { get: getTrashSettings, patch: patchTrashSettings },
@@ -88,8 +92,13 @@ export function settingsHandlers(
           async ({ request, response }) => {
             const patch = (await request.json()) as Record<string, unknown>;
             onPatch(name, patch);
-            const { upcoming_filters, tmdb_api_key, tvdb_api_key, ...rest } =
-              patch;
+            const {
+              upcoming_filters,
+              tmdb_api_key,
+              tvdb_api_key,
+              cookies,
+              ...rest
+            } = patch;
             const next: Record<string, unknown> = { ...document(), ...rest };
             if (upcoming_filters)
               next.upcoming_filters = {
@@ -100,6 +109,10 @@ export function settingsHandlers(
               next.tmdb_api_key_set = tmdb_api_key !== "";
             if (tvdb_api_key !== undefined)
               next.tvdb_api_key_set = tvdb_api_key !== "";
+            if (cookies !== undefined) {
+              next.state = cookies === "" ? "none" : "new";
+              next.accepted_at = null;
+            }
             if (keep) documents[name] = next as never;
             return response(200).json(next as never);
           },

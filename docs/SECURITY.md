@@ -14,6 +14,8 @@ Kestrel holds the admin's password, API keys for indexers, download clients and 
 - A plugin's secrets never leave through the API, which only says which are set.
 - Adapters strip the key from errors before they are logged or shown.
 - A `GET` never returns a secret, because its JSON is gzipped and the size could give one away (BREACH). What must show one, such as a new API key, answers a `POST`, which is never gzipped.
+- The cookies of a YouTube account are a login. Only YouTube's own are kept of the file that is given, not Google's, which would open the whole account. They are in the database, so also in its backups. The API says only whether there are any and whether YouTube accepts them.
+- yt-dlp gets the cookies in a file, never as an argument. Each run has its own, readable only by Kestrel's user, in a folder of the config folder that is emptied at startup. It is deleted when the run ends.
 - No real names, keys or household details in the repo, tests included.
 
 ## Watch history
