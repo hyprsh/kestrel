@@ -160,6 +160,13 @@ export function CommandMenu({
   const create = useCreateTitle();
   const request = useAddDownload();
   const requesting = useRef(false);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const toasts = useToasts();
   const qc = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -273,7 +280,8 @@ export function CommandMenu({
       ),
       action: { label: "Open", onClick: onOpenYouTube },
     });
-    onClose();
+    // Closed before the answer: the menu open by now is another one.
+    if (shown.current) onClose();
   };
   const quickDownload = (l: PastedLink) =>
     download(l).catch((e: unknown) =>

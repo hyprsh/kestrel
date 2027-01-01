@@ -12,7 +12,13 @@ export function linkKind(text: string): LinkKind | null {
   const params = new URLSearchParams(search);
   const video = (id: string) =>
     /^[\w-]{11}$/.test(id) ? ("video" as const) : null;
-  const [first, second = ""] = path.split("/");
+  let parts: string[];
+  try {
+    parts = path.split("/").map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  const [first, second = ""] = parts;
   if (short) return video(first);
   if (first === "watch") return video(params.get("v") ?? "");
   if (first === "shorts" || first === "live") return video(second);
@@ -26,5 +32,5 @@ export function linkKind(text: string): LinkKind | null {
     : ["channel", "c", "user"].includes(first)
       ? second
       : "";
-  return /^[\p{L}\p{M}\p{N}._%-]+$/u.test(name) ? "channel" : null;
+  return /^[\p{L}\p{M}\p{N}._-]{1,100}$/u.test(name) ? "channel" : null;
 }

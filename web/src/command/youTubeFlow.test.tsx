@@ -231,6 +231,24 @@ describe("a YouTube link in the command menu", () => {
     await findToast(/YouTube Video queued/);
     expect(f.sent).toHaveLength(1);
   });
+
+  it("leaves a menu alone that was opened after the one it was pressed in", async () => {
+    let answer: () => void = () => {};
+    const f = fakeYouTube({
+      gate: new Promise<void>((resolve) => (answer = resolve)),
+    });
+    await paste();
+    await addWithDefaults();
+    await waitFor(() => expect(f.sent).toHaveLength(1));
+    await userEvent.keyboard("{Escape}");
+    await openMenu();
+    await userEvent.keyboard("padd");
+    answer();
+    await findToast(/YouTube Video queued/);
+    expect(
+      within(screen.getByRole("dialog")).getByRole("combobox"),
+    ).toHaveValue("padd");
+  });
 });
 
 describe("a YouTube link on a phone", () => {
