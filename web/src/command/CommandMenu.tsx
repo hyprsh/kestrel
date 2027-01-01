@@ -42,6 +42,7 @@ import {
   useAddAlbum,
   useAlbums,
   useAlbumSearch,
+  foundCoverUrl,
   useMusicOn,
   type FoundAlbum,
 } from "../api/music";
@@ -54,6 +55,7 @@ import { useAfter, useDebounced } from "../loading";
 import { usePhone } from "../responsive";
 import { shownState } from "../ui/slotState";
 import { linkKind } from "../youtube/link";
+import { AlbumCover } from "../music/AlbumCover";
 import { AlbumFlow, albumLine } from "./AlbumFlow";
 import { AddFlow, useChoiceLabel, type Added, type Choice } from "./AddFlow";
 import {
@@ -606,7 +608,7 @@ export function CommandMenu({
           <Row
             key={a.mbid}
             id={`album-${a.mbid}`}
-            icon={<Disc3 />}
+            poster={<AlbumCover src={foundCoverUrl(a.mbid)} size="square" />}
             title={a.title}
             year={a.year}
             sub={albumLine(a)}

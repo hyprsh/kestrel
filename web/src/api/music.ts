@@ -19,6 +19,9 @@ export type AlbumRelease = Reply<typeof listAlbumReleases>["items"][number];
 export type FoundAlbum = Reply<typeof searchAlbums>["albums"][number];
 
 export const coverUrl = (id: number) => `${apiUrl}/music/albums/${id}/cover`;
+/** The cover of an album that is not in the Library, which the browser gets itself, as it does TMDB's posters. */
+export const foundCoverUrl = (mbid: string) =>
+  `https://coverartarchive.org/release-group/${mbid}/front-250`;
 
 /** Whether Music is on. False until the answer is there, so that nothing of it shows before. */
 export const useMusicOn = () => !!useRootFolders().data?.music.length;

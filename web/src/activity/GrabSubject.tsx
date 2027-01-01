@@ -3,7 +3,8 @@
 import { coverUrl, useMusicOn } from "../api/music";
 import type { QueueItem } from "../api/queue";
 import { useOpenPlace } from "../place";
-import { Poster, TitlePoster } from "../poster";
+import { AlbumCover } from "../music/AlbumCover";
+import { TitlePoster } from "../poster";
 
 type Subject = Pick<QueueItem, "title_id" | "album">;
 
@@ -27,6 +28,6 @@ export function GrabPoster({
   if (g.title_id !== null)
     return <TitlePoster id={g.title_id} hasPoster={g.has_poster} size="xs" />;
   if (g.album && music)
-    return <Poster whole size="xs" src={coverUrl(g.album.id)} />;
+    return <AlbumCover size="xs" src={coverUrl(g.album.id)} />;
   return <span className="w-7" />;
 }

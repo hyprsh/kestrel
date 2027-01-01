@@ -581,6 +581,10 @@ describe("the command menu", () => {
     await menu.findByRole("option", { name: /^Paddington 2014/ });
     expect(asked.filter((a) => a.startsWith("search"))).toEqual([]);
     const row = await menu.findByRole("option", { name: /^Tin Cars 2007/ });
+    expect(row.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://coverartarchive.org/release-group/a/front-250",
+    );
     expect(asked.filter((a) => a.startsWith("search"))).toEqual([
       "search tin cars",
     ]);

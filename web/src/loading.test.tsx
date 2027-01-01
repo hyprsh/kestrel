@@ -260,6 +260,30 @@ describe("a poster while its image loads", () => {
     expect(frame).not.toHaveAttribute("data-loading");
   });
 
+  it("shows its icon, not a broken image, when the image cannot be loaded, and tries another one", () => {
+    const poster = (src: string) => (
+      <Poster
+        src={src}
+        alt="Cover"
+        size="md"
+        icon={<svg data-testid="disc" />}
+      />
+    );
+    const { container, rerender } = render(poster("/gone.jpg"));
+    expect(screen.queryByTestId("disc")).not.toBeInTheDocument();
+
+    fireEvent.error(screen.getByRole("img", { name: "Cover" }));
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("[data-poster]")).not.toHaveAttribute(
+      "data-loading",
+    );
+    expect(screen.getByTestId("disc")).toBeInTheDocument();
+
+    rerender(poster("/there.jpg"));
+    expect(container.querySelector("img")).toHaveAttribute("src", "/there.jpg");
+  });
+
   it("draws no Skeleton for a Title without a poster", () => {
     const { container } = render(<Poster src={null} size="md" />);
     expect(container.querySelector("[data-poster]")).not.toHaveAttribute(
