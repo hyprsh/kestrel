@@ -82,6 +82,7 @@ function fakeYouTube({
         done: 0,
         error: "",
         created_at: "2026-03-04T00:00:00Z",
+        next_try_at: null,
       });
     }),
   );

@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
@@ -9,7 +9,7 @@ import {
   undoTrash,
 } from "@contract/space.ts";
 import { App } from "../App";
-import type { Space } from "../api/space";
+import type { Proposal, Space } from "../api/space";
 import { server } from "../test/server";
 import { on } from "../test/v2";
 
@@ -30,6 +30,7 @@ const overview: Space = {
       files: 1,
       last_played_at: null,
       arrived_at: "2025-02-01T00:00:00Z",
+      released_on: "2014-11-28",
     },
     {
       title_id: 2,
@@ -42,6 +43,7 @@ const overview: Space = {
       files: 10,
       last_played_at: "2025-03-01T00:00:00Z",
       arrived_at: "2025-02-01T00:00:00Z",
+      released_on: "2017-12-01",
     },
   ],
   trash: [],
@@ -61,15 +63,12 @@ const trashed = (id: string, title: string, size: number) => ({
   expires_at: "2030-01-08T12:00:00Z",
 });
 
-function open() {
-  history.replaceState(null, "", "/space");
-  render(
-    <App
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    />,
-  );
+function open(
+  address = "/space",
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
+  history.replaceState(null, "", address);
+  render(<App client={client} />);
   return userEvent.setup();
 }
 
@@ -109,6 +108,123 @@ describe("Free up space", () => {
     const done = await screen.findByText(/Moved 1 item to the trash/);
     expect(done).toHaveTextContent("will be free once deleted for good");
     expect(sent).toEqual([{ items: [{ title_id: 2, season: 1, copy: null }] }]);
+  });
+
+  it("filters and sorts by the address, counts what is left and deletes only that", async () => {
+    const sent: unknown[] = [];
+    const gb = 1024 ** 3;
+    const [movie, season] = overview.proposals as [Proposal, Proposal];
+    server.use(
+      on(getSpace, ({ response }) =>
+        response(200).json({
+          ...overview,
+          proposals: [
+            { ...movie, size: 60 * gb },
+            { ...season, size: 30 * gb },
+            { ...season, season: 2, size: 5 * gb },
+          ],
+        }),
+      ),
+      on(freeSpace, async ({ request, response }) => {
+        sent.push(await request.clone().json());
+        return response(200).json({ deleted: 1, bytes: 1024, failed: [] });
+      }),
+    );
+    const user = open("/space?q=sort:size-asc");
+    const names = () =>
+      within(screen.getByRole("list", { name: "Suggested to delete" }))
+        .getAllByRole("checkbox")
+        .map((box) => box.getAttribute("aria-label"));
+    await screen.findByText("3 listed, 95 GB");
+    expect(names()).toEqual([
+      "Delete Dark (2017), season 2",
+      "Delete Dark (2017), season 1",
+      "Delete Paddington (2014)",
+    ]);
+    await user.click(screen.getByRole("checkbox", { name: "Tick all shown" }));
+    expect(
+      screen.getByRole("button", { name: "Delete 3 items (95 GB)" }),
+    ).toBeEnabled();
+
+    // One step of a scale takes the place of the other.
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "At least 50 GB" }),
+    );
+    await user.click(
+      screen.getByRole("menuitemcheckbox", { name: "At least 25 GB" }),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("tab", { name: "Series" }));
+    await screen.findByText("1 listed, 30 GB");
+    expect(new URLSearchParams(location.search).get("q")).toBe(
+      "sort:size-asc size:25gb kind:series",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Delete 1 item (30 GB)" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Delete Files" }),
+    );
+    await screen.findByText(/Moved 1 item to the trash/);
+    expect(sent).toEqual([{ items: [{ title_id: 2, season: 1, copy: null }] }]);
+
+    await user.type(
+      screen.getByRole("combobox", { name: "Filter the suggestions" }),
+      " nothing",
+    );
+    await screen.findByText("Nothing matches the filter.");
+    expect(
+      screen.getByRole("checkbox", { name: "Tick all shown" }),
+    ).toBeDisabled();
+  });
+
+  it("adds nothing to a deletion while its question is open", async () => {
+    const sent: unknown[] = [];
+    const movie = overview.proposals[0]!;
+    // 51 rows, of which the last is not shown.
+    let proposals = Array.from({ length: 51 }, (_, i) => ({
+      ...movie,
+      title_id: i + 1,
+      title: `Movie ${i + 1}`,
+      size: 100 - i,
+    }));
+    server.use(
+      on(getSpace, ({ response }) =>
+        response(200).json({ ...overview, proposals }),
+      ),
+      on(freeSpace, async ({ request, response }) => {
+        sent.push(await request.clone().json());
+        return response(200).json({ deleted: 1, bytes: 1024, failed: [] });
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = open("/space?q=sort:size-asc", client);
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Delete Movie 51 (2014)" }),
+    );
+    await user.click(
+      screen.getByRole("checkbox", { name: "Delete Movie 2 (2014)" }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Sort/ }));
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Largest" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /^Delete 1 item/ }),
+    );
+    await screen.findByRole("alertdialog");
+    // Movie 1 drops out, which moves the ticked Movie 51 into view.
+    proposals = proposals.slice(1);
+    await client.invalidateQueries({ queryKey: ["space"] });
+    await screen.findByLabelText("Delete Movie 51 (2014)");
+    await user.click(screen.getByRole("button", { name: "Delete Files" }));
+    await screen.findByText(/Moved 1 item to the trash/);
+    expect(sent).toEqual([
+      { items: [{ title_id: 2, season: null, copy: null }] },
+    ]);
   });
 
   it("says which Version goes and which stays, and sends that one only", async () => {

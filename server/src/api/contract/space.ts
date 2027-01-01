@@ -19,7 +19,13 @@ const proposal = s.object({
   size: s.int(),
   files: s.int(),
   last_played_at: s.nullable(s.instant()),
+  /** When the newest of its files came: when Kestrel imported a download, else the date of the file itself, so one that
+   * was Adopted does not count from that day. For a whole Movie or season never later
+   * than its first play. */
   arrived_at: s.instant(),
+  /** A day, such as 2014-11-28: a Movie's first release in cinemas, at home or on TV anywhere, the year's last day when only the year is known or that release came later than the year after; a
+   * season's first air date. Null when neither is known. */
+  released_on: s.nullable(s.string()),
 });
 
 const failed = s.array(s.object({ title: s.string(), reason: s.string() }));

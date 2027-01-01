@@ -12,6 +12,7 @@ import { describe, expect, it } from "bun:test";
 import { App } from "../App";
 import { server } from "../test/server";
 import { on } from "../test/v2";
+import { clockTime } from "../time";
 
 const channel = {
   id: 1,
@@ -44,6 +45,7 @@ async function openYouTube() {
 
 describe("YouTube in the Library", () => {
   it("shows how a download goes", async () => {
+    const nextTry = "2026-03-04T14:05:00Z";
     server.use(
       on(listYoutubeDownloads, ({ response }) =>
         response(200).json({
@@ -58,6 +60,19 @@ describe("YouTube in the Library", () => {
               done: 1,
               error: "",
               created_at: "2026-03-04T00:00:00Z",
+              next_try_at: null,
+            },
+            {
+              id: 3,
+              url: "u",
+              root_folder: "/data/tv",
+              status: "queued",
+              title: "Songs",
+              total: 4,
+              done: 1,
+              error: "",
+              created_at: "2026-03-04T00:00:00Z",
+              next_try_at: nextTry,
             },
           ],
         }),
@@ -66,6 +81,14 @@ describe("YouTube in the Library", () => {
     await openYouTube();
     expect(
       await screen.findByText("Downloading, 1 of 4 done"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `YouTube refuses for now, 1 of 4 done. Next try at ${clockTime(nextTry)}`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Stop Songs" }),
     ).toBeInTheDocument();
   });
 

@@ -31,6 +31,8 @@ export interface Proposal {
   files: number;
   lastPlayedAt: number | null;
   arrivedAt: number;
+  /** A day, such as 2014-11-28; null when unknown. */
+  releasedOn: string | null;
 }
 
 export interface Item {
@@ -227,6 +229,28 @@ export function createSpace(deps: SpaceDeps) {
             Math.round(Number(changedAt(r.path) ?? r.importedAt)),
           );
 
+    // By unit: a Movie's first release that was not a premiere (type 1), a season's first air date.
+    const released = new Map(
+      db
+        .query<{ unit: string; day: string }, [number | null]>(
+          `SELECT title_id || ':' AS unit, min(date) AS day FROM title_release_dates
+           WHERE type > 1 AND (?1 IS NULL OR title_id = ?1) GROUP BY title_id
+           UNION ALL SELECT title_id || ':' || season, min(air_date) FROM episodes
+           WHERE air_date IS NOT NULL AND (?1 IS NULL OR title_id = ?1) GROUP BY title_id, season`,
+        )
+        .all(titleId)
+        .map((r) => [r.unit, r.day]),
+    );
+    const releasedOn = (unit: string, { kind, year }: FileRow) => {
+      const first = released.get(unit) ?? null;
+      if (kind === "series" || year === null) return first;
+      // For an old Movie TMDB may only have the date of a later disc: it came out in its year all the same. The year may
+      // be that of a premiere, so a release in the next one is believed.
+      return first !== null && first <= `${year + 1}-12-31`
+        ? first
+        : `${year}-12-31`;
+    };
+
     const out: (Proposal & { rank: number })[] = [];
     for (const [unit, rows] of units) {
       const { titleId, kind, title, year, season } = rows[0]!;
@@ -278,6 +302,7 @@ export function createSpace(deps: SpaceDeps) {
         files: own.length,
         lastPlayedAt: last,
         arrivedAt,
+        releasedOn: releasedOn(unit, rows[0]!),
         // A day at least, so that what has only just arrived is still ordered by size.
         rank: size * Math.max(1, idle),
       });
@@ -378,6 +403,7 @@ export function createSpace(deps: SpaceDeps) {
         files: own.length,
         lastPlayedAt,
         arrivedAt,
+        releasedOn: releasedOn(unit, rows[0]!),
         rank: size * ((now() - (lastPlayedAt ?? arrivedAt)) / day),
       });
     }

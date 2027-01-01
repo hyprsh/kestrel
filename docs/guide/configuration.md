@@ -385,7 +385,16 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 
 ## Free up space
 
-**More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. Show all, only Movies or only Series. It only suggests: tick what should go, then confirm. The files of both Versions and their subtitles go to the trash, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
+**More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. It only suggests: tick what should go, then confirm. The files of both Versions and their subtitles go to the trash, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
+
+**Filter and sort** to get through a long list. The choices combine, are kept in the address, and the count, the total size and **Tick all shown** are of what is left. What a filter hides is never deleted, even if you ticked it before.
+
+- **Movies or Series**, a name, and whether it was never, partly or all watched. An unused Version on its own counts as partly watched once any play of it is known.
+- **Size**: at least 10, 25, 50 or 100 GB.
+- **On the server** for over 6 months, or 1, 2 or 5 years. It counts from when Kestrel imported the download. A file that was already there when you ran Adopt counts from the date of the file itself. Of several files the newest counts. A whole Movie or season that was played before that date counts from its first play.
+- **Last played** that long ago. Never played counts as the longest ago, here and when sorting.
+- **Released** that long ago: a Movie's first release anywhere in cinemas, at home or on TV, a season's first air date. If only a Movie's year is known, or its first known release came later than the year after, the end of that year counts. An unknown date matches none of these and is sorted last.
+- **What goes**: the whole Movie or season, or only its HD or its 4K Version.
 
 **One unused Version** can go by itself. When a Movie or a season is not listed as a whole, and you have it in HD and in 4K but only play one of them, the other is listed: "4K goes, HD stays". That takes all of this:
 
@@ -477,7 +486,7 @@ A channel is filed like a series, so put its folder where your media server look
 
 Episodes are numbered in playlist order, a channel's oldest first, and a number is never given out twice. A video is kept once, where it was first asked for. Videos are 1080p H.264 in MP4 where YouTube has it.
 
-Kestrel waits 10 to 20 seconds between two videos, so that YouTube is less likely to refuse your server. If YouTube does refuse, the download stops and says so. Paste the link again a few hours later: videos that are there already are not downloaded again.
+Kestrel waits 10 to 20 seconds between two videos, so that YouTube is less likely to refuse your server. If YouTube does refuse, all YouTube downloads wait and then go on by themselves: after 5 minutes, then 15, then an hour. The queue shows the time of the next try. Only if YouTube still refuses after that do they fail. Then paste the link again a few hours later: videos that are there already are not downloaded again.
 
 Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it; Kestrel refuses while the folder holds videos it did not file.
 

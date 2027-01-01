@@ -109,6 +109,19 @@ function withExcludedValue(
   );
 }
 
+/** The query without its `name:` terms, the last taken out first so the earlier spans stay right. */
+export function without(
+  query: string,
+  name: string,
+  qualifiers: readonly Facet[],
+): string {
+  let text = query;
+  const terms = parseQuery(text, qualifiers).terms;
+  for (let i = terms.length - 1; i >= 0; i--)
+    if (terms[i].name === name) text = withoutTerm(text, i, qualifiers);
+  return text;
+}
+
 /** A facet that is a pick-many list; the one-value ones (Sort) have their own button. */
 const isMenu = (f: Facet) => f.label !== undefined && !f.single;
 
@@ -191,7 +204,14 @@ export function FacetFilterButton({
                       ? withoutExcluded(query, f.name, v, qualifiers)
                       : included.has(v)
                         ? withoutValue(query, f.name, v, qualifiers)
-                        : withValue(query, f.name, v, qualifiers),
+                        : withValue(
+                            f.steps
+                              ? without(query, f.name, qualifiers)
+                              : query,
+                            f.name,
+                            v,
+                            qualifiers,
+                          ),
                   );
                 return (
                   <Fragment key={v}>
@@ -301,11 +321,7 @@ function sortChoice(
   ];
   const chosen = rows.find((r) => r.value === current) ?? rows[0];
   const set = (value: string) => {
-    // Every sort term goes, the last first so the earlier spans stay right, then the chosen one is added.
-    let text = query;
-    const terms = parseQuery(text, qualifiers).terms;
-    for (let i = terms.length - 1; i >= 0; i--)
-      if (terms[i].name === name) text = withoutTerm(text, i, qualifiers);
+    const text = without(query, name, qualifiers);
     onQuery(value ? withValue(text, name, value, qualifiers) : text);
   };
   return { facet, rows, chosen, set };

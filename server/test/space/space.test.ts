@@ -225,6 +225,51 @@ describe("free up space", () => {
     expect(h.suggested()).toEqual([]);
   });
 
+  test("says when it was released, by the year where no date is known", async () => {
+    const h = setup();
+    h.played({ tmdb: 99 }, 100);
+    const ids = [1, 2, 3, 4, 6].map((tmdb) => h.movie(tmdb, 900).id);
+    const [dated, disc, yearOnly, unknown, premiered] = ids as [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    h.db.run("DELETE FROM title_release_dates");
+    h.db.run("UPDATE titles SET year = 1999");
+    h.db.query("UPDATE titles SET year = NULL WHERE id = ?").run(unknown);
+    const date = h.db.prepare(
+      "INSERT INTO title_release_dates (title_id, country, type, date) VALUES (?, ?, ?, ?)",
+    );
+    date.run(dated, "FR", 1, "1999-01-02"); // A premiere is no release
+    date.run(dated, "US", 4, "1999-09-01");
+    date.run(dated, "DE", 3, "1999-05-06");
+    date.run(disc, "US", 5, "2012-03-04");
+    date.run(premiered, "FR", 1, "1999-09-01");
+    date.run(premiered, "US", 3, "2000-03-07");
+    const series = (await h.series(5)) as unknown as number;
+    for (const [i, episode] of h.episodeIds(series).entries())
+      h.file(series, join(h.tv, "Dark", `e${i + 1}.mkv`), 900, episode);
+    const first = h.one<{ day: string }>(
+      "SELECT min(air_date) AS day FROM episodes WHERE title_id = ? AND season = 1",
+      series,
+    ).day;
+    const released = new Map(
+      h.space.overview().proposals.map((p) => [p.titleId, p.releasedOn]),
+    );
+    expect(released).toEqual(
+      new Map([
+        [dated, "1999-05-06"],
+        [disc, "1999-12-31"],
+        [yearOnly, "1999-12-31"],
+        [unknown, null],
+        [premiered, "2000-03-07"],
+        [series, first],
+      ]),
+    );
+  });
+
   test("nothing is listed before there is any history", () => {
     const h = setup();
     h.movie(1, 800);
