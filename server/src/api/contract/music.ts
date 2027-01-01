@@ -75,6 +75,48 @@ export const getAlbum = route({
   }),
 });
 
+export const listAlbumReleases = route({
+  method: "GET",
+  path: "/music/albums/:id/releases",
+  operationId: "listAlbumReleases",
+  summary:
+    "Search every indexer for an Album, best Release first. 409 while Music is off",
+  params: s.object({ id: s.int() }),
+  response: s.object({
+    items: s.array(
+      s.object({
+        name: s.string(),
+        indexer: s.string(),
+        indexer_id: s.int(),
+        size: s.int(),
+        published_at: s.nullable(s.instant()),
+        /**
+         * Lossless in 16 bits, lossless in 24 bits, MP3 at 320 kbit/s or V0, not stated in the name, or MP3 below that.
+         */
+        quality: s.oneOf("flac", "flac24", "mp3", "unknown", "low"),
+        /** Words in the name that hint at another album, such as "live"; "" for none. */
+        extra: s.string(),
+        /** Whether it is on the Blocklist. */
+        blocked: s.boolean(),
+        grabs: s.int(),
+        info_url: s.string(),
+      }),
+    ),
+    /** The indexers that failed, are paused or did not finish in time. */
+    failures: s.array(
+      s.object({
+        indexer_id: s.int(),
+        indexer: s.string(),
+        code: s.string(),
+        message: s.string(),
+      }),
+    ),
+    searched_at: s.instant(),
+    /** How many indexers a search request went to; one that is paused is not asked. */
+    indexers_asked: s.int(),
+  }),
+});
+
 export const removeAlbum = route({
   method: "DELETE",
   path: "/music/albums/:id",

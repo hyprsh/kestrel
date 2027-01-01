@@ -2,10 +2,14 @@
  * Music: albums the household wants. An Album stands beside Titles, not among them: it has no Versions or Profile, and
  * what it is comes from MusicBrainz. Without a music Root folder Music is off, and nothing outside is asked.
  */
+import { searchTitles } from "../acquire/names.ts";
+import { createBlocked } from "../acquire/releases.ts";
 import { conflict, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
+import type { Failure, Found, Indexers } from "../indexers/indexers.ts";
 import type { Covers } from "./covers.ts";
+import { type Match, matchAlbum, qualities, searchTexts } from "./match.ts";
 import {
   type FoundAlbum,
   isMbid,
@@ -25,6 +29,21 @@ export interface AlbumRow {
 }
 
 const maxQuery = 200;
+/** As for a Title's manual search: shorter than the 60 s after which a proxy gives up. */
+const searchDeadlineMs = 45_000;
+
+/** A Release that is the Album, as far as its name says. */
+export interface AlbumRelease extends Match {
+  release: Found;
+  blocked: boolean;
+}
+
+/** Best first: not blocked, no words that hint at another album, then the quality, then the newest. */
+const better = (a: AlbumRelease, b: AlbumRelease) =>
+  Number(a.blocked) - Number(b.blocked) ||
+  Number(a.extra !== "") - Number(b.extra !== "") ||
+  qualities.indexOf(a.quality) - qualities.indexOf(b.quality) ||
+  b.release.publishDate - a.release.publishDate;
 
 export interface MusicDeps {
   store: Store;
@@ -33,15 +52,19 @@ export interface MusicDeps {
   roots: () => string[];
   musicbrainz: MusicBrainz;
   covers: Covers;
+  indexers: Pick<Indexers, "search" | "markFit">;
 }
 
 export function createMusic({
-  store: { db },
+  store,
   history,
   roots,
   musicbrainz,
   covers,
+  indexers,
 }: MusicDeps) {
+  const { db } = store;
+  const blocked = createBlocked(store);
   const columns =
     "id, mbid, artist, title, type, year, added_at, (SELECT count(*) FROM album_tracks WHERE album_id = albums.id) AS tracks";
   const byMbid = (mbid: string) =>
@@ -66,6 +89,13 @@ export function createMusic({
       );
   }
 
+  const tracksOf = (id: number) =>
+    db
+      .query<Track, [number]>(
+        "SELECT disc, number, title, artist, length_ms AS lengthMs FROM album_tracks WHERE album_id = ? ORDER BY disc, number",
+      )
+      .all(id);
+
   const taken = (a: AlbumRow) =>
     conflict(`${a.title} by ${a.artist} is in the Library already`);
 
@@ -79,11 +109,7 @@ export function createMusic({
 
     album: (id: number) => ({
       album: album(id),
-      tracks: db
-        .query<Track, [number]>(
-          "SELECT disc, number, title, artist, length_ms AS lengthMs FROM album_tracks WHERE album_id = ? ORDER BY disc, number",
-        )
-        .all(id),
+      tracks: tracksOf(id),
     }),
 
     /** Albums by name, each with its id in the Library if it is there. */
@@ -157,6 +183,47 @@ export function createMusic({
         data: { album_id: id },
       });
       await covers.remove(id);
+    },
+
+    /** Asks every indexer for an Album. Releases that are not it are left out. */
+    async releases(
+      id: number,
+      signal: AbortSignal,
+    ): Promise<{
+      items: AlbumRelease[];
+      failures: Failure[];
+      asked: number;
+      at: number;
+    }> {
+      mustBeOn();
+      const { artist, title, type } = album(id);
+      const wanted = { artist, title, type, tracks: tracksOf(id) };
+      const asked = new Set<number>();
+      const found = await indexers.search(
+        { media: "music", titles: searchTitles(...searchTexts(wanted)) },
+        {
+          manual: true,
+          asked,
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(searchDeadlineMs),
+          ]),
+        },
+      );
+      const items = found.releases.flatMap((release) => {
+        const match = matchAlbum(wanted, release);
+        return match ? [{ release, blocked: blocked(release), ...match }] : [];
+      });
+      indexers.markFit(
+        found.searches,
+        new Set(items.map((i) => i.release.indexerId)),
+      );
+      return {
+        items: items.sort(better),
+        failures: found.failures,
+        asked: asked.size,
+        at: Date.now(),
+      };
     },
 
     async cover(id: number): Promise<string> {
