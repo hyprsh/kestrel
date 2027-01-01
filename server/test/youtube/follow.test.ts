@@ -254,6 +254,11 @@ describe("following", () => {
     await day();
     await day();
     expect(await filed()).toBe("1:f");
+    // Nor does a follow that begins later bring it.
+    await follow(listLink);
+    inList = "abd";
+    await day();
+    expect(await filed()).toBe("1:f");
   });
 
   test("a deleted old video does not make its neighbours new", async () => {
@@ -280,6 +285,15 @@ describe("following", () => {
     membersOnly = "";
     await day();
     expect(await filed()).toBe("1:d");
+  });
+
+  test("so does the oldest one of the list, which was there from the start", async () => {
+    membersOnly = "a";
+    await follow(channelLink);
+    await day();
+    membersOnly = "";
+    await day();
+    expect(await filed()).toBe("1:a");
   });
 
   test("a video in a followed playlist and channel goes to the playlist's season", async () => {
@@ -341,22 +355,32 @@ describe("following", () => {
     expect(await filed()).toBe("1:abce");
     expect(await follows()).toMatchObject([{ waiting: 0, skipped: 1 }]);
     expect(await shown()).toMatchObject([{ rating: "TV-Y" }]);
+    // YouTube is not asked about it a second time, which could fail.
+    inChannel = "hedcba";
+    const { download } = ytdlp;
+    ytdlp.download = async (...args) => {
+      silent = true;
+      return download(...args);
+    };
+    await day().finally(() => (ytdlp.download = download));
+    silent = false;
+    expect(await shown()).toMatchObject([{ rating: "TV-Y", videos: 5 }]);
     // While YouTube cannot be asked, a video waits.
-    inChannel = "fedcba";
+    inChannel = "fhedcba";
     silent = true;
     await day();
     expect(await follows()).toMatchObject([{ waiting: 1, skipped: 1 }]);
     silent = false;
     await after(2);
-    expect(await filed()).toBe("1:abcef");
+    expect(await filed()).toBe("1:abcehf");
     // A rating that was chosen stays whatever comes.
     await call("PUT", `/youtube/channels/${(await shown())[0].id}/rating`, {
       rating: "TV-G",
     });
-    inChannel = "gfedcba";
+    inChannel = "gfhedcba";
     notForKids = "g";
     await day();
-    expect(await filed()).toBe("1:abcefg");
+    expect(await filed()).toBe("1:abcehfg");
   });
 
   test("a kids' show whose own videos are still to be asked about takes nothing yet", async () => {
@@ -468,6 +492,78 @@ describe("following", () => {
       { total: 1, done: 1 },
       { status: "done", total: 3, done: 3 },
     ]);
+  });
+
+  test("a disk that fills up stops a download that was queued before", async () => {
+    await follow(channelLink);
+    inChannel = "edcba";
+    await after(13);
+    refuses = true;
+    await after(7);
+    refuses = false;
+    free = 2 ** 30;
+    await after(0.2);
+    expect(await queue()).toEqual([]);
+    expect(await follows()).toMatchObject([{ waiting: 2 }]);
+    free = 2 ** 39;
+    const { download } = ytdlp;
+    ytdlp.download = async (...args) => {
+      free = 2 ** 30;
+      return download(...args);
+    };
+    await after(1).finally(() => (ytdlp.download = download));
+    expect(await queue()).toMatchObject([{ status: "done", total: 1 }]);
+    free = 2 ** 39;
+    await after(1);
+    expect(await filed()).toBe("1:de");
+  });
+
+  test("a refusal while a video downloads holds the next one, whatever becomes of it", async () => {
+    await follow(channelLink);
+    inChannel = "edcba";
+    await after(13);
+    const { download } = ytdlp;
+    ytdlp.download = async (...args) => {
+      // The list is looked at, and refused, while the video is on its way.
+      server.store.db.run("UPDATE youtube_follows SET next_check_at = 0");
+      refuses = true;
+      await server.app.jobs.pass("youtube-follow");
+      refuses = false;
+      return download(...args);
+    };
+    await after(7).finally(() => (ytdlp.download = download));
+    expect(await filed()).toBe("1:d");
+    expect(await queue()).toMatchObject([{ status: "queued", done: 1 }]);
+    expect((await queue())[0].next_try_at).not.toBeNull();
+    // A list by hand that brings no video does not end the wait.
+    await call("POST", "/youtube/downloads", {
+      url: `https://youtu.be/${id("d")}`,
+    });
+    await server.app.jobs.pass("youtube");
+    expect((await queue())[1]).toMatchObject({ status: "queued" });
+    await after(0.2);
+    expect(await filed()).toBe("1:de");
+  });
+
+  test("a check that ends after its follow did changes no other one", async () => {
+    const { body } = await follow(channelLink);
+    inChannel = "dcba";
+    const { channel } = ytdlp;
+    ytdlp.channel = async (...args) => {
+      await call("DELETE", `/youtube/follows/${body.id}`);
+      await follow(listLink);
+      return channel(...args);
+    };
+    await after(13).finally(() => (ytdlp.channel = channel));
+    expect(await follows()).toMatchObject([{ title: "Stories", waiting: 0 }]);
+  });
+
+  test("a playlist may hold a video twice", async () => {
+    inList = "aab";
+    expect((await follow(listLink)).status).toBe(201);
+    inList = "aabxxy";
+    await day();
+    expect(await filed()).toBe("2:xy");
   });
 
   test("follows wait while the disk is nearly full", async () => {

@@ -199,11 +199,6 @@ export function createYoutube(deps: YoutubeDeps) {
       next_try_at: d.status === "queued" && now() < until ? until : null,
     };
   }
-  /** YouTube answered a request: the next refusal starts the waits anew. */
-  function answered() {
-    refusals = 0;
-    follows.answered();
-  }
   /** When each channel or video last failed to be described, in this run of the server. */
   const failedAt = new Map<string, number>();
   const changed = () => deps.changed?.();
@@ -359,7 +354,7 @@ export function createYoutube(deps: YoutubeDeps) {
     if (unasked) return "later";
     const mark = await askKids(youtubeId, signal);
     if (mark === null) return "later";
-    return mark === 1 ? "yes" : mark === 0 ? "no" : "unmarked";
+    return mark === 1 ? "marked" : mark === 0 ? "no" : "unmarked";
   }
 
   /** Whether YouTube marks a video "made for kids"; null when it cannot be asked just now. */
@@ -876,7 +871,7 @@ export function createYoutube(deps: YoutubeDeps) {
     // Asked again while this one downloaded.
     if (known(ref.id)) return;
     // Asked before the file is in the show: a media server must not see it there under a rating it does not have.
-    const kids = await askKids(ref.id, signal);
+    const kids = ref.kids ?? (await askKids(ref.id, signal));
     const found = into
       ? channel(into.id)
       : showFor(
@@ -1019,7 +1014,8 @@ export function createYoutube(deps: YoutubeDeps) {
             (listing.channelId ? channelBy(listing.channelId) : null));
       if (there) {
         update({ channel_id: there.id });
-        reachable(there);
+        // A follow waits for its folder, below.
+        if (!followed) reachable(there);
         temp = join(there.root_folder, `.kestrel-youtube-${row.id}`);
       }
       // A channel lists its newest first; numbered oldest first, later videos go on at the end.
@@ -1035,7 +1031,11 @@ export function createYoutube(deps: YoutubeDeps) {
       for (const ref of videos) {
         signal.throwIfAborted();
         if (followed) {
-          if (byHand()) return update({ status: "queued" });
+          // The list of another follow may have been refused meanwhile.
+          if (byHand() || follows.waiting())
+            return update({ status: "queued" });
+          // What is left still waits in the follow, which asks for it anew once there is room.
+          if (follows.obstacle(followed.show)) break;
           const wants = follows.wants(followed.id, ref.id);
           if (wants === "later") {
             failures.push(`${ref.title}: it failed before the wait`);
@@ -1046,6 +1046,7 @@ export function createYoutube(deps: YoutubeDeps) {
         try {
           if (!known(ref.id) && !had.has(ref.id)) {
             await pause(signal);
+            const before = follows.refusals();
             try {
               await fetchOne(
                 ref,
@@ -1059,7 +1060,8 @@ export function createYoutube(deps: YoutubeDeps) {
             } finally {
               downloadedAt = now();
             }
-            answered();
+            refusals = 0;
+            follows.answered(before);
             had.add(ref.id);
           }
           // Also one that a second copy of is there.
@@ -1084,16 +1086,22 @@ export function createYoutube(deps: YoutubeDeps) {
         throw new Error(
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
         );
+      if (followed && !done) {
+        db.query("DELETE FROM youtube_downloads WHERE id = ?").run(row.id);
+        brought.delete(row.id);
+        return changed();
+      }
       // When they were all there already, maybe in another show than asked for, it is the one that has them.
       const has = had.size
         ? undefined
         : videos.map((v) => showOf(v.id)).find((id) => id !== null);
       update({
         status: "done",
+        total: done,
         finished_at: now(),
         ...(has && { channel_id: has }),
       });
-      if (!followed) answered();
+      refusals = 0;
       brought.delete(row.id);
     } catch (error) {
       if (signal.aborted) return;
@@ -1345,7 +1353,8 @@ export function createYoutube(deps: YoutubeDeps) {
     /** Ends a wait: there are new cookies to ask with. */
     tryNow(): void {
       waitUntil = 0;
-      answered();
+      refusals = 0;
+      follows.answered();
       changed();
       deps.kick();
     },

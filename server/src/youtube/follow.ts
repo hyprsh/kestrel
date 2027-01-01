@@ -75,12 +75,12 @@ interface Core {
   known: (youtubeId: string) => boolean;
   channel: (id: number) => ChannelRow;
   reachable: (c: ChannelRow) => string;
-  /** Whether a show takes a video, by the "made for kids" mark; "later" when that cannot be told now. */
+  /** Whether a show takes a video: "marked" when it has to be "made for kids" and is, "later" when that cannot be told now. */
   suits: (
     c: ChannelRow,
     youtubeId: string,
     signal: AbortSignal,
-  ) => Promise<"yes" | "no" | "later" | "unmarked">;
+  ) => Promise<"yes" | "marked" | "no" | "later" | "unmarked">;
 }
 
 const message = (error: unknown) =>
@@ -135,9 +135,12 @@ export function createFollows(core: Core) {
     core.changed();
   }
 
-  /** YouTube answered this server: the next refusal starts with the short wait again. */
-  function answered(): void {
-    if (refusal().count)
+  /**
+   * YouTube answered this server: the next refusal starts with the short wait again. Not when it refused something
+   * else since there were `before` refusals, when the answer was asked for.
+   */
+  function answered(before = refusal().count): void {
+    if (before && refusal().count === before)
       documents.put(waitKey, { count: 0, until: 0, reason: "" });
   }
 
@@ -152,7 +155,7 @@ export function createFollows(core: Core) {
   const settle = (youtubeId: string) =>
     db
       .query(
-        "UPDATE youtube_follow_videos SET state = 'seen' WHERE youtube_id = ? AND state IN ('waiting', 'failed', 'skipped')",
+        "UPDATE youtube_follow_videos SET state = 'seen' WHERE youtube_id = ? AND state IN ('waiting', 'failed', 'skipped', 'closed')",
       )
       .run(youtubeId);
 
@@ -201,14 +204,16 @@ export function createFollows(core: Core) {
       ? { kind: "playlist", id: f.youtube_id }
       : { kind: "channel", path: `channel/${f.youtube_id}` };
 
-  // A members-only video is left out of what was seen, so that it is new on the day it becomes public.
-  const open = (listing: Listing) =>
-    listing.videos.filter((v) => !v.membersOnly);
+  const deleted = (youtubeId: string) =>
+    !!db
+      .query("SELECT 1 FROM youtube_deleted WHERE youtube_id = ?")
+      .get(youtubeId);
 
-  const meet = (f: FollowRow, v: Ref, state: "seen" | "waiting") =>
+  // A playlist may hold a video twice.
+  const meet = (f: FollowRow, v: Ref, state: "seen" | "waiting" | "closed") =>
     db
       .query(
-        "INSERT INTO youtube_follow_videos (follow_id, youtube_id, title, state, next_try_at) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO youtube_follow_videos (follow_id, youtube_id, title, state, next_try_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (follow_id, youtube_id) DO UPDATE SET title = excluded.title, state = excluded.state, next_try_at = excluded.next_try_at",
       )
       .run(f.id, v.id, v.title, state, now() + ripeMs);
 
@@ -222,24 +227,26 @@ export function createFollows(core: Core) {
         .all(f.id)
         .map((v) => [v.youtube_id, v.state]),
     );
-    const videos = open(listing);
+    const { videos } = listing;
     // A channel's list has its newest 50, newest first. When one of them is deleted on YouTube an old one moves up
     // into it at the end, and is not new.
     const oldest =
-      f.kind === "channel"
-        ? videos.findLastIndex(
-            (v) => before.has(v.id) && before.get(v.id) !== "deleted",
-          )
-        : -1;
-    const met = videos.map((v, i) => ({
-      v,
-      fresh: (oldest < 0 || i < oldest) && !core.known(v.id),
-    }));
+      f.kind === "channel" ? videos.findLastIndex((v) => before.has(v.id)) : -1;
+    const met = videos.flatMap((v, i) => {
+      const state = before.get(v.id);
+      // Nothing changes for one met before, but that it is not for members only any more.
+      if (state && (state !== "closed" || v.membersOnly)) return [];
+      const fresh =
+        (state === "closed" || oldest < 0 || i < oldest) &&
+        !core.known(v.id) &&
+        !deleted(v.id);
+      const unseen = v.membersOnly ? "closed" : "waiting";
+      return [{ v, state: fresh ? unseen : "seen" } as const];
+    });
     // Oldest first, as a download numbers a channel.
     if (f.kind === "channel") met.reverse();
     db.transaction(() => {
-      for (const { v, fresh } of met)
-        if (!before.has(v.id)) meet(f, v, fresh ? "waiting" : "seen");
+      for (const { v, state } of met) meet(f, v, state);
       db.query(
         "UPDATE youtube_follows SET title = ?, checked_at = ? WHERE id = ?",
       ).run(listing.title || listing.channelName || f.title, now(), f.id);
@@ -250,6 +257,7 @@ export function createFollows(core: Core) {
   async function check(signal: AbortSignal): Promise<void> {
     const due = all().filter((f) => f.next_check_at <= now() + togetherMs);
     if (!due.some((f) => f.next_check_at <= now())) return;
+    const refusals = refusal().count;
     const next = now() + checkEveryMs + Math.random() * spreadMs;
     for (const [i, f] of due.entries()) {
       if (i) await core.wait(between(pauseMs), signal);
@@ -276,7 +284,7 @@ export function createFollows(core: Core) {
     }
     // While a download is refused, a list that can still be had does not say that is over.
     if (!db.query(`SELECT 1 FROM youtube_downloads WHERE ${active}`).get())
-      answered();
+      answered(refusals);
   }
 
   /** The downloads of follows that wait or run. */
@@ -300,7 +308,7 @@ export function createFollows(core: Core) {
       )
         continue;
       if (obstacle(core.channel(f.channel_id))) continue;
-      const suiting = new Set<string>();
+      const suiting = new Map<string, { kids?: 1 }>();
       for (const v of due) {
         // Deleted or unfollowed while the one before was asked about.
         if (!row(f.id)) break;
@@ -310,7 +318,8 @@ export function createFollows(core: Core) {
           signal,
         );
         signal.throwIfAborted();
-        if (suits === "yes") suiting.add(v.id);
+        if (suits === "yes") suiting.set(v.id, {});
+        else if (suits === "marked") suiting.set(v.id, { kids: 1 });
         else if (suits === "no")
           db.query(
             "UPDATE youtube_follow_videos SET state = 'skipped' WHERE follow_id = ? AND youtube_id = ? AND state = 'waiting'",
@@ -328,7 +337,7 @@ export function createFollows(core: Core) {
       // Again from the database: one may have come or been deleted meanwhile.
       const videos = waitingVideos(f)
         .filter((v) => suiting.has(v.id))
-        .map(({ id, title }) => ({ id, title }));
+        .map(({ id, title }): Ref => ({ id, title, ...suiting.get(id) }));
       core.changed();
       if (!videos.length) continue;
       db.query(
@@ -361,8 +370,10 @@ export function createFollows(core: Core) {
     row,
     waitUntil,
     waiting,
+    refusals: () => refusal().count,
     refused,
     answered,
+    obstacle,
     settle,
     failed,
 
@@ -378,11 +389,11 @@ export function createFollows(core: Core) {
       return v.next_try_at <= now() ? "now" : "later";
     },
 
-    /** A video deleted in Kestrel is not new to any follow, also one that has not met it yet. */
+    /** A video deleted in Kestrel is not new to any follow, also to one that begins later. */
     deleted(youtubeId: string): void {
       settle(youtubeId);
       db.query(
-        "INSERT INTO youtube_follow_videos (follow_id, youtube_id, state) SELECT id, ?, 'deleted' FROM youtube_follows WHERE true ON CONFLICT DO NOTHING",
+        "INSERT INTO youtube_deleted (youtube_id) VALUES (?) ON CONFLICT DO NOTHING",
       ).run(youtubeId);
     },
 
@@ -430,7 +441,8 @@ export function createFollows(core: Core) {
             now(),
             now() + checkEveryMs,
           )!;
-        for (const v of open(listing)) meet(f, v, "seen");
+        for (const v of listing.videos)
+          meet(f, v, v.membersOnly ? "closed" : "seen");
         return f;
       })();
       core.changed();

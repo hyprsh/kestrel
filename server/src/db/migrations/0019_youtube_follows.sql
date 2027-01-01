@@ -1,6 +1,7 @@
 -- The channels and playlists followed: a job looks at them and queues what is new.
 CREATE TABLE youtube_follows (
-  id            INTEGER PRIMARY KEY,
+  -- Never given twice: a check may end after its follow did.
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
   kind          TEXT NOT NULL CHECK (kind IN ('channel', 'playlist')),
   -- The channel's or the playlist's.
   youtube_id    TEXT NOT NULL UNIQUE,
@@ -21,12 +22,17 @@ CREATE TABLE youtube_follow_videos (
   youtube_id  TEXT NOT NULL,
   title       TEXT NOT NULL DEFAULT '',
   -- seen: nothing to do. waiting: to be downloaded. failed: given up. skipped: not made for kids.
-  -- deleted: deleted in Kestrel before the list was seen to hold it, so it says nothing about what is new there.
-  state       TEXT NOT NULL CHECK (state IN ('seen', 'waiting', 'failed', 'skipped', 'deleted')),
+  -- closed: for the channel's paying members only, so new once it is public.
+  state       TEXT NOT NULL CHECK (state IN ('seen', 'waiting', 'failed', 'skipped', 'closed')),
   tries       INTEGER NOT NULL DEFAULT 0,
   next_try_at INTEGER NOT NULL DEFAULT 0,
   UNIQUE (follow_id, youtube_id)
 );
+
+-- The videos deleted in Kestrel, which no follow brings back.
+CREATE TABLE youtube_deleted (
+  youtube_id TEXT PRIMARY KEY
+) WITHOUT ROWID;
 
 ALTER TABLE youtube_downloads ADD COLUMN follow_id INTEGER REFERENCES youtube_follows (id) ON DELETE SET NULL;
 -- What a follow's download fetches, as JSON; NULL for one asked for by hand, which fetches what its link names.

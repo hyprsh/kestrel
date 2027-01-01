@@ -19,6 +19,8 @@ export interface Ref {
   title: string;
   /** Only for the channel's paying members, as far as the listing says. */
   membersOnly?: boolean;
+  /** Seen to be marked "made for kids" before its download was queued. */
+  kids?: 1;
 }
 
 export interface Listing {
