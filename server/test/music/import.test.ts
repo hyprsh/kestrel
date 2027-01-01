@@ -43,6 +43,8 @@ let dir: string;
 let music: string;
 /** MusicBrainz's editions of the album: each a list of track lengths in minutes. */
 let editions: number[][];
+/** The discs of an edition in place of one with the titles below: title and minutes of each track. */
+let discs: Record<number, [string, number][][]>;
 let asked: string[];
 let noFfprobe: boolean;
 /** Keeps the prober waiting. */
@@ -70,14 +72,18 @@ function start() {
         if (release)
           return Response.json({
             "artist-credit": [{ name: "The Examples" }],
-            media: [
-              {
-                tracks: editions[Number(release[1]) - 11]!.map((m, i) => ({
-                  title: titles[i],
-                  length: m * 60_000,
-                })),
-              },
-            ],
+            media: (
+              discs[Number(release[1]) - 11] ?? [
+                editions[Number(release[1]) - 11]!.map(
+                  (m, i) => [titles[i]!, m] as const,
+                ),
+              ]
+            ).map((tracks) => ({
+              tracks: tracks.map(([title, m]) => ({
+                title,
+                length: m * 60_000,
+              })),
+            })),
           });
         return Response.json({
           releases: editions.map((lengths, i) => ({
@@ -109,6 +115,7 @@ beforeEach(async () => {
   Object.assign(sab, { jobs: [], categories: ["movies", "tv", "music"] });
   sab.added = async () => {};
   editions = [[3, 4]];
+  discs = {};
   asked = [];
   told.length = 0;
   noFfprobe = false;
@@ -281,6 +288,43 @@ test("another edition of the album is taken with its own track list", async () =
   expect(app.store.db.query("SELECT release_mbid FROM albums").get()).toEqual({
     release_mbid: id(13),
   });
+});
+
+test("discs thrown together are told apart by length, but only when no edition has the titles", async () => {
+  app.store.db.run(
+    "UPDATE album_tracks SET disc = 2, number = 1, length_ms = 210000 WHERE number = 2",
+  );
+  const names = () =>
+    readdirSync(album()).map((name) => [
+      name,
+      JSON.parse(readFileSync(join(album(), name), "utf8")).minutes,
+    ]);
+  await download({ "a.flac": song(3.5, 1, "x"), "b.flac": song(3, 1, "x") });
+  expect(names().sort()).toEqual([
+    ["101 - Fold.flac", 3],
+    ["201 - Float.flac", 3.5],
+  ]);
+
+  rmSync(album(), { recursive: true });
+  // Another edition, where every file goes by its title. The lengths alone would get that wrong.
+  editions.push([3.5, 3]);
+  discs = { 1: [[["Gamma", 3.5]], [["Delta", 3]]] };
+  await download({
+    "a.flac": song(3.5, 1, "Gamma"),
+    "b.flac": song(3, 1, "Delta"),
+  });
+  expect(names().sort()).toEqual([
+    ["101 - Gamma.flac", 3.5],
+    ["201 - Delta.flac", 3],
+  ]);
+});
+
+test("the edition is found among many with as many tracks", async () => {
+  const others = Array.from({ length: 6 }, () => [7, 8, 9]);
+  editions = [[3, 4], ...others, [3, 4, 5]];
+  await download({ ...whole, "c.flac": song(5, 3) });
+  expect(grabState()).toMatchObject({ state: "imported" });
+  expect(readdirSync(album())).toHaveLength(3);
 });
 
 test("what does not fit the album files nothing and waits for a person", async () => {

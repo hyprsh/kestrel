@@ -24,7 +24,7 @@ const maxName = 500;
 const maxTracks = 1000;
 /** More words of a search than these are not asked for. */
 const maxWords = 20;
-const maxEditions = 5;
+const maxEditions = 10;
 
 export const isMbid = (id: string) => uuid.test(id);
 
