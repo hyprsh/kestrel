@@ -42,13 +42,23 @@ async function openActivity() {
   );
 }
 
+// Local noon, so that what ended an hour ago ended today. Only Date is faked, so timers and the Query client run as usual.
+const NOW = new Date(2026, 9, 22, 12, 0, 0);
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const ago = (min: number) =>
+  new Date(NOW.getTime() - min * 60_000).toISOString();
+
 const stalled = {
   reason: "disk full",
-  since: new Date(Date.now() - 20 * 60_000).toISOString(),
-  next_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+  since: ago(20),
+  next_at: ago(-5),
 };
-
-const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 function fakeDownloadClient() {
   server.use(
