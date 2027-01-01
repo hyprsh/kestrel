@@ -41,7 +41,7 @@ const allWords = (text: string) =>
   split(normalize(text.replace(apostrophes, "")));
 const isSmall = (w: string) => small.has(w);
 /** As written in names that only drop accents: "Früh" is "Fruh" there, and "Frueh" in others. */
-const unaccented = (text: string) =>
+export const unaccented = (text: string) =>
   text
     .normalize("NFD")
     .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
@@ -135,6 +135,9 @@ const ignorable = (w: string) =>
   ordinal.test(w) ||
   year.test(w) ||
   (catalogue.test(w) && !counted.test(w));
+
+/** Whether a word of a name says which edition or format it is, and not which album. */
+export const ofEdition = (w: string) => ignorable(w) || technical.test(w);
 
 /** Whether `part` stands in `all` at `at`. */
 const standsAt = (all: string[], part: string[], at: number) =>

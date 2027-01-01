@@ -96,7 +96,7 @@ const rejected = (reason: RejectReason) => result("rejected", { reason });
 const stalled = (reason: string) => result("stalled", { reason });
 
 /** An environment error as a reason a person can act on. */
-function stallReason(error: unknown): string {
+export function stallReason(error: unknown): string {
   if (error instanceof NotInstalled) return stallReasons.noFfprobe;
   const code = codeOfError(error);
   if (code === "ENOSPC") return "disk full";

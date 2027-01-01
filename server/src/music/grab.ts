@@ -1,7 +1,7 @@
 /** Sends a Release a search found for an Album to the download client. Only a person picks one. */
 import { fetchNzb, ReleaseExpired } from "../acquire/grab.ts";
 import { cacheTtlMs } from "../acquire/releases.ts";
-import { conflict, notFound } from "../api/problem.ts";
+import { conflict, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { Downloads } from "../downloads/downloads.ts";
 import type { History } from "../history/history.ts";
@@ -22,6 +22,8 @@ export interface AlbumGrabDeps {
   indexers: Pick<Indexers, "fetch">;
   downloads: Pick<Downloads, "add" | "musicReady" | "remove">;
   blocked: (release: Found) => boolean;
+  /** The folder an Album is in already. */
+  existing: (albumId: number) => string | null;
   now: () => number;
 }
 
@@ -31,6 +33,7 @@ export function createAlbumGrabs({
   indexers,
   downloads,
   blocked,
+  existing,
   now,
 }: AlbumGrabDeps) {
   /** What the last search found for each Album. */
@@ -125,6 +128,14 @@ export function createAlbumGrabs({
           .get(albumId)
       )
         throw conflict("This album is being downloaded already");
+      // Its Import would stop there: nothing that is there is replaced.
+      const folder = existing(albumId);
+      if (folder)
+        throw new Problem(
+          409,
+          "album_exists",
+          `The album is there already: ${folder}`,
+        );
       sending.add(albumId);
       try {
         return await send(albumId, chosen);

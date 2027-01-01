@@ -42,7 +42,12 @@ import { createOrganiser } from "./imports/organise.ts";
 import { createMediaRefresher } from "./imports/refresher.ts";
 import { createRescorer } from "./imports/rescore.ts";
 import { importsHandlers } from "./imports/routes.ts";
-import { ffprobe, type Prober } from "./probe/probe.ts";
+import {
+  type AudioProber,
+  ffprobe,
+  ffprobeAudio,
+  type Prober,
+} from "./probe/probe.ts";
 import { createChecks } from "./health/checks.ts";
 import { createIssues } from "./health/health.ts";
 import { healthHandlers, providerNames } from "./health/routes.ts";
@@ -53,6 +58,7 @@ import { diskSpace } from "./health/disk.ts";
 import * as s from "./api/contract/schema.ts";
 import { webApp } from "./web.ts";
 import { Covers } from "./music/covers.ts";
+import { createAlbumFiles } from "./music/import.ts";
 import { createMusic } from "./music/music.ts";
 import { MusicBrainz } from "./music/musicbrainz.ts";
 import { musicHandlers } from "./music/routes.ts";
@@ -118,6 +124,8 @@ export interface AppOptions {
   stream?: StreamOptions;
   /** What reads a video file. Default: ffprobe on the PATH. */
   prober?: Prober;
+  /** The same for a music file. */
+  audioProber?: AudioProber;
   /** What fetches from YouTube. Default: yt-dlp, the copy in the config dir or the one on the PATH. */
   ytdlp?: YtDlp;
   /** What fetches a YouTube channel's pictures. */
@@ -178,6 +186,7 @@ export function createApp({
   trash = noTrash,
   github,
   prober = ffprobe,
+  audioProber = ffprobeAudio,
   web,
   ytdlp,
   youtubeSleep,
@@ -333,11 +342,22 @@ export function createApp({
         )
         .get() !== null,
   });
+  const musicbrainz = new MusicBrainz({ version, ...musicSource });
+  const musicRoots = () => rootFolders(documents, dataDir).music;
+  const albumFiles = createAlbumFiles({
+    store,
+    roots: musicRoots,
+    rootUsable: imports.rootUsable,
+    prober: audioProber,
+    musicbrainz,
+    folderChanged: media.albumChanged,
+  });
   const music = createMusic({
     store,
     history,
-    roots: () => rootFolders(documents, dataDir).music,
-    musicbrainz: new MusicBrainz({ version, ...musicSource }),
+    roots: musicRoots,
+    musicbrainz,
+    files: albumFiles,
     covers: new Covers({
       configDir: config.configDir ?? dataDir,
       fetch: musicSource?.fetch,
@@ -597,7 +617,7 @@ export function createApp({
   });
   jobs.add(updates.loop);
   jobs.add(refresher.loop);
-  jobs.add(importLoop(acquire, createImporter(imports)));
+  jobs.add(importLoop(acquire, createImporter(imports), albumFiles));
   jobs.add({
     name: "health",
     run: () => checks.run(),

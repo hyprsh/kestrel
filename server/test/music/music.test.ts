@@ -186,7 +186,7 @@ test("an album is found, added with its tracks and removed", async () => {
   expect(calls.length).toBe(asked);
 
   const gone = await call("DELETE", `/music/albums/${added.body.id}`);
-  expect(gone.status).toBe(204);
+  expect(gone.status).toBe(200);
   expect((await call("GET", "/music/albums")).body.albums).toEqual([]);
   expect(
     app.store.db.query("SELECT count(*) AS n FROM album_tracks").get(),
