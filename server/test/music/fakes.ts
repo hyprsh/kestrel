@@ -20,6 +20,8 @@ export function sabnzbd() {
     down: false,
     /** Waited for once a job is in, before its id is answered. */
     added: async () => {},
+    /** Waited for before a job is deleted. */
+    deleting: async () => {},
     completeDir: "/nowhere",
     url: "",
   };
@@ -50,6 +52,7 @@ export function sabnzbd() {
       return Response.json({ status: true, nzo_ids: [id] });
     }
     if (query.get("name") === "delete") {
+      await sab.deleting();
       // Each of its two lists deletes its own.
       sab.jobs = sab.jobs.filter(
         (j) => j.id !== query.get("value") || done(j) !== (mode === "history"),
@@ -99,10 +102,17 @@ export const mp3 = "The Examples-Paper Boats-CD-MP3-320-2004-GRP";
 
 /** An indexer with two Releases of the album. `gone` are the names it has no NZB of. */
 export function newznab() {
-  const indexer = { gone: false, fetched: 0, url: "" };
-  indexer.url = serve((request, { pathname, searchParams: query }) => {
+  const indexer = {
+    gone: false,
+    fetched: 0,
+    url: "",
+    /** Waited for before an NZB is answered. */
+    fetching: async () => {},
+  };
+  indexer.url = serve(async (request, { pathname, searchParams: query }) => {
     if (pathname.startsWith("/nzb")) {
       indexer.fetched++;
+      await indexer.fetching();
       return indexer.gone
         ? new Response("", { status: 404 })
         : new Response('<?xml version="1.0"?><nzb></nzb>');

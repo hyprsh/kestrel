@@ -59,6 +59,7 @@ export interface MusicDeps {
   files: Pick<AlbumFiles, "existing" | "reachable" | "remove" | "tidy">;
   /** Cancels what is being downloaded for an Album. */
   cancelAlbum: (id: number) => Promise<void>;
+  discard: AlbumGrabDeps["discard"];
 }
 
 export function createMusic({
@@ -71,6 +72,7 @@ export function createMusic({
   downloads,
   files,
   cancelAlbum,
+  discard,
 }: MusicDeps) {
   const { db } = store;
   const blocked = createBlocked(store);
@@ -81,6 +83,13 @@ export function createMusic({
     downloads,
     blocked,
     existing: files.existing,
+    discard: async (grabId) => {
+      // Music can be switched off while the new one is fetched, and while this one goes.
+      mustBeOn();
+      const done = await discard(grabId);
+      mustBeOn();
+      return done;
+    },
     now: Date.now,
   });
   const columns =
@@ -315,10 +324,14 @@ export function createMusic({
     },
 
     /** Downloads a Release that `releases` listed, and says which Grab that is. */
-    async grab(id: number, releaseId: string): Promise<number> {
+    async grab(
+      id: number,
+      releaseId: string,
+      replaces?: number,
+    ): Promise<number> {
       mustBeOn();
       album(id);
-      return grabs.grab(id, releaseId);
+      return grabs.grab(id, releaseId, replaces);
     },
 
     async cover(id: number): Promise<string> {

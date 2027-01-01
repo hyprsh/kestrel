@@ -24,6 +24,8 @@ export interface AlbumGrabDeps {
   blocked: (release: Found) => boolean;
   /** The folder an Album is in already. */
   existing: (albumId: number) => string | null;
+  /** Gives up on a Grab whose Import waits; false if it does not wait any more. */
+  discard: (grabId: number) => Promise<boolean>;
   now: () => number;
 }
 
@@ -34,6 +36,7 @@ export function createAlbumGrabs({
   downloads,
   blocked,
   existing,
+  discard,
   now,
 }: AlbumGrabDeps) {
   /** What the last search found for each Album. */
@@ -45,8 +48,34 @@ export function createAlbumGrabs({
     return found && now() - found.at < cacheTtlMs ? found.items : [];
   };
 
+  /** Refuses a Grab while another is on its way, unless that one waits for a person and `replaces` names it. */
+  function mustBeFree(albumId: number, replaces?: number): void {
+    const open = db
+      .query<{ id: number; waits: number }, [number]>(
+        "SELECT id, stalled_since IS NOT NULL AS waits FROM grabs WHERE album_id = ? AND state NOT IN ('imported', 'failed')",
+      )
+      .all(albumId);
+    if (open.some((g) => g.id !== replaces || !g.waits))
+      throw conflict("This album is being downloaded already");
+    // Its Import would stop there: nothing that is there is replaced.
+    const folder = existing(albumId);
+    if (folder)
+      throw new Problem(
+        409,
+        "album_exists",
+        `The album is there already: ${folder}`,
+      );
+    // Given up on meanwhile, or the Grab of something else, which must not be discarded for this.
+    if (replaces !== undefined && !open.length)
+      throw conflict("This album has no such download that waits");
+  }
+
   // Not stopped when the page that asked is closed: the client may have taken the job by then.
-  async function send(albumId: number, chosen: AlbumRelease): Promise<number> {
+  async function send(
+    albumId: number,
+    chosen: AlbumRelease,
+    replaces?: number,
+  ): Promise<number> {
     await downloads.musicReady();
     const { entry, nzb } = await fetchNzb(
       indexers,
@@ -55,6 +84,12 @@ export function createAlbumGrabs({
       fresh(albumId),
     );
     const { release } = entry;
+    if (replaces !== undefined) {
+      // Only now that the new one can be had. Its Import is tried again by itself, so it may be filed by now.
+      mustBeFree(albumId, replaces);
+      await discard(replaces);
+      mustBeFree(albumId);
+    }
     const job = await downloads.add({
       kind: "music",
       name: release.title,
@@ -115,30 +150,20 @@ export function createAlbumGrabs({
 
     forget: (albumId: number) => void held.delete(albumId),
 
-    /** An Album is downloaded once at a time: there is one copy of it. */
-    async grab(albumId: number, releaseId: string): Promise<number> {
+    /** An Album is downloaded once at a time: there is one copy of it. `replaces` is the waiting Grab to discard for it. */
+    async grab(
+      albumId: number,
+      releaseId: string,
+      replaces?: number,
+    ): Promise<number> {
       const chosen = fresh(albumId).find((i) => i.id === releaseId);
       if (!chosen) throw new ReleaseExpired();
-      if (
-        sending.has(albumId) ||
-        db
-          .query(
-            "SELECT 1 FROM grabs WHERE album_id = ? AND state NOT IN ('imported', 'failed')",
-          )
-          .get(albumId)
-      )
+      if (sending.has(albumId))
         throw conflict("This album is being downloaded already");
-      // Its Import would stop there: nothing that is there is replaced.
-      const folder = existing(albumId);
-      if (folder)
-        throw new Problem(
-          409,
-          "album_exists",
-          `The album is there already: ${folder}`,
-        );
+      mustBeFree(albumId, replaces);
       sending.add(albumId);
       try {
-        return await send(albumId, chosen);
+        return await send(albumId, chosen, replaces);
       } finally {
         sending.delete(albumId);
       }
