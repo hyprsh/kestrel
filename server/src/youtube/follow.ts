@@ -52,6 +52,9 @@ export interface FollowRow {
   error: string;
 }
 
+/** What is stored of a video when a list shows it. */
+type State = "seen" | "waiting" | "closed";
+
 interface FollowVideo extends Ref {
   tries: number;
   next_try_at: number;
@@ -116,7 +119,8 @@ export function createFollows(core: Core) {
 
   /** `long` skips the short waits, which a download asked for by hand has been through. */
   function refused(error: YoutubeRefused, long = false): void {
-    if (!all().length) return;
+    // One wait is enough for what was refused at the same time.
+    if (!all().length || (waiting() && !long)) return;
     const before = refusal().count;
     const count = long ? Math.max(before, longWait) : before;
     const until =
@@ -210,7 +214,7 @@ export function createFollows(core: Core) {
       .get(youtubeId);
 
   // A playlist may hold a video twice.
-  const meet = (f: FollowRow, v: Ref, state: "seen" | "waiting" | "closed") =>
+  const meet = (f: FollowRow, v: Ref, state: State) =>
     db
       .query(
         "INSERT INTO youtube_follow_videos (follow_id, youtube_id, title, state, next_try_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (follow_id, youtube_id) DO UPDATE SET title = excluded.title, state = excluded.state, next_try_at = excluded.next_try_at",
@@ -232,16 +236,14 @@ export function createFollows(core: Core) {
     // into it at the end, and is not new.
     const oldest =
       f.kind === "channel" ? videos.findLastIndex((v) => before.has(v.id)) : -1;
-    const met = videos.flatMap((v, i) => {
+    const met = videos.flatMap((v, i): { v: Ref; state: State }[] => {
       const state = before.get(v.id);
       // Nothing changes for one met before, but that it is not for members only any more.
       if (state && (state !== "closed" || v.membersOnly)) return [];
-      const fresh =
-        (state === "closed" || oldest < 0 || i < oldest) &&
-        !core.known(v.id) &&
-        !deleted(v.id);
-      const unseen = v.membersOnly ? "closed" : "waiting";
-      return [{ v, state: fresh ? unseen : "seen" } as const];
+      if (core.known(v.id) || deleted(v.id)) return [{ v, state: "seen" }];
+      if (v.membersOnly) return [{ v, state: "closed" }];
+      const fresh = state === "closed" || oldest < 0 || i < oldest;
+      return [{ v, state: fresh ? "waiting" : "seen" }];
     });
     // Oldest first, as a download numbers a channel.
     if (f.kind === "channel") met.reverse();
@@ -318,6 +320,7 @@ export function createFollows(core: Core) {
           signal,
         );
         signal.throwIfAborted();
+        if (waiting()) return;
         if (suits === "yes") suiting.set(v.id, {});
         else if (suits === "marked") suiting.set(v.id, { kids: 1 });
         else if (suits === "no")

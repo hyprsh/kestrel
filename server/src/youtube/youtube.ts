@@ -367,6 +367,7 @@ export function createYoutube(deps: YoutubeDeps) {
     } catch (error) {
       signal.throwIfAborted();
       console.warn(`YouTube "made for kids": ${message(error)}`);
+      if (error instanceof YoutubeRefused) follows.refused(error);
       return null;
     }
   }
@@ -1031,11 +1032,21 @@ export function createYoutube(deps: YoutubeDeps) {
       for (const ref of videos) {
         signal.throwIfAborted();
         if (followed) {
-          // The list of another follow may have been refused meanwhile.
+          if (follows.wants(followed.id, ref.id) === "now") await pause(signal);
+          // The video before may have given the show its kids rating.
+          const suited = ref.kids
+            ? "marked"
+            : await suits(channel(followed.show.id), ref.id, signal);
+          if (suited === "marked") ref.kids = 1;
+          // All of this may have changed in the pause.
           if (byHand() || follows.waiting())
             return update({ status: "queued" });
-          // What is left still waits in the follow, which asks for it anew once there is room.
-          if (follows.obstacle(followed.show)) break;
+          // What is left still waits in the follow, which decides about it anew.
+          if (
+            follows.obstacle(followed.show) ||
+            (suited !== "yes" && suited !== "marked")
+          )
+            break;
           const wants = follows.wants(followed.id, ref.id);
           if (wants === "later") {
             failures.push(`${ref.title}: it failed before the wait`);
@@ -1045,7 +1056,7 @@ export function createYoutube(deps: YoutubeDeps) {
         }
         try {
           if (!known(ref.id) && !had.has(ref.id)) {
-            await pause(signal);
+            if (!followed) await pause(signal);
             const before = follows.refusals();
             try {
               await fetchOne(

@@ -29,6 +29,10 @@ describe("following", () => {
   let broken: string;
   let notForKids: string;
   let silent: boolean;
+  let pageRefused: boolean;
+  let pages: string[];
+  /** What happens in the pause between two downloads. */
+  let inPause: () => unknown;
   let free: number;
   /** Every request to yt-dlp. */
   let asked: string[];
@@ -88,10 +92,13 @@ describe("following", () => {
     server = startApp({
       dir,
       ytdlp,
+      youtubeSleep: async () => void (await inPause()),
       youtubeDisk: () => ({ free, total: 2 ** 40, filesystem: null }),
       pictureFetch: (async (url: string) => {
         const watched = /watch\?v=(.)/.exec(url)?.[1];
-        if (silent || !watched) return new Response("", { status: 429 });
+        if (silent || !watched) return new Response("", { status: 503 });
+        pages.push(watched);
+        if (pageRefused) return new Response("", { status: 429 });
         return new Response(
           `{"playbackMode":"PLAYBACK_MODE_${notForKids.includes(watched) ? "ALLOW" : "PAUSED_ONLY"}"}`,
         );
@@ -134,7 +141,9 @@ describe("following", () => {
     inChannel = "cba";
     inList = "ab";
     membersOnly = broken = notForKids = "";
-    refuses = silent = false;
+    refuses = silent = pageRefused = false;
+    pages = [];
+    inPause = () => {};
     free = 2 ** 39;
     asked = [];
     await start();
@@ -294,6 +303,16 @@ describe("following", () => {
     membersOnly = "";
     await day();
     expect(await filed()).toBe("1:a");
+  });
+
+  test("so does one that moved up into the list", async () => {
+    await follow(channelLink);
+    inChannel = "cbz";
+    membersOnly = "z";
+    await day();
+    membersOnly = "";
+    await day();
+    expect(await filed()).toBe("1:z");
   });
 
   test("a video in a followed playlist and channel goes to the playlist's season", async () => {
@@ -543,6 +562,73 @@ describe("following", () => {
     expect((await queue())[1]).toMatchObject({ status: "queued" });
     await after(0.2);
     expect(await filed()).toBe("1:de");
+  });
+
+  test("two refusals at the same time are one wait", async () => {
+    await follow(channelLink);
+    inChannel = "dcba";
+    await after(13);
+    const { download } = ytdlp;
+    ytdlp.download = async (...args) => {
+      server.store.db.run("UPDATE youtube_follows SET next_check_at = 0");
+      refuses = true;
+      await server.app.jobs.pass("youtube-follow");
+      return download(...args);
+    };
+    await after(7).finally(() => (ytdlp.download = download));
+    const [{ next_try_at }] = await queue();
+    expect(Date.parse(next_try_at) - Date.now()).toBeLessThanOrEqual(300_000);
+  });
+
+  test("what changes in the pause before a video counts for it", async () => {
+    await follow(channelLink);
+    inChannel = "edcba";
+    await after(13);
+    inPause = async () => {
+      inPause = () => {};
+      server.store.db.run("UPDATE youtube_follows SET next_check_at = 0");
+      refuses = true;
+      await server.app.jobs.pass("youtube-follow");
+      refuses = false;
+    };
+    await after(7);
+    expect(await filed()).toBe("1:d");
+    expect(await queue()).toMatchObject([{ status: "queued", done: 1 }]);
+    await after(0.2);
+    expect(await filed()).toBe("1:de");
+
+    inChannel = "gfedcba";
+    await after(13);
+    inPause = () => void (free = 2 ** 30);
+    await after(7);
+    expect(await filed()).toBe("1:def");
+    expect(await follows()).toMatchObject([{ waiting: 1 }]);
+  });
+
+  test("the first video of a show can make it a kids' show for the next one", async () => {
+    await follow(channelLink);
+    inChannel = "fedcba";
+    notForKids = "e";
+    await day();
+    expect(await filed()).toBe("1:df");
+    expect(await follows()).toMatchObject([{ waiting: 0, skipped: 1 }]);
+    expect(await shown()).toMatchObject([{ rating: "TV-Y" }]);
+  });
+
+  test("a refused watch page holds all follows", async () => {
+    // A playlist goes first, and its show is for kids.
+    await follow(listLink, { existing: true });
+    await server.app.jobs.pass("youtube");
+    await follow(channelLink, { show: "Bedtime" });
+    inList = "abx";
+    inChannel = "dcba";
+    await after(13);
+    pageRefused = true;
+    pages = [];
+    await after(7);
+    expect(pages).toHaveLength(1);
+    expect(await queue()).toHaveLength(1);
+    expect((await follows())[0].error).toContain("YouTube refuses");
   });
 
   test("a check that ends after its follow did changes no other one", async () => {
