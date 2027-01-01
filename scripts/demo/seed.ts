@@ -5,7 +5,8 @@
 // Through the API: the account demo / demo-password-123, English and US, Root folders <media>/movies,
 // <media>/movies-family, <media>/tv and <media>/music, the fake indexer, SABnzbd and Plex, HD as the Version default, setup completed, then
 // Paddington (HD) and Breaking Bad (HD and 4K), and without files Paddington 2, Paddington in Peru, El Camino and Better
-// Call Saul. Four invented Albums, without files.
+// Call Saul. Four invented Albums: one filed, one downloading, one whose Import waits for a
+// person, and one with nothing.
 //
 // Straight into SQLite, since Imports would need real downloads: the files of both, as empty files on disk, each with its
 // parse and a probe (English audio, Paddington's German too), so the file popover shows its video codec, HDR, audio
@@ -172,9 +173,11 @@ const saul = (
 // Four of the fake's five albums, so that the command menu has one to add. --covers holds the covers posters.mjs drew.
 const covers = `${dirname(args.db)}/cache/covers`;
 mkdirSync(covers, { recursive: true });
+const albums: Record<number, number> = {};
 for (const n of [3, 4, 2, 1]) {
   const mbid = `a1b0c000-0000-4000-8000-00000000000${n}`;
   const { id } = await call<Added>("POST", "/music/albums", { mbid });
+  albums[n] = id;
   copyFileSync(`${args.covers}/album-${mbid}.jpg`, `${covers}/${id}.jpg`);
 }
 
@@ -752,6 +755,46 @@ run(
   "UPDATE grabs SET import_replaced = replaces_files WHERE state = 'imported'",
 );
 
+// Harbour Lights is filed; Paper Planets came down too, but its folder was there already, so its Import waits for a person.
+// Songs for a Long Winter has nothing yet, and Night Bus EP is grabbed at the end.
+const harbour = `${ROOT}/music/The Lantern Keepers/Harbour Lights`;
+const planets = `${ROOT}/music/Mira Solano/Paper Planets`;
+for (const dir of [harbour, planets]) mkdirSync(dir, { recursive: true });
+for (const t of all<{
+  disc: number;
+  number: number;
+  title: string;
+  length_ms: number;
+}>("SELECT * FROM album_tracks WHERE album_id = ?", albums[1]!)) {
+  const path = `${harbour}/0${t.number} - ${t.title}.flac`;
+  writeFileSync(path, "");
+  run(
+    "INSERT INTO album_files (album_id, disc, number, path, size, mtime_ms, codec, bitrate, bit_depth, imported_at) VALUES (?, ?, ?, ?, ?, 0, 'flac', 900000, 16, ?)",
+    albums[1]!,
+    t.disc,
+    t.number,
+    path,
+    Math.round((t.length_ms * 900) / 8),
+    now - DAY,
+  );
+}
+run(
+  `INSERT INTO grabs (album_id, release_guid, release_name, indexer_id, indexer_name, size, published_at, score, parsed, verdict, client_instance_id, client_job_id, state,
+     stalled_reason, stalled_since, next_import_at, created_at, updated_at, download_started_at, download_done_at)
+   VALUES (?, 'seed-album', 'Mira_Solano-Paper_Planets-CD-FLAC-2021-DEMO', ?, ?, 117000000, 0, 0, '{}', '{}', ?, 'SABnzbd_nzo_seed-album', 'importing', ?, ?, ?, ?, ?, ?, ?)`,
+  albums[2]!,
+  indexerIds.get(INDEXER)!,
+  INDEXER,
+  sab,
+  `${planets} is there already`,
+  now - HOUR,
+  now + DAY,
+  now - 2 * HOUR,
+  now - HOUR,
+  now - 2 * HOUR,
+  now - HOUR,
+);
+
 // An Import in progress: Breaking Bad's S05E09-E10 came down as one Grab and the Import is checking its two files.
 const importing = grab({
   title: breakingBad,
@@ -860,6 +903,15 @@ try {
 } finally {
   await releases(0);
 }
+
+const offered = await call<{ items: { id: string }[] }>(
+  "GET",
+  `/music/albums/${albums[4]}/releases`,
+);
+await call(
+  "POST",
+  `/music/albums/${albums[4]}/releases/${offered.items[0]!.id}/grab`,
+);
 
 // Requests: Ellie's fulfilled and waiting, and more from Sam and Jo.
 const requests: [
@@ -1186,5 +1238,5 @@ db.transaction(() => {
 db.close();
 
 console.log(
-  `seed: 6 Titles, 4 Albums, ${files.length} files, ${fills} fills, 1 Grab downloading, ${requests.length} Requests`,
+  `seed: 6 Titles, 4 Albums, ${files.length} files, ${fills} fills, 2 Grabs downloading, ${requests.length} Requests`,
 );

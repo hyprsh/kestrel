@@ -14,6 +14,7 @@ export type QueueItem = Omit<Raw, "grab" | "eta"> &
   Pick<
     Raw["grab"],
     | "title_id"
+    | "album"
     | "version_id"
     | "title"
     | "year"
@@ -45,6 +46,7 @@ export const grabFields = ({
   resolution,
   episodes,
   title_id,
+  album,
   version_id,
   title,
   year,
@@ -60,8 +62,9 @@ export const grabFields = ({
 }: Raw["grab"]) => ({
   ...{
     title_id,
+    album,
     version_id,
-    title,
+    title: album ? `${album.artist} – ${album.title}` : title,
     year,
     kind,
     has_poster,
@@ -106,6 +109,10 @@ export function useCancelGrab() {
   return useMutation({
     mutationFn: ({ id, blocklist }: { id: number; blocklist: boolean }) =>
       call(cancelGrab, { params: { id }, body: { blocklist } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["queue"] }),
+    onSuccess: () => {
+      // An Album's page then tells of the Grab before this one.
+      void qc.invalidateQueries({ queryKey: ["music"] });
+      return qc.invalidateQueries({ queryKey: ["queue"] });
+    },
   });
 }

@@ -208,6 +208,17 @@ describe("the live stream", () => {
     },
   );
 
+  it("refetches the albums when a Grab changes: one of them may be downloaded", async () => {
+    const deps = fakeBrowser();
+    const a = tab();
+    startLiveStream(a, deps);
+    await flush();
+    a.setQueryData(["music", "album", 3], {});
+    open()[0].emit("changed", { resource: "grab", id: 9 });
+    await flush();
+    expect(a.getQueryState(["music", "album", 3])?.isInvalidated).toBe(true);
+  });
+
   it("keeps the background jobs from their frames", async () => {
     const deps = fakeBrowser();
     const a = tab();

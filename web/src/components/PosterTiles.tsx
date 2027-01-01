@@ -1,5 +1,6 @@
 // A wrapping grid of things that open, each a poster over two lines, and the wide picture of a video.
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 export function PosterTiles({
   label,
@@ -22,11 +23,14 @@ export function PosterTile({
   poster,
   title,
   line,
+  tone = "text-muted-foreground",
   onClick,
 }: {
   poster: ReactNode;
   title: string;
   line: string;
+  /** The colour of the line, when it says more than a fact. */
+  tone?: string;
   onClick: () => void;
 }) {
   return (
@@ -38,7 +42,7 @@ export function PosterTile({
       >
         {poster}
         <span className="truncate text-sm font-medium">{title}</span>
-        <span className="truncate text-xs text-muted-foreground">{line}</span>
+        <span className={cn("truncate text-xs", tone)}>{line}</span>
       </button>
     </li>
   );

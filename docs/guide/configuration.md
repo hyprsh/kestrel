@@ -544,7 +544,25 @@ If your [Config File](#the-config-file) declares `root_folders` or the download 
 
 To add an album, type the artist and the name into the command menu (<kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux, or the **Search** tab on a phone). Albums come from [MusicBrainz](https://musicbrainz.org), which can take a few seconds to answer, and are listed last, under **Add an Album**. Open one and choose **Add Album**, or press <kbd>⌘</kbd> <kbd>↵</kbd> on it. **Library** > **Music** shows your albums, and an album's page its tracks.
 
-Kestrel does not download albums from the app yet.
+**Downloading one.** On the album's page, **Search Releases** asks your indexers, and **Grab** downloads the Release you pick. Kestrel never picks one by itself, and when a download fails it tries no other. The best is on top: FLAC in 16 bits, FLAC in 24 bits, MP3 at 320 kbit/s or V0, then those whose name does not say. A Release that may be another album, such as a live recording, is marked. When the download is done, its files go to
+
+```text
+<music Root folder>/<Artist>/<Album>/01 - <Title>.flac
+<music Root folder>/<Artist>/<Album>/101 - <Title>.flac    with several discs
+```
+
+Kestrel reads the tags and never changes them. It files all tracks or none, and always into a new folder: what is there already is never changed or replaced.
+
+**When an album cannot be filed**, its download waits. The Home screen lists it under Needs attention, **Library** > **Music** marks the album, and the album's page says why and what to do:
+
+| It says                      | What to do                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| ... is there already         | To keep the folder you have, **Discard** the download. To use the download, move that folder away and choose **Retry Now**. |
+| not the tracks of this album | The download is another album or another edition. **Discard** it and grab another Release.                                  |
+| download folder not found    | Kestrel does not see SABnzbd's folder. Both need it [at the same path](getting-started.md).                                 |
+| root folder unavailable      | The disk with the music folder is not there. Kestrel goes on by itself once it is back.                                     |
+
+**Removing one.** **Remove Album** takes it out of the Library and stops a download of it. **Also delete files** deletes the files Kestrel filed, except those changed since.
 
 To turn Music off again, remove its folder in Settings. The albums are kept and show again when you turn it back on.
 

@@ -72,6 +72,30 @@ export const getAlbum = route({
         length_ms: s.nullable(s.int()),
       }),
     ),
+    /** What Kestrel filed for it; null while it has not, or when somebody deleted the folder. */
+    files: s.nullable(
+      s.object({
+        folder: s.string(),
+        size: s.int(),
+        /** As ffprobe names it: "flac", "mp3". */
+        codec: s.string(),
+        /** In bits per second, the average of its tracks; 0 when unknown. */
+        bitrate: s.int(),
+        /** 0 for a lossy codec. */
+        bit_depth: s.int(),
+      }),
+    ),
+    /** Its last Grab, if that failed by itself. Nothing tries the next Release. */
+    failed: s.nullable(
+      s.object({
+        release_name: s.string(),
+        /** A failure's name, or what the Import rejected. */
+        failure: s.string(),
+        /** The download client's own words. */
+        message: s.nullable(s.string()),
+        at: s.instant(),
+      }),
+    ),
   }),
 });
 
