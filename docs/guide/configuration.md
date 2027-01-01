@@ -411,6 +411,13 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 - **Released** that long ago: a Movie's first release anywhere in cinemas, at home or on TV, a season's first air date. If only a Movie's year is known, or its first known release came later than the year after, the end of that year counts. An unknown date matches none of these and is sorted last.
 - **What goes**: the whole Movie or season, or only its HD or its 4K Version.
 
+**Check Usenet** on a row asks your indexers, only when you press it, whether that Movie or season could be had again, for each Version whose files would go. It says how many Releases they list, how old the newest is and how large the largest. It grabs nothing and ticks nothing.
+
+- It counts the Releases of that Title in that Version, also those your Profile turns down for their quality, language, Score or size, because you can still grab these by hand. It leaves out what is for the other Version, on your Blocklist or likely something else.
+- For a season only Releases of the whole season count. If there are only single episodes, or packs of several seasons that may not hold it, it says so.
+- **Nothing found** means that every indexer answered. If one failed, is paused or took too long, the row names it instead.
+- A listed Release is no promise: its articles may be gone from Usenet, which Kestrel does not check.
+
 **One unused Version** can go by itself. When a Movie or a season is not listed as a whole, and you have it in HD and in 4K but only play one of them, the other is listed: "4K goes, HD stays". That takes all of this:
 
 - The Version that stays was played in the last 365 days, and its files are on the disk. For a season it has every episode the other one has.

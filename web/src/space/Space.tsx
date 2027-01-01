@@ -27,6 +27,7 @@ import { slotNames } from "../library/slots";
 import { PageSkeleton } from "../loading";
 import { filterSpace, sortOf, spaceQualifiers } from "./filter";
 import { day, items, nameOf, Trash } from "./Trash";
+import { CheckUsenet } from "./Usenet";
 
 const keyOf = (p: Proposal) =>
   `${p.title_id}:${p.season ?? ""}:${p.copy ?? ""}`;
@@ -325,7 +326,9 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
                       )}
                     </>
                   }
-                />
+                >
+                  <CheckUsenet proposal={p} />
+                </Entity.Content>
               </Entity>
             ))}
           </Entity.List>
