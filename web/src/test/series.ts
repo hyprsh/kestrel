@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   getTitle,
@@ -205,9 +205,15 @@ export async function openEpisode(code: string) {
   await userEvent.click(
     row.querySelector<HTMLElement>("button[data-cell]") as HTMLElement,
   );
-  return within(
-    await screen.findByRole("dialog", { name: new RegExp(`^${code} ·`) }),
-  );
+  const sheet = await screen.findByRole("dialog", {
+    name: new RegExp(`^${code} ·`),
+  });
+  // Until it has the focus, a key such as Escape goes to the page behind it.
+  await waitFor(() => {
+    if (!sheet.contains(document.activeElement))
+      throw new Error("the episode's sheet does not have the focus");
+  });
+  return within(sheet);
 }
 
 /** Opens the ⋯ menu of an episode, which is in its sheet. */
