@@ -486,7 +486,7 @@ A channel is filed like a series, so put its folder where your media server look
 
 Episodes are numbered in playlist order, a channel's oldest first, and a number is never given out twice. A video is kept once, where it was first asked for. Videos are 1080p H.264 in MP4 where YouTube has it.
 
-Kestrel waits 10 to 20 seconds between two videos, so that YouTube is less likely to refuse your server. If YouTube does refuse, the download stops and says so. Paste the link again a few hours later: videos that are there already are not downloaded again.
+Kestrel waits 10 to 20 seconds between two videos, so that YouTube is less likely to refuse your server. If YouTube does refuse, all YouTube downloads wait and then go on by themselves: after 5 minutes, then 15, then an hour. The queue shows the time of the next try. Only if YouTube still refuses after that do they fail. Then paste the link again a few hours later: videos that are there already are not downloaded again.
 
 Delete a video or a whole channel from the channel's page. Deleting a channel removes its folder with everything in it; Kestrel refuses while the folder holds videos it did not file.
 
