@@ -82,6 +82,12 @@ const jobs: Record<string, JobWords> = {
     running: "Downloading from YouTube",
     short: "Downloading…",
   },
+  "youtube-follow": {
+    label: "YouTube follows",
+    does: "Looks for new videos in the channels and playlists you follow",
+    running: "Looking for new YouTube videos",
+    short: "Checking YouTube…",
+  },
   "youtube-details": {
     label: "YouTube details",
     does: "Fills in descriptions and pictures of YouTube videos",

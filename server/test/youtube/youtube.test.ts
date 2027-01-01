@@ -1443,6 +1443,6 @@ test("made for kids is read off the watch page, and unknown without it", async (
   expect(await madeForKids("a", sent("/shorts/a"))).toBe(1);
   await expect(
     madeForKids("a", sent("https://www.google.com/sorry/index?q=1")),
-  ).rejects.toThrow("https://www.google.com/sorry/index");
-  await expect(madeForKids("a", get("", 429))).rejects.toThrow("429");
+  ).rejects.toThrow(YoutubeRefused);
+  await expect(madeForKids("a", get("", 429))).rejects.toThrow(YoutubeRefused);
 });

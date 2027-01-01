@@ -2,7 +2,7 @@
 import { useRemoveDownload, type Download } from "../api/youtube";
 import { percent, plural } from "../format";
 import { phases } from "../grabs/phase";
-import { clockTime } from "../time";
+import { sinceOf } from "../health/tiles";
 import { useReport } from "../toasts";
 
 /** The channel or playlist, and the link beside it; only the link until that has been looked up. */
@@ -25,7 +25,7 @@ export function downloadState(d: Download): string {
         ? phases.downloading.label
         : "Looking it up"
       : d.next_try_at
-        ? `YouTube refuses · next try at ${clockTime(d.next_try_at)}`
+        ? `YouTube refuses · next try at ${sinceOf(d.next_try_at)}`
         : phases.queued.label;
   return [state, count].filter(Boolean).join(" · ");
 }

@@ -1,5 +1,7 @@
 // Whether YouTube marks a video "made for kids". The Data API says so only with a key; the watch page does without one,
 // by switching the miniplayer off for such a video. It is not documented, so a page that says neither is "unknown".
+import { YoutubeRefused } from "./ytdlp.ts";
+
 const maxBytes = 5 * 1024 * 1024;
 
 /** 1 made for kids, 0 not, -1 the page does not say. Throws when the page cannot be had for now. */
@@ -18,12 +20,15 @@ export async function madeForKids(
   // YouTube may send a video's page on to another of its own addresses, and nowhere else is followed.
   for (let hops = 0; response.status >= 300 && response.status < 400; hops++) {
     const to = new URL(response.headers.get("location") ?? "", url);
+    // Where Google asks whether one is a robot.
+    if (to.pathname.startsWith("/sorry/")) throw new YoutubeRefused();
     if (hops === 3 || to.origin !== "https://www.youtube.com")
       throw new Error(`YouTube sent the page on to ${to.origin}${to.pathname}`);
     url = to.href;
     response = await get(url, init);
   }
-  if (response.status === 429 || response.status >= 500)
+  if (response.status === 429) throw new YoutubeRefused();
+  if (response.status >= 500)
     throw new Error(`YouTube answered ${response.status}`);
   if (!response.ok || !response.body) return -1;
   const decoder = new TextDecoder();

@@ -9,11 +9,19 @@ import type { ChannelRow, DownloadRow, Youtube } from "./youtube.ts";
 
 const at = (ms: number) => new Date(ms).toISOString();
 
-const downloadView = (d: DownloadRow & { next_try_at: number | null }) => ({
+const downloadView = (
+  d: Omit<DownloadRow, "follow_id" | "videos"> & { next_try_at: number | null },
+) => ({
   ...d,
   created_at: at(d.created_at),
   next_try_at: d.next_try_at === null ? null : at(d.next_try_at),
   finished_at: d.finished_at === null ? null : at(d.finished_at),
+});
+
+const followView = (f: ReturnType<Youtube["follows"]>[number]) => ({
+  ...f,
+  checked_at: at(f.checked_at),
+  next_check_at: at(f.next_check_at),
 });
 
 const channelView = (
@@ -90,6 +98,22 @@ export function youtubeHandlers(
     handle(
       contract.removeYoutubeDownload,
       ({ params }) => youtube.removeDownload(params.id),
+      ["youtube"],
+    ),
+    handle(contract.listYoutubeFollows, () => ({
+      follows: youtube.follows().map(followView),
+    })),
+    handle(
+      contract.followYoutube,
+      async ({ body }) =>
+        followView(
+          await upstream(youtube.follow(body, AbortSignal.timeout(60_000))),
+        ),
+      ["youtube"],
+    ),
+    handle(
+      contract.unfollowYoutube,
+      ({ params }) => youtube.unfollow(params.id),
       ["youtube"],
     ),
     handle(contract.listYoutubeChannels, () => ({
