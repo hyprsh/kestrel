@@ -381,7 +381,7 @@ The plugin's Kestrel connection takes Kestrel's address and an API key. Each of 
 
 ## Watch history from Silo
 
-Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It also reads what the profiles of the API key's own account marked as watched or imported; Silo does not give that for other accounts. A mark counts as watched when Silo last changed it. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. [Watch-ahead](#watch-ahead-for-silo) counts what was played, not marks or imports, and [Free up space](#free-up-space) goes by them.
+Kestrel reads the playback history of every Silo media-server instance that is on (and of the one Watch-ahead names), every 15 minutes, with its admin API key: all of it the first time, then what is new. It also reads what the profiles of the API key's own account marked as watched or imported; Silo does not give that for other accounts. And it reads what is on every profile's watchlist, for [Free up space](#free-up-space) alone, without keeping whose it is. A mark counts as watched when Silo last changed it. It keeps each play of a movie or an episode for good, finished or not, with the Silo profile that played it. [Watch-ahead](#watch-ahead-for-silo) counts what was played, not marks or imports, and [Free up space](#free-up-space) goes by them.
 
 ## Free up space
 
@@ -400,6 +400,7 @@ Never listed:
 
 - What you **Keep** with the button on its row (undo it under **Kept**, at the foot of the screen).
 - A Title requested in the last 365 days or being downloaded.
+- A Title on the Silo watchlist of any profile on any account. A season counts as its series.
 - What was watched or downloaded in the last 30 days, and a partly watched season for a year after its last play.
 - Every season of a series with an episode watched in the last 30 days.
 - A season with episodes still to air, and Specials.
@@ -409,7 +410,9 @@ How long something has been here comes from its download, or for an adopted file
 
 **Only Silo's history counts**: what was played there, and what the profiles of the API key's own account marked as watched or imported. Silo does not give the marks and imports of other accounts. What is watched on Plex or Jellyfin does not, and the screen says so while one is switched on.
 
-The list is empty until Kestrel has read Silo's history within the last day and it holds at least one play, and Kestrel reads it again before it deletes. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never watched. A file also hardlinked from elsewhere frees nothing.
+**Silo's watchlists** need Silo 0.24 or newer and an admin API key without scopes; with less, nothing is suggested. Silo leaves out a few things: what a profile put on its watchlist before Silo had it, until that profile next opens its watchlist or a home page that shows it; what the profile may no longer see; and, unless that is turned off in Silo, a movie it has finished, which Silo takes off the watchlist. A movie Silo has no TMDB id for, or a series with neither a TMDB nor a TheTVDB id, cannot be matched either.
+
+The list is empty until Kestrel has read Silo's history and watchlists within the last day and the history holds at least one play, and Kestrel reads it again before it deletes. If Silo cannot say which movie or show some plays were, the screen says how many: what they watched may look never watched. A file also hardlinked from elsewhere frees nothing.
 
 ## Watch-ahead for Silo
 

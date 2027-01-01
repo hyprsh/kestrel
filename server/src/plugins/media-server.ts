@@ -70,6 +70,13 @@ export interface CatalogEntry {
   episode: number | null;
 }
 
+/** A movie or a show on a profile's watchlist. */
+export interface Watchlisted {
+  kind: "movie" | "series";
+  tmdbId: number | null;
+  tvdbId: number | null;
+}
+
 export interface MediaServer extends Plugin {
   /** A folder the server cannot place is `not_found`, naming it; the other changes are still sent. */
   refresh(
@@ -85,6 +92,8 @@ export interface PlayHistory extends MediaServer {
   plays(conn: Connection, since: number, signal?: AbortSignal): Promise<Plays>;
   /** Every profile's marks, of those the server gives. */
   marks(conn: Connection, signal?: AbortSignal): Promise<Mark[]>;
+  /** What is on any profile's watchlist, all of it. It throws rather than leave something out. */
+  watchlist(conn: Connection, signal?: AbortSignal): Promise<Watchlisted[]>;
   /** Looks items up by their key; null for one the server no longer has. */
   catalog(
     conn: Connection,

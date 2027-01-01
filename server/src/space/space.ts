@@ -116,7 +116,7 @@ export function createSpace(deps: SpaceDeps) {
         return undefined;
       }
     };
-    // Kept, being downloaded or asked for in the last year: never suggested.
+    // Kept, being downloaded, asked for in the last year or on a watchlist: never suggested.
     const files = db
       .query<FileRow, [number | null, number]>(
         `SELECT t.id AS titleId, t.kind, t.title, t.year, f.id, f.path, f.size, f.imported_at AS importedAt,
@@ -128,7 +128,8 @@ export function createSpace(deps: SpaceDeps) {
          LEFT JOIN episodes e ON e.id = fe.episode_id
          WHERE t.keep = 0 AND (?1 IS NULL OR t.id = ?1)
            AND t.id NOT IN (SELECT title_id FROM grabs WHERE title_id IS NOT NULL AND state IN ('sent', 'downloading', 'completed', 'importing'))
-           AND t.id NOT IN (SELECT title_id FROM requests WHERE title_id IS NOT NULL AND outcome = 'accepted' AND created_at > ?2)`,
+           AND t.id NOT IN (SELECT title_id FROM requests WHERE title_id IS NOT NULL AND outcome = 'accepted' AND created_at > ?2)
+           AND t.id NOT IN (SELECT l.id FROM watchlisted w JOIN titles l ON l.kind = w.kind AND (l.tmdb_id = w.tmdb_id OR l.tvdb_id = w.tvdb_id))`,
       )
       .all(titleId, long);
 
@@ -302,8 +303,8 @@ export function createSpace(deps: SpaceDeps) {
     },
 
     /**
-     * Moves what is named to the trash, as far as it is still suggested: someone may have played or requested it since
-     * the list was made. It is unmonitored first, so that no search brings it back.
+     * Moves what is named to the trash, as far as it is still suggested: someone may have played, requested or
+     * watchlisted it since the list was made. It is unmonitored first, so that no search brings it back.
      */
     async delete(items: Item[]) {
       let deleted = 0;

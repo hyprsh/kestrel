@@ -1,6 +1,6 @@
 /**
  * Silo: one POST /api/v2/scan per changed folder, with an admin API key, which also reads every account's playback
- * history, and what the key's own profiles marked or imported. Silo documents no cheap authenticated check, so `test` scans a path that is in no library:
+ * history and watchlist, and what the key's own profiles marked or imported. Silo documents no cheap authenticated check, so `test` scans a path that is in no library:
  * Silo checks the key first, so any answer but a 401 or 403 proves the key works.
  */
 import { setTimeout as sleep } from "node:timers/promises";
@@ -10,6 +10,7 @@ import {
   markRef,
   type Play,
   type PlayHistory,
+  type Watchlisted,
 } from "../media-server.ts";
 import {
   asPluginError,
@@ -187,6 +188,33 @@ async function item(
       );
 }
 
+/** Every item of a list. An answer that is not a page of one throws, so that a broken one never reads as empty. */
+async function every<T>(
+  conn: Connection,
+  path: string,
+  query: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const items: T[] = [];
+  let cursor = "";
+  do {
+    const params = new URLSearchParams(cursor ? { ...query, cursor } : query);
+    const { items: found, page } = json<{
+      items?: T[];
+      page?: { has_more?: boolean; next_cursor?: string };
+    }>(await read(conn, `${path}?${params}`, { signal }), notSilo);
+    if (
+      !Array.isArray(found) ||
+      typeof page?.has_more !== "boolean" ||
+      (page.has_more && !page.next_cursor)
+    )
+      throw new PluginError("unavailable", `Silo's answer for ${path} was cut`);
+    items.push(...found);
+    cursor = page.has_more ? page.next_cursor! : "";
+  } while (cursor);
+  return items;
+}
+
 export const silo: PlayHistory = {
   manifest: {
     id: "silo",
@@ -206,7 +234,7 @@ export const silo: PlayHistory = {
         label: "Admin API key",
         type: "secret",
         required: true,
-        help: "A Silo admin API key (starts with sa_). It scans folders and reads every profile's playback history, and what the profiles of its own account marked as watched.",
+        help: "A Silo admin API key (starts with sa_). It scans folders and reads every profile's playback history and watchlist, and what the profiles of its own account marked as watched.",
       },
     ],
   },
@@ -329,6 +357,52 @@ export const silo: PlayHistory = {
       } while (cursor);
     }
     return marks;
+  },
+
+  // An admin key may ask for the catalog as any profile of any account sees it (Silo's docs/admin-users-api.md, "Catalog
+  // and libraries"). The rule finds all that is on its watchlist; `source=watchlist` leaves out shows it has finished.
+  async watchlist(conn, signal) {
+    const found: Watchlisted[] = [];
+    const limit = String(historyPage);
+    const accounts = "/api/v2/admin/users";
+    const groups = JSON.stringify([
+      {
+        match: "all",
+        rules: [{ field: "in_watchlist", op: "is", value: true }],
+      },
+    ]);
+    for (const { id } of await every<{ id: string }>(
+      conn,
+      accounts,
+      { limit },
+      signal,
+    )) {
+      const ofAccount = `${accounts}/${encodeURIComponent(id)}/profiles`;
+      for (const profile of await every<{ id: string }>(
+        conn,
+        ofAccount,
+        {},
+        signal,
+      ))
+        for (const item of await every<CatalogItem>(
+          conn,
+          `${ofAccount}/${encodeURIComponent(profile.id)}/catalog`,
+          { type: "video", groups, limit },
+          signal,
+        )) {
+          if (item.type !== "movie" && item.type !== "series")
+            throw new PluginError(
+              "unavailable",
+              "Silo's watchlist holds something that is no movie or series",
+            );
+          found.push({
+            kind: item.type,
+            tmdbId: Number(item.tmdb_id) || null,
+            tvdbId: Number(item.tvdb_id) || null,
+          });
+        }
+    }
+    return found;
   },
 
   catalog(conn, signal) {

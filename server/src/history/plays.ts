@@ -188,12 +188,18 @@ export function createPlays({
         .run(instanceId, through),
     );
     const marked = await unstored(await server.marks(connection, signal));
+    const watchlist = await server.watchlist(connection, signal);
     // Only now is the server read: nothing is suggested for deleting from half of what it knows.
-    added += store(marked, () =>
-      db
-        .query("UPDATE play_positions SET read_at = ? WHERE instance_id = ?")
-        .run(now(), instanceId),
-    );
+    added += store(marked, () => {
+      db.query("DELETE FROM watchlisted WHERE instance_id = ?").run(instanceId);
+      for (const { kind, tmdbId, tvdbId } of watchlist)
+        db.query(
+          "INSERT INTO watchlisted (instance_id, kind, tmdb_id, tvdb_id) VALUES (?, ?, ?, ?)",
+        ).run(instanceId, kind, tmdbId, tvdbId);
+      db.query(
+        "UPDATE play_positions SET read_at = ? WHERE instance_id = ?",
+      ).run(now(), instanceId);
+    });
     return added;
 
     /** The marks not stored yet, as plays. */
@@ -238,7 +244,7 @@ export function createPlays({
   }
 
   /** One pass, saying how many new plays it stored. A server that cannot be read does not stop the others. */
-  return async function read(signal?: AbortSignal): Promise<number> {
+  async function read(signal?: AbortSignal): Promise<number> {
     let added = 0;
     let failed: unknown;
     for (const instance of historyServers(instances, also())) {
@@ -249,6 +255,14 @@ export function createPlays({
     }
     if (failed) throw failed;
     return added;
+  }
+
+  // One at a time: a pass begun earlier must not put an older watchlist over what a later one read.
+  let last: Promise<unknown> = Promise.resolve();
+  return (signal?: AbortSignal): Promise<number> => {
+    const pass = last.then(() => read(signal));
+    last = pass.catch(() => {});
+    return pass;
   };
 }
 
