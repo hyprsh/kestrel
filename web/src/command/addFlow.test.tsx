@@ -118,6 +118,19 @@ describe("a Title page in the command menu", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("has the results there at once on Esc, however long the page was open", async () => {
+    const { menu } = await openPaddington();
+    await Bun.sleep(400); // Longer than the lookup waits for typing to pause
+    // Not through userEvent, which could take long enough for a lookup to answer.
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(within(menu).getByRole("combobox", { name: /search/i })).toHaveValue(
+      "padd",
+    );
+    expect(
+      within(menu).getByRole("option", { name: /^Paddington\b(?!.*Returns)/ }),
+    ).toBeInTheDocument();
+  });
+
   it("goes back with Backspace in an empty filter", async () => {
     const { menu } = await openPaddington();
     await userEvent.keyboard("{Enter}");

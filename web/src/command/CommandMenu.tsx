@@ -152,7 +152,8 @@ export function CommandMenu({
     if (!flow) inputRef.current?.focus();
   }, [flow, mode]);
 
-  const debounced = useDebounced(query, 250);
+  // A page's filter is not for TMDB: the root's query stays, so that its results are there at once on the way back.
+  const debounced = useDebounced(flow ? saved : query, 250);
   const lookup = useLookup(flow ? "" : debounced);
   const searching =
     !flow &&
