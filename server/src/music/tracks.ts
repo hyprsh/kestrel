@@ -224,7 +224,21 @@ function mixed(
   }
   // A track without a length has no file, and its number is one short.
   if (Object.keys(out).length !== tracks.length) return null;
-  const titles = out.map((file) => titlesOf(file, tracks));
+  /** "Jamming" on every file of a number: one of them can be "Jamming (Remix)", though "Jamming" is a track elsewhere. */
+  const plain = (file: TrackFile, i: number) =>
+    words(file.title) !== "" &&
+    words(file.title) === bare(file.title) &&
+    tracks.filter((t) => t.number === tracks[i]!.number).length > 1 &&
+    out.every(
+      (f, j) =>
+        tracks[j]!.number !== tracks[i]!.number ||
+        words(f.title) === words(file.title),
+    );
+  const titles = out.map((file, i) =>
+    plain(file, i)
+      ? tracks.filter((t) => named(file, t) || nearlyNamed(file, t))
+      : titlesOf(file, tracks),
+  );
   // A file may have the title of the same number on another disc, if the file there has it too.
   return tracks.every(
     (track, i) =>

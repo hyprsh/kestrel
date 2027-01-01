@@ -310,6 +310,43 @@ describe("discs thrown together, with each number there twice", () => {
     ).toHaveLength(2);
   });
 
+  test("a bare title on both files of a number can mean the remix, though another number has just that title", () => {
+    const tracks = [...disc(1, [3, 4]), ...disc(2, [3.5])].map((t, i) => ({
+      ...t,
+      title: ["Alpha", "Blue", "Blue (Remix)"][i]!,
+    }));
+    const files = (titles: string[]) =>
+      [3, 4, 3.5]
+        .map((m, i) =>
+          file(`${i}.flac`, m, { number: [1, 2, 1][i]!, title: titles[i]! }),
+        )
+        .reverse();
+    const all = ["0.flac", "1.flac", "2.flac"];
+    expect(mixedOrder(files(["Blue", "Blue", "Blue"]), tracks)).toEqual(all);
+    // Another version, which is no track here, or a title only one of them has.
+    const live = tracks.map((t, i) =>
+      i === 1 ? { ...t, title: "Blue (Live)" } : t,
+    );
+    expect(
+      matchMixed(files(["Blue (Live)", "Blue (Live)", "Blue (Live)"]), live),
+    ).toBeNull();
+    expect(
+      matchMixed(files(["Blue", "Blue", "Blue (Remix)"]), tracks),
+    ).toBeNull();
+    // A number that is there once: the same song twice, and the remix missing.
+    const once = [...disc(1, [3, 3.5, 3.53]), ...disc(2, [4])].map((t, i) => ({
+      ...t,
+      title: ["Alpha", "Blue", "Blue (Remix)", "Delta"][i]!,
+    }));
+    const double = [3, 3.5, 3.5, 4].map((m, i) =>
+      file(`${i}.flac`, m, {
+        number: [1, 2, 3, 1][i]!,
+        title: ["Delta", "Blue", "Blue", "Delta"][i]!,
+      }),
+    );
+    expect(matchMixed(double, once)).toBeNull();
+  });
+
   test("a title that is there once more on another number is no obstacle", () => {
     const tracks = [...disc(1, [3, 4]), ...disc(2, [3.5])].map((t, i) => ({
       ...t,
