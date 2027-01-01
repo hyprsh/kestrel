@@ -403,8 +403,11 @@ function Body({
         title={`Delete ${channel.title}?`}
         description={[
           `The folder ${channel.folder} is removed with everything in it.`,
-          followed.length > 0 &&
-            `Kestrel stops following ${followed.map((f) => f.title).join(", ")}.`,
+          // Said without the names while the list is not there.
+          !follows
+            ? "Kestrel also stops following what brings new videos into it."
+            : followed.length > 0 &&
+              `Kestrel stops following ${followed.map((f) => f.title).join(", ")}.`,
         ]
           .filter(Boolean)
           .join(" ")}

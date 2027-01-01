@@ -23,11 +23,14 @@ async function openShow({
   follows = [],
   empty = false,
   refuse,
+  unlisted = false,
 }: {
   channel?: Channel;
   follows?: Follow[];
   empty?: boolean;
   refuse?: string;
+  /** The list of follows cannot be had. */
+  unlisted?: boolean;
 } = {}) {
   let list = follows;
   const sent: unknown[] = [];
@@ -51,7 +54,18 @@ async function openShow({
       }),
     ),
     on(listYoutubeFollows, ({ response }) =>
-      response(200).json({ follows: list }),
+      unlisted
+        ? response("default").json(
+            {
+              type: "about:blank",
+              title: "Internal",
+              status: 500,
+              code: "internal",
+              detail: "No list",
+            },
+            { status: 500 },
+          )
+        : response(200).json({ follows: list }),
     ),
     on(followYoutube, async ({ request, response }) => {
       const body = (await request.json()) as { url: string };
@@ -202,6 +216,21 @@ describe("Following on a show's page", () => {
     await waitFor(() =>
       expect(screen.getByRole("alertdialog")).toHaveTextContent(
         "Kestrel stops following Test Kids.",
+      ),
+    );
+  });
+
+  it("warns that deleting ends the follows also when they cannot be listed", async () => {
+    await openShow({ unlisted: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Channel actions" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Delete Channel" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("alertdialog")).toHaveTextContent(
+        "Kestrel also stops following what brings new videos into it.",
       ),
     );
   });

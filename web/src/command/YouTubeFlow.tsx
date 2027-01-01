@@ -131,7 +131,7 @@ export function YouTubeFlow({
         )}
         {(!phone || kind !== "video") && (
           <CommandMenuGroup>
-            {!phone && (
+            {!phone && matches(query, "Download") && (
               <Row
                 icon={<Download />}
                 title="Download"
@@ -141,7 +141,7 @@ export function YouTubeFlow({
                 run={download}
               />
             )}
-            {kind !== "video" && (
+            {kind !== "video" && matches(query, "Follow") && (
               <Row
                 icon={<Bell />}
                 title="Follow"

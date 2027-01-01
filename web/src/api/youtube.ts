@@ -117,10 +117,15 @@ export const useAddDownload = () =>
   );
 export const useRemoveDownload = () =>
   useChange((id: number) => call(removeYoutubeDownload, { params: { id } }));
-export const useFollow = () =>
-  useChange((body: Body<typeof followYoutube>) =>
-    call(followYoutube, { body }),
-  );
+export function useFollow() {
+  const qc = useQueryClient();
+  return useChange(async (body: Body<typeof followYoutube>) => {
+    const follow = await call(followYoutube, { body });
+    // The server may send the link's videos into another show from now on.
+    qc.removeQueries({ queryKey: ["youtube-lookup"] });
+    return follow;
+  });
+}
 export const useUnfollow = () =>
   useChange((id: number) => call(unfollowYoutube, { params: { id } }));
 export const useRemoveChannel = () =>

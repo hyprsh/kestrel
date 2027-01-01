@@ -23,11 +23,13 @@ import { server } from "../test/server";
 import type { Reply } from "@contract/route.ts";
 import { settingsDefaults, settingsHandlers } from "../test/settings";
 
-export const renderApp = () =>
+export const renderApp = (staleTime = 0) =>
   render(
     <App
       client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        new QueryClient({
+          defaultOptions: { queries: { retry: false, staleTime } },
+        })
       }
     />,
   );

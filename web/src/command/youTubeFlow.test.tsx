@@ -100,16 +100,16 @@ function fakeYouTube({
 const option = (menu: HTMLElement, name: string | RegExp) =>
   within(menu).getByRole("option", { name });
 
-async function paste(text = url) {
-  renderApp();
+async function paste(text = url, staleTime?: number) {
+  renderApp(staleTime);
   const menu = await openMenu();
   await userEvent.paste(text);
   return menu;
 }
 
 /** The link's page, its show looked up. */
-async function openPage(text = url) {
-  const menu = await paste(text);
+async function openPage(text = url, staleTime?: number) {
+  const menu = await paste(text, staleTime);
   await userEvent.keyboard("{Enter}");
   await within(menu).findByRole("option", { name: /^Show Test Kids/ });
   return menu;
@@ -228,6 +228,35 @@ describe("a YouTube link in the command menu", () => {
     expect(
       await within(menu).findByText("Test Kids is followed already"),
     ).toBeInTheDocument();
+  });
+
+  it("finds Follow by typing it, and does not download on Enter", async () => {
+    const f = fakeYouTube();
+    const menu = await openPage("https://www.youtube.com/@test");
+    await userEvent.keyboard("follow");
+    expect(within(menu).getAllByRole("option")).toHaveLength(1);
+    await userEvent.keyboard("{Enter}");
+    expect(option(menu, /^Only new videos/)).toBeInTheDocument();
+    expect(f.sent).toEqual([]);
+  });
+
+  it("looks the show up again once the link is followed", async () => {
+    const f = fakeYouTube();
+    const link = "https://www.youtube.com/playlist?list=PLx";
+    const menu = await openPage(link, 10_000); // As the app keeps an answer
+    await userEvent.click(option(menu, /^Follow/));
+    await userEvent.keyboard("{Enter}");
+    await findToast(/Following Test Kids/);
+    server.use(
+      on(lookUpYoutubeLink, ({ response }) =>
+        response(200).json({ show: "Stories" }),
+      ),
+    );
+    const again = await openMenu();
+    await userEvent.paste(link);
+    await userEvent.keyboard("{Enter}");
+    await within(again).findByRole("option", { name: /^Show Stories/ });
+    expect(f.followed).toHaveLength(1);
   });
 
   it("does not offer to follow a video", async () => {
