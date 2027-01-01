@@ -50,6 +50,7 @@ type Flat = Pick<QueueItem, "grab_id" | "slot" | "episodes" | "episode_ids"> &
     | "failure"
     | "failure_message"
     | "blocklist_reason"
+    | "album"
     | "overridden"
     | "updated_at"
   >;
@@ -77,6 +78,7 @@ export const rawGrab = ({
   state: "downloading",
   failure: null,
   failure_message: null,
+  album: null,
   blocklist_reason: null,
   overridden: false,
   updated_at: grab.grabbed_at,

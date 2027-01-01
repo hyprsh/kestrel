@@ -10,7 +10,7 @@ import { handle, type Handler } from "../api/router.ts";
 import type { Stream } from "../api/stream.ts";
 import { iso } from "../api/system.ts";
 import type { Store } from "../db/store.ts";
-import { NoClient } from "../downloads/downloads.ts";
+import { NoCategory, NoClient } from "../downloads/downloads.ts";
 import type { History } from "../history/history.ts";
 import { PluginError } from "../plugins/plugin.ts";
 import { isAbsoluteNumbering } from "../release/index.ts";
@@ -55,6 +55,8 @@ interface GrabRow extends Tracked {
   year: number | null;
   poster_path: string | null;
   resolution: "hd" | "uhd" | null;
+  album_artist: string | null;
+  album_title: string | null;
 }
 
 const at = (ms: number) => (ms ? iso(ms) : null);
@@ -82,6 +84,50 @@ export function offerView(o: ReturnType<Acquire["offers"]["list"]>[number]) {
   };
 }
 
+/** What acquire refuses, as the API says it. */
+export async function answered<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    if (error instanceof ReleaseExpired)
+      throw new Problem(
+        409,
+        "release_expired",
+        "The search results are gone; search again",
+      );
+    if (error instanceof ReleaseGone)
+      throw new Problem(
+        409,
+        "release_gone",
+        "The indexer no longer has the release",
+      );
+    if (error instanceof AlreadyGrabbed)
+      throw conflict(
+        "An active Grab of this Version already fetches that release",
+      );
+    if (error instanceof NoCategory)
+      throw new Problem(
+        409,
+        "no_category",
+        `The download client has no category "${error.category}". Add it there first`,
+      );
+    if (error instanceof NoClient)
+      throw conflict("No download client is set up");
+    if (error instanceof Rejected) {
+      throw new Problem(422, "release_rejected", "The release is rejected", {
+        errors: error.rejections.map((code) => ({
+          field: overridable(code) ? "override" : "release",
+          code,
+          message: code,
+        })),
+      });
+    }
+    if (error instanceof PluginError)
+      throw new Problem(502, "upstream_unavailable", error.message);
+    throw error;
+  }
+}
+
 export function acquireHandlers({
   store,
   acquire,
@@ -98,10 +144,10 @@ export function acquireHandlers({
   const grabs = (where: string, ...args: (number | string | null)[]) =>
     db
       .query<GrabRow, (number | string | null)[]>(
-        `SELECT g.*, t.title, t.kind, t.year, t.poster_path, v.resolution,
+        `SELECT g.*, t.title, t.kind, t.year, t.poster_path, v.resolution, a.artist AS album_artist, a.title AS album_title,
            (SELECT b.reason FROM blocklist b WHERE b.grab_id = g.id ORDER BY b.id DESC LIMIT 1) AS blocklist_reason
          FROM grabs g
-         LEFT JOIN titles t ON t.id = g.title_id LEFT JOIN versions v ON v.id = g.version_id ${where}`,
+         LEFT JOIN titles t ON t.id = g.title_id LEFT JOIN versions v ON v.id = g.version_id LEFT JOIN albums a ON a.id = g.album_id ${where}`,
       )
       .all(...args);
 
@@ -134,9 +180,13 @@ export function acquireHandlers({
     // Words are matched here: SQLite's lower() only knows ASCII.
     const words = f.q?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
     const texts = (g: GrabRow) =>
-      [g.title ?? "", g.release_name, g.indexer_name].map((text) =>
-        text.toLowerCase(),
-      );
+      [
+        g.title ?? "",
+        g.album_artist ?? "",
+        g.album_title ?? "",
+        g.release_name,
+        g.indexer_name,
+      ].map((text) => text.toLowerCase());
     return rows
       .filter((g) =>
         words.every((word) => texts(g).some((text) => text.includes(word))),
@@ -153,6 +203,10 @@ export function acquireHandlers({
     year: g.year,
     has_poster: !!g.poster_path,
     resolution: g.resolution,
+    album:
+      g.album_id === null
+        ? null
+        : { id: g.album_id, artist: g.album_artist!, title: g.album_title! },
     episodes: db
       .query<{ id: number; season: number; episode: number }, [number]>(
         "SELECT e.id, e.season, e.number AS episode FROM grab_episodes ge JOIN episodes e ON e.id = ge.episode_id WHERE ge.grab_id = ? ORDER BY e.season, e.number",
@@ -244,44 +298,6 @@ export function acquireHandlers({
           : undefined),
       episodeIds,
     };
-  }
-
-  /** What acquire refuses, as the API says it. */
-  async function answered<T>(call: Promise<T>): Promise<T> {
-    try {
-      return await call;
-    } catch (error) {
-      if (error instanceof ReleaseExpired)
-        throw new Problem(
-          409,
-          "release_expired",
-          "The search results are gone; search again",
-        );
-      if (error instanceof ReleaseGone)
-        throw new Problem(
-          409,
-          "release_gone",
-          "The indexer no longer has the release",
-        );
-      if (error instanceof AlreadyGrabbed)
-        throw conflict(
-          "An active Grab of this Version already fetches that release",
-        );
-      if (error instanceof NoClient)
-        throw conflict("No download client is set up");
-      if (error instanceof Rejected) {
-        throw new Problem(422, "release_rejected", "The release is rejected", {
-          errors: error.rejections.map((code) => ({
-            field: overridable(code) ? "override" : "release",
-            code,
-            message: code,
-          })),
-        });
-      }
-      if (error instanceof PluginError)
-        throw new Problem(502, "upstream_unavailable", error.message);
-      throw error;
-    }
   }
 
   const pauseView = () => ({

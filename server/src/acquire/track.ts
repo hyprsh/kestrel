@@ -31,6 +31,8 @@ export interface Tracked {
   id: number;
   title_id: number | null;
   version_id: number | null;
+  /** Set for a Grab of an Album, which has no Title and no Version. */
+  album_id: number | null;
   release_guid: string;
   release_name: string;
   indexer_id: number | null;
@@ -139,6 +141,7 @@ export function createTracking({
       kind: "grab_failed",
       titleId: g.title_id ?? undefined,
       versionId: g.version_id ?? undefined,
+      albumId: g.album_id ?? undefined,
       grabId: g.id,
       message: `Download failed (${failure}): ${g.release_name}`,
       reason: why,
@@ -159,6 +162,7 @@ export function createTracking({
       kind: state === "downloading" ? "grab_downloading" : "grab_completed",
       titleId: g.title_id ?? undefined,
       versionId: g.version_id ?? undefined,
+      albumId: g.album_id ?? undefined,
       grabId: g.id,
       message: `${state === "downloading" ? "Download started" : "Download finished"}: ${g.release_name}`,
       reason:
@@ -181,7 +185,8 @@ export function createTracking({
         g,
         "lost",
         "",
-        true,
+        // An Album that was downloaded whole says nothing against its Release.
+        g.album_id === null || g.state !== "completed",
         "lost: the download client no longer has the job",
       );
     }
@@ -322,6 +327,7 @@ export function createTracking({
       kind: "grab_canceled",
       titleId: g.title_id ?? undefined,
       versionId: g.version_id ?? undefined,
+      albumId: g.album_id ?? undefined,
       message: `Canceled ${g.release_name}${blocklisted ? " and blocklisted it" : ""}${left}`,
       reason: why,
       data: {
@@ -329,20 +335,32 @@ export function createTracking({
         release: g.release_name,
         title_id: g.title_id,
         version_id: g.version_id,
+        album_id: g.album_id,
         blocklisted,
       },
     });
   }
 
-  /** Cancels what is being downloaded or imported for these Versions. Call it before they are removed. */
-  async function cancelDownloads(versionIds: number[]): Promise<void> {
+  async function cancelAll(
+    column: "version_id" | "album_id",
+    ids: number[],
+    why: string,
+  ): Promise<void> {
     const rows = db
       .query<Tracked, [string]>(
-        "SELECT * FROM grabs WHERE state NOT IN ('imported', 'failed') AND version_id IN (SELECT value FROM json_each(?)) ORDER BY id",
+        `SELECT * FROM grabs WHERE state NOT IN ('imported', 'failed') AND ${column} IN (SELECT value FROM json_each(?)) ORDER BY id`,
       )
-      .all(JSON.stringify(versionIds));
-    for (const g of rows) await drop(g, "its Version was removed", false);
+      .all(JSON.stringify(ids));
+    for (const g of rows) await drop(g, why, false);
   }
+
+  /** Cancels what is being downloaded or imported for these Versions. Call it before they are removed. */
+  const cancelDownloads = (versionIds: number[]) =>
+    cancelAll("version_id", versionIds, "its Version was removed");
+
+  /** The same for an Album. */
+  const cancelAlbum = (albumId: number) =>
+    cancelAll("album_id", [albumId], "its Album was removed");
 
   /** A person stops a Grab. With `blocklist` its Release is never taken again and the next best one is grabbed. */
   async function cancel(grabId: number, blocklist: boolean): Promise<boolean> {
@@ -395,6 +413,7 @@ export function createTracking({
       kind: "grab_failed",
       titleId: g.title_id ?? undefined,
       versionId: g.version_id ?? undefined,
+      albumId: g.album_id ?? undefined,
       grabId,
       message: `Discarded the stalled Import of ${g.release_name}${left}`,
       reason: `discarded: the Import was stalled (${g.stalled_reason}) and was given up on by hand`,
@@ -408,6 +427,7 @@ export function createTracking({
     active,
     cancel,
     cancelDownloads,
+    cancelAlbum,
     stalled,
     retryImport,
     discard,

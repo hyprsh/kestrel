@@ -133,11 +133,21 @@ export function grabRows(
         count: 1,
         subject: subject(grab),
         actions: [
-          action("search_again", "Search Again", `/grabs/${grab.id}/cancel`, {
-            body: { blocklist: true },
-            confirm:
-              "Cancel this download and blocklist the Release? The Version is searched again for the next best Release.",
-          }),
+          // Nothing searches for an Album by itself.
+          ...(grab.album_id === null
+            ? [
+                action(
+                  "search_again",
+                  "Search Again",
+                  `/grabs/${grab.id}/cancel`,
+                  {
+                    body: { blocklist: true },
+                    confirm:
+                      "Cancel this download and blocklist the Release? The Version is searched again for the next best Release.",
+                  },
+                ),
+              ]
+            : []),
           action("cancel", "Cancel download", `/grabs/${grab.id}/cancel`, {
             confirm:
               "Cancel this download? Its job and files leave the download client.",

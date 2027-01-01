@@ -146,6 +146,10 @@ const grab = s.object({
   id: s.int(),
   title_id: s.nullable(s.int()),
   version_id: s.nullable(s.int()),
+  /** What a Grab for Music is for. It has no Title. */
+  album: s.nullable(
+    s.object({ id: s.int(), artist: s.string(), title: s.string() }),
+  ),
   /** "" when the Title is gone. */
   title: s.string(),
   kind: s.nullable(kind),
@@ -216,7 +220,7 @@ export const listQueue = route({
 
 /** What narrows the Grab history: each given field must match, any of its values. */
 const grabFilter = {
-  /** Words, each found in the Title, the Release name or the indexer. */
+  /** Words, each found in the Title or Album, the Release name or the indexer. */
   q: s.optional(s.string()),
   state: s.optional(s.array(state, { max: 6 })),
   kind: s.optional(s.array(kind, { max: 2 })),

@@ -85,6 +85,8 @@ export const listAlbumReleases = route({
   response: s.object({
     items: s.array(
       s.object({
+        /** Names the Release in a Grab, for 6 hours. */
+        id: s.string(),
         name: s.string(),
         indexer: s.string(),
         indexer_id: s.int(),
@@ -115,6 +117,17 @@ export const listAlbumReleases = route({
     /** How many indexers a search request went to; one that is paused is not asked. */
     indexers_asked: s.int(),
   }),
+});
+
+export const grabAlbumRelease = route({
+  method: "POST",
+  path: "/music/albums/:id/releases/:release_id/grab",
+  operationId: "grabAlbumRelease",
+  summary:
+    "Grab a Release a search listed for an Album. 409 while Music is off or the Album is being downloaded",
+  params: s.object({ id: s.int(), release_id: s.string() }),
+  response: s.object({ grab_id: s.int() }),
+  status: 201,
 });
 
 export const removeAlbum = route({

@@ -317,6 +317,17 @@ export function createApp({
     sleep: youtubeSleep,
   });
 
+  // A download client may never delete in or above where the Library lives.
+  const downloads = createDownloads({
+    instances,
+    keep: roots,
+    music: () =>
+      store.db
+        .query(
+          "SELECT 1 FROM grabs WHERE album_id IS NOT NULL AND state NOT IN ('imported', 'failed') LIMIT 1",
+        )
+        .get() !== null,
+  });
   const music = createMusic({
     store,
     history,
@@ -327,10 +338,10 @@ export function createApp({
       fetch: musicSource?.fetch,
     }),
     indexers,
+    downloads,
+    cancelAlbum: (id) => acquire.cancelAlbum(id),
   });
 
-  // A download client may never delete in or above where the Library lives.
-  const downloads = createDownloads({ instances, keep: roots });
   const enabled = (contract: ContractId) =>
     instances.enabled(contract).map(({ id, name }) => ({ id, name }));
   // One cheap lookup of a title that has always existed: The Matrix and Breaking Bad. A provider without a key is not in
