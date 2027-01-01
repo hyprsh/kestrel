@@ -9,6 +9,8 @@ import {
   rmSync,
 } from "node:fs";
 import { join } from "node:path";
+import type { Loop } from "../jobs/runner.ts";
+import type { Documents } from "../settings/documents.ts";
 import type { YoutubeAccount } from "./account.ts";
 import { channelUrl, playlistUrl, videoUrl } from "./links.ts";
 
@@ -451,5 +453,29 @@ export function ytDlpCopy(
       if (code !== 0) throw new Error(`yt-dlp -U exited with ${code}`);
       return updated;
     },
+  };
+}
+
+const hour = 3_600_000;
+const updatedKey = "ytdlp_updated_at";
+
+/**
+ * Updates the own copy once a day, counted across restarts: GitHub answers a household only 60 times an hour. An update
+ * that failed is tried again at the next look.
+ */
+export function ytDlpUpdates(
+  copy: Pick<ReturnType<typeof ytDlpCopy>, "update">,
+  documents: Documents,
+  now = Date.now,
+): Loop {
+  return {
+    name: "youtube-update",
+    async run({ signal }) {
+      if (now() - (documents.get<number>(updatedKey) ?? 0) < 24 * hour) return;
+      await copy.update(signal);
+      documents.put(updatedKey, now());
+    },
+    everyMs: hour,
+    runsEveryMs: 24 * hour,
   };
 }

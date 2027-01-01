@@ -65,7 +65,12 @@ import { musicHandlers } from "./music/routes.ts";
 import { createYoutubeAccount } from "./youtube/account.ts";
 import { youtubeHandlers } from "./youtube/routes.ts";
 import { createYoutube } from "./youtube/youtube.ts";
-import { createYtDlp, type YtDlp, ytDlpCopy } from "./youtube/ytdlp.ts";
+import {
+  createYtDlp,
+  type YtDlp,
+  ytDlpCopy,
+  ytDlpUpdates,
+} from "./youtube/ytdlp.ts";
 import { createIndexers } from "./indexers/indexers.ts";
 import { downloadHandlers } from "./downloads/routes.ts";
 import { profileHandlers } from "./profiles/api.ts";
@@ -636,12 +641,7 @@ export function createApp({
     everyMs: 3_600_000,
   });
   // Only main asks the outside: without GitHub, yt-dlp is not updated either.
-  if (github)
-    jobs.add({
-      name: "youtube-update",
-      run: async (pass) => void (await ytdlpCopy.update(pass.signal)),
-      everyMs: 24 * 3_600_000,
-    });
+  if (github) jobs.add(ytDlpUpdates(ytdlpCopy, documents));
   jobs.add({
     name: "plays",
     run: async (pass) => {
