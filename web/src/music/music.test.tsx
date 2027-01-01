@@ -2,10 +2,12 @@ import {
   addAlbum,
   getAlbum,
   grabAlbumRelease,
+  keepSearchingAlbum,
   listAlbumReleases,
   listAlbums,
   removeAlbum,
   searchAlbums,
+  updateAlbum,
 } from "@contract/music.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,12 +63,16 @@ function fakeMusic({
   adding = async () => {},
   files = null,
   failed = null,
+  monitored = true,
+  search = { last_at: null, next_at: null, stopped: false },
   releases = [],
   failures = [],
   left = [],
 }: {
   files?: AlbumDetail["files"];
   failed?: AlbumDetail["failed"];
+  monitored?: boolean;
+  search?: AlbumDetail["search"];
   releases?: AlbumRelease[];
   failures?: Reply<typeof listAlbumReleases>["failures"];
   /** Files that removing keeps. */
@@ -110,12 +116,23 @@ function fakeMusic({
         album: state.albums[0],
         files,
         failed,
+        monitored,
+        search,
         tracks: [
           track,
           { ...track, number: 2, title: "Float", artist: "Guest" },
           { ...track, disc: 2, title: "Sink", length_ms: null },
         ],
       });
+    }),
+    on(updateAlbum, async ({ request, response }) => {
+      ({ monitored } = await request.json());
+      return response(204).empty();
+    }),
+    on(keepSearchingAlbum, ({ response }) => {
+      state.asked.push("keep searching");
+      search = { last_at: null, next_at: null, stopped: false };
+      return response(204).empty();
     }),
     on(searchAlbums, async ({ request, response }) => {
       state.asked.push(
@@ -532,11 +549,67 @@ describe("getting an album", () => {
       },
     });
     expect(await page.findByRole("alert")).toHaveTextContent(
-      /one of its files is broken\. No other Release is tried by itself\.bad-one/,
+      /one of its files is broken\.bad-one/,
     );
     expect(
       page.getByRole("button", { name: "Search Releases" }),
     ).toBeInTheDocument();
+  });
+
+  it("says when the first search is, when a cancel put it off", async () => {
+    const { page } = await open({
+      search: {
+        last_at: null,
+        next_at: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+        stopped: false,
+      },
+    });
+    expect(
+      await page.findByText(/^Kestrel searches for it by itself/),
+    ).toHaveTextContent(
+      "Kestrel searches for it by itself · next search in 5 h",
+    );
+  });
+
+  it("says when Kestrel searches by itself, which can be switched off", async () => {
+    const inHours = (h: number) =>
+      new Date(Date.now() + h * 3_600_000).toISOString();
+    const { page } = await open({
+      search: { last_at: inHours(-2), next_at: inHours(5), stopped: false },
+    });
+    const line = await page.findByText(/^Kestrel searches for it by itself/);
+    expect(line).toHaveTextContent(
+      "Last searched 2 h ago · next search in 5 h",
+    );
+    const button = page.getByRole("button", { name: "Monitored" });
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(button);
+    expect(
+      await page.findByRole("button", { name: "Not monitored" }),
+    ).toBeInTheDocument();
+    expect(page.queryByText(/^Kestrel searches for it by itself/)).toBeNull();
+    expect(
+      page.getByRole("button", { name: "Search Releases" }),
+    ).toBeInTheDocument();
+  });
+
+  it("asks a person after three Releases that were no good", async () => {
+    const { page, asked } = await open({
+      search: {
+        last_at: "2026-03-04T00:00:00Z",
+        next_at: "2026-03-04T00:00:00Z",
+        stopped: true,
+      },
+    });
+    expect(
+      await page.findByText("Kestrel tried 3 Releases and none fit"),
+    ).toBeVisible();
+    expect(
+      page.getByRole("button", { name: "Search Releases" }),
+    ).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Keep Searching" }));
+    expect(await page.findByText(/The first search starts soon/)).toBeVisible();
+    expect(asked).toContain("keep searching");
   });
 
   it("a filed album shows its quality and folder, and its files go only when ticked", async () => {

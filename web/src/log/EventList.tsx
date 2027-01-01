@@ -36,6 +36,7 @@ import {
   actionOf,
   foldSummary,
   searchParts,
+  searchResult,
   sentence,
   sentenceText,
   type IconName,
@@ -235,7 +236,7 @@ function EventRow({
 function CompactEvent({ e, ctx }: { e: LogEvent; ctx: ListContext }) {
   const title = ctx.names.get(e.title_id ?? -1);
   const Icon = icons[sentence(e, title).icon];
-  const search = e.kind === "search";
+  const search = e.kind === "search" && searchResult(e.message);
   const s = sentence(e, title);
   return (
     <li className="grid grid-cols-[56px_20px_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 text-[13px] text-muted-foreground max-sm:grid-cols-[18px_minmax(0,1fr)_auto]">

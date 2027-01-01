@@ -261,8 +261,10 @@ export function createTracking({
     );
     const errors: unknown[] = [];
     for (const g of grabs) {
-      // Canceled or imported while an earlier one was dealt with.
-      if (get(g.id)?.state !== g.state) continue;
+      // Canceled or imported meanwhile. The next Grab may have got the id of a canceled one.
+      const is = get(g.id);
+      if (is?.state !== g.state || is.client_job_id !== g.client_job_id)
+        continue;
       try {
         await step(
           g,
@@ -322,6 +324,7 @@ export function createTracking({
     const left = removed ?? (await removeJob(g));
     db.query("DELETE FROM grabs WHERE id = ?").run(g.id);
     live.delete(g.id);
+    missed.delete(g.id);
     // The row is gone, so the entry names it in data only.
     history.record({
       kind: "grab_canceled",

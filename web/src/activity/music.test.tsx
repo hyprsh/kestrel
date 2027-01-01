@@ -150,9 +150,7 @@ describe("an Album in Activity", () => {
       "Import rejected: one of its files is broken",
     );
     expect(
-      within(history).getByText(
-        "The release is blocklisted. No other Release is tried by itself.",
-      ),
+      within(history).getByText("The release is blocklisted."),
     ).toBeInTheDocument();
     expect(history).not.toHaveTextContent(/Wanted|Score 0|Search|in Log/);
     await userEvent.click(
@@ -172,7 +170,7 @@ describe("an Album in Activity", () => {
     await userEvent.click(
       within(history).getByRole("button", { name: /Paper\.Boats/ }),
     );
-    await within(history).findByText(/No other Release is tried by itself/);
+    await within(history).findByText(/The release is not blocklisted/);
     expect(history).not.toHaveTextContent(/Title is|Deleted|scores|in Log/);
   });
 

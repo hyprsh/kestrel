@@ -51,6 +51,8 @@ describe("names of the album", () => {
     ["Ann Example - Paper Boats (2004) [MP3-V0]", "mp3"],
     ["Ann.Example.-.Paper.Boats.(320.kbps)", "mp3"],
     ["Ann Example - Paper Boats (2004) MP3 192 kbps", "low"],
+    ["Ann Example-Paper Boats-WEB-AAC-320-2004-GRP", "unknown"],
+    ["Ann Example - Paper Boats (M4A 320 kbps)", "unknown"],
     ["Ann Example - Paper Boats FLAC", "flac"],
   ] as const)
     test(`${name}, in MP3`, () => expect(read(name, 100, mp3)).toBe(expected));
@@ -61,6 +63,12 @@ describe("other albums", () => {
     ["Ann Example-Paper Boats Live-FLAC-2004-GRP", "flac: live"],
     ["Ann Example-Paper Boats Remixed-FLAC-2004-GRP", "flac: remixed"],
     ["Ann Example-Paper Boats (Deluxe Edition) CD1 FLAC", "flac: cd1"],
+    ["Ann Example-Paper Boats-WEB-FLAC-Disc-1-of-2", "flac: disc 1"],
+    ["Ann Example-Paper Boats-CD-FLAC-CD2-2004-GRP", "flac: cd2"],
+    ["Ann Example-Paper Boats-FLAC-2004-CD2", "flac: cd2"],
+    ["Ann Example-Paper Boats-FLAC-2004-Disc 1 of 2", "flac: disc 1"],
+    ["Ann Example-Paper Boats-2CD-FLAC-2004-GRP", "flac"],
+    ["Ann Example-Paper Boats-CD-16-44-FLAC-2004-GRP", "flac"],
     ["Ann Example-Paper Boats 2-FLAC-2004-GRP", "flac: 2"],
     [
       "Nobody-Tribute to Ann Example Paper Boats-FLAC",

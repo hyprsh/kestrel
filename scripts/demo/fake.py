@@ -331,7 +331,7 @@ def season_extras(season):
 
 
 def music_releases(q):
-    """Always there, whatever _ctl says: an Album is only grabbed by hand."""
+    """Always there, whatever _ctl says: the seed keeps Kestrel from grabbing an Album by itself."""
     words = lambda s: re.findall(r"\w+", s.lower().replace("'", ""))
     rows = []
     for a in ALBUMS.values():

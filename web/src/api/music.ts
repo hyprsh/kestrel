@@ -4,10 +4,12 @@ import {
   addAlbum,
   getAlbum,
   grabAlbumRelease,
+  keepSearchingAlbum,
   listAlbumReleases,
   listAlbums,
   removeAlbum,
   searchAlbums,
+  updateAlbum,
 } from "@contract/music.ts";
 import type { Reply } from "@contract/route.ts";
 import { useRootFolders } from "./settings";
@@ -73,6 +75,26 @@ export const useRemoveAlbum = () =>
       query: { delete_files: deleteFiles },
     }),
   );
+
+/** What changes the search Kestrel makes for an Album by itself. */
+function useSearchChange<V>(id: number, run: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () =>
+      Promise.all(
+        [["music", "album", id], ["attention"]].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+export const useMonitorAlbum = (id: number) =>
+  useSearchChange(id, (monitored: boolean) =>
+    call(updateAlbum, { params: { id }, body: { monitored } }),
+  );
+export const useKeepSearching = (id: number) =>
+  useSearchChange(id, () => call(keepSearchingAlbum, { params: { id } }));
 
 /** Asks the indexers, so only when a person does: it loads nothing by itself. */
 export const useAlbumReleases = (id: number) =>

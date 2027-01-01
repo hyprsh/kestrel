@@ -57,7 +57,9 @@ export function musicHandlers(music: Music): Handler[] {
       ["music"],
     ),
     handle(contract.getAlbum, ({ params }) => {
-      const { album, tracks, files, failed } = music.album(params.id);
+      const { album, tracks, files, failed, monitored, search } = music.album(
+        params.id,
+      );
       return {
         album: albumView(album),
         tracks: tracks.map(({ lengthMs, ...t }) => ({
@@ -65,6 +67,12 @@ export function musicHandlers(music: Music): Handler[] {
           length_ms: lengthMs,
         })),
         files,
+        monitored,
+        search: search && {
+          last_at: search.lastAt === null ? null : at(search.lastAt),
+          next_at: search.nextAt === null ? null : at(search.nextAt),
+          stopped: search.stopped,
+        },
         failed: failed && { ...failed, at: at(failed.at) },
       };
     }),
@@ -111,6 +119,16 @@ export function musicHandlers(music: Music): Handler[] {
         };
       },
       ["music", "queue", "attention"],
+    ),
+    handle(
+      contract.updateAlbum,
+      ({ params, body }) => music.monitor(params.id, body.monitored),
+      ["music", "attention"],
+    ),
+    handle(
+      contract.keepSearchingAlbum,
+      ({ params }) => music.keepSearching(params.id),
+      ["music", "attention"],
     ),
     handle(
       contract.removeAlbum,

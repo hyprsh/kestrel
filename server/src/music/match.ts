@@ -130,6 +130,12 @@ const another =
 // Catalogue and bar code numbers, but not "300", "Vol2" or one disc of several.
 const catalogue = /^(?=.*\d)[a-z\d]{3,}$/;
 const counted = /^(\d{1,3}|(cd|disc|disk|vol|volume|pt|part)\d+)$/;
+/** One disc of several, such as "CD1", "Disc 1" or "1 of 2", at `i`. But "CD 16 44" is a sample rate. */
+const ofDiscs = (words: string[], i: number) =>
+  /^(cd|dis[ck])\d{1,2}$/.test(words[i]!) ||
+  /^(cd 0?\d|dis[ck] \d{1,2}|\d{1,2} of \d{1,2})( |$)/.test(
+    words.slice(i, i + 3).join(" "),
+  );
 const ignorable = (w: string) =>
   edition.has(w) ||
   ordinal.test(w) ||
@@ -156,9 +162,12 @@ const clean = (name: string) =>
     .replace(/^\W*\(?discography\)?\W/i, " ")
     .replace(/["“”]/g, " ");
 
-/** Without the group at the end: "-2004-GRP". */
+/** Without the group at the end: "-2004-GRP". In "-2004-CD2" that is no group. */
 const ungrouped = (name: string) =>
-  name.replace(/(-(?:19|20)\d\d)-[^-]*$/, "$1");
+  name.replace(/(-(?:19|20)\d\d)-([^-]*)$/, (all, year, group) => {
+    const words = allWords(group);
+    return words.some((_, i) => ofDiscs(words, i)) ? all : year;
+  });
 
 /**
  * Whether the title says something in its subtitle or brackets that makes it another album than its short title, and the
@@ -217,6 +226,8 @@ function qualityOf(name: string, categories: number[]): Quality {
   const text = name.toLowerCase().replace(/[._]/g, " ");
   const mp3 = /\bmp3|\b(320|256|192|128) ?k(?!hz)|\bv[02]\b/.test(text);
   const named = /flac|wavpack|\balac\b|lossless|\bwav\b/.test(text);
+  if (!named && !/\bmp3/.test(text) && /\b(aac|m4a|ogg|opus|wma)\b/.test(text))
+    return "unknown";
   if (named || (!mp3 && categories.includes(losslessCategory))) {
     // Surround rips of discs: not what a music player expects.
     if (/\bdts|\bdsd|\bdvda\b/.test(text) && !text.includes("flac"))
@@ -278,6 +289,7 @@ export function matchAlbum(album: WantedAlbum, offered: Offered): Match | null {
     ...rest.before.filter((w) => !ignorable(w)),
     ...rest.after.filter((w, i) => {
       if (w === "ep") return !isEp;
+      if (ofDiscs(rest.after, i)) return true;
       return another.test(w) || (i < upTo && !ignorable(w) && !ofArtist.has(w));
     }),
   ].filter((w) => !ofAlbum.has(w) && !isSmall(w));

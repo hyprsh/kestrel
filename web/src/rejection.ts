@@ -5,6 +5,8 @@
 export const rejectionWords: Record<string, string> = {
   invalid: "not a valid video file",
   broken_file: "one of its files is broken",
+  not_the_album: "not the tracks of this album",
+  no_music: "no music files in it",
   resolution: "wrong resolution",
   language: "wrong language",
   not_upgrade: "not an upgrade",

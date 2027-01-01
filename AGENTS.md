@@ -20,7 +20,7 @@ Music is being built: it finds, downloads and files albums, as Lidarr does (issu
 
 - An Album is its own thing beside Titles, as a YouTube channel is: no Versions, no Profile, no HD or 4K.
 - MusicBrainz alone says what an album is. Deezer is not used: its terms forbid keeping its data.
-- The user presses Grab. The best Release is on top: FLAC 16-bit, FLAC 24-bit, MP3 320 or V0, then those that do not say.
+- Kestrel searches for a Monitored album by itself, at a Title's times, and takes only a Release that is clearly it: FLAC 16-bit, then FLAC 24-bit, then MP3 320 or V0. Three in a row that are no good, and it stops and asks. A person can search and press Grab at any time; what they picked is never replaced by itself.
 - Files go to `Artist/Album/01 - Title`, with several discs `101 - Title`. Tags are read and never changed. An Import makes a new album folder or nothing: it takes all tracks or none and never overwrites.
 - Usenet comes first. For an album it lacks, the user can press a button to fetch it from YouTube, sees what was found and confirms. Kestrel never does that by itself.
 - Radio plays already in the music folder are left alone. Silo plays no music, so it is told nothing and sends no Requests for it.

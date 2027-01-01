@@ -85,7 +85,20 @@ export const getAlbum = route({
         bit_depth: s.int(),
       }),
     ),
-    /** Its last Grab, if that failed by itself. Nothing tries the next Release. */
+    /** Whether Kestrel searches for it by itself. */
+    monitored: s.boolean(),
+    /** That search; null when the Album is there. It counts only while `monitored`. */
+    search: s.nullable(
+      s.object({
+        /** Null before the first one. */
+        last_at: s.nullable(s.instant()),
+        /** Null when it is due now. */
+        next_at: s.nullable(s.instant()),
+        /** Three Releases in a row that Kestrel picked were no good: it waits for a person. */
+        stopped: s.boolean(),
+      }),
+    ),
+    /** Its last Grab, if that failed by itself. */
     failed: s.nullable(
       s.object({
         release_name: s.string(),
@@ -153,6 +166,24 @@ export const grabAlbumRelease = route({
   body: s.optional(s.object({ replaces: s.optional(s.int()) })),
   response: s.object({ grab_id: s.int() }),
   status: 201,
+});
+
+export const updateAlbum = route({
+  method: "PATCH",
+  path: "/music/albums/:id",
+  operationId: "updateAlbum",
+  summary: "Turn the search Kestrel makes by itself for an Album on or off",
+  params: s.object({ id: s.int() }),
+  body: s.object({ monitored: s.boolean() }),
+});
+
+export const keepSearchingAlbum = route({
+  method: "POST",
+  path: "/music/albums/:id/search",
+  operationId: "keepSearchingAlbum",
+  summary:
+    "Search for an Album by itself again, now, after three Releases in a row were no good",
+  params: s.object({ id: s.int() }),
 });
 
 export const removeAlbum = route({

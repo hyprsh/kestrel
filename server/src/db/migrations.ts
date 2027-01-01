@@ -17,6 +17,7 @@ import albumFiles from "./migrations/0016_album_files.sql" with { type: "text" }
 import youtubeActivity from "./migrations/0017_youtube_activity.sql" with { type: "text" };
 import blocklistAlbum from "./migrations/0018_blocklist_album.sql" with { type: "text" };
 import youtubeFollows from "./migrations/0019_youtube_follows.sql" with { type: "text" };
+import albumSearch from "./migrations/0020_album_search.sql" with { type: "text" };
 
 // In order: a database's schema version is how many of these it has run. Listed by import so that
 // `bun build --compile` puts them in the executable.
@@ -40,4 +41,5 @@ export const migrations: readonly string[] = [
   youtubeActivity,
   blocklistAlbum,
   youtubeFollows,
+  albumSearch,
 ];
