@@ -22,7 +22,7 @@ import type { Documents } from "../settings/documents.ts";
 import { bulkHandler } from "./bulk.ts";
 import type { Refresher } from "./refresh.ts";
 import { summariseSeasons } from "./rules.ts";
-import { type Library, ratingsOf } from "./service.ts";
+import { type Library, ratingsOf, resolutions } from "./service.ts";
 import type { UpcomingViews } from "./upcoming.ts";
 
 export interface LibraryRoutesDeps {
@@ -172,6 +172,15 @@ export function libraryHandlers({
     settled?.(id);
     await posters.remove(kind, tmdbId);
   }
+
+  /** What someone asks for by hand comes back where Free up space dropped it: 4K when they say 4K, and else HD. */
+  const takeBack = (
+    id: number,
+    { monitored, uhd }: { monitored?: boolean; uhd?: boolean },
+    scope: { seasons?: number[]; episodeIds?: number[] },
+  ) => {
+    if (uhd || monitored) library.wantCopy(id, uhd ? "uhd" : "hd", scope);
+  };
 
   async function removeVersion(
     id: number,
@@ -406,6 +415,9 @@ export function libraryHandlers({
           await organiser.move(params.id, root);
         }
         library.patch(params.id, change);
+        // Someone who turns a Movie on wants its dropped Version back too.
+        if (change.monitored)
+          for (const r of resolutions) library.wantCopy(params.id, r);
         if (change.metadata_frozen) settled?.(params.id);
         return library.detail(params.id);
       },
@@ -439,18 +451,20 @@ export function libraryHandlers({
     })),
     handle(
       contract.monitorEpisodes,
-      ({ params, body }) =>
-        library.monitorEpisodes(
-          params.id,
-          body.episode_ids,
-          episodeChange(body),
-        ),
+      ({ params, body }) => {
+        const change = episodeChange(body);
+        library.monitorEpisodes(params.id, body.episode_ids, change);
+        takeBack(params.id, change, { episodeIds: body.episode_ids });
+      },
       ["title"],
     ),
     handle(
       contract.patchSeason,
-      ({ params, body }) =>
-        library.monitorSeason(params.id, params.season, episodeChange(body)),
+      ({ params, body }) => {
+        const change = episodeChange(body);
+        library.monitorSeason(params.id, params.season, change);
+        takeBack(params.id, change, { seasons: [params.season] });
+      },
       ["title"],
     ),
     handle(contract.getPoster, async ({ params }) => {

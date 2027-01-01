@@ -111,6 +111,7 @@ export function createRss({
       )
       .all(subject.title.id);
     return subject.versions.flatMap((v) => {
+      if (subject.title.dropped === v.resolution) return [];
       const own = active.filter((g) => g.version_id === v.id);
       let units: Unit[];
       if (subject.title.kind === "movie") {

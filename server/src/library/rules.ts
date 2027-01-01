@@ -6,11 +6,17 @@ export type SeriesMonitor = "all" | "future" | "none";
 export type VersionState =
   "wanted" | "filled" | "downloading" | "unmonitored" | "unreleased";
 
-/** Whether a Series' Version of this resolution wants the episode: UHD can be left out episode by episode. */
+/**
+ * Whether a Series' Version of this resolution wants the episode: UHD can be left out episode by episode, and Free up
+ * space can have dropped either.
+ */
 export const wants = (
-  e: { monitored: number; uhd: number },
+  e: { monitored: number; uhd: number; dropped: "hd" | "uhd" | null },
   resolution: "hd" | "uhd",
-): boolean => e.monitored === 1 && (resolution === "hd" || e.uhd === 1);
+): boolean =>
+  e.monitored === 1 &&
+  e.dropped !== resolution &&
+  (resolution === "hd" || e.uhd === 1);
 
 /** How long a Version stays Wanted before it is Long Missing. */
 export const longMissingMs = 90 * 24 * 60 * 60 * 1000;

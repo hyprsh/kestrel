@@ -3,13 +3,17 @@
 import { route } from "./route.ts";
 import * as s from "./schema.ts";
 
+/** The one Version it is about, while the other stays; null for the whole Movie or season. */
+const copy = s.nullable(s.oneOf("hd", "uhd"));
+
 const proposal = s.object({
   title_id: s.int(),
   /** Null for a Movie. */
   season: s.nullable(s.int()),
+  copy,
   title: s.string(),
   year: s.nullable(s.int()),
-  /** `partly`: started and not finished; for a season, not every episode. */
+  /** `partly`: started and not finished; for a season, not every episode. For a `copy`, whether any play of it is known. */
   watched: s.oneOf("never", "partly", "all"),
   /** What deleting frees: a file also linked from elsewhere counts nothing. */
   size: s.int(),
@@ -26,6 +30,7 @@ const trashEntry = s.object({
   title: s.string(),
   year: s.nullable(s.int()),
   season: s.nullable(s.int()),
+  copy,
   /** What deleting it for good frees: a file also linked from elsewhere counts nothing. How large the files were while
    * it is not `reachable`. */
   size: s.int(),
@@ -82,7 +87,12 @@ export const freeSpace = route({
   summary: "Move suggested files to the trash and stop monitoring them",
   body: s.object({
     items: s.array(
-      s.object({ title_id: s.int(), season: s.nullable(s.int({ min: 1 })) }),
+      s.object({
+        title_id: s.int(),
+        season: s.nullable(s.int({ min: 1 })),
+        /** As it was suggested. Left out, the whole Movie or season. */
+        copy: s.optional(copy),
+      }),
       { max: 10000 },
     ),
   }),

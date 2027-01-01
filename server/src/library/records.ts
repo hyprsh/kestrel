@@ -36,6 +36,8 @@ export interface TitleRecord {
   monitor_new_seasons: number;
   monitor_specials: number;
   uhd_new_episodes: number;
+  /** The Version of a Movie that Free up space dropped. */
+  dropped: Resolution | null;
   metadata_frozen: number;
   root_folder: string;
   folder: string | null;
@@ -60,10 +62,12 @@ export interface EpisodeRecord extends AiredEpisode {
   tvdbId: number | null;
   monitored: number;
   uhd: number;
+  /** The Version that Free up space dropped it from. */
+  dropped: Resolution | null;
 }
 
 export const episodeColumns =
-  "id, title_id AS titleId, season, number, tvdb_id AS tvdbId, name, primary_name AS primaryName, overview, air_date AS airDate, monitored, uhd, placeholder_at AS placeholderAt";
+  "id, title_id AS titleId, season, number, tvdb_id AS tvdbId, name, primary_name AS primaryName, overview, air_date AS airDate, monitored, uhd, dropped, placeholder_at AS placeholderAt";
 
 export const clockOf = (t: TitleRecord) => ({
   time: t.air_time,
@@ -86,7 +90,7 @@ export const movieUnit = (
   hasFile: boolean,
   released: number | null,
 ): Unit => ({
-  monitored: t.monitored === 1,
+  monitored: t.monitored === 1 && t.dropped !== v.resolution,
   hasFile,
   released,
   addedAt: v.added_at,

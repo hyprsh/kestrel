@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { withTrigger } from "../../src/history/trigger.ts";
 import { unlistedOf } from "../../src/library/rules.ts";
 import { createLibrary } from "../../src/library/service.ts";
 import {
@@ -255,6 +256,49 @@ describe("refresh", () => {
       { monitored: 1, uhd: 0 },
     ]);
     expect(episode(2, 2)).toMatchObject({ uhd: 1 });
+  });
+
+  test("a season dropped from a Version stays so, its new episodes too, and no other season is", async () => {
+    const { db, series, episode, refresh, app, store } = await start();
+    withTrigger({ kind: "person", actor: "admin", via: "test" }, () =>
+      createLibrary({
+        store,
+        history: app.history,
+        profiles: {} as never,
+      }).dropCopy(series, 2, "uhd"),
+    );
+    db.run(
+      "DELETE FROM episodes WHERE title_id = ? AND number = 3 AND season > 0",
+      [series],
+    );
+    await refresh(series);
+    expect([episode(2, 1), episode(2, 3), episode(1, 3)]).toMatchObject([
+      { monitored: 1, uhd: 1, dropped: "uhd" },
+      { monitored: 1, uhd: 1, dropped: "uhd" },
+      { dropped: null },
+    ]);
+  });
+
+  test("an episode that moves into a season dropped from a Version is left out too", async () => {
+    const { db, series, episode, refresh } = await start();
+    const { id } = episode(2, 3);
+    db.run(
+      "UPDATE episodes SET season = 1, number = 9, dropped = NULL WHERE id = ?",
+      [id],
+    );
+    db.run(
+      "UPDATE seasons SET dropped = 'uhd' WHERE title_id = ? AND number = 2",
+      [series],
+    );
+    await refresh(series);
+    expect(episode(2, 3)).toMatchObject({ id, dropped: "uhd" });
+    // One dropped in HD keeps that: 4K is what it has.
+    db.run(
+      "UPDATE episodes SET season = 1, number = 9, dropped = 'hd' WHERE id = ?",
+      [id],
+    );
+    await refresh(series);
+    expect(episode(2, 3)).toMatchObject({ id, dropped: "hd" });
   });
 
   test("a Placeholder Episode that a Grab is fetching stays", async () => {

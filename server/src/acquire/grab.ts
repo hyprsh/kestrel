@@ -133,6 +133,21 @@ export function createSender({
         .map((r) => r.episode_id),
     );
 
+  /** Whether Free up space dropped all of this from the Version since it was planned. */
+  const droppedSince = (o: Outgoing) =>
+    o.by !== "by_hand" &&
+    !!(o.episodes.length
+      ? db
+          .query<unknown, [string, string]>(
+            "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM episodes WHERE id IN (SELECT value FROM json_each(?)) AND dropped IS NOT ?)",
+          )
+          .get(JSON.stringify(o.episodes), o.resolution)
+      : db
+          .query<unknown, [number, string]>(
+            "SELECT 1 FROM titles WHERE id = ? AND dropped = ?",
+          )
+          .get(o.subject.title.id, o.resolution));
+
   /** False for a plan that a Grab recorded since it was made has made redundant. */
   function stillNeeded(
     o: Outgoing,
@@ -221,7 +236,9 @@ export function createSender({
     return queued(versionId, async () => {
       const why = choice(o);
       if (!stillNeeded(o, versionId, why)) return null;
+      if (droppedSince(o)) return null;
       const { entry, nzb } = await fetchNzb(o, signal);
+      if (droppedSince(o)) return null;
       const release = entry.release;
       const job = await downloads.add(
         { kind: o.subject.title.kind, name: release.title, nzb },

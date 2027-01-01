@@ -19,6 +19,7 @@ import {
   openSync,
   renameSync,
   rmdirSync,
+  statSync,
   unlinkSync,
 } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -64,10 +65,20 @@ interface PutBack {
   unlisted: string[];
 }
 
-/** `on` is the Movie's or the season's own switch. */
+/**
+ * `on` is the Movie's or the season's own switch. An entry of one Version also says which episodes it held a file of,
+ * `held`, what had been dropped before, and the `newest` episode there was.
+ */
 interface Monitoring {
   on: number;
-  episodes: (EpisodeKey & { monitored: number; uhd: number })[];
+  dropped?: Resolution | null;
+  newest?: number;
+  episodes: (EpisodeKey & {
+    monitored: number;
+    uhd: number;
+    dropped?: Resolution | null;
+    held?: boolean;
+  })[];
 }
 
 interface Entry {
@@ -76,6 +87,7 @@ interface Entry {
   title: string;
   year: number | null;
   season: number | null;
+  copy: Resolution | null;
   root_folder: string;
   folder: string | null;
   monitoring: string;
@@ -95,7 +107,7 @@ interface TrashFile {
 export interface TrashDeps {
   store: Store;
   context: Context;
-  library: Pick<Library, "patch" | "monitorSeason">;
+  library: Pick<Library, "patch" | "monitorSeason" | "dropCopy">;
   /** Scores a Version's files again: the Profile or TRaSH's data may have changed while one was in the trash. */
   rescore?: (titleId: number, versionId: number) => unknown;
   now?: () => number;
@@ -216,6 +228,21 @@ function removeEmpty(dir: string): void {
   }
 }
 
+/** Whether the file at `path` is on the disk, and would be without `going`: a symlink to one of those would not. */
+export function staysWithout(path: string, going: string[]): boolean {
+  try {
+    const file = statSync(path);
+    if (!file.isFile()) return false;
+    if (!lstatSync(path).isSymbolicLink()) return true;
+    return !going.some((other) => {
+      const gone = statSync(other);
+      return gone.dev === file.dev && gone.ino === file.ino;
+    });
+  } catch {
+    return false;
+  }
+}
+
 export function createTrash(deps: TrashDeps) {
   const { store, context, library } = deps;
   const { db } = store;
@@ -308,7 +335,7 @@ export function createTrash(deps: TrashDeps) {
   const isThere = (e: Entry) => isFolder(trashOf(e)) && isFolder(folderOf(e));
 
   const nameOf = (e: Entry) =>
-    e.season === null ? e.title : `${e.title}, season ${e.season}`;
+    `${e.title}${e.season === null ? "" : `, season ${e.season}`}${e.copy ? `, ${resolutionName(e.copy)} Version` : ""}`;
 
   /** "film.mkv" or "10 files of season 1", for the Log, which names the Title itself while there is one. */
   function whatOf(e: Entry, files: TrashFile[]): string {
@@ -338,10 +365,11 @@ export function createTrash(deps: TrashDeps) {
           number: number;
           monitored: number;
           uhd: number;
+          dropped: Resolution | null;
         },
         [number]
       >(
-        "SELECT id, tvdb_id AS tvdbId, season, number, monitored, uhd FROM episodes WHERE title_id = ?",
+        "SELECT id, tvdb_id AS tvdbId, season, number, monitored, uhd, dropped FROM episodes WHERE title_id = ?",
       )
       .all(titleId);
 
@@ -377,10 +405,13 @@ export function createTrash(deps: TrashDeps) {
   const monitoredOf = (e: Entry) => JSON.parse(e.monitoring) as Monitoring;
 
   function monitoringOf(t: TitleRecord, season: number | null): Monitoring {
-    if (season === null) return { on: t.monitored, episodes: [] };
+    if (season === null)
+      return { on: t.monitored, dropped: t.dropped, episodes: [] };
+    const all = episodesOf(t.id);
     return {
       on: records.seasonsOf(t.id).find((s) => s.number === season)!.monitored,
-      episodes: episodesOf(t.id).filter((e) => e.season === season),
+      newest: Math.max(...all.map((e) => e.id)),
+      episodes: all.filter((e) => e.season === season),
     };
   }
 
@@ -392,9 +423,11 @@ export function createTrash(deps: TrashDeps) {
   function restoreMonitoring(
     e: Entry,
     now: Map<number, { id: number }>,
+    /** Left out when nothing went to the trash. */
     known?: Set<number>,
   ): void {
     if (e.title_id === null) return;
+    if (e.copy) return wantAgain(e, e.copy, now, !!known);
     const before = monitoredOf(e);
     if (e.season === null) {
       db.query(
@@ -416,6 +449,84 @@ export function createTrash(deps: TrashDeps) {
     ).run(before.on, e.title_id, e.season);
   }
 
+  /**
+   * The Version of an entry wants again what it wanted before, and nothing else changes: the other Version may have gone
+   * to the trash since. An episode whose file went another way, in a second entry or for good, stays dropped.
+   */
+  function wantAgain(
+    e: Entry,
+    copy: Resolution,
+    now: Map<number, { id: number }>,
+    undone: boolean,
+  ): void {
+    const before = monitoredOf(e);
+    const version = records
+      .versionsOf(e.title_id!)
+      .find((v) => v.resolution === copy);
+    if (e.season === null) {
+      if (undone || before.dropped !== copy)
+        db.query(
+          "UPDATE titles SET dropped = NULL WHERE id = ? AND dropped = ?",
+        ).run(e.title_id, copy);
+      return;
+    }
+    let left = false;
+    for (const was of before.episodes) {
+      const id = now.get(was.id)?.id;
+      if (!id) continue;
+      if (
+        undone && was.held
+          ? version && records.cell(version.id, id)
+          : was.dropped !== copy
+      )
+        db.query(
+          "UPDATE episodes SET dropped = NULL WHERE id = ? AND dropped = ?",
+        ).run(id, copy);
+      left ||= !!db
+        .query("SELECT 1 FROM episodes WHERE id = ? AND dropped = ?")
+        .get(id, copy);
+    }
+    if (left) return;
+    db.query(
+      "UPDATE seasons SET dropped = NULL WHERE title_id = ? AND number = ? AND dropped = ?",
+    ).run(e.title_id, e.season, copy);
+    // What came into being since took it from the season. What moved here may have been dropped with another one.
+    db.query(
+      `UPDATE episodes SET dropped = NULL WHERE title_id = ?1 AND season = ?2 AND dropped = ?3 AND id > ?4
+         AND id NOT IN (SELECT json_extract(was.value, '$.id') FROM trash_entries o, json_each(o.monitoring, '$.episodes') was
+                        WHERE o.title_id = ?1 AND o.copy = ?3 AND o.id <> ?5)`,
+    ).run(e.title_id, e.season, copy, before.newest!, e.id);
+  }
+
+  /** Whether the other Version has a file on the disk for everything `copy` has one for. */
+  function otherStays(
+    titleId: number,
+    season: number | null,
+    copy: Resolution,
+  ): boolean {
+    const byFile = records.episodesByFile(titleId);
+    const going = records
+      .versionsOf(titleId)
+      .filter((v) => v.resolution === copy)
+      .flatMap((v) => records.filesOfVersion(v.id).map((f) => f.path))
+      .filter(isAt);
+    const holds = (mine: boolean) =>
+      records
+        .versionsOf(titleId)
+        .filter((v) => (v.resolution === copy) === mine)
+        .flatMap((v) => records.filesOfVersion(v.id))
+        .filter((f) => mine || (!f.misfit && staysWithout(f.path, going)))
+        .flatMap((f): (number | null)[] =>
+          season === null
+            ? [null]
+            : (byFile.get(f.id) ?? [])
+                .filter((e) => e.season === season)
+                .map((e) => e.id),
+        );
+    const others = new Set(holds(false));
+    return others.size > 0 && holds(true).every((id) => others.has(id));
+  }
+
   /** An entry's folder, and the trash when there is none yet. It is on the disk before anything counts on it. */
   function makeFolder(folder: string): void {
     const trash = dirname(folder);
@@ -427,18 +538,22 @@ export function createTrash(deps: TrashDeps) {
   }
 
   /**
-   * Moves a Movie's or a season's files to the trash and stops monitoring it. `left` says why something stayed; if
-   * nothing went, the monitoring is as it was.
+   * Moves a Movie's or a season's files to the trash and stops monitoring it. Of one Version only, its `copy`, it takes
+   * that one's files and lets only that one stop wanting it. `left` says why something stayed; if nothing went, the
+   * monitoring is as it was.
    */
   function put(
     titleId: number,
     season: number | null,
+    copy: Resolution | null = null,
   ): Promise<{ moved: number; left: string[] }> {
     return context.locked(titleId, () => {
       const t = records.title(titleId);
       if (!t) throw notFound("no such Title");
       if (!context.rootUsable(t.root_folder))
         throw new Error("its Root folder cannot be reached");
+      if (copy && !otherStays(titleId, season, copy))
+        throw new Error("the other Version's files are not all on the disk");
       const left: string[] = [];
       const byFile = records.episodesByFile(titleId);
       const episodes = episodesOf(titleId);
@@ -456,7 +571,20 @@ export function createTrash(deps: TrashDeps) {
         names.add(same(name));
         plan.set(path, { name, ...identityOf(path), record });
       };
+      const monitoring = monitoringOf(t, season);
+      // `film.mkv` and `film.mp4` share their subtitles, and the one that stays needs them.
+      const theirs = new Set(
+        records
+          .versionsOf(titleId)
+          .filter((v) => copy && v.resolution !== copy)
+          .flatMap((v) => records.filesOfVersion(v.id))
+          .flatMap((f) => sidecarsOf(f.path, subtitleExts)),
+      );
       for (const version of records.versionsOf(titleId)) {
+        if (copy && version.resolution !== copy) continue;
+        if (copy)
+          for (const e of monitoring.episodes)
+            e.held = !!records.cell(version.id, e.id);
         for (const file of records.filesOfVersion(version.id)) {
           const held = byFile.get(file.id) ?? [];
           if (season !== null && !held.some((e) => e.season === season))
@@ -476,7 +604,8 @@ export function createTrash(deps: TrashDeps) {
             }),
           };
           add(file.path, record);
-          for (const sub of sidecarsOf(file.path, subtitleExts)) add(sub, null);
+          for (const sub of sidecarsOf(file.path, subtitleExts))
+            if (!theirs.has(sub)) add(sub, null);
         }
       }
       if (!plan.size) return { moved: 0, left };
@@ -490,17 +619,18 @@ export function createTrash(deps: TrashDeps) {
       step();
       durably(() => {
         db.query(
-          `INSERT INTO trash_entries (id, title_id, title, year, season, root_folder, folder, monitoring, state, expires_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'moving', ?)`,
+          `INSERT INTO trash_entries (id, title_id, title, year, season, copy, root_folder, folder, monitoring, state, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'moving', ?)`,
         ).run(
           id,
           t.id,
           t.title || t.original_title,
           t.year,
           season,
+          copy,
           t.root_folder,
           t.folder,
-          JSON.stringify(monitoringOf(t, season)),
+          JSON.stringify(monitoring),
           now() + waitMs,
         );
         for (const [path, f] of plan)
@@ -514,7 +644,8 @@ export function createTrash(deps: TrashDeps) {
             f.mtime,
             f.record && JSON.stringify(f.record),
           );
-        if (season === null) library.patch(titleId, { monitored: false });
+        if (copy) library.dropCopy(titleId, season, copy);
+        else if (season === null) library.patch(titleId, { monitored: false });
         else library.monitorSeason(titleId, season, { monitored: false });
       });
       step();
@@ -1061,6 +1192,7 @@ export function createTrash(deps: TrashDeps) {
             title: e.title,
             year: e.year,
             season: e.season,
+            copy: e.copy,
             files: files.filter((f) => f.record).length,
             reachable: !!found,
             /** What deleting it frees; while the disk is away, how large the files were. */

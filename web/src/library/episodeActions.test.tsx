@@ -525,6 +525,28 @@ describe("searching from the episode list", () => {
     );
   });
 
+  it("monitors again an episode that only 4K is monitored for", async () => {
+    const state = fakeSeries();
+    const dropped = state.get().episodes.find((e) => e.id === 2)!;
+    dropped.versions = { hd: cell("unmonitored"), uhd: cell("filled", 120) };
+    renderApp();
+    await openFromLibrary();
+    await userEvent.click(
+      await screen.findByRole("checkbox", {
+        name: "Select Season 1 episode 1",
+      }),
+    );
+    await runQuiet(actionBar(), "Monitor");
+    await waitFor(() =>
+      expect(state.get().sent).toEqual([
+        {
+          path: "episodes/monitor",
+          body: { episode_ids: [2], monitored: true },
+        },
+      ]),
+    );
+  });
+
   it("clears the ticks from the bar, and ticks every episode of the season from its menu", async () => {
     const { grid } = await openSeries();
     await choose("Season 1 Actions", "Select All Episodes");

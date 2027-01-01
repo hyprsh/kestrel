@@ -727,7 +727,10 @@ export function TickedBar({ actions }: { actions: EpisodeActions }) {
         secondaryActions={[
           {
             label: "Monitor",
-            disabled: ticked.every((e) => e.monitored),
+            // HD that Free up space dropped is got again by it, while 4K is monitored.
+            disabled: ticked.every(
+              (e) => e.monitored && e.versions.hd?.state !== "unmonitored",
+            ),
             onSelect: () => actions.monitor(ticked, true),
           },
           {

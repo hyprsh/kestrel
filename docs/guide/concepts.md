@@ -25,6 +25,7 @@ For a Series, a Version holds one file per episode and fills episode by episode.
 - **A new Title** gets the Versions your [Version defaults](getting-started.md#6-version-defaults-required) name (Settings > Profiles), and you can change that while adding it.
 - **Later** you can add the other Version from the Title's **...** menu, switch a Version to another Profile, or remove one.
 - **4K by episode.** A Series' 4K Version can leave episodes out: tick episodes and choose **Get in 4K** or **Stop Getting in 4K**. The switch for new episodes says whether later ones are fetched in 4K too.
+- **An unused one.** [Free up space](configuration.md#free-up-space) can delete one Version of a Movie or a season while the other stays. Kestrel does not fetch it again until someone asks for it.
 
 ## Profile
 

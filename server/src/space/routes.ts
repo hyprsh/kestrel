@@ -25,6 +25,7 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
         proposals: proposals.map((p) => ({
           title_id: p.titleId,
           season: p.season,
+          copy: p.copy,
           title: p.title,
           year: p.year,
           watched: p.watched,
@@ -48,7 +49,11 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
       ({ body, noTimeout }) => {
         noTimeout(); // Many files on a slow disk take longer than a request normally may
         return space.delete(
-          body.items.map((i) => ({ titleId: i.title_id, season: i.season })),
+          body.items.map((i) => ({
+            titleId: i.title_id,
+            season: i.season,
+            copy: i.copy ?? null,
+          })),
         );
       },
       ["title"],

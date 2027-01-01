@@ -119,14 +119,19 @@ function setup(options: HarnessOptions = {}) {
               (SELECT group_concat(episode_id) FROM file_episodes WHERE file_id = files.id) AS episodes
        FROM files ORDER BY path`,
     ),
-    titles: h.all("SELECT id, monitored, series_monitor FROM titles"),
+    titles: h.all("SELECT id, monitored, series_monitor, dropped FROM titles"),
     seasons: h.all("SELECT * FROM seasons"),
-    episodes: h.all("SELECT id, monitored, uhd FROM episodes ORDER BY id"),
+    episodes: h.all(
+      "SELECT id, monitored, uhd, dropped FROM episodes ORDER BY id",
+    ),
   });
   const media = () => [...files(h.root), ...files(h.tv)];
   const trashed = () => media().filter((f) => f.startsWith(".kestrel-trash/"));
-  const put = (id: number, season: number | null = null) =>
-    h.byHand(() => trash.put(id, season));
+  const put = (
+    id: number,
+    season: number | null = null,
+    copy: "hd" | "uhd" | null = null,
+  ) => h.byHand(() => trash.put(id, season, copy));
   const undo = (id = trash.list().entries[0]!.id) =>
     h.byHand(() => trash.undo(id));
   const deleteNow = (ids = trash.list().entries.map((e) => e.id)) =>
@@ -990,6 +995,248 @@ describe("the trash", () => {
       .preview()
       .categories.flatMap((c) => c.files.map((f) => f.path));
     expect(found.filter((f) => f.includes(".kestrel-trash"))).toEqual([]);
+  });
+});
+
+describe("one Version", () => {
+  /** The Movie and the season of above, with every file in its place and the first two episodes in 4K too. */
+  async function both(options: HarnessOptions = {}) {
+    const h = setup(options);
+    const movie = h.movie();
+    write(join(movie.dir, "4K", "film.en.srt"), "4K subtitle");
+    const { id, paths, episodes } = await h.season();
+    h.byHand(() => h.library.putVersion(id, "uhd", "4k-primary"));
+    const { id: version } = h.one<{ id: number }>(
+      "SELECT id FROM versions WHERE title_id = ? AND resolution = 'uhd'",
+      id,
+    );
+    const in4k = [0, 1].map((i) =>
+      h.file(version, paths[i]!.replace(".mkv", ".2160p.mkv"), {
+        episode: episodes[i]!,
+      }),
+    );
+    write(in4k[0]!.replace(".mkv", ".de.srt"), "4K subtitle");
+    h.db.run("UPDATE files SET misfit = 0");
+    const dropped = () =>
+      h
+        .all<{ dropped: string | null }>(
+          "SELECT dropped FROM episodes ORDER BY number",
+        )
+        .map((e) => e.dropped);
+    const seasonDropped = () =>
+      h.one<{ dropped: string | null }>(
+        "SELECT dropped FROM seasons WHERE number = 1",
+      ).dropped;
+    const entry = (copy: string | null) =>
+      h.trash.list().entries.find((e) => e.copy === copy)!.id;
+    return {
+      ...h,
+      film: movie,
+      series: { id, paths, episodes, in4k },
+      dropped,
+      seasonDropped,
+      entry,
+    };
+  }
+
+  test("goes with its own subtitles, and comes back wanted", async () => {
+    const h = await both();
+    const [known, media] = [h.known(), h.media()];
+    expect(await h.put(h.film.id, null, "uhd")).toEqual({ moved: 1, left: [] });
+    expect(files(h.film.dir)).toEqual([
+      "film.de.sup",
+      "film.en.srt",
+      "film.mkv",
+      "poster.jpg",
+    ]);
+    expect(h.known().titles).toContainEqual({
+      id: h.film.id,
+      monitored: 1,
+      series_monitor: null,
+      dropped: "uhd",
+    });
+    expect(await h.put(h.series.id, 1, "uhd")).toEqual({ moved: 2, left: [] });
+    expect(
+      [...h.series.paths, ...h.series.in4k].map((p) => existsSync(p)),
+    ).toEqual([true, true, true, false, false]);
+    expect(existsSync(h.series.paths[0]!.replace(".mkv", ".de.srt"))).toBe(
+      true,
+    );
+    expect([h.dropped(), h.seasonDropped()]).toEqual([
+      ["uhd", "uhd", "uhd"],
+      "uhd",
+    ]);
+    expect(h.trash.list().entries).toMatchObject([
+      { copy: "uhd", season: null, files: 1 },
+      { copy: "uhd", season: 1, files: 2 },
+    ]);
+    for (const e of h.trash.list().entries) await h.undo(e.id);
+    expect(h.known()).toEqual(known);
+    expect(h.media()).toEqual(media);
+  });
+
+  test("leaves the subtitles that both files go by", async () => {
+    const h = await both();
+    const other = join(h.film.dir, "film.mp4");
+    renameSync(join(h.film.dir, "4K", "film.mkv"), other);
+    h.db
+      .query("UPDATE files SET path = ? WHERE version_id = ?")
+      .run(other, h.film.uhd);
+    await h.put(h.film.id, null, "hd");
+    expect(files(h.film.dir)).toEqual([
+      "4K/film.en.srt",
+      "film.de.sup",
+      "film.en.srt",
+      "film.mp4",
+      "poster.jpg",
+    ]);
+  });
+
+  test("and then all of it can be undone in any order", async () => {
+    for (const order of [
+      ["uhd", null],
+      [null, "uhd"],
+    ]) {
+      const h = await both();
+      const known = h.known();
+      for (const copy of ["uhd", null] as const) {
+        await h.put(h.film.id, null, copy);
+        await h.put(h.series.id, 1, copy);
+      }
+      expect(h.known().files).toEqual([]);
+      for (const copy of order) {
+        const entries = h.trash.list().entries.filter((e) => e.copy === copy);
+        expect(entries).toHaveLength(2);
+        for (const e of entries) await h.undo(e.id);
+        if (copy === null && order[0] === null) {
+          // All of what was there then: 4K stays dropped.
+          expect(h.one("SELECT monitored, dropped FROM titles")).toEqual({
+            monitored: 1,
+            dropped: "uhd",
+          });
+          expect(h.dropped()).toEqual(["uhd", "uhd", "uhd"]);
+        }
+        if (copy === "uhd" && order[0] === "uhd")
+          expect(h.one("SELECT monitored, dropped FROM titles")).toEqual({
+            monitored: 0,
+            dropped: null,
+          });
+      }
+      expect(h.known()).toEqual(known);
+    }
+  });
+
+  test("that went in two parts is wanted again once both are back", async () => {
+    for (const first of [0, 1]) {
+      let failing = "e2.2160p.mkv";
+      const h = await both({
+        rename: (from, to) => {
+          if (failing && from.endsWith(failing))
+            throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+          renameSync(from, to);
+        },
+      });
+      const known = h.known();
+      expect(await h.put(h.series.id, 1, "uhd")).toMatchObject({ moved: 1 });
+      // The second try moves nothing and changes nothing.
+      expect(await h.put(h.series.id, 1, "uhd")).toMatchObject({ moved: 0 });
+      expect(h.seasonDropped()).toBe("uhd");
+      failing = "";
+      h.clock.now += 1;
+      expect(await h.put(h.series.id, 1, "uhd")).toMatchObject({ moved: 1 });
+      const { entries } = h.trash.list();
+      await h.undo(entries[first]!.id);
+      expect(h.seasonDropped()).toBe("uhd");
+      expect(h.dropped()[1 - first]).toBe("uhd"); // The one still in the trash
+      expect(h.dropped()[first]).toBeNull();
+      await h.undo(entries[1 - first]!.id);
+      expect(h.known()).toEqual(known);
+    }
+  });
+
+  test("coming back takes its new episodes along, and not one that moved in from another dropped season", async () => {
+    const h = await both();
+    const { id } = h.series;
+    h.db.run(
+      `INSERT INTO seasons (title_id, number, dropped) VALUES (${id}, 2, 'uhd'); INSERT INTO episodes (title_id, season, number, monitored, uhd, dropped) VALUES (${id}, 2, 1, 1, 1, 'uhd')`,
+    );
+    await h.put(id, 1, "uhd");
+    h.db.run("UPDATE episodes SET season = 1, number = 4 WHERE season = 2");
+    h.byHand(() => h.library.addPlaceholders(id, [{ season: 1, number: 5 }]));
+    expect(h.dropped()).toEqual(["uhd", "uhd", "uhd", "uhd", "uhd"]);
+    await h.undo();
+    expect(h.dropped()).toEqual([null, null, null, "uhd", null]);
+    expect(h.seasonDropped()).toBeNull();
+  });
+
+  test("coming back leaves one that came later and went with another season", async () => {
+    const h = await both();
+    const { id } = h.series;
+    await h.put(id, 1, "uhd");
+    h.db.run(
+      `INSERT INTO seasons (title_id, number) VALUES (${id}, 2); INSERT INTO episodes (title_id, season, number, tvdb_id, monitored, uhd) VALUES (${id}, 2, 1, 2000, 1, 1)`,
+    );
+    const { id: late } = h.one<{ id: number }>(
+      "SELECT id FROM episodes WHERE season = 2",
+    );
+    for (const { id: version } of h.all<{ id: number }>(
+      "SELECT id FROM versions WHERE title_id = ?",
+      id,
+    ))
+      h.file(version, join(h.tv, "Dark", `s2.${version}.mkv`), {
+        episode: late,
+      });
+    h.db.run("UPDATE files SET misfit = 0");
+    h.clock.now += 1;
+    await h.put(id, 2, "uhd");
+    h.db.run("UPDATE episodes SET season = 1, number = 4 WHERE season = 2");
+    const [first, second] = h.trash.list().entries;
+    await h.undo(first!.id);
+    expect(h.dropped()).toEqual([null, null, null, "uhd"]);
+    await h.undo(second!.id);
+    expect(h.dropped()).toEqual([null, null, null, null]);
+  });
+
+  test("stays dropped once it is deleted for good", async () => {
+    const h = await both();
+    await h.put(h.film.id, null, "uhd");
+    await h.put(h.series.id, 1, "uhd");
+    h.clock.now += 8 * day;
+    await h.byHand(() => h.trash.run());
+    expect(h.trashed()).toEqual([]);
+    expect(h.one("SELECT monitored, dropped FROM titles")).toEqual({
+      monitored: 1,
+      dropped: "uhd",
+    });
+    expect(h.dropped()).toEqual(["uhd", "uhd", "uhd"]);
+  });
+
+  test("is wanted as before when nothing could be moved", async () => {
+    const h = await both({
+      rename: () => {
+        throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+      },
+    });
+    const known = h.known();
+    expect(await h.put(h.film.id, null, "uhd")).toMatchObject({ moved: 0 });
+    expect(await h.put(h.series.id, 1, "uhd")).toMatchObject({ moved: 0 });
+    expect(h.known()).toEqual(known);
+  });
+
+  test("never goes when the other one is not all on the disk", async () => {
+    const h = await both();
+    const known = h.known();
+    const refused = async (...args: Parameters<typeof h.put>) =>
+      expect(h.put(...args)).rejects.toThrow("not all on the disk");
+    await refused(h.series.id, 1, "hd"); // 4K has no third episode
+    rmSync(h.series.paths[1]!);
+    await refused(h.series.id, 1, "uhd");
+    rmSync(h.film.path);
+    await refused(h.film.id, null, "uhd");
+    symlinkSync(join(h.film.dir, "4K", "film.mkv"), h.film.path);
+    await refused(h.film.id, null, "uhd");
+    expect(h.trashed()).toEqual([]);
+    expect(h.known()).toEqual(known);
   });
 });
 
