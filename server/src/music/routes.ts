@@ -57,13 +57,15 @@ export function musicHandlers(music: Music): Handler[] {
       ["music"],
     ),
     handle(contract.getAlbum, ({ params }) => {
-      const { album, tracks } = music.album(params.id);
+      const { album, tracks, files, failed } = music.album(params.id);
       return {
         album: albumView(album),
         tracks: tracks.map(({ lengthMs, ...t }) => ({
           ...t,
           length_ms: lengthMs,
         })),
+        files,
+        failed: failed && { ...failed, at: at(failed.at) },
       };
     }),
     handle(

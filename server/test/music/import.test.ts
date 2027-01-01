@@ -8,6 +8,7 @@ import {
   readFileSync,
   renameSync,
   rmdirSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -219,6 +220,47 @@ test("a finished album is filed whole, its job goes and Plex is told", async () 
   expect(told).toEqual([album()]);
   app.store.close();
   app = start();
+});
+
+test("an album's page says what is filed, and why the last download failed", async () => {
+  const look = async () => {
+    const { files, failed } = (await call("GET", "/music/albums/1")).body;
+    return { files, failed };
+  };
+  expect(await look()).toEqual({ files: null, failed: null });
+  await download({ "a.flac": "broken", "b.flac": song(4, 2) });
+  expect(await look()).toMatchObject({
+    files: null,
+    failed: { release_name: flac, failure: "invalid", message: null },
+  });
+
+  await download({ "a.flac": song(3, 1), "b.flac": song(9, 2) });
+  // It waits for a person, which the queue tells. Given up by hand, there is nothing to tell.
+  expect((await look()).failed).toBeNull();
+  const stalled = (await call("GET", "/queue")).body.stalled[0];
+  expect(stalled.grab.album.id).toBe(1);
+  await call("POST", `/grabs/${stalled.grab.id}/discard`);
+  expect((await look()).failed).toBeNull();
+
+  await download(whole);
+  expect(await look()).toEqual({
+    files: {
+      folder: album(),
+      size: whole["a.flac"].length + whole["b.flac"].length,
+      codec: "flac",
+      bitrate: 900_000,
+      bit_depth: 16,
+    },
+    failed: null,
+  });
+
+  // On a disk that is not there it is still filed; deleted by hand it is not.
+  renameSync(music, `${music}-away`);
+  expect((await look()).files).not.toBeNull();
+  renameSync(`${music}-away`, music);
+  rmSync(album(), { recursive: true });
+  write(join(music, "Others/x.flac"));
+  expect((await look()).files).toBeNull();
 });
 
 test("another edition of the album is taken with its own track list", async () => {

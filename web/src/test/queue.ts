@@ -10,6 +10,7 @@ export type { QueueItem };
 /** An active Grab of the Movie Paddington (Title 5), three quarters downloaded. */
 export const queueItem = (over: Partial<QueueItem> = {}): QueueItem => ({
   grab_id: 1,
+  album: null,
   title_id: 5,
   has_poster: false,
   version_id: 11,
@@ -50,10 +51,10 @@ type Flat = Pick<QueueItem, "grab_id" | "slot" | "episodes" | "episode_ids"> &
     | "failure"
     | "failure_message"
     | "blocklist_reason"
-    | "album"
     | "overridden"
     | "updated_at"
-  >;
+    | "album"
+  > & { album?: Grab["album"] };
 
 /** The server's shape of a fixture Grab, which the tests write flat, as the screens read it. */
 export const rawGrab = ({
@@ -78,7 +79,7 @@ export const rawGrab = ({
   state: "downloading",
   failure: null,
   failure_message: null,
-  album: null,
+  album: grab.album ?? null,
   blocklist_reason: null,
   overridden: false,
   updated_at: grab.grabbed_at,
@@ -154,6 +155,7 @@ export const grab = (
   slot: "hd" | "uhd",
   pct: number,
 ): QueueItem => ({
+  album: null,
   grab_id: titleId * 100,
   bytes_per_second: 0,
   title_id: titleId,

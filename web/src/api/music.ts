@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addAlbum,
   getAlbum,
+  grabAlbumRelease,
+  listAlbumReleases,
   listAlbums,
   removeAlbum,
   searchAlbums,
@@ -13,6 +15,7 @@ import { apiUrl, call } from "./v2";
 
 export type Album = Reply<typeof listAlbums>["albums"][number];
 export type AlbumDetail = Reply<typeof getAlbum>;
+export type AlbumRelease = Reply<typeof listAlbumReleases>["items"][number];
 export type FoundAlbum = Reply<typeof searchAlbums>["albums"][number];
 
 export const coverUrl = (id: number) => `${apiUrl}/music/albums/${id}/cover`;
@@ -59,5 +62,38 @@ function useChange<V, R>(run: (v: V) => Promise<R>) {
 
 export const useAddAlbum = () =>
   useChange((mbid: string) => call(addAlbum, { body: { mbid } }));
+/** Resolves to the files that were changed since, and so were kept. */
 export const useRemoveAlbum = () =>
-  useChange((id: number) => call(removeAlbum, { params: { id } }));
+  useChange(({ id, deleteFiles }: { id: number; deleteFiles: boolean }) =>
+    call(removeAlbum, {
+      params: { id },
+      query: { delete_files: deleteFiles },
+    }),
+  );
+
+/** Asks the indexers, so only when a person does: it loads nothing by itself. */
+export const useAlbumReleases = (id: number) =>
+  useQuery({
+    queryKey: ["releases", "album", id],
+    enabled: false,
+    retry: false,
+    queryFn: ({ signal }) =>
+      call(listAlbumReleases, { params: { id }, signal }),
+  });
+
+export function useGrabAlbum(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (releaseId: string) =>
+      call(grabAlbumRelease, { params: { id, release_id: releaseId } }),
+    onSuccess: async () => {
+      await Promise.all(
+        [["queue"], ["music", "album", id]].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      );
+      // If this one fails, the list from before would offer it again.
+      qc.removeQueries({ queryKey: ["releases", "album", id] });
+    },
+  });
+}

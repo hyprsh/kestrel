@@ -60,8 +60,8 @@ function keysOf(h: ChangedHint): string[][] {
     case "attention":
       return [["attention"], ["status"]];
     case "grab":
-      // Activity's lists of stalled and finished Grabs (GET /grabs).
-      return [["grabs"], ["requests"]];
+      // Activity's lists of stalled and finished Grabs (GET /grabs), and what an Album's page says of its last one.
+      return [["grabs"], ["requests"], ["music"]];
     case "request":
       return [["requests"]];
     default:

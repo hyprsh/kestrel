@@ -14,9 +14,13 @@ import { DestructiveActionModal } from "../components/DestructiveActionModal";
 import { DotsMenu, MenuItem } from "../components/Menu";
 import { Note } from "../components/Note";
 import { Skeleton } from "../components/Skeleton";
+import { Checkbox } from "../components/Checkbox";
+import { useToasts } from "../components/Toast";
 import { plural } from "../format";
+import { size } from "../library/bits";
 import { TitleCorner } from "../layout/TitleHeader";
 import { BackToLibrary } from "../library/TitleDetail";
+import { AlbumDownload } from "./AlbumDownload";
 import { Poster } from "../poster";
 import { usePhone } from "../responsive";
 
@@ -53,7 +57,11 @@ export function AlbumPage({
     >
       {!phone && <BackToLibrary onClick={onClose} />}
       {album.data && !gone ? (
-        <Body detail={album.data} onClose={onClose} />
+        <Body
+          detail={album.data}
+          onClose={onClose}
+          focusPage={() => page.current?.focus()}
+        />
       ) : gone ? (
         <Note size="small">This album is not in the Library.</Note>
       ) : album.isError ? (
@@ -77,16 +85,31 @@ const minutes = (ms: number) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
+/** "FLAC 16-bit", "MP3 320 kbit/s". */
+const quality = (f: NonNullable<AlbumDetail["files"]>) =>
+  [
+    f.codec.toUpperCase(),
+    f.bit_depth
+      ? `${f.bit_depth}-bit`
+      : f.bitrate > 0 && `${Math.round(f.bitrate / 1000)} kbit/s`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
 function Body({
-  detail: { album, tracks },
+  detail: { album, tracks, files, failed },
   onClose,
+  focusPage,
 }: {
   detail: AlbumDetail;
   onClose: () => void;
+  focusPage: () => void;
 }) {
   const phone = usePhone();
   const remove = useRemoveAlbum();
   const [removing, setRemoving] = useState(false);
+  const toasts = useToasts();
+  const [deleteFiles, setDeleteFiles] = useState(false);
   const discs = [...new Set(tracks.map((t) => t.disc))];
 
   const name = (
@@ -101,9 +124,18 @@ function Body({
   );
   const facts = (
     <div className="text-sm text-muted-foreground">
-      {[album.type, album.year, plural(album.tracks, "track")]
+      {[
+        album.type,
+        album.year,
+        plural(album.tracks, "track"),
+        files && quality(files),
+        files && size(files.size),
+      ]
         .filter(Boolean)
         .join(" · ")}
+      {files && (
+        <span className="block text-xs wrap-anywhere">{files.folder}</span>
+      )}
     </div>
   );
   const link = (
@@ -132,6 +164,14 @@ function Body({
       size="square"
       src={coverUrl(album.id)}
       alt={`${album.title} cover`}
+    />
+  );
+  const download = (
+    <AlbumDownload
+      id={album.id}
+      files={files}
+      failed={failed}
+      focusPage={focusPage}
     />
   );
   const list = (
@@ -190,6 +230,7 @@ function Body({
           </div>
           {/* The menu sits in the header, across from Back. */}
           <TitleCorner>{menu}</TitleCorner>
+          {download}
           {list}
         </div>
       ) : (
@@ -202,6 +243,7 @@ function Body({
             </div>
             {facts}
             {link}
+            {download}
             {list}
           </div>
         </div>
@@ -209,15 +251,41 @@ function Body({
       <DestructiveActionModal
         open={removing}
         title={`Remove ${album.title}?`}
-        description="It leaves the Library. No file is deleted."
+        description={
+          files ? (
+            <Checkbox
+              checked={deleteFiles}
+              onChange={setDeleteFiles}
+              description="Only files Kestrel filed and nobody changed since."
+            >
+              Also delete files
+            </Checkbox>
+          ) : (
+            "It leaves the Library. A download of it is stopped."
+          )
+        }
         confirmLabel="Remove Album"
         loading={remove.isPending}
         error={remove.error}
         onCancel={() => {
           remove.reset();
+          setDeleteFiles(false);
           setRemoving(false);
         }}
-        onConfirm={() => remove.mutate(album.id, { onSuccess: onClose })}
+        onConfirm={() =>
+          remove.mutate(
+            { id: album.id, deleteFiles },
+            {
+              onSuccess: ({ left }) => {
+                if (left.length)
+                  toasts.warning(
+                    `Kept ${plural(left.length, "file")} of ${album.title}, changed since Kestrel filed ${left.length === 1 ? "it" : "them"}`,
+                  );
+                onClose();
+              },
+            },
+          )
+        }
       />
     </>
   );

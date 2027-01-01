@@ -21,6 +21,7 @@ type GrabSteps = Reply<typeof getGrabSteps>;
 /** A Grab of the Movie Paddington (Title 5) in HD that was imported an hour ago. */
 export const grabEntry = (over: Partial<GrabEntry> = {}): GrabEntry => ({
   grab_id: 21,
+  album: null,
   title_id: 5,
   has_poster: false,
   version_id: 11,

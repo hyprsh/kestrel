@@ -2,6 +2,8 @@
  * Music: albums the household wants. An Album stands beside Titles, not among them: it has no Versions or Profile, and
  * what it is comes from MusicBrainz. Without a music Root folder Music is off, and nothing outside is asked.
  */
+import { existsSync } from "node:fs";
+import { dirname } from "node:path";
 import { searchTitles } from "../acquire/names.ts";
 import { createBlocked } from "../acquire/releases.ts";
 import { conflict, notFound, Problem } from "../api/problem.ts";
@@ -112,6 +114,53 @@ export function createMusic({
       )
       .all(id);
 
+  function filesOf(id: number) {
+    const row = db
+      .query<
+        {
+          path: string;
+          size: number;
+          codec: string;
+          bitrate: number;
+          bit_depth: number;
+        },
+        [number]
+      >(
+        // An edition is one codec as a rule; of a mixed one the worst track counts.
+        `SELECT min(path) AS path, sum(size) AS size, CAST(avg(bitrate) AS INTEGER) AS bitrate, min(bit_depth) AS bit_depth,
+           (SELECT codec FROM album_files WHERE album_id = f.album_id ORDER BY bit_depth, disc, number LIMIT 1) AS codec
+         FROM album_files f WHERE album_id = ? GROUP BY album_id`,
+      )
+      .get(id);
+    if (!row) return null;
+    const { path, ...rest } = row;
+    const folder = dirname(path);
+    // Deleted by hand, so it can be grabbed again. Of a disk that is not there nothing is known.
+    if (!existsSync(folder) && files.reachable(id)) return null;
+    return { folder, ...rest };
+  }
+
+  /** Discarding a stalled Import is a person's own choice, not a failure to tell of. */
+  function failedGrab(id: number) {
+    const last = db
+      .query<
+        {
+          state: string;
+          release_name: string;
+          failure: string;
+          message: string | null;
+          at: number;
+        },
+        [number]
+      >(
+        "SELECT state, release_name, coalesce(failure, '') AS failure, failure_message AS message, updated_at AS at FROM grabs WHERE album_id = ? ORDER BY id DESC LIMIT 1",
+      )
+      .get(id);
+    if (last?.state !== "failed" || last.failure === "discarded") return null;
+    const { state: _, ...failed } = last;
+    return failed;
+  }
+
   const taken = (a: AlbumRow) =>
     conflict(`${a.title} by ${a.artist} is in the Library already`);
 
@@ -126,6 +175,8 @@ export function createMusic({
     album: (id: number) => ({
       album: album(id),
       tracks: tracksOf(id),
+      files: filesOf(id),
+      failed: failedGrab(id),
     }),
 
     /** Albums by name, each with its id in the Library if it is there. */

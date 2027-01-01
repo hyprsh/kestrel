@@ -15,6 +15,7 @@ const slot = (
 });
 const grab = (over: Partial<QueueItem> = {}): QueueItem => ({
   grab_id: 1,
+  album: null,
   bytes_per_second: 0,
   title_id: 1,
   has_poster: false,

@@ -57,6 +57,16 @@ const screens = {
   },
   "library-music": "/library?q=kind:music",
   album: { path: (ids) => `/library/music/${ids.album}` },
+  "album-filed": { path: (ids) => `/library/music/${ids.filed}` },
+  "album-downloading": { path: (ids) => `/library/music/${ids.fetched}` },
+  "album-waiting": { path: (ids) => `/library/music/${ids.waiting}` },
+  "album-releases": {
+    path: (ids) => `/library/music/${ids.album}`,
+    prepare: async (h) => {
+      await h.page.getByRole("button", { name: "Search Releases" }).click();
+      await h.page.getByRole("list", { name: "Releases" }).waitFor();
+    },
+  },
   upcoming: "/upcoming",
   requests: "/requests",
   activity: "/activity",
@@ -159,6 +169,9 @@ try {
   const ids = {
     // The one with two discs.
     album: albums.find((a) => a.title === "Songs for a Long Winter")?.id,
+    filed: albums.find((a) => a.title === "Harbour Lights")?.id,
+    fetched: albums.find((a) => a.title === "Night Bus EP")?.id,
+    waiting: albums.find((a) => a.title === "Paper Planets")?.id,
     movie: list.find((t) => t.kind === "movie")?.id,
     series: list.find((t) => t.kind === "series")?.id,
     downloading: list.find((t) => t.title === "Paddington in Peru")?.id,

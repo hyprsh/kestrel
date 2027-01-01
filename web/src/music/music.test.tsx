@@ -1,6 +1,8 @@
 import {
   addAlbum,
   getAlbum,
+  grabAlbumRelease,
+  listAlbumReleases,
   listAlbums,
   removeAlbum,
   searchAlbums,
@@ -8,13 +10,21 @@ import {
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "bun:test";
-import type { Album, FoundAlbum } from "../api/music";
+import type {
+  Album,
+  AlbumDetail,
+  AlbumRelease,
+  FoundAlbum,
+} from "../api/music";
 import { fakeTmdb, openMenu, renderApp } from "../command/testkit";
 import { server } from "../test/server";
 import { settingsDefaults, settingsHandlers } from "../test/settings";
 import { goTo } from "../test/goTo";
 import { findToast, toastRegion } from "../test/toasts";
 import { on } from "../test/v2";
+import type { Reply } from "@contract/route.ts";
+import { fakeQueue, queueItem } from "../test/queue";
+import { fakeGrabs, grabEntry } from "../test/grabs";
 
 const album = (over: Partial<Album> = {}): Album => ({
   id: 3,
@@ -49,7 +59,18 @@ function fakeMusic({
   refuse,
   searched = async () => {},
   adding = async () => {},
+  files = null,
+  failed = null,
+  releases = [],
+  failures = [],
+  left = [],
 }: {
+  files?: AlbumDetail["files"];
+  failed?: AlbumDetail["failed"];
+  releases?: AlbumRelease[];
+  failures?: Reply<typeof listAlbumReleases>["failures"];
+  /** Files that removing keeps. */
+  left?: string[];
   on?: boolean;
   albums?: Album[];
   refuse?: string;
@@ -86,7 +107,9 @@ function fakeMusic({
         length_ms: 181_000,
       };
       return response(200).json({
-        album: state.albums[0]!,
+        album: state.albums[0],
+        files,
+        failed,
         tracks: [
           track,
           { ...track, number: 2, title: "Float", artist: "Guest" },
@@ -119,10 +142,36 @@ function fakeMusic({
       state.albums = [added, ...state.albums];
       return response(201).json(added);
     }),
-    on(removeAlbum, ({ response }) => {
-      state.asked.push("remove");
+    on(removeAlbum, ({ request, response }) => {
+      state.asked.push(
+        `remove ${new URL(request.url).searchParams.get("delete_files")}`,
+      );
       state.albums = [];
-      return response(200).json({ left: [] });
+      return response(200).json({ left });
+    }),
+    on(listAlbumReleases, ({ response }) => {
+      state.asked.push("releases");
+      return response(200).json({
+        items: releases,
+        failures,
+        searched_at: "2026-03-04T00:00:00Z",
+        indexers_asked: 2,
+      });
+    }),
+    on(grabAlbumRelease, ({ params, response }) => {
+      state.asked.push(`grab ${params.release_id}`);
+      if (refuse) return response("default").json(...problem(409, refuse));
+      fakeQueue([
+        queueItem({
+          grab_id: 9,
+          title_id: null,
+          album: { id: 3, artist: "The Examples", title: "Paper Boats" },
+          release_name: releases[0]!.name,
+          bytes_total: 100,
+          bytes_left: 60,
+        }),
+      ]);
+      return response(201).json({ grab_id: 9 });
     }),
   );
   return state;
@@ -289,13 +338,13 @@ describe("the Music tab", () => {
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Remove Album" }),
     );
-    expect(asked).not.toContain("remove");
+    expect(asked).not.toContain("remove false");
     await userEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "Remove Album",
       }),
     );
-    await waitFor(() => expect(asked).toContain("remove"));
+    await waitFor(() => expect(asked).toContain("remove false"));
     await waitFor(() => expect(location.pathname).toBe("/library"));
     await screen.findByRole("tab", { name: "Music" });
     history.back();
@@ -317,6 +366,202 @@ describe("the Music tab", () => {
         name: "Search a Movie, Series or album to add",
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("getting an album", () => {
+  const release = (over: Partial<AlbumRelease> = {}): AlbumRelease => ({
+    id: "r1",
+    name: "The_Examples-Paper_Boats-CD-FLAC-2004-GRP",
+    indexer: "NZBgeek",
+    indexer_id: 1,
+    size: 300 * 1024 ** 2,
+    published_at: null,
+    quality: "flac",
+    extra: "",
+    blocked: false,
+    grabs: 3,
+    info_url: "",
+    ...over,
+  });
+  const open = async (options: Parameters<typeof fakeMusic>[0] = {}) => {
+    const state = fakeMusic(options);
+    history.replaceState(null, "", "/library/music/3");
+    renderApp();
+    return {
+      ...state,
+      page: within(await screen.findByRole("region", { name: "Paper Boats" })),
+    };
+  };
+  const waiting = (reason: string) =>
+    fakeGrabs([
+      grabEntry({
+        grab_id: 6,
+        title_id: null,
+        album: { id: 3, artist: "The Examples", title: "Paper Boats" },
+        state: "importing",
+        stalled: {
+          reason,
+          since: "2026-03-04T00:00:00Z",
+          next_at: null,
+        },
+      }),
+    ]);
+
+  it("searches only when asked, says what a Release is, grabs one and shows its download", async () => {
+    const { page, asked } = await open({
+      releases: [
+        release(),
+        release({
+          id: "r2",
+          name: "other",
+          quality: "low",
+          extra: "live",
+          blocked: true,
+        }),
+      ],
+      failures: [
+        { indexer_id: 2, indexer: "Slow", code: "x", message: "timed out" },
+      ],
+    });
+    const button = await page.findByRole("button", { name: "Search Releases" });
+    expect(asked).not.toContain("releases");
+    await userEvent.click(button);
+    const list = await page.findByRole("list", { name: "Releases" });
+    const [first, second] = within(list).getAllByRole("listitem");
+    expect(first).toHaveTextContent(/FLAC 16-bit.*300 MB · NZBgeek/);
+    expect(second).toHaveTextContent("MP3 below 320");
+    expect(second).toHaveTextContent(
+      "On the Blocklist · May be another album: “live”",
+    );
+    expect(page.getByText("Slow: timed out")).toBeInTheDocument();
+    await userEvent.click(
+      within(first!).getByRole("button", { name: /^Grab/ }),
+    );
+    expect(asked).toContain("grab r1");
+    expect(await page.findByText("Downloading · 40%")).toBeInTheDocument();
+    expect(page.queryByRole("list", { name: "Releases" })).toBeNull();
+    // The keys go on working, and a Release that failed is not offered again from the old list.
+    expect(document.activeElement).toBe(
+      screen.getByRole("region", { name: "Paper Boats" }),
+    );
+    await userEvent.click(
+      page.getByRole("button", { name: "Cancel Download" }),
+    );
+    await page.findByRole("button", { name: "Search Releases" });
+    expect(page.queryByRole("list", { name: "Releases" })).toBeNull();
+  });
+
+  it("says why a Release could not be grabbed", async () => {
+    const refuse = "The album is there already: /data/music/x";
+    const { page } = await open({ releases: [release()], refuse });
+    await userEvent.click(
+      await page.findByRole("button", { name: "Search Releases" }),
+    );
+    await userEvent.click(await page.findByRole("button", { name: /^Grab/ }));
+    await findToast(/The album is there already: \/data\/music\/x/);
+  });
+
+  it("an Import that waits says what to do, and can be retried or discarded", async () => {
+    const state = waiting(
+      "/data/music/The Examples/Paper Boats is there already",
+    );
+    const { page } = await open();
+    expect(
+      await page.findByText(/Paper Boats is there already/),
+    ).toBeInTheDocument();
+    expect(page.getByText(/move that folder away and retry/)).toBeVisible();
+    expect(page.queryByRole("button", { name: "Search Releases" })).toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "Retry Now" }));
+    await findToast(/Trying again/);
+    expect(state.sent).toEqual(["retry 6"]);
+    await userEvent.click(page.getByRole("button", { name: "Discard…" }));
+    state.grabs = [];
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Discard",
+      }),
+    );
+    expect(
+      await page.findByRole("button", { name: "Search Releases" }),
+    ).toBeInTheDocument();
+    expect(state.sent).toEqual(["retry 6", "discard 6"]);
+  });
+
+  it("the Library shows which album waits for a person", async () => {
+    waiting("no music files");
+    fakeMusic();
+    renderApp();
+    await openMusic();
+    expect(
+      await screen.findByRole("button", { name: /Paper Boats/ }),
+    ).toHaveTextContent("Needs you");
+  });
+
+  it("a failed download says why, and another Release can be grabbed", async () => {
+    const { page } = await open({
+      failed: {
+        release_name: "bad-one",
+        failure: "invalid",
+        message: null,
+        at: "2026-03-04T00:00:00Z",
+      },
+    });
+    expect(await page.findByRole("alert")).toHaveTextContent(
+      /one of its files is broken\. No other Release is tried by itself\.bad-one/,
+    );
+    expect(
+      page.getByRole("button", { name: "Search Releases" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a filed album shows its quality and folder, and its files go only when ticked", async () => {
+    const { page, asked } = await open({
+      files: {
+        folder: "/data/music/The Examples/Paper Boats",
+        size: 300 * 1024 ** 2,
+        codec: "mp3",
+        bitrate: 319_900,
+        bit_depth: 0,
+      },
+      left: ["/data/music/The Examples/Paper Boats/01 - Fold.mp3"],
+    });
+    expect(
+      await page.findByText(/3 tracks · MP3 320 kbit\/s · 300 MB/),
+    ).toBeInTheDocument();
+    expect(
+      page.getByText("/data/music/The Examples/Paper Boats"),
+    ).toBeInTheDocument();
+    expect(page.queryByRole("button", { name: "Search Releases" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Album actions" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Remove Album" }),
+    );
+    const dialog = () => within(screen.getByRole("alertdialog"));
+    const box = () =>
+      dialog().getByRole("checkbox", { name: "Also delete files" });
+    await screen.findByRole("alertdialog");
+    expect(box()).not.toBeChecked();
+    await userEvent.click(box());
+    // A tick is for this time only.
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Album actions" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Remove Album" }),
+    );
+    await screen.findByRole("alertdialog");
+    expect(box()).not.toBeChecked();
+    await userEvent.click(box());
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Remove Album" }),
+    );
+    await waitFor(() => expect(asked).toContain("remove true"));
+    await findToast(/Kept 1 file of Paper Boats/);
   });
 });
 

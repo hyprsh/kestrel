@@ -41,7 +41,7 @@ What it knows (MOVIES and SERIES below):
   has Breaking Bad on theirs and Ellie Paddington; GET /_ctl?watchlist=1 adds two more titles
   that Watchlist sync requests on its next pass (=0 removes them).
 """
-import argparse, json, os, sys, time, datetime, hashlib
+import argparse, json, os, re, sys, time, datetime, hashlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from xml.sax.saxutils import escape
@@ -273,7 +273,8 @@ def caps():
 <tv-search available="yes" supportedParams="q,tvdbid,imdbid,tmdbid,season,ep"/>
 <movie-search available="yes" supportedParams="q,imdbid,tmdbid"/></searching>
 <categories><category id="2000" name="Movies"><subcat id="2040" name="HD"/><subcat id="2045" name="UHD"/></category>
-<category id="5000" name="TV"><subcat id="5040" name="HD"/><subcat id="5045" name="UHD"/></category></categories></caps>"""
+<category id="5000" name="TV"><subcat id="5040" name="HD"/><subcat id="5045" name="UHD"/></category>
+<category id="3000" name="Audio"><subcat id="3010" name="MP3"/><subcat id="3040" name="Lossless"/></category></categories></caps>"""
 
 
 def rss(items):
@@ -329,8 +330,26 @@ def season_extras(season):
     return rows
 
 
+def music_releases(q):
+    """Always there, whatever _ctl says: an Album is only grabbed by hand."""
+    words = lambda s: re.findall(r"\w+", s.lower().replace("'", ""))
+    rows = []
+    for a in ALBUMS.values():
+        if not set(words(a["title"])) <= set(words(q)):
+            continue
+        name = "-".join("_".join(re.findall(r"\w+", a[k].replace("'", ""))) for k in ("artist", "title"))
+        mb = sum(s for d in a["discs"] for _, s in d) / 8
+        rows += [(f"{name}-CD-FLAC-{a['year']}-DEMO", int(mb * 900_000), 3040, {}),
+                 (f"{name}-24BIT-96KHZ-WEB-FLAC-{a['year']}-DEMO", int(mb * 2_800_000), 3040, {}),
+                 (f"{name}-WEB-320-{a['year']}-DEMO", int(mb * 320_000), 3010, {}),
+                 (f"{name}-Live-CD-FLAC-{a['year']}-DEMO", int(mb * 1_100_000), 3040, {})]
+    return rows
+
+
 def releases(qs):
     t = qs.get("t", [""])[0]
+    if qs.get("cat", [""])[0].startswith("3"):
+        return rss(music_releases(qs.get("q", [""])[0]))
     if t in ("tvsearch", "movie", "search"):
         time.sleep(0.6)  # a real indexer takes a moment: Health's "Answering · 0.6 s" comes from these
     if not STATE["releases"] or t not in ("tvsearch", "movie", "search"):
