@@ -21,7 +21,7 @@ import { size } from "../library/bits";
 import { TitleCorner } from "../layout/TitleHeader";
 import { BackToLibrary } from "../library/TitleDetail";
 import { AlbumDownload } from "./AlbumDownload";
-import { Poster } from "../poster";
+import { AlbumCover } from "./AlbumCover";
 import { usePhone } from "../responsive";
 
 export function AlbumPage({
@@ -160,7 +160,7 @@ function Body({
     </DotsMenu>
   );
   const cover = (
-    <Poster
+    <AlbumCover
       size="square"
       src={coverUrl(album.id)}
       alt={`${album.title} cover`}

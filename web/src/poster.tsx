@@ -1,6 +1,6 @@
 // chrome: domain-visual
 // The one poster frame the SPA draws: a lazy image, or the same-size placeholder when there is none.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { apiUrl } from "./api/v2";
 import { cx } from "./ui";
 import { Skeleton } from "./components/Skeleton";
@@ -56,7 +56,7 @@ export function PosterSkeleton({ size }: { size: PosterSize }) {
 }
 
 /**
- * A poster, or an empty placeholder of the same size when `src` is null. With
+ * A poster, or a placeholder of the same size when `src` is null or cannot be loaded, empty or with `icon`. With
  * no `alt` it is decorative (a thumbnail beside the Title's name).
  */
 export function Poster({
@@ -64,37 +64,46 @@ export function Poster({
   alt = "",
   size,
   whole = false,
+  icon,
 }: {
   src: string | null;
   alt?: string;
   size: PosterSize;
   /** Shows all of a picture that is not poster-shaped, as a channel's square one, instead of filling the frame. */
   whole?: boolean;
+  icon?: ReactNode;
 }) {
   // A Skeleton fills the frame until the image has loaded (or failed), then the image fades in; reduced motion skips the fade.
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const picture = src === failed ? null : src;
   return (
     <span
       data-poster
-      data-loading={(src && !loaded) || undefined}
+      data-loading={(picture && !loaded) || undefined}
       aria-hidden={alt ? undefined : true}
       className={cx(
         "relative block shrink-0 overflow-hidden bg-gradient-to-br from-muted to-border",
         sizes[size],
       )}
     >
-      {src && !loaded && (
+      {!picture && icon && (
+        <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+          {icon}
+        </span>
+      )}
+      {picture && !loaded && (
         <span className="absolute inset-0">
           <Skeleton width="100%" height="100%" squared />
         </span>
       )}
-      {src && (
+      {picture && (
         <img
-          src={src}
+          src={picture}
           alt={alt}
           loading="lazy"
           onLoad={() => setLoaded(true)}
-          onError={() => setLoaded(true)}
+          onError={() => setFailed(picture)}
           className={cx(
             "size-full motion-safe:transition-opacity motion-safe:duration-200",
             whole ? "object-contain" : "object-cover",

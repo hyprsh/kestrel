@@ -1,8 +1,9 @@
 import { Plus } from "lucide-react";
 import { useEffect, type RefObject } from "react";
-import type { FoundAlbum } from "../api/music";
+import { foundCoverUrl, type FoundAlbum } from "../api/music";
 import { CommandMenuGroup, CommandMenuList } from "../components/CommandMenu";
 import { Separator } from "../components/ui/separator";
+import { AlbumCover } from "../music/AlbumCover";
 import { usePhone } from "../responsive";
 import { matches, Page, PhoneAction } from "./Page";
 import { Hints, Row } from "./Rows";
@@ -44,18 +45,27 @@ export function AlbumFlow({
   return (
     <Page crumbs={[album.title]} inputRef={inputRef} onPop={onPop}>
       <div className="shrink-0">
-        <div className="flex flex-col gap-1 px-4 py-3.5">
-          <div className="text-base font-semibold tracking-tight">
-            {album.title}{" "}
-            {album.year && (
-              <span className="font-normal text-muted-foreground">
-                {album.year}
-              </span>
-            )}
+        <div className="flex gap-3.5 px-4 py-3.5">
+          <span className="w-16 shrink-0">
+            <AlbumCover
+              size="square"
+              src={foundCoverUrl(album.mbid)}
+              alt={`${album.title} cover`}
+            />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="text-base font-semibold tracking-tight">
+              {album.title}{" "}
+              {album.year && (
+                <span className="font-normal text-muted-foreground">
+                  {album.year}
+                </span>
+              )}
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              {albumLine(album)}
+            </p>
           </div>
-          <p className="truncate text-xs text-muted-foreground">
-            {albumLine(album)}
-          </p>
         </div>
         <Separator />
       </div>

@@ -1,8 +1,8 @@
 // The Library's albums as covers, each opening its page.
 import { coverUrl, type Album } from "../api/music";
 import { PosterTile, PosterTiles } from "../components/PosterTiles";
+import { AlbumCover } from "./AlbumCover";
 import { downloadText, useAlbumGrabs } from "./download";
-import { Poster } from "../poster";
 
 export function AlbumGrid({
   albums,
@@ -23,7 +23,7 @@ export function AlbumGrid({
       {albums.map((a) => (
         <PosterTile
           key={a.id}
-          poster={<Poster size="square" src={coverUrl(a.id)} />}
+          poster={<AlbumCover size="square" src={coverUrl(a.id)} />}
           title={a.title}
           line={line(a)}
           tone={
