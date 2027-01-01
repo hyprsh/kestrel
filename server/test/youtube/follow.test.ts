@@ -580,6 +580,35 @@ describe("following", () => {
     expect(Date.parse(next_try_at) - Date.now()).toBeLessThanOrEqual(300_000);
   });
 
+  test("a refusal by hand in a follow's wait neither ends nor lengthens it", async () => {
+    await follow(channelLink);
+    const wait = () =>
+      server.store.db
+        .query<{ value: string }, []>(
+          "SELECT value FROM settings WHERE key = 'youtube_follow_wait'",
+        )
+        .get()!.value;
+    const until = Date.now() + 12 * 3_600_000;
+    server.store.db.run(
+      "INSERT INTO settings (key, value) VALUES ('youtube_follow_wait', ?)",
+      [JSON.stringify({ count: 4, until, reason: "No" })],
+    );
+    const before = wait();
+    const byHand = (v: string) =>
+      call("POST", "/youtube/downloads", { url: `https://youtu.be/${id(v)}` });
+    // The video comes, and its watch page is refused.
+    pageRefused = true;
+    await byHand("x");
+    await server.app.jobs.pass("youtube");
+    expect(await filed()).toBe("1:x");
+    expect(wait()).toBe(before);
+    refuses = true;
+    await byHand("y");
+    for (const hours of [0, 0.1, 0.3, 1.1]) await after(hours);
+    expect((await queue())[0]).toMatchObject({ status: "failed" });
+    expect(wait()).toBe(before);
+  });
+
   test("what changes in the pause before a video counts for it", async () => {
     await follow(channelLink);
     inChannel = "edcba";
@@ -590,9 +619,11 @@ describe("following", () => {
       refuses = true;
       await server.app.jobs.pass("youtube-follow");
       refuses = false;
+      pages = [];
     };
     await after(7);
     expect(await filed()).toBe("1:d");
+    expect(pages).toEqual([]);
     expect(await queue()).toMatchObject([{ status: "queued", done: 1 }]);
     await after(0.2);
     expect(await filed()).toBe("1:de");

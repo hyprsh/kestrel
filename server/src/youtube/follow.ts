@@ -117,10 +117,15 @@ export function createFollows(core: Core) {
   const waitUntil = () => refusal().until;
   const waiting = () => now() < waitUntil();
 
+  /** Refusals in this run of the server, also those that began no wait. */
+  let heard = 0;
+
   /** `long` skips the short waits, which a download asked for by hand has been through. */
   function refused(error: YoutubeRefused, long = false): void {
-    // One wait is enough for what was refused at the same time.
-    if (!all().length || (waiting() && !long)) return;
+    heard++;
+    // One wait is enough for what was refused at the same time, and a long one is not made longer.
+    if (!all().length || (waiting() && (!long || refusal().count > longWait)))
+      return;
     const before = refusal().count;
     const count = long ? Math.max(before, longWait) : before;
     const until =
@@ -143,8 +148,8 @@ export function createFollows(core: Core) {
    * YouTube answered this server: the next refusal starts with the short wait again. Not when it refused something
    * else since there were `before` refusals, when the answer was asked for.
    */
-  function answered(before = refusal().count): void {
-    if (before && refusal().count === before)
+  function answered(before = heard): void {
+    if (refusal().count && heard === before)
       documents.put(waitKey, { count: 0, until: 0, reason: "" });
   }
 
@@ -259,7 +264,7 @@ export function createFollows(core: Core) {
   async function check(signal: AbortSignal): Promise<void> {
     const due = all().filter((f) => f.next_check_at <= now() + togetherMs);
     if (!due.some((f) => f.next_check_at <= now())) return;
-    const refusals = refusal().count;
+    const refusals = heard;
     const next = now() + checkEveryMs + Math.random() * spreadMs;
     for (const [i, f] of due.entries()) {
       if (i) await core.wait(between(pauseMs), signal);
@@ -373,7 +378,7 @@ export function createFollows(core: Core) {
     row,
     waitUntil,
     waiting,
-    refusals: () => refusal().count,
+    refusals: () => heard,
     refused,
     answered,
     obstacle,

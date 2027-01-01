@@ -1033,14 +1033,15 @@ export function createYoutube(deps: YoutubeDeps) {
         signal.throwIfAborted();
         if (followed) {
           if (follows.wants(followed.id, ref.id) === "now") await pause(signal);
+          // All of this may have changed in the pause.
+          const held = () => byHand() || follows.waiting();
+          if (held()) return update({ status: "queued" });
           // The video before may have given the show its kids rating.
           const suited = ref.kids
             ? "marked"
             : await suits(channel(followed.show.id), ref.id, signal);
           if (suited === "marked") ref.kids = 1;
-          // All of this may have changed in the pause.
-          if (byHand() || follows.waiting())
-            return update({ status: "queued" });
+          if (held()) return update({ status: "queued" });
           // What is left still waits in the follow, which decides about it anew.
           if (
             follows.obstacle(followed.show) ||
