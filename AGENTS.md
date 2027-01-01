@@ -14,7 +14,7 @@ For one household's media library. One app that finds, downloads and files movie
 4. Kestrel files and fills. Who may watch which copy is the media server's choice.
 5. Moving in from Radarr and Sonarr must not mean downloading the library again.
 
-Usenet only for now, with SABnzbd. Besides Titles, Kestrel fetches a YouTube link when asked, with yt-dlp; it follows no channel and uses no YouTube account.
+Usenet only for now, with SABnzbd. Besides Titles, Kestrel fetches a YouTube link when asked, with yt-dlp. Following a channel or playlist, so that new videos come by themselves, is decided but not built yet (#677). No YouTube account is used, and no video is deleted by itself.
 
 Left out:
 

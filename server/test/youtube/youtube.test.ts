@@ -121,6 +121,7 @@ describe("downloads", () => {
   const forKids = new Set<string>();
   const unaskable = new Set<string>();
   const asked = new Set<string>();
+  const pauses: number[] = [];
 
   async function start(ytdlp: YtDlp) {
     const dir = tempDir();
@@ -129,6 +130,7 @@ describe("downloads", () => {
     server = startApp({
       dir,
       ytdlp,
+      youtubeSleep: async (ms) => void pauses.push(ms),
       pictureFetch: (async (url: string) => {
         const watched = /watch\?v=(.+)$/.exec(url)?.[1];
         if (watched) asked.add(watched);
@@ -160,6 +162,7 @@ describe("downloads", () => {
     forKids.clear();
     unaskable.clear();
     asked.clear();
+    pauses.length = 0;
     return start(fake());
   });
   afterEach(() => server.stop());
@@ -217,6 +220,100 @@ describe("downloads", () => {
     expect(download).toMatchObject({ status: "failed", done: 1, total: 2 });
     expect(download.error).toContain("Join this channel");
     expect(await channels()).toMatchObject([{ videos: 1 }]);
+  });
+
+  test("a pause is kept between two downloads, and none for what is there", async () => {
+    await fetchLink("https://www.youtube.com/@TestKids");
+    expect(pauses).toHaveLength(1);
+    // Another request is not a way around it.
+    await fetchLink(`https://youtu.be/${ids.three}`);
+    expect(pauses).toHaveLength(2);
+    await fetchLink("https://www.youtube.com/@TestKids");
+    expect(pauses).toHaveLength(2);
+    for (const ms of pauses) {
+      expect(ms).toBeGreaterThan(5_000);
+      expect(ms).toBeLessThanOrEqual(20_000);
+    }
+  });
+
+  test("YouTube refusing ends the download, and asking again goes on from there", async () => {
+    for (const refusal of [
+      "HTTP Error 429: Too Many Requests",
+      "[youtube] x: Sign in to confirm you’re not a bot",
+      "[youtube] x: Video unavailable. This content isn’t available, try again later",
+    ]) {
+      await server.stop();
+      const tried: string[] = [];
+      let refuses = true;
+      const base = fake([ids.three, ids.two, ids.one]);
+      await start({
+        ...base,
+        async download(id, dir) {
+          tried.push(id);
+          if (refuses && id !== ids.one) throw new Error(refusal);
+          return base.download(id, dir);
+        },
+      });
+      const stopped = await fetchLink("https://www.youtube.com/@TestKids");
+      expect(stopped).toMatchObject({ status: "failed", done: 1, total: 3 });
+      expect(stopped.error).toContain("YouTube refuses for now");
+      expect(tried).toEqual([ids.one, ids.two]);
+      refuses = false;
+      expect(
+        await fetchLink("https://www.youtube.com/@TestKids"),
+      ).toMatchObject({ status: "done", done: 3 });
+      expect(tried).toEqual([ids.one, ids.two, ids.two, ids.three]);
+    }
+  });
+
+  test("YouTube refusing the look-up is said too, and files no video outside its playlist", async () => {
+    await server.stop();
+    const refuse = async () => {
+      throw new Error("HTTP Error 429: Too Many Requests");
+    };
+    await start({ ...fake(), playlist: refuse, channel: refuse });
+    for (const url of [
+      "https://www.youtube.com/@TestKids",
+      `https://www.youtube.com/watch?v=${ids.one}&list=PLstories`,
+    ]) {
+      const refused = await fetchLink(url);
+      expect(refused.status).toBe("failed");
+      expect(refused.error).toContain("YouTube refuses for now");
+    }
+    expect(await channels()).toEqual([]);
+  });
+
+  test("a refused playlist still remembers the show chosen for it", async () => {
+    await server.stop();
+    await start({
+      ...fake(),
+      download: async () => {
+        throw new Error("HTTP Error 429: Too Many Requests");
+      },
+    });
+    server.store.db.run(
+      "INSERT INTO youtube_channels (youtube_id, title, root_folder, folder, added_at) VALUES ('show:x', 'Evenings', ?, 'Evenings (YouTube)', 0)",
+      [shows],
+    );
+    const url = "https://www.youtube.com/playlist?list=PLstories";
+    await call("POST", "/youtube/downloads", { url, show: "Evenings" });
+    await pass();
+    expect(
+      (await call("GET", `/youtube/lookup?url=${encodeURIComponent(url)}`))
+        .body,
+    ).toEqual({ show: "Evenings" });
+  });
+
+  test("a list's videos for paying members only are left out", async () => {
+    await server.stop();
+    const list = listing([ids.bad, ids.one]);
+    list.videos[0] = { ...list.videos[0]!, membersOnly: true } as never;
+    await start({ ...fake(), channel: async () => list });
+    expect(await fetchLink("https://www.youtube.com/@TestKids")).toMatchObject({
+      status: "done",
+      done: 1,
+      total: 1,
+    });
   });
 
   test("a folder that is not the channel's is never written into", async () => {
@@ -934,13 +1031,16 @@ describe("yt-dlp", () => {
   test("a listing is read from its JSON, without streams still to come", async () => {
     const path = script(
       tempDir(),
-      `echo '{"channel_id":"UCx","channel":"X","entries":[{"id":"a","title":"A"},{"id":"b","live_status":"is_upcoming"}]}'`,
+      `echo '{"channel_id":"UCx","channel":"X","entries":[{"id":"a","title":"A"},{"id":"b","live_status":"is_upcoming"},{"id":"c","title":"C","availability":"subscriber_only"}]}'`,
     );
     expect(await createYtDlp(() => path).channel("@x", 5)).toEqual({
       channelId: "UCx",
       channelName: "X",
       title: "",
-      videos: [{ id: "a", title: "A" }],
+      videos: [
+        { id: "a", title: "A" },
+        { id: "c", title: "C", membersOnly: true },
+      ],
     });
   });
 

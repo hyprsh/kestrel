@@ -116,6 +116,8 @@ export interface AppOptions {
   ytdlp?: YtDlp;
   /** What fetches a YouTube channel's pictures. */
   pictureFetch?: typeof fetch;
+  /** How the pause between two YouTube downloads is waited out. */
+  youtubeSleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource;
   /** The web app's build. `main` passes it; without one only the API is served. */
@@ -170,6 +172,7 @@ export function createApp({
   prober = ffprobe,
   web,
   ytdlp,
+  youtubeSleep,
   pictureFetch,
 }: AppOptions) {
   const history = createHistory(store);
@@ -303,6 +306,7 @@ export function createApp({
     kick: () => jobs.kick("youtube"),
     describeSoon: () => jobs.kick("youtube-details"),
     fetch: pictureFetch ?? fetch,
+    sleep: youtubeSleep,
   });
 
   // A download client may never delete in or above where the Library lives.
