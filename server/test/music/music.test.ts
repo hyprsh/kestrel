@@ -152,7 +152,9 @@ test("an album is found, added with its tracks and removed", async () => {
       album_id: null,
     },
   ]);
-  expect(calls[0]!.url.searchParams.get("query")).toBe("paper boats");
+  expect(calls[0]!.url.searchParams.get("query")).toBe(
+    '(releasegroup:"paper" OR artist:"paper" OR creditname:"paper") AND (releasegroup:"boats" OR artist:"boats" OR creditname:"boats") AND NOT primarytype:single',
+  );
   expect(calls[0]!.agent).toMatch(/^Kestrel\/dev \( https:/);
   expect(calls[0]!.redirect).toBe("error");
 
@@ -281,6 +283,44 @@ test("requests to MusicBrainz go one after the other, a gap apart", async () => 
     expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(38);
 });
 
+test("the album with the most editions is first, and any word will do only when not all are found", async () => {
+  let all = [
+    { ...groups[group], id: id(5), title: "Tribute to Paper Boats", count: 1 },
+    { ...groups[group], count: 76 },
+    { ...groups[group], id: id(6), title: "Paper Boats Live", count: 6 },
+  ];
+  const { fetch, calls } = outside((url) =>
+    url.searchParams.has("dismax")
+      ? undefined
+      : json({ "release-groups": all }),
+  );
+  const musicbrainz = new MusicBrainz({ version: "1", fetch, gapMs: 1 });
+  const titles = async (query: string) =>
+    (await musicbrainz.search(query)).map((a) => a.title);
+  const asked = () =>
+    calls.splice(0).map((c) => c.url.searchParams.get("query"));
+  expect(await titles("paper boats")).toEqual([
+    "Paper Boats",
+    "Paper Boats Live",
+    "Tribute to Paper Boats",
+  ]);
+  expect(asked()).toHaveLength(1);
+
+  // Typed search syntax stays text, and a sign alone is no word.
+  await titles('a" OR b\\ & (c:d)');
+  const word = (w: string) =>
+    `(releasegroup:"${w}" OR artist:"${w}" OR creditname:"${w}")`;
+  expect(asked()).toEqual([
+    `${["a ", "OR", "b ", "(c:d)"].map(word).join(" AND ")} AND NOT primarytype:single`,
+  ]);
+
+  all = [];
+  expect(await titles("papr boats")).toEqual(["Paper Boats"]);
+  expect(asked()).toEqual([expect.any(String), "papr boats"]);
+  await titles("???");
+  expect(asked()).toEqual(["???"]);
+});
+
 test("a search nobody waits for any more costs no request", async () => {
   const { fetch, calls } = outside();
   const musicbrainz = new MusicBrainz({ version: "1", fetch, gapMs: 20 });
@@ -292,10 +332,9 @@ test("a search nobody waits for any more costs no request", async () => {
   await expect(left).rejects.toThrow();
   expect(await first).toHaveLength(1);
   expect(await last).toHaveLength(1);
-  expect(calls.map((c) => c.url.searchParams.get("query"))).toEqual([
-    "p",
-    "paper",
-  ]);
+  expect(
+    calls.map((c) => /"(\w+)"/.exec(c.url.searchParams.get("query")!)![1]),
+  ).toEqual(["p", "paper"]);
 });
 
 test("a search whose page has gone is no error in the log", async () => {

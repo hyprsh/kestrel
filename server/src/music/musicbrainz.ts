@@ -22,6 +22,8 @@ const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const maxName = 500;
 /** No real album comes near it. */
 const maxTracks = 1000;
+/** More words of a search than these are not asked for. */
+const maxWords = 20;
 const maxEditions = 5;
 
 export const isMbid = (id: string) => uuid.test(id);
@@ -47,6 +49,19 @@ export interface FullAlbum extends FoundAlbum {
   releaseMbid: string;
   tracks: Track[];
 }
+
+/**
+ * Asks for albums with every word in their title or artist, or "" without a word. In quotes nothing of a word is read as
+ * search syntax.
+ */
+const everyWord = (query: string) =>
+  query
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
+    .slice(0, maxWords)
+    .map((word) => `"${word.replace(/["\\]/g, " ")}"`)
+    .map((w) => `(releasegroup:${w} OR artist:${w} OR creditname:${w})`)
+    .join(" AND ");
 
 const name = (v: unknown) => text(v).trim().slice(0, maxName);
 
@@ -229,15 +244,22 @@ export class MusicBrainz {
 
   /** What a typed artist and album could mean, best first. Single songs are left out. `signal`: nobody waits any more. */
   async search(query: string, signal?: AbortSignal): Promise<FoundAlbum[]> {
-    // dismax takes the text as words, so nothing in it is read as search syntax.
-    const found = await this.#get(
-      "release-group",
-      { query, dismax: "true", limit: "50" },
-      signal,
-    );
-    return objects(found["release-groups"])
-      .filter((g) => text(g["primary-type"]) !== "Single")
-      .flatMap((g) => albumOf(g) ?? []);
+    const ask = async (params: Record<string, string>) =>
+      objects(
+        (await this.#get("release-group", params, signal))["release-groups"],
+      ).filter((g) => text(g["primary-type"]) !== "Single");
+    const all = everyWord(query);
+    const found = all
+      ? await ask({ query: `${all} AND NOT primarytype:single`, limit: "100" })
+      : [];
+    // MusicBrainz puts titles first that repeat the artist, such as tributes. What has many editions is the known album.
+    const editions = (g: Json) => positive(g.count) ?? 0;
+    found.sort((a, b) => editions(b) - editions(a));
+    // For a word that is misspelled or not finished: what has any of them. dismax reads no search syntax either.
+    const some = found.length
+      ? found
+      : await ask({ query, dismax: "true", limit: "50" });
+    return some.flatMap((g) => albumOf(g) ?? []);
   }
 
   async #editions(mbid: string): Promise<Edition[]> {
