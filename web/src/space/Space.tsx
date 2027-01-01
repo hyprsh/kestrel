@@ -1,5 +1,5 @@
 // The Free up space screen: what watch history says can go, ticked by hand, confirmed, then moved to the trash.
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   useFreeSpace,
   useSetKeep,
@@ -17,10 +17,15 @@ import { Entity } from "../components/Entity";
 import { Note } from "../components/Note";
 import { ShowMore } from "../components/ShowMore";
 import { Tabs } from "../components/Tabs";
+import { filterChips } from "../filter/chips";
+import { FilterBar } from "../filter/FilterBar";
+import { parseQuery, valuesOf, withValue } from "../filter/query";
 import { bytesText } from "../format";
-import { PanelContent, SidePanel } from "../layout/SidePanel";
+import { FacetFilterButton, SortButton, without } from "../layout/FilterButton";
+import { FilterChips, PanelContent, SidePanel } from "../layout/SidePanel";
 import { slotNames } from "../library/slots";
 import { PageSkeleton } from "../loading";
+import { filterSpace, sortOf, spaceQualifiers } from "./filter";
 import { day, items, nameOf, Trash } from "./Trash";
 
 const keyOf = (p: Proposal) =>
@@ -42,23 +47,71 @@ const why = (p: Proposal) => {
     : `last watched ${last}`;
 };
 
+/** A release date is a day, not an instant: read in UTC so that no time zone moves it. */
+const releaseDay = (date: string) =>
+  new Date(date).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
 const kinds = [
   { value: "all", title: "All" },
-  { value: "movies", title: "Movies" },
+  { value: "movie", title: "Movies" },
   { value: "series", title: "Series" },
 ];
 
 /** How many rows are shown at first, and how many more each time. */
 const page = 50;
 
-export function Space() {
+/** `query` is the filter field's text, kept by the Shell so it can live in the address bar. */
+type Filter = { query: string; onQuery: (query: string) => void };
+
+export function Space({ query, onQuery }: Filter) {
   const { data, error } = useSpace();
+  const filter = { query, onQuery, qualifiers: spaceQualifiers };
+  const suggests = !!data && data.proposals.length > 0;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SidePanel title="Free up space" />
+      <SidePanel
+        title="Free up space"
+        filter={
+          suggests && (
+            <FilterBar
+              id="space-filter"
+              shortcut="/"
+              label="Filter the suggestions"
+              placeholder="Filter by name"
+              value={query}
+              onChange={onQuery}
+              qualifiers={spaceQualifiers}
+            />
+          )
+        }
+        controls={
+          suggests && (
+            <>
+              <FacetFilterButton {...filter} />
+              <SortButton {...filter} />
+            </>
+          )
+        }
+        chips={
+          suggests && (
+            <FilterChips
+              // The tabs show the kind.
+              chips={filterChips(query, onQuery, spaceQualifiers, [
+                "sort",
+                "kind",
+              ])}
+            />
+          )
+        }
+      />
       <PanelContent reading>
         {data ? (
-          <Loaded data={data} />
+          <Loaded data={data} query={query} onQuery={onQuery} />
         ) : error ? (
           <Note variant="error" size="small">
             {error.message}
@@ -71,17 +124,25 @@ export function Space() {
   );
 }
 
-function Loaded({ data }: { data: Overview }) {
+function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
   const keep = useSetKeep();
   const free = useFreeSpace();
   const [ticked, setTicked] = useState(() => new Set<string>());
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<(Freed & { forGood: boolean }) | null>(null);
-  const [kind, setKind] = useState("all");
-  const [limit, setLimit] = useState(page);
-  const listed = data.proposals.filter(
-    (p) => kind === "all" || (kind === "movies") === (p.season === null),
+  // The list follows the field from a deferred copy, so that typing is not held up by thousands of suggestions.
+  const applied = useDeferredValue(query);
+  const parsed = useMemo(() => parseQuery(applied, spaceQualifiers), [applied]);
+  const listed = useMemo(
+    () => filterSpace(data.proposals, parsed, Date.now()),
+    [data.proposals, parsed],
   );
+  const sort = sortOf(parsed);
+  // Another filter starts from the top again.
+  const [more, setMore] = useState({ query: applied, limit: page });
+  const limit = more.query === applied ? more.limit : page;
+  const picked = valuesOf(parseQuery(query, spaceQualifiers), "kind");
+  const kind = picked?.length === 1 ? picked[0]! : "all";
   const shown = listed.slice(0, limit);
   // Only what is on screen: a row can drop out, or be filtered away, while it is ticked.
   const chosen = shown.filter((p) => ticked.has(keyOf(p)));
@@ -164,8 +225,12 @@ function Loaded({ data }: { data: Overview }) {
             tabs={kinds}
             selected={kind}
             onChange={(value) => {
-              setKind(value);
-              setLimit(page);
+              const rest = without(query, "kind", spaceQualifiers);
+              onQuery(
+                value === "all"
+                  ? rest
+                  : withValue(rest, "kind", value, spaceQualifiers),
+              );
             }}
           />
           <div className="flex items-center justify-between gap-2 text-sm">
@@ -195,7 +260,7 @@ function Loaded({ data }: { data: Overview }) {
           )}
           {listed.length === 0 && (
             <p className="px-3 text-sm text-muted-foreground">
-              Nothing to suggest here.
+              Nothing matches the filter.
             </p>
           )}
           <Entity.List aria-label="Suggested to delete">
@@ -241,6 +306,20 @@ function Loaded({ data }: { data: Overview }) {
                         </>
                       )}
                       {why(p)}
+                      {sort === "here" && (
+                        <>
+                          <br />
+                          on the server since {day(p.arrived_at)}
+                        </>
+                      )}
+                      {sort === "released" && (
+                        <>
+                          <br />
+                          {p.released_on
+                            ? `released ${releaseDay(p.released_on)}`
+                            : "release date unknown"}
+                        </>
+                      )}
                     </>
                   }
                 />
@@ -252,7 +331,7 @@ function Loaded({ data }: { data: Overview }) {
               expanded={false}
               moreLabel="Show More"
               lessLabel="Show Less"
-              onClick={() => setLimit(limit + page)}
+              onClick={() => setMore({ query: applied, limit: limit + page })}
             />
           )}
           <div className="flex justify-end max-sm:flex-col">

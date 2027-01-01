@@ -740,7 +740,10 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                       titleIds={cleanupTitles}
                     />
                   ) : screen === "space" ? (
-                    <Space />
+                    <Space
+                      query={query}
+                      onQuery={(q) => setFilter({ screen: "space", q })}
+                    />
                   ) : screen === "library" ? (
                     <Library
                       query={query}
