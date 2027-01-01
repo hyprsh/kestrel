@@ -393,7 +393,7 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 - **Size**: at least 10, 25, 50 or 100 GB.
 - **On the server** for over 6 months, or 1, 2 or 5 years. It counts from when Kestrel imported the download. A file that was already there when you ran Adopt counts from the date of the file itself. Of several files the newest counts. A whole Movie or season that was played before that date counts from its first play.
 - **Last played** that long ago. Never played counts as the longest ago, here and when sorting.
-- **Released** that long ago: a Movie's first release anywhere in cinemas, at home or on TV, a season's first air date. If only a Movie's year is known, the end of that year counts. An unknown date matches none of these and is sorted last.
+- **Released** that long ago: a Movie's first release anywhere in cinemas, at home or on TV, a season's first air date. If only a Movie's year is known, or its first known release came later than the year after, the end of that year counts. An unknown date matches none of these and is sorted last.
 - **What goes**: the whole Movie or season, or only its HD or its 4K Version.
 
 **One unused Version** can go by itself. When a Movie or a season is not listed as a whole, and you have it in HD and in 4K but only play one of them, the other is listed: "4K goes, HD stays". That takes all of this:

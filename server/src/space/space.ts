@@ -244,9 +244,11 @@ export function createSpace(deps: SpaceDeps) {
     const releasedOn = (unit: string, { kind, year }: FileRow) => {
       const first = released.get(unit) ?? null;
       if (kind === "series" || year === null) return first;
-      // For an old Movie TMDB may only have the date of a later disc: it came out in its year all the same.
-      const yearsEnd = `${year}-12-31`;
-      return first !== null && first < yearsEnd ? first : yearsEnd;
+      // For an old Movie TMDB may only have the date of a later disc: it came out in its year all the same. The year may
+      // be that of a premiere, so a release in the next one is believed.
+      return first !== null && first <= `${year + 1}-12-31`
+        ? first
+        : `${year}-12-31`;
     };
 
     const out: (Proposal & { rank: number })[] = [];

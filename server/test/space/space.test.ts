@@ -228,8 +228,9 @@ describe("free up space", () => {
   test("says when it was released, by the year where no date is known", async () => {
     const h = setup();
     h.played({ tmdb: 99 }, 100);
-    const ids = [1, 2, 3, 4].map((tmdb) => h.movie(tmdb, 900).id);
-    const [dated, disc, yearOnly, unknown] = ids as [
+    const ids = [1, 2, 3, 4, 6].map((tmdb) => h.movie(tmdb, 900).id);
+    const [dated, disc, yearOnly, unknown, premiered] = ids as [
+      number,
       number,
       number,
       number,
@@ -245,6 +246,8 @@ describe("free up space", () => {
     date.run(dated, "US", 4, "1999-09-01");
     date.run(dated, "DE", 3, "1999-05-06");
     date.run(disc, "US", 5, "2012-03-04");
+    date.run(premiered, "FR", 1, "1999-09-01");
+    date.run(premiered, "US", 3, "2000-03-07");
     const series = (await h.series(5)) as unknown as number;
     for (const [i, episode] of h.episodeIds(series).entries())
       h.file(series, join(h.tv, "Dark", `e${i + 1}.mkv`), 900, episode);
@@ -261,6 +264,7 @@ describe("free up space", () => {
         [disc, "1999-12-31"],
         [yearOnly, "1999-12-31"],
         [unknown, null],
+        [premiered, "2000-03-07"],
         [series, first],
       ]),
     );

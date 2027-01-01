@@ -139,7 +139,8 @@ const sortValue: Record<string, (p: Proposal) => number | null> = {
   size: (p) => p.size,
   here: (p) => time(p.arrived_at),
   played: (p) => time(p.last_played_at) ?? 0,
-  released: (p) => time(p.released_on),
+  // A day, not an instant: it begins at midnight here, as the ages are counted.
+  released: (p) => time(p.released_on && `${p.released_on}T00:00`),
 };
 
 /** Each name folded once, however often the filter changes. */

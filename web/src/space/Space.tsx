@@ -339,7 +339,8 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
             <Button
               variant="error"
               size="small"
-              disabled={chosen.length === 0}
+              // Not while the list is still the last filter's.
+              disabled={chosen.length === 0 || applied !== query}
               onClick={() => {
                 setDone(null);
                 free.reset();
