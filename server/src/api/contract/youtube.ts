@@ -94,6 +94,61 @@ export const removeYoutubeDownload = route({
   params: s.object({ id: s.int() }),
 });
 
+export const youtubeFollow = s.object({
+  id: s.int(),
+  kind: s.oneOf("channel", "playlist"),
+  /** The channel's or the playlist's. */
+  youtube_id: s.string(),
+  title: s.string(),
+  /** The show its videos go into. */
+  channel_id: s.int(),
+  /** When YouTube last showed the list. */
+  checked_at: s.instant(),
+  next_check_at: s.instant(),
+  /** Why nothing new comes just now; "" otherwise. */
+  error: s.string(),
+  /** New videos still to be downloaded, those given up, and those left out of a kids' show. */
+  waiting: s.int(),
+  failed: s.int(),
+  skipped: s.int(),
+});
+
+export const listYoutubeFollows = route({
+  method: "GET",
+  path: "/youtube/follows",
+  operationId: "listYoutubeFollows",
+  summary: "The channels and playlists followed",
+  response: s.object({ follows: s.array(youtubeFollow) }),
+});
+
+export const followYoutube = route({
+  method: "POST",
+  path: "/youtube/follows",
+  operationId: "followYoutube",
+  summary:
+    "Follow a YouTube channel or playlist, so that its new videos are downloaded by themselves",
+  body: s.object({
+    url: s.string(),
+    /** One of the series Root folders, for a show that is new; left out, the first. */
+    root_folder: s.optional(s.nullable(s.string())),
+    /** The show the videos go into, as for a download. */
+    show: s.optional(s.string()),
+    /** Also download what is there now: a channel's newest 50 videos, or the whole playlist. */
+    existing: s.optional(s.boolean()),
+  }),
+  response: youtubeFollow,
+  status: 201,
+});
+
+export const unfollowYoutube = route({
+  method: "DELETE",
+  path: "/youtube/follows/:id",
+  operationId: "unfollowYoutube",
+  summary:
+    "Stop following, and what it is downloading. The videos it brought stay",
+  params: s.object({ id: s.int() }),
+});
+
 export const listYoutubeChannels = route({
   method: "GET",
   path: "/youtube/channels",

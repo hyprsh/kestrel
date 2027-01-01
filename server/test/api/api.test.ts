@@ -431,6 +431,8 @@ describe("the contract", () => {
       "/youtube/downloads",
       "/youtube/downloads/{id}",
       "/youtube/folders",
+      "/youtube/follows",
+      "/youtube/follows/{id}",
       "/youtube/lookup",
       "/youtube/match",
       "/youtube/search",

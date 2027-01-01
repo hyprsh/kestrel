@@ -19,6 +19,7 @@ export function startApp(
     ytdlp?: AppOptions["ytdlp"];
     pictureFetch?: AppOptions["pictureFetch"];
     youtubeSleep?: AppOptions["youtubeSleep"];
+    youtubeDisk?: AppOptions["youtubeDisk"];
     music?: AppOptions["music"];
   } = {},
 ) {
@@ -33,6 +34,10 @@ export function startApp(
     ytdlp: options.ytdlp,
     pictureFetch: options.pictureFetch,
     youtubeSleep: options.youtubeSleep ?? (async () => {}),
+    // The disk the tests run on may be nearly full.
+    youtubeDisk:
+      options.youtubeDisk ??
+      (() => ({ free: 2 ** 40, total: 2 ** 40, filesystem: null })),
     music: options.music,
   });
   const base = options.config?.baseUrl ?? "";

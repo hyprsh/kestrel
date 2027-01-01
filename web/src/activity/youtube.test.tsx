@@ -16,7 +16,9 @@ import { server } from "../test/server";
 import { findToast } from "../test/toasts";
 import { on } from "../test/v2";
 import { youtubeChannel, youtubeDownload } from "../test/youtube";
+import { sinceOf } from "../health/tiles";
 import { clockTime } from "../time";
+import { downloadState } from "../youtube/downloads";
 
 const NOW = new Date(2026, 9, 22, 12, 0, 0);
 beforeEach(() => {
@@ -140,13 +142,25 @@ describe("YouTube downloads in Activity", () => {
     ).toBeInTheDocument();
     expect(
       within(live).getByText(
-        `YouTube refuses · next try at ${clockTime(nextTry)} · 1 of 4 videos`,
+        `YouTube refuses · next try at ${sinceOf(nextTry)} · 1 of 4 videos`,
       ),
     ).toBeInTheDocument();
     expect(within(live).getByText("Queued")).toBeInTheDocument();
     expect(
       within(live).getByRole("heading", { name: "In progress 4" }),
     ).toBeInTheDocument();
+  });
+
+  it("name the day of a try that is not today", () => {
+    const day = new Date();
+    day.setDate(day.getDate() + 2);
+    day.setHours(8, 0);
+    const next = day.toISOString();
+    const text = downloadState(
+      youtubeDownload({ status: "queued", total: 1, next_try_at: next }),
+    );
+    expect(text).toContain(`next try at ${sinceOf(next)} · 0 of 1 video`);
+    expect(sinceOf(next)).not.toBe(clockTime(next));
   });
 
   it("are in History where they ended, among the Grabs, and in the counts", async () => {

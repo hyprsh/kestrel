@@ -16,7 +16,7 @@ import { fakeQueue, queueItem as item } from "../test/queue";
 import { server } from "../test/server";
 import { findToast } from "../test/toasts";
 import { youtubeChannel, youtubeDownload } from "../test/youtube";
-import { clockTime } from "../time";
+import { sinceOf } from "../health/tiles";
 
 const renderApp = () =>
   render(
@@ -105,7 +105,7 @@ describe("Overview", () => {
     expect(rows[0]).toHaveTextContent("Paddington");
     expect(rows[1]).toHaveTextContent("Stories");
     expect(rows[2]).toHaveTextContent(
-      `SongsYouTube refuses · next try at ${clockTime(nextTry)} · 1 of 4 videos`,
+      `SongsYouTube refuses · next try at ${sinceOf(nextTry)} · 1 of 4 videos`,
     );
 
     await userEvent.click(

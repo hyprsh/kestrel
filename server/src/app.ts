@@ -63,6 +63,7 @@ import { createMusic } from "./music/music.ts";
 import { MusicBrainz } from "./music/musicbrainz.ts";
 import { musicHandlers } from "./music/routes.ts";
 import { createYoutubeAccount } from "./youtube/account.ts";
+import { checkEveryMs as followEveryMs } from "./youtube/follow.ts";
 import { youtubeHandlers } from "./youtube/routes.ts";
 import { createYoutube } from "./youtube/youtube.ts";
 import {
@@ -137,6 +138,8 @@ export interface AppOptions {
   pictureFetch?: typeof fetch;
   /** How the pause between two YouTube downloads is waited out. */
   youtubeSleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** What says how full the disk of a followed show is. */
+  youtubeDisk?: typeof diskSpace;
   /** What asks MusicBrainz and its cover archive, and how long it waits. */
   music?: { fetch: Fetch; gapMs?: number; patienceMs?: number };
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
@@ -195,6 +198,7 @@ export function createApp({
   web,
   ytdlp,
   youtubeSleep,
+  youtubeDisk,
   pictureFetch,
   music: musicSource,
 }: AppOptions) {
@@ -326,6 +330,7 @@ export function createApp({
   const youtube = createYoutube({
     store,
     history,
+    documents,
     ytdlp: ytdlp ?? createYtDlp(ytdlpCopy.path, youtubeAccount),
     roots: () => rootFolders(documents, dataDir),
     folderChanged: media.changed,
@@ -334,6 +339,7 @@ export function createApp({
     describeSoon: () => jobs.kick("youtube-details"),
     fetch: pictureFetch ?? fetch,
     sleep: youtubeSleep,
+    disk: youtubeDisk,
   });
 
   // A download client may never delete in or above where the Library lives.
@@ -643,6 +649,12 @@ export function createApp({
     name: "youtube-details",
     run: (pass) => youtube.describe(pass.signal),
     everyMs: 3_600_000,
+  });
+  jobs.add({
+    name: "youtube-follow",
+    run: (pass) => youtube.followPass(pass.signal),
+    everyMs: 5 * 60_000,
+    runsEveryMs: followEveryMs,
   });
   // Only main asks the outside: without GitHub, yt-dlp is not updated either.
   if (github) jobs.add(ytDlpUpdates(ytdlpCopy, documents));
