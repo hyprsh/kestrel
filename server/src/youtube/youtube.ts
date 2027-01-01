@@ -103,6 +103,9 @@ export interface DownloadRow {
   created_at: number;
   /** The show asked for, "" for the channel's own or what the playlist was last put into. */
   show: string;
+  /** The show its videos went into, null while there is none. */
+  channel_id: number | null;
+  finished_at: number | null;
 }
 
 interface VideoRow {
@@ -212,6 +215,14 @@ export function createYoutube(deps: YoutubeDeps) {
         "SELECT 1 FROM youtube_videos WHERE youtube_id = ?1 OR copy_of = ?1",
       )
       .get(youtubeId);
+
+  /** The show that has a video, null for none. */
+  const showOf = (youtubeId: string) =>
+    db
+      .query<{ channel_id: number }, [string]>(
+        "SELECT channel_id FROM youtube_videos WHERE youtube_id = ?1 OR copy_of = ?1 ORDER BY youtube_id IS NULL",
+      )
+      .get(youtubeId)?.channel_id ?? null;
 
   const folderOf = (c: ChannelRow) => join(c.root_folder, c.folder);
   /**
@@ -855,6 +866,10 @@ export function createYoutube(deps: YoutubeDeps) {
       },
       detailTries,
     );
+    db.query("UPDATE youtube_downloads SET channel_id = ? WHERE id = ?").run(
+      c.id,
+      row.id,
+    );
     db.query("UPDATE youtube_videos SET kids = ? WHERE youtube_id = ?").run(
       kids,
       ref.id,
@@ -873,8 +888,17 @@ export function createYoutube(deps: YoutubeDeps) {
     const update = (set: Partial<DownloadRow>) => {
       const next = { ...download(row.id), ...set };
       db.query(
-        "UPDATE youtube_downloads SET status = ?, title = ?, total = ?, done = ?, error = ? WHERE id = ?",
-      ).run(next.status, next.title, next.total, next.done, next.error, row.id);
+        "UPDATE youtube_downloads SET status = ?, title = ?, total = ?, done = ?, error = ?, channel_id = ?, finished_at = ? WHERE id = ?",
+      ).run(
+        next.status,
+        next.title,
+        next.total,
+        next.done,
+        next.error,
+        next.channel_id,
+        next.finished_at,
+        row.id,
+      );
       changed();
     };
     update({ status: "running", error: "" });
@@ -892,6 +916,7 @@ export function createYoutube(deps: YoutubeDeps) {
         : (remembered(playlist.id) ??
           (listing.channelId ? channelBy(listing.channelId) : null));
       if (there) {
+        update({ channel_id: there.id });
         reachable(there);
         temp = join(there.root_folder, `.kestrel-youtube-${row.id}`);
       }
@@ -929,6 +954,11 @@ export function createYoutube(deps: YoutubeDeps) {
           failures.push(`${ref.title}: ${message(error)}`);
         }
       }
+      // They were all there already, maybe in another show than asked for.
+      if (!had.size) {
+        const at = videos.map((v) => showOf(v.id)).find((id) => id !== null);
+        if (at) update({ channel_id: at });
+      }
       // Also when every video was there already, and so none was filed.
       const chosen = row.show && playlist.id ? showCalled(row.show) : null;
       if (chosen) remember(playlist.id, chosen);
@@ -937,7 +967,7 @@ export function createYoutube(deps: YoutubeDeps) {
         throw new Error(
           `${failures.length} of ${videos.length} videos failed. ${failures[0]}`,
         );
-      update({ status: "done" });
+      update({ status: "done", finished_at: now() });
       refusals = 0;
       brought.delete(row.id);
     } catch (error) {
@@ -970,8 +1000,8 @@ export function createYoutube(deps: YoutubeDeps) {
     refusals = 0;
     brought.delete(row.id);
     db.query(
-      "UPDATE youtube_downloads SET status = 'failed', error = ? WHERE id = ?",
-    ).run(error, row.id);
+      "UPDATE youtube_downloads SET status = 'failed', error = ?, finished_at = ? WHERE id = ?",
+    ).run(error, now(), row.id);
     changed();
     history.record({
       kind: "youtube_failed",
@@ -1090,7 +1120,8 @@ export function createYoutube(deps: YoutubeDeps) {
   return {
     add(url: string, rootFolder?: string | null, asked = "") {
       const show = showAsked(asked);
-      if (!parseLink(url))
+      const link = parseLink(url);
+      if (!link)
         throw invalidFields([
           {
             field: "url",
@@ -1113,11 +1144,17 @@ export function createYoutube(deps: YoutubeDeps) {
         )
         .get(url.trim(), show);
       if (same) return shown(same);
+      // As far as it is known without asking YouTube, so that its page lists it while it waits.
+      const there = show
+        ? showCalled(show)
+        : link.kind === "channel"
+          ? channelBy(link.path.replace(/^channel\//, ""))
+          : remembered(link.kind === "playlist" ? link.id : link.list);
       const { lastInsertRowid } = db
         .query(
-          "INSERT INTO youtube_downloads (url, show, root_folder, status, created_at) VALUES (?, ?, ?, 'queued', ?)",
+          "INSERT INTO youtube_downloads (url, show, root_folder, status, created_at, channel_id) VALUES (?, ?, ?, 'queued', ?, ?)",
         )
-        .run(url.trim(), show, root, now());
+        .run(url.trim(), show, root, now(), there?.id ?? null);
       changed();
       deps.kick();
       return shown(download(Number(lastInsertRowid)));
@@ -1126,7 +1163,7 @@ export function createYoutube(deps: YoutubeDeps) {
     downloads: () =>
       db
         .query<DownloadRow, []>(
-          "SELECT * FROM youtube_downloads ORDER BY id DESC LIMIT 200",
+          "SELECT * FROM youtube_downloads ORDER BY id DESC",
         )
         .all()
         .map(shown),

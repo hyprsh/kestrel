@@ -1,4 +1,4 @@
-// Activity's History section: Imported and Failed Grabs newest first, a card of Entity rows under each day header.
+// Activity's History section: Imported and Failed Grabs and YouTube downloads newest first, a card of Entity rows under each day header.
 // A row is the Entity's disclosure row: it opens in place (click or ↵) onto its steps, files and next actions, one at a time.
 // On a phone a row is two lines.
 // chrome: domain-visual
@@ -6,23 +6,30 @@ import { Entity, EntityContent } from "../components/Entity";
 import { StatusDot } from "../components/StatusDot";
 import type { GrabEntry } from "../api/activity";
 import type { TitleRow } from "../api/queries";
+import { plural } from "../format";
 import { size } from "../library/bits";
 import type { RowNav } from "../keys";
 import { TitlePoster } from "../poster";
 import { reasonWords } from "../rejection";
 import { usePhone } from "../responsive";
 import { cx } from "../ui";
+import { downloadLink, downloadName } from "../youtube/downloads";
 import { GrabDetail } from "./GrabDetail";
-import type { Entry } from "./stages";
+import { DownloadPoster, YouTubeDetail } from "./YouTubeRows";
+import { downloadEnd, type Entry } from "./stages";
 import { SlotTag } from "../library/SlotPills";
 import { dayName, hhmm, shortWhy, whatOf, whyFailed } from "./words";
 import type { BlocklistEntry } from "./stages";
 
-export type Ended = Extract<Entry, { type: "grab" | "blocked" }>;
+export type Ended = Extract<Entry, { type: "grab" | "blocked" | "youtube" }>;
 
-/** When the row's Grab ended: an imported or failed Grab, or the Release blocklisted without a Grab. */
-const endedAt = (e: Ended): string =>
-  e.type === "grab" ? e.grab.updated_at : e.entry.created_at;
+/** When the row ended: an imported or failed Grab, a YouTube download, or the Release blocklisted without a Grab. */
+export const endedAt = (e: Ended): string =>
+  e.type === "grab"
+    ? e.grab.updated_at
+    : e.type === "youtube"
+      ? downloadEnd(e.download)
+      : e.entry.created_at;
 
 /** Day by day, newest first: the rows of each day under its name. */
 export function byDay<T extends Ended>(
@@ -53,6 +60,14 @@ function result(e: Ended): { failed: boolean; text: string; why: string } {
       text: `Failed · ${reasonWords(e.entry.reason)}`,
       why: `Blocklisted: ${reasonWords(e.entry.reason)}`,
     };
+  if (e.type === "youtube") {
+    const failed = e.download.status === "failed";
+    return {
+      failed,
+      text: failed ? `Failed · ${e.download.error}` : "Imported",
+      why: failed ? e.download.error : "Imported",
+    };
+  }
   const g = e.grab;
   if (g.state === "imported")
     return {
@@ -75,8 +90,21 @@ function subjectOf(e: Ended, titles: readonly TitleRow[]) {
       what: whatOf(g),
       slot: g.slot,
       release: g.release_name,
-      size: g.size,
+      size: size(g.size),
       score: g.score as number | null,
+    };
+  }
+  if (e.type === "youtube") {
+    const d = e.download;
+    return {
+      titleId: null,
+      hasPoster: false,
+      title: downloadName(d),
+      what: d.total > 0 ? plural(d.total, "video") : "",
+      slot: null as string | null,
+      release: downloadLink(d),
+      size: "",
+      score: null,
     };
   }
   const b: BlocklistEntry = e.entry;
@@ -88,7 +116,7 @@ function subjectOf(e: Ended, titles: readonly TitleRow[]) {
     what: "",
     slot: null as string | null,
     release: b.release_name,
-    size: b.size,
+    size: size(b.size),
     score: null,
   };
 }
@@ -123,7 +151,9 @@ export function HistoryRow({
     />
   );
   const poster =
-    s.titleId != null ? (
+    e.type === "youtube" ? (
+      <DownloadPoster download={e.download} />
+    ) : s.titleId != null ? (
       <TitlePoster id={s.titleId} hasPoster={s.hasPoster} size="xs" />
     ) : (
       <span className="w-7" />
@@ -141,7 +171,7 @@ export function HistoryRow({
       {slot}
     </>
   );
-  // The row is the disclosure button of a Grab; a blocklisted Release has nothing to open, so it is a plain row.
+  // The row is the disclosure button of a Grab or a YouTube download; a blocklisted Release has nothing to open, so it is a plain row.
   // Its right side holds the chevron's width, so the columns line up under the head.
   const shared = {
     "data-nav": `${nav.scope}-${nav.index}`,
@@ -161,9 +191,7 @@ export function HistoryRow({
         >
           {dot}
           <span className="truncate">
-            {e.type === "grab" && !r.failed
-              ? `Imported · ${size(s.size)}`
-              : r.text}
+            {e.type === "grab" && !r.failed ? `Imported · ${s.size}` : r.text}
           </span>
         </span>
       }
@@ -188,7 +216,7 @@ export function HistoryRow({
           {dot}
           <span className="truncate">{r.text}</span>
         </span>
-        <span className="text-right tabular-nums">{size(s.size)}</span>
+        <span className="text-right tabular-nums">{s.size}</span>
         <span className="text-right tabular-nums text-muted-foreground">
           {s.score === null ? "" : s.score.toLocaleString()}
         </span>
@@ -208,7 +236,7 @@ export function HistoryRow({
   const right = phone ? (
     <span className="font-mono text-xs text-muted-foreground">{time}</span>
   ) : undefined;
-  if (e.type !== "grab") {
+  if (e.type === "blocked") {
     return (
       <Entity
         {...shared}
@@ -229,14 +257,16 @@ export function HistoryRow({
       onExpandedChange={onToggle}
       onClick={nav.onSelect}
       detail={
-        open ? (
+        !open ? (
+          ""
+        ) : e.type === "youtube" ? (
+          <YouTubeDetail download={e.download} />
+        ) : (
           <GrabDetail
             grab={e.grab}
             onOpenTitle={onOpenTitle}
             onManualSearch={onManualSearch}
           />
-        ) : (
-          ""
         )
       }
     >

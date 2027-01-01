@@ -1,7 +1,7 @@
 // chrome: domain-visual
 // A channel's page, laid out as a Series' Title page: the poster, name and facts, then one season's videos, picked with a
-// button per season, with deleting a video or the whole channel.
-import { Pencil, Trash2 } from "lucide-react";
+// button per season, with deleting a video or the whole channel. What is on its way here stands above the seasons.
+import { Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   channelPosterUrl,
@@ -10,6 +10,7 @@ import {
   type Rating,
   thumbnailUrl,
   useChannel,
+  useDownloads,
   useRemoveChannel,
   useRenameChannel,
   useRemoveVideo,
@@ -31,6 +32,12 @@ import { SeasonPicker } from "../library/SeasonPicker";
 import { BackToLibrary } from "../library/TitleDetail";
 import { Poster } from "../poster";
 import { usePhone } from "../responsive";
+import {
+  downloadName,
+  downloadState,
+  isActive,
+  useStopDownload,
+} from "./downloads";
 
 export function ChannelPage({
   id,
@@ -72,6 +79,39 @@ export function ChannelPage({
         </>
       )}
     </section>
+  );
+}
+
+/** The downloads that wait or run for this channel, as a Title's page has its Grabs. */
+function ChannelDownloads({ id }: { id: number }) {
+  const stop = useStopDownload();
+  const mine = (useDownloads().data ?? []).filter(
+    (d) => d.channel_id === id && isActive(d),
+  );
+  if (!mine.length) return null;
+  return (
+    <ul aria-label="Downloads" className="mt-6 flex flex-col gap-2">
+      {mine.map((d) => (
+        <li key={d.id} className="flex min-w-0 items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm">{downloadName(d)}</span>
+            <span className="block text-xs text-muted-foreground">
+              {downloadState(d)}
+            </span>
+          </span>
+          <Button
+            variant="tertiary"
+            size="small"
+            svgOnly
+            aria-label={`Stop ${downloadName(d)}`}
+            disabled={stop.pending}
+            onClick={() => void stop.run(d)}
+          >
+            <X />
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -255,6 +295,7 @@ function Body({
           {/* The menu sits in the header, across from Back. */}
           <TitleCorner>{menu}</TitleCorner>
           <div className="mt-4">{about}</div>
+          <ChannelDownloads id={channel.id} />
           {videos}
         </div>
       ) : (
@@ -269,6 +310,7 @@ function Body({
             {about}
             {link}
             {rating}
+            <ChannelDownloads id={channel.id} />
             {videos}
           </div>
         </div>

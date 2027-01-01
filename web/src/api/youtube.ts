@@ -23,6 +23,7 @@ import {
 } from "@contract/youtube.ts";
 import { apiUrl, call } from "./v2";
 
+export type Download = Reply<typeof listYoutubeDownloads>["downloads"][number];
 export type Channel = Reply<typeof listYoutubeChannels>["channels"][number];
 export type ChannelDetail = Reply<typeof getYoutubeChannel>;
 export type Folder = Reply<typeof listYoutubeFolders>["folders"][number];

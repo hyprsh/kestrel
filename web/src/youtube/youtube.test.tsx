@@ -1,7 +1,6 @@
 import {
   getYoutubeChannel,
   listYoutubeChannels,
-  listYoutubeDownloads,
   removeYoutubeVideo,
   setYoutubeRating,
 } from "@contract/youtube.ts";
@@ -12,24 +11,9 @@ import { describe, expect, it } from "bun:test";
 import { App } from "../App";
 import { server } from "../test/server";
 import { on } from "../test/v2";
-import { clockTime } from "../time";
+import { youtubeChannel } from "../test/youtube";
 
-const channel = {
-  id: 1,
-  youtube_id: "UCx",
-  title: "Test Kids",
-  root_folder: "/data/tv",
-  folder: "Test Kids",
-  description: "Songs and stories",
-  has_poster: true,
-  rating: "TV-Y",
-  chosen_rating: null,
-  rating_by_hand: false,
-  videos: 1,
-  size: 5_000_000,
-  cover_video_id: 3,
-  added_at: "2026-03-04T00:00:00Z",
-};
+const channel = youtubeChannel();
 
 async function openYouTube() {
   render(
@@ -44,54 +28,6 @@ async function openYouTube() {
 }
 
 describe("YouTube in the Library", () => {
-  it("shows how a download goes", async () => {
-    const nextTry = "2026-03-04T14:05:00Z";
-    server.use(
-      on(listYoutubeDownloads, ({ response }) =>
-        response(200).json({
-          downloads: [
-            {
-              id: 2,
-              url: "u",
-              root_folder: "/data/tv",
-              status: "running",
-              title: "Stories",
-              total: 4,
-              done: 1,
-              error: "",
-              created_at: "2026-03-04T00:00:00Z",
-              next_try_at: null,
-            },
-            {
-              id: 3,
-              url: "u",
-              root_folder: "/data/tv",
-              status: "queued",
-              title: "Songs",
-              total: 4,
-              done: 1,
-              error: "",
-              created_at: "2026-03-04T00:00:00Z",
-              next_try_at: nextTry,
-            },
-          ],
-        }),
-      ),
-    );
-    await openYouTube();
-    expect(
-      await screen.findByText("Downloading, 1 of 4 done"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        `YouTube refuses for now, 1 of 4 done. Next try at ${clockTime(nextTry)}`,
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Stop Songs" }),
-    ).toBeInTheDocument();
-  });
-
   it("offers the command menu where there is no channel yet", async () => {
     await openYouTube();
     expect(screen.queryByRole("textbox", { name: "YouTube link" })).toBeNull();

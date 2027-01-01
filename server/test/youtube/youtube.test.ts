@@ -228,6 +228,57 @@ describe("downloads", () => {
     expect(nfo).toContain(ids.three);
   });
 
+  test("a download names the show it went into and when it ended", async () => {
+    setSystemTime(new Date("2026-03-04T10:00:00Z"));
+    const made = await call("POST", "/youtube/downloads", {
+      url: `https://youtu.be/${ids.one}`,
+      show: "Bedtime",
+    });
+    expect(made.body).toMatchObject({ channel_id: null, finished_at: null });
+    await passAfter(30);
+    const [{ id }] = await channels();
+    expect(await queue()).toMatchObject([
+      { channel_id: id, finished_at: "2026-03-04T10:30:00.000Z" },
+    ]);
+    await call("PUT", `/youtube/channels/${id}/title`, { title: "Night" });
+    expect(await queue()).toMatchObject([{ channel_id: id }]);
+    expect(
+      (await call("DELETE", `/youtube/channels/${id}`)).status,
+    ).toBeLessThan(300);
+    expect(await queue()).toMatchObject([{ status: "done", channel_id: null }]);
+  });
+
+  test("a download names its show while it waits, and the one that has the video", async () => {
+    const ask = async (url: string, show = "") =>
+      (await call("POST", "/youtube/downloads", { url, show })).body;
+    await ask(`https://youtu.be/${ids.one}`, "Bedtime");
+    await ask(`https://youtu.be/${ids.two}`, "Trips");
+    await pass();
+    const shown = Object.fromEntries(
+      (await channels()).map((c: { title: string; id: number }) => [
+        c.title,
+        c.id,
+      ]),
+    );
+    const again = await ask(`https://youtu.be/${ids.one}`, "trips");
+    expect(again).toMatchObject({ status: "queued", channel_id: shown.Trips });
+    await pass();
+    expect((await queue())[0]).toMatchObject({
+      id: again.id,
+      status: "done",
+      channel_id: shown.Bedtime,
+    });
+  });
+
+  test("a failed download has its show and end too", async () => {
+    await server.stop();
+    await start(fake([ids.bad, ids.one]));
+    const failed = await fetchLink("https://www.youtube.com/@TestKids");
+    const [{ id }] = await channels();
+    expect(failed).toMatchObject({ status: "failed", channel_id: id });
+    expect(failed.finished_at).not.toBeNull();
+  });
+
   test("one video that fails does not lose the others", async () => {
     await server.stop();
     await start(fake([ids.bad, ids.one]));

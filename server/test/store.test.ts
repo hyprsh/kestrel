@@ -106,6 +106,37 @@ describe("a new database", () => {
 });
 
 describe("an upgrade", () => {
+  test("keeps the YouTube downloads from before their show and end were kept", () => {
+    const before = migrations.slice(
+      0,
+      migrations.findIndex((m) =>
+        /youtube_downloads ADD COLUMN channel_id/.test(m),
+      ),
+    );
+    const old = openStore(dir, before);
+    old.db.run(`
+      INSERT INTO youtube_channels (id, youtube_id, title, root_folder, folder, added_at) VALUES (1, 'UCx', 'T', '/tv', 'T', 0);
+      INSERT INTO youtube_downloads (id, url, root_folder, status, title, total, done, error, created_at)
+        VALUES (1, 'a', '/tv', 'done', 'T', 2, 2, '', 5), (2, 'b', '/tv', 'failed', 'T', 2, 1, 'no', 6), (3, 'c', '/tv', 'queued', '', 0, 0, '', 7);
+    `);
+    old.close();
+    const { db, close } = openStore(dir);
+    expect(
+      db
+        .query(
+          "SELECT id, status, done, error, created_at, channel_id, finished_at FROM youtube_downloads",
+        )
+        .all(),
+    ).toEqual(
+      [
+        { id: 1, status: "done", done: 2, error: "", created_at: 5 },
+        { id: 2, status: "failed", done: 1, error: "no", created_at: 6 },
+        { id: 3, status: "queued", done: 0, error: "", created_at: 7 },
+      ].map((d) => ({ ...d, channel_id: null, finished_at: null })),
+    );
+    close();
+  });
+
   const first = "CREATE TABLE a (x INTEGER) STRICT; INSERT INTO a VALUES (1);";
 
   test("runs what is new, after copying the database", () => {

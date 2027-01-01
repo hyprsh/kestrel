@@ -131,7 +131,7 @@ export function CommandMenu({
   onClose,
   onGo,
   onOpenTitle,
-  onOpenYouTube,
+  onOpenActivity,
 }: {
   initialMode: MenuMode;
   actions: MenuAction[];
@@ -139,8 +139,8 @@ export function CommandMenu({
   onClose: () => void;
   onGo: (place: string) => void;
   onOpenTitle: (id: number) => void;
-  /** Opens the Library's YouTube downloads. */
-  onOpenYouTube: () => void;
+  /** Opens Activity, where a YouTube download shows. */
+  onOpenActivity: () => void;
 }) {
   const phone = usePhone();
   const [mode, setMode] = useState<MenuMode>(initialMode);
@@ -282,7 +282,7 @@ export function CommandMenu({
           {choices.show && <span className="opacity-80">{choices.show}</span>}
         </span>
       ),
-      action: { label: "Open", onClick: onOpenYouTube },
+      action: { label: "Open", onClick: onOpenActivity },
     });
     // The menu may have moved on to something else, or be another one, before the answer.
     if (shown.current.url === url) onClose();
