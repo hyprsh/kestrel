@@ -16,6 +16,7 @@ import {
 } from "../api/attention";
 import type { OriginalsAvailable } from "../api/offers";
 import { useQueue } from "../api/queue";
+import { useOpenGrab } from "../activity/GrabSubject";
 import { useCancel } from "../grabs/useCancel";
 import { planWaiting, useAdoption, type Adoption } from "../api/adoption";
 import { NowCard, NowList, NowRow } from "../layout/NowCard";
@@ -45,6 +46,7 @@ export function useHappeningNow(
   onOpenTitle: (id: number) => void,
   onOpenAdoption: () => void,
 ) {
+  const openGrab = useOpenGrab(onOpenTitle);
   const attention = useAttention();
   const queue = useQueue();
   const adoption = useAdoption().data;
@@ -67,7 +69,7 @@ export function useHappeningNow(
     ...groups.map(
       (g) => () => (g === "adoption" ? onOpenAdoption() : toggleOriginals()),
     ),
-    ...items.map((i) => () => i.title_id != null && onOpenTitle(i.title_id)),
+    ...items.map((i) => () => openGrab(i)?.()),
   ];
   return {
     attention,

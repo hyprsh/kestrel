@@ -4,6 +4,8 @@ import * as s from "./schema.ts";
 /** Why an Import rejected a Release or left an episode's file alone. The web app has words for each. */
 export const rejectionCodes = [
   "invalid",
+  // Of an Album: one of its files cannot be read.
+  "broken_file",
   "resolution",
   "language",
   "not_upgrade",

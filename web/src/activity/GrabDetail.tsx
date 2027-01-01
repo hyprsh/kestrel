@@ -24,6 +24,7 @@ import { until, useNow } from "../time";
 import { useReport } from "../toasts";
 import { cx } from "../ui";
 import { plural } from "../format";
+import { useOpenGrab } from "./GrabSubject";
 import { failureText, hhmm } from "./words";
 import { whyText } from "../log/sentence";
 import { Button } from "../components/Button";
@@ -120,7 +121,8 @@ function nowNote(
       ? `The release is blocklisted${slot ? ` for the ${slot} Version` : ""}.`
       : "The release is not blocklisted.",
   ];
-  if (!s.still_wanted) parts.push(`${what} is no longer Wanted.`);
+  if (g.kind === "music") parts.push("No other Release is tried by itself.");
+  else if (!s.still_wanted) parts.push(`${what} is no longer Wanted.`);
   else
     parts.push(
       `${what} is still Wanted${slot ? ` in ${slot}` : ""}${nextPassAt ? `; the next search pass tries again ${until(nextPassAt, now)}` : ""}.`,
@@ -193,6 +195,7 @@ export function GrabDetail({
   const openPlace = useOpenPlace();
   const failed = g.state === "failed";
   const name = g.title || "Deleted Title";
+  const open = useOpenGrab(onOpenTitle)(g);
   const target = g.episodes.length > 0 ? g.episodes.join(", ") : name;
   // The Entity's detail has its own 16px of padding; this lines the body up under the Title.
   const pad = "sm:pl-[94px]";
@@ -243,7 +246,8 @@ export function GrabDetail({
             size: size(g.size),
             indexer: g.indexer,
             group: steps.release_group,
-            score: g.score,
+            // An Album's Release has no Score.
+            score: g.kind === "music" ? null : g.score,
           }}
         />
       )}
@@ -303,34 +307,44 @@ export function GrabDetail({
                 Remove from Blocklist
               </Button>
             )}
-          </>
-        ) : (
-          <>
-            {g.title_id != null && (
+            {g.album && open && (
               <Button
                 variant="secondary"
                 size="small"
-                onClick={() => onOpenTitle(g.title_id!)}
+                onClick={open}
               >{`Open ${name}`}</Button>
             )}
-            <Button
-              variant="tertiary"
-              size="small"
-              onClick={() =>
-                openPlace(
-                  placePath(
-                    "log",
-                    termText({
-                      name: "title",
-                      values: [name],
-                      excluded: false,
-                    }),
-                  ),
-                )
-              }
-            >
-              Show in Log
-            </Button>
+          </>
+        ) : (
+          <>
+            {open && (
+              <Button
+                variant="secondary"
+                size="small"
+                onClick={open}
+              >{`Open ${name}`}</Button>
+            )}
+            {/* The Log finds a Grab by its Title. */}
+            {g.kind !== "music" && (
+              <Button
+                variant="tertiary"
+                size="small"
+                onClick={() =>
+                  openPlace(
+                    placePath(
+                      "log",
+                      termText({
+                        name: "title",
+                        values: [name],
+                        excluded: false,
+                      }),
+                    ),
+                  )
+                }
+              >
+                Show in Log
+              </Button>
+            )}
           </>
         )}
       </div>

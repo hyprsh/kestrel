@@ -58,6 +58,7 @@ export const blockedEntry = (over: Partial<Blocked> = {}): Blocked => ({
   created_at: new Date(Date.now() - 600_000).toISOString(),
   title_id: 5,
   title: null,
+  album: null,
   grab_id: null,
   ...over,
 });

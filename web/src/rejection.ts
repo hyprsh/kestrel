@@ -4,6 +4,7 @@
 /** Why an Import rejected a Release or left an episode's file alone, by the server's code. */
 export const rejectionWords: Record<string, string> = {
   invalid: "not a valid video file",
+  broken_file: "one of its files is broken",
   resolution: "wrong resolution",
   language: "wrong language",
   not_upgrade: "not an upgrade",

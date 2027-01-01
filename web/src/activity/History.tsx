@@ -5,16 +5,18 @@
 import { Entity, EntityContent } from "../components/Entity";
 import { StatusDot } from "../components/StatusDot";
 import type { GrabEntry } from "../api/activity";
+import { useMusicOn } from "../api/music";
 import type { TitleRow } from "../api/queries";
+import { albumName } from "../api/queue";
 import { plural } from "../format";
 import { size } from "../library/bits";
 import type { RowNav } from "../keys";
-import { TitlePoster } from "../poster";
 import { reasonWords } from "../rejection";
 import { usePhone } from "../responsive";
 import { cx } from "../ui";
 import { downloadLink, downloadName } from "../youtube/downloads";
 import { GrabDetail } from "./GrabDetail";
+import { GrabPoster } from "./GrabSubject";
 import { DownloadPoster, YouTubeDetail } from "./YouTubeRows";
 import { downloadEnd, type Entry } from "./stages";
 import { SlotTag } from "../library/SlotPills";
@@ -80,25 +82,21 @@ function result(e: Ended): { failed: boolean; text: string; why: string } {
   return { failed: true, text: `Failed · ${shortWhy(g)}`, why: whyFailed(g) };
 }
 
-function subjectOf(e: Ended, titles: readonly TitleRow[]) {
+function subjectOf(e: Ended, titles: readonly TitleRow[], music: boolean) {
   if (e.type === "grab") {
     const g = e.grab;
     return {
-      titleId: g.title_id,
-      hasPoster: g.has_poster,
-      title: g.title || "Deleted Title",
+      title: g.title || (g.kind === "music" ? g.release_name : "Deleted Title"),
       what: whatOf(g),
       slot: g.slot,
       release: g.release_name,
       size: size(g.size),
-      score: g.score as number | null,
+      score: g.kind === "music" ? null : g.score,
     };
   }
   if (e.type === "youtube") {
     const d = e.download;
     return {
-      titleId: null,
-      hasPoster: false,
       title: downloadName(d),
       what: d.total > 0 ? plural(d.total, "video") : "",
       slot: null as string | null,
@@ -110,9 +108,9 @@ function subjectOf(e: Ended, titles: readonly TitleRow[]) {
   const b: BlocklistEntry = e.entry;
   const t = titles.find((x) => x.id === b.title_id);
   return {
-    titleId: b.title_id,
-    hasPoster: t?.has_poster ?? false,
-    title: t?.title || "Deleted Title",
+    title: b.album
+      ? albumName(b.album) // With Music on, what is gone may have been an Album.
+      : t?.title || (music ? b.release_name : "Deleted Title"),
     what: "",
     slot: null as string | null,
     release: b.release_name,
@@ -139,7 +137,7 @@ export function HistoryRow({
   onManualSearch: (g: GrabEntry) => void;
 }) {
   const phone = usePhone();
-  const s = subjectOf(e, titles);
+  const s = subjectOf(e, titles, useMusicOn());
   const r = result(e);
   const time = hhmm(endedAt(e));
   const dot = (
@@ -153,10 +151,17 @@ export function HistoryRow({
   const poster =
     e.type === "youtube" ? (
       <DownloadPoster download={e.download} />
-    ) : s.titleId != null ? (
-      <TitlePoster id={s.titleId} hasPoster={s.hasPoster} size="xs" />
+    ) : e.type === "grab" ? (
+      <GrabPoster grab={e.grab} />
     ) : (
-      <span className="w-7" />
+      <GrabPoster
+        grab={{
+          title_id: e.entry.title_id,
+          album: e.entry.album,
+          has_poster:
+            titles.find((t) => t.id === e.entry.title_id)?.has_poster ?? false,
+        }}
+      />
     );
   const slot = s.slot && (
     <>

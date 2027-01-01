@@ -4,7 +4,7 @@ import type { listBlocklist } from "@contract/acquire.ts";
 import type { Reply } from "@contract/route.ts";
 import type { GrabEntry } from "../api/activity";
 import type { TitleRow } from "../api/queries";
-import type { QueueItem } from "../api/queue";
+import { albumName, type QueueItem } from "../api/queue";
 import type { Download } from "../api/youtube";
 
 import { phases } from "../grabs/phase";
@@ -155,9 +155,13 @@ export function facetsOf(e: Entry): {
     case "blocked":
       return {
         grab: e.entry.grab_id,
-        kind: e.title?.kind ?? null,
+        kind: e.entry.album ? "music" : (e.title?.kind ?? null),
         slot: null,
-        text: [e.title?.title ?? "", e.entry.release_name, e.entry.reason],
+        text: [
+          e.entry.album ? albumName(e.entry.album) : (e.title?.title ?? ""),
+          e.entry.release_name,
+          e.entry.reason,
+        ],
       };
     case "youtube":
       return {

@@ -78,6 +78,12 @@ export function grabRows(
   const stalled = [
     ...Map.groupBy(acquire.stalled(), (g) => g.stalled_reason ?? ""),
   ].map(([reason, group]): Row => {
+    const albums = group.filter((g) => g.album_id !== null).length;
+    // Nothing searches for an Album by itself.
+    const again =
+      albums === group.length
+        ? "."
+        : ` and the Versions are searched for again${albums ? ", but not the albums" : ""}.`;
     const one = group.length === 1 ? group[0]! : null;
     const body = { reason };
     return {
@@ -112,7 +118,7 @@ export function grabRows(
             action("retry", "Retry all", "/stalled-imports/retry", { body }),
             action("discard", "Discard all", "/stalled-imports/discard", {
               body,
-              confirm: `Discard ${group.length} Grabs? Their downloaded files are deleted and the Versions are searched for again.`,
+              confirm: `Discard ${group.length} Grabs? Their downloaded files are deleted${again}`,
             }),
             stalledLog,
           ],

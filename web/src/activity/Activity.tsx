@@ -19,6 +19,7 @@ import { manualSearchPath, useOpenPlace } from "../place";
 import { plural } from "../format";
 import { usePhone } from "../responsive";
 import { activityQualifiers } from "./filter";
+import { useMusicOn } from "../api/music";
 import { usePluginInstances } from "../api/queries";
 import { Pipeline, usePipeline, type PipelineData } from "./Pipeline";
 import type { Stage } from "./stages";
@@ -195,6 +196,7 @@ export function Activity({
   onOpenTitle: (id: number) => void;
 }) {
   const pipeline = usePipeline(query);
+  const music = useMusicOn();
   const instances = usePluginInstances().data;
   const indexers = useMemo(
     () =>
@@ -206,8 +208,8 @@ export function Activity({
     [instances],
   );
   const activityFacets = useMemo(
-    () => activityQualifiers(indexers),
-    [indexers],
+    () => activityQualifiers(indexers, music),
+    [indexers, music],
   );
   const phone = usePhone();
   const openPlace = useOpenPlace();

@@ -137,6 +137,30 @@ describe("an upgrade", () => {
     close();
   });
 
+  test("keeps the Blocklist from before its Albums were kept", () => {
+    const old = openStore(
+      dir,
+      migrations.slice(
+        0,
+        migrations.findIndex((m) => /blocklist ADD COLUMN album_id/.test(m)),
+      ),
+    );
+    old.db.run(`
+      INSERT INTO titles (id, kind, tmdb_id, title, original_title, primary_title, root_folder, added_at, refreshed_at)
+        VALUES (1, 'movie', 1, 'T', 'T', 'T', '/data', 0, 0);
+      INSERT INTO blocklist (id, release_name, guid, published_at, size, reason, title_id, created_at)
+        VALUES (1, 'a', 'ga', 2, 3, 'bad', 1, 5), (2, 'b', 'gb', 2, 3, 'canceled', NULL, 6);
+    `);
+    const entries = "SELECT * FROM blocklist ORDER BY id";
+    const before = old.db.query<object, []>(entries).all();
+    old.close();
+    const { db, close } = openStore(dir);
+    expect(db.query(entries).all()).toEqual(
+      before.map((b) => ({ ...b, album_id: null })),
+    );
+    close();
+  });
+
   const first = "CREATE TABLE a (x INTEGER) STRICT; INSERT INTO a VALUES (1);";
 
   test("runs what is new, after copying the database", () => {

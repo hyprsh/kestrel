@@ -125,13 +125,13 @@ export function createAlbumFiles({
     for (const path of paths) {
       try {
         const info = await prober(path, signal);
-        if (!info.codec || !info.durationMs) return rejected("invalid");
+        if (!info.codec || !info.durationMs) return rejected("broken_file");
         out.set(path, info);
       } catch (error) {
         if (error instanceof NotInstalled)
           return stalled(stallReasons.noFfprobe);
         if (signal?.aborted) return stalled("interrupted");
-        return rejected("invalid");
+        return rejected("broken_file");
       }
     }
     return out;

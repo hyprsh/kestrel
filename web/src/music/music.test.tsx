@@ -502,7 +502,7 @@ describe("getting an album", () => {
     const { page } = await open({
       failed: {
         release_name: "bad-one",
-        failure: "invalid",
+        failure: "broken_file",
         message: null,
         at: "2026-03-04T00:00:00Z",
       },

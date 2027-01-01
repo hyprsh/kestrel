@@ -231,7 +231,7 @@ test("an album's page says what is filed, and why the last download failed", asy
   await download({ "a.flac": "broken", "b.flac": song(4, 2) });
   expect(await look()).toMatchObject({
     files: null,
-    failed: { release_name: flac, failure: "invalid", message: null },
+    failed: { release_name: flac, failure: "broken_file", message: null },
   });
 
   await download({ "a.flac": song(3, 1), "b.flac": song(9, 2) });
@@ -315,7 +315,10 @@ test("a download that is broken is blocklisted", async () => {
     failure: "incomplete_archive",
   });
   await download({ ...whole, "b.flac": "not music" });
-  expect(grabState()).toMatchObject({ state: "failed", failure: "invalid" });
+  expect(grabState()).toMatchObject({
+    state: "failed",
+    failure: "broken_file",
+  });
   expect((await call("GET", "/blocklist")).body.items).toHaveLength(2);
   expect(readdirSync(music)).toEqual([]);
 });
