@@ -158,8 +158,11 @@ function fakeMusic({
         indexers_asked: 2,
       });
     }),
-    on(grabAlbumRelease, ({ params, response }) => {
-      state.asked.push(`grab ${params.release_id}`);
+    on(grabAlbumRelease, async ({ params, request, response }) => {
+      const { replaces } = (await request.json())!;
+      state.asked.push(
+        `grab ${params.release_id}${replaces ? ` in place of ${replaces}` : ""}`,
+      );
       if (refuse) return response("default").json(...problem(409, refuse));
       fakeQueue([
         queueItem({
@@ -486,6 +489,27 @@ describe("getting an album", () => {
       await page.findByRole("button", { name: "Search Releases" }),
     ).toBeInTheDocument();
     expect(state.sent).toEqual(["retry 6", "discard 6"]);
+  });
+
+  it("another Release can be grabbed in place of the one that waits", async () => {
+    const state = waiting("not the tracks of this album: 2 of 9 fit");
+    const name = state.grabs[0]!.release_name;
+    const { page, asked } = await open({
+      releases: [release({ name }), release({ id: "r2", name: "other" })],
+    });
+    await userEvent.click(
+      await page.findByRole("button", { name: "Search Releases" }),
+    );
+    const list = await page.findByRole("list", { name: "Releases" });
+    const [same, other] = within(list).getAllByRole("listitem");
+    expect(same).toHaveTextContent("This is the download that waits");
+    expect(other).not.toHaveTextContent("This is the download that waits");
+    expect(page.getByText(/discards the download that waits/)).toBeVisible();
+    await userEvent.click(
+      within(other!).getByRole("button", { name: "Grab Instead other" }),
+    );
+    expect(await page.findByText("Downloading · 40%")).toBeInTheDocument();
+    expect(asked).toContain("grab r2 in place of 6");
   });
 
   it("the Library shows which album waits for a person", async () => {

@@ -148,8 +148,9 @@ export const grabAlbumRelease = route({
   path: "/music/albums/:id/releases/:release_id/grab",
   operationId: "grabAlbumRelease",
   summary:
-    "Grab a Release a search listed for an Album. 409 while Music is off or the Album is being downloaded",
+    "Grab a Release a search listed for an Album. 409 while Music is off or the Album is being downloaded. `replaces` names the Grab whose Import waits, which is discarded for it",
   params: s.object({ id: s.int(), release_id: s.string() }),
+  body: s.optional(s.object({ replaces: s.optional(s.int()) })),
   response: s.object({ grab_id: s.int() }),
   status: 201,
 });

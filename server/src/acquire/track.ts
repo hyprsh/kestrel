@@ -406,9 +406,13 @@ export function createTracking({
     const g = stalledRow(grabId);
     if (!g) return false;
     const left = await removeJob(g);
-    db.query(
-      "UPDATE grabs SET state = 'failed', failure = 'discarded', stalled_reason = NULL, stalled_since = NULL, next_import_at = NULL, updated_at = ? WHERE id = ?",
-    ).run(now(), grabId);
+    const { changes } = db
+      .query(
+        "UPDATE grabs SET state = 'failed', failure = 'discarded', stalled_reason = NULL, stalled_since = NULL, next_import_at = NULL, updated_at = ? WHERE id = ? AND state = 'importing'",
+      )
+      .run(now(), grabId);
+    // Filed while the client was asked.
+    if (!changes) return false;
     history.record({
       kind: "grab_failed",
       titleId: g.title_id ?? undefined,

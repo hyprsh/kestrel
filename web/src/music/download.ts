@@ -36,12 +36,16 @@ export function downloadText(i: QueueItem): string {
     .join(" · ");
 }
 
+/** Any Release would stop at the folder that is there. */
+export const folderThere = (reason: string) =>
+  / is there already$/.test(reason);
+
 /** What a person can do about a stalled Import of an Album. Most other reasons pass once the disk or SABnzbd is well again. */
 export function whatToDo(reason: string): string {
-  if (/ is there already$/.test(reason))
+  if (folderThere(reason))
     return "Kestrel never changes an album folder. To keep the one you have, discard the download. To use the download, move that folder away and retry.";
   if (/^not the tracks of this album|^no music files$/.test(reason))
-    return "Discard the download and grab another Release.";
+    return "Grab another Release in its place, or discard the download.";
   if (reason === "download folder not found")
     return "Kestrel does not see SABnzbd's folder. Both must have it at the same path. Then retry.";
   if (reason === "root folder unavailable")

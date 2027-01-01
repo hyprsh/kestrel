@@ -573,9 +573,11 @@ Kestrel reads the tags and never changes them. It files all tracks or none, and 
 | It says                      | What to do                                                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | ... is there already         | To keep the folder you have, **Discard** the download. To use the download, move that folder away and choose **Retry Now**. |
-| not the tracks of this album | The download is another album or another edition. **Discard** it and grab another Release.                                  |
+| not the tracks of this album | The download is another album or another edition. Grab another Release in its place, or **Discard** it.                     |
 | download folder not found    | Kestrel does not see SABnzbd's folder. Both need it [at the same path](getting-started.md).                                 |
 | root folder unavailable      | The disk with the music folder is not there. Kestrel goes on by itself once it is back.                                     |
+
+**Search Releases** is there while a download waits too, unless the album's folder is there already. **Grab Instead** downloads the Release you pick and discards the one that waits, with its files. If the new one cannot be fetched from the indexer, the waiting one stays.
 
 **In Activity.** Album downloads stand among the others, and **Open** goes to the album's page. One that waits says why and what to do. Type `kind:music` in the filter, or pick **Music** under **Kind**, to see only these.
 

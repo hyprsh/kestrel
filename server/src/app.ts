@@ -380,6 +380,7 @@ export function createApp({
     indexers,
     downloads,
     cancelAlbum: (id) => acquire.cancelAlbum(id),
+    discard: (id) => acquire.discard(id),
   });
 
   const enabled = (contract: ContractId) =>

@@ -102,13 +102,15 @@ export function musicHandlers(music: Music): Handler[] {
     ),
     handle(
       contract.grabAlbumRelease,
-      async ({ params, noTimeout }) => {
+      async ({ params, body, noTimeout }) => {
         noTimeout();
         return {
-          grab_id: await answered(music.grab(params.id, params.release_id)),
+          grab_id: await answered(
+            music.grab(params.id, params.release_id, body?.replaces),
+          ),
         };
       },
-      ["music", "queue"],
+      ["music", "queue", "attention"],
     ),
     handle(
       contract.removeAlbum,

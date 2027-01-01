@@ -84,19 +84,24 @@ export const useAlbumReleases = (id: number) =>
       call(listAlbumReleases, { params: { id }, signal }),
   });
 
-export function useGrabAlbum(id: number) {
+/** `replaces` is the Grab whose Import waits: it is discarded for the new one. */
+export function useGrabAlbum(id: number, replaces?: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (releaseId: string) =>
-      call(grabAlbumRelease, { params: { id, release_id: releaseId } }),
-    onSuccess: async () => {
+      call(grabAlbumRelease, {
+        params: { id, release_id: releaseId },
+        body: { replaces },
+      }),
+    // After a failure too: the waiting one may be gone by then.
+    onSettled: async (_, error) => {
       await Promise.all(
         [["queue"], ["music", "album", id]].map((queryKey) =>
           qc.invalidateQueries({ queryKey }),
         ),
       );
       // If this one fails, the list from before would offer it again.
-      qc.removeQueries({ queryKey: ["releases", "album", id] });
+      if (!error) qc.removeQueries({ queryKey: ["releases", "album", id] });
     },
   });
 }

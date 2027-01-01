@@ -22,7 +22,7 @@ import { useCancel } from "../grabs/useCancel";
 import { size } from "../library/bits";
 import { ageShort } from "../library/releaseView";
 import { useReport } from "../toasts";
-import { downloadText, useAlbumGrabs, whatToDo } from "./download";
+import { downloadText, folderThere, useAlbumGrabs, whatToDo } from "./download";
 
 const qualityLabel: Record<AlbumRelease["quality"], string> = {
   flac: "FLAC 16-bit",
@@ -49,7 +49,7 @@ export function AlbumDownload({
     if (document.activeElement === document.body) focusPage();
   }, [shows]);
   if (grab?.active) return <Active item={grab.active} />;
-  if (grab?.waiting) return <Waiting grab={grab.waiting} />;
+  if (grab?.waiting) return <Waiting id={id} grab={grab.waiting} />;
   if (files || state === "loading") return null;
   if (state === "failed")
     return (
@@ -111,7 +111,7 @@ function Active({ item }: { item: QueueItem }) {
   );
 }
 
-function Waiting({ grab }: { grab: GrabEntry }) {
+function Waiting({ id, grab }: { id: number; grab: GrabEntry }) {
   const act = useStalledImport();
   const report = useReport();
   const [asking, setAsking] = useState(false);
@@ -167,16 +167,21 @@ function Waiting({ grab }: { grab: GrabEntry }) {
           );
         }}
       />
+      {!folderThere(reason) && <Releases id={id} waiting={grab} />}
     </section>
   );
 }
 
-function Releases({ id }: { id: number }) {
+/** With a download that waits, grabbing a Release discards that one. */
+function Releases({ id, waiting }: { id: number; waiting?: GrabEntry }) {
   const found = useAlbumReleases(id);
-  const grab = useGrabAlbum(id);
+  const grab = useGrabAlbum(id, waiting?.grab_id);
   const report = useReport();
   const search = () => void found.refetch();
   const { items = [], failures = [], indexers_asked: asked } = found.data ?? {};
+  const isWaiting = (r: AlbumRelease) => r.name === waiting?.release_name;
+  const action = waiting ? "Grab Instead" : "Grab";
+  const best = items.find((r) => !isWaiting(r));
   return (
     <section
       aria-label="Releases"
@@ -185,7 +190,7 @@ function Releases({ id }: { id: number }) {
     >
       <div className="flex flex-wrap items-center gap-3">
         <Button
-          variant={found.data ? "secondary" : "primary"}
+          variant={found.data || waiting ? "secondary" : "primary"}
           size="small"
           prefix={<Search />}
           disabled={found.isFetching}
@@ -212,12 +217,18 @@ function Releases({ id }: { id: number }) {
             : "No indexer was asked."}
         </p>
       )}
+      {waiting && items.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Grabbing one of these discards the download that waits and deletes its
+          files.
+        </p>
+      )}
       {items.length > 0 && (
         <ul
           aria-label="Releases"
           className="divide-y divide-border rounded-lg ring-1 ring-foreground/10"
         >
-          {items.map((r, i) => (
+          {items.map((r) => (
             <li key={r.id} className="flex min-w-0 items-center gap-3 p-3.5">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-sm wrap-anywhere">{r.name}</span>
@@ -237,9 +248,10 @@ function Releases({ id }: { id: number }) {
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {(r.blocked || r.extra) && (
+                {(r.blocked || r.extra || isWaiting(r)) && (
                   <span className="text-xs text-amber-700 dark:text-amber-400">
                     {[
+                      isWaiting(r) && "This is the download that waits",
                       r.blocked && "On the Blocklist",
                       r.extra && `May be another album: “${r.extra}”`,
                     ]
@@ -249,9 +261,9 @@ function Releases({ id }: { id: number }) {
                 )}
               </div>
               <Button
-                variant={i === 0 ? "primary" : "secondary"}
+                variant={r === best ? "primary" : "secondary"}
                 size="small"
-                aria-label={`Grab ${r.name}`}
+                aria-label={`${action} ${r.name}`}
                 disabled={grab.isPending || found.isFetching}
                 loading={grab.isPending && grab.variables === r.id}
                 onClick={() =>
@@ -260,7 +272,7 @@ function Releases({ id }: { id: number }) {
                   })
                 }
               >
-                Grab
+                {action}
               </Button>
             </li>
           ))}

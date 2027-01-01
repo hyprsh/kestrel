@@ -19,7 +19,7 @@ import { MusicBrainz } from "../../src/music/musicbrainz.ts";
 import { NotInstalled } from "../../src/probe/probe.ts";
 import { serve } from "../fakes.ts";
 import { startApp, tempDir } from "../support.ts";
-import { flac, newznab, sabnzbd } from "./fakes.ts";
+import { flac, mp3, newznab, sabnzbd } from "./fakes.ts";
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -114,6 +114,8 @@ function start() {
 beforeEach(async () => {
   Object.assign(sab, { jobs: [], categories: ["movies", "tv", "music"] });
   sab.added = async () => {};
+  sab.deleting = async () => {};
+  indexer.fetching = async () => {};
   editions = [[3, 4]];
   discs = {};
   asked = [];
@@ -158,10 +160,10 @@ const grabState = () =>
     >("SELECT state, failure, stalled_reason FROM grabs ORDER BY id DESC")
     .get();
 
-async function grab() {
+async function grab(name = flac, body?: { replaces: number }) {
   const { items } = (await call("GET", "/music/albums/1/releases")).body;
-  const { id } = items.find((i: { name: string }) => i.name === flac);
-  return call("POST", `/music/albums/1/releases/${id}/grab`);
+  const { id } = items.find((i: { name: string }) => i.name === name);
+  return call("POST", `/music/albums/1/releases/${id}/grab`, body);
 }
 
 /** Grabs the album, lets SABnzbd finish with these files and runs the Import. */
@@ -725,6 +727,97 @@ test("an Import discarded while it is tried again files and blocklists nothing",
   expect(grabState()).toMatchObject({ state: "failed", failure: "discarded" });
   expect((await call("GET", "/blocklist")).body.items).toEqual([]);
   expect(readdirSync(music)).toEqual([]);
+});
+
+const states = () =>
+  app.store.db
+    .query("SELECT id, release_name, state, failure FROM grabs ORDER BY id")
+    .all();
+const other = { "a.flac": song(3, 1), "b.flac": song(9, 2) };
+
+test("another Release takes the place of the one that waits, when it is named", async () => {
+  const storage = await download(other);
+  expect(grabState()!.stalled_reason).toContain("not the tracks");
+  // A page that does not know of the waiting one replaces nothing, nor does one that means another Grab.
+  expect((await grab(mp3)).status).toBe(409);
+  expect((await grab(mp3, { replaces: 99 })).status).toBe(409);
+  expect(states()).toHaveLength(1);
+
+  expect((await grab(mp3, { replaces: 1 })).status).toBe(201);
+  expect(states()).toMatchObject([
+    { id: 1, release_name: flac, state: "failed", failure: "discarded" },
+    { id: 2, release_name: mp3, state: "sent", failure: null },
+  ]);
+  expect(sab.jobs).toMatchObject([{ name: `${mp3}.nzb` }]);
+  expect(existsSync(storage)).toBe(false);
+  expect((await call("GET", "/blocklist")).body.items).toEqual([]);
+  // That one is on its way, so it is not replaced.
+  expect((await grab(flac, { replaces: 2 })).status).toBe(409);
+});
+
+test("the one that waits stays when the other cannot be fetched", async () => {
+  await download(other);
+  indexer.gone = true;
+  expect((await grab(mp3, { replaces: 1 })).status).toBeGreaterThan(399);
+  indexer.gone = false;
+  expect(states()).toMatchObject([{ id: 1, state: "importing" }]);
+  expect(sab.jobs).toMatchObject([{ name: `${flac}.nzb` }]);
+});
+
+test("nothing is grabbed when the one that waits is filed meanwhile", async () => {
+  noFfprobe = true;
+  await download(whole);
+  noFfprobe = false;
+  indexer.fetching = again;
+  const refused = await grab(mp3, { replaces: 1 });
+  expect(refused.body.code).toBe("album_exists");
+  expect(states()).toMatchObject([{ id: 1, state: "imported" }]);
+  expect(sab.jobs).toEqual([]);
+});
+
+test("a waiting download of another album is never discarded", async () => {
+  await download(other);
+  app.store.db.run(
+    "INSERT INTO albums (id, mbid, release_mbid, artist, title, type, year, added_at) SELECT 2, 'x', 'y', artist, title, type, year, 0 FROM albums",
+  );
+  app.store.db.run("UPDATE grabs SET album_id = 2");
+  expect((await grab(mp3, { replaces: 1 })).status).toBe(409);
+  expect((await grab(mp3, { replaces: 99 })).status).toBe(409);
+  expect(states()).toMatchObject([{ id: 1, state: "importing" }]);
+  expect(sab.jobs).toHaveLength(1);
+});
+
+test("an Import that ends while its download is discarded stays filed", async () => {
+  noFfprobe = true;
+  await download(whole);
+  noFfprobe = false;
+  sab.deleting = async () => {
+    sab.deleting = async () => {};
+    await again();
+  };
+  expect((await grab(mp3, { replaces: 1 })).body.code).toBe("album_exists");
+  expect(states()).toMatchObject([{ id: 1, state: "imported", failure: null }]);
+  expect(readdirSync(album())).toHaveLength(2);
+});
+
+test("with Music switched off while the other is discarded nothing is sent", async () => {
+  await download(other);
+  sab.deleting = async () => {
+    await call("PATCH", "/settings/root-folders", { music: [] });
+  };
+  expect((await grab(mp3, { replaces: 1 })).body.code).toBe("music_off");
+  expect(states()).toMatchObject([{ id: 1, failure: "discarded" }]);
+  expect(sab.jobs).toEqual([]);
+});
+
+test("with Music switched off meanwhile the one that waits stays", async () => {
+  await download(other);
+  indexer.fetching = async () => {
+    await call("PATCH", "/settings/root-folders", { music: [] });
+  };
+  expect((await grab(mp3, { replaces: 1 })).body.code).toBe("music_off");
+  expect(states()).toMatchObject([{ id: 1, state: "importing" }]);
+  expect(sab.jobs).toHaveLength(1);
 });
 
 test("with one of two music folders gone nothing is filed", async () => {
