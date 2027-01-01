@@ -14,7 +14,7 @@ import {
 } from "../metadata/read.ts";
 
 const provider = "MusicBrainz";
-const baseUrl = "https://musicbrainz.org/ws/2";
+const realUrl = "https://musicbrainz.org/ws/2";
 const gapMs = 1100;
 /** How long one answer is waited for while MusicBrainz is busy, the turns of others included. */
 const patienceMs = 45_000;
@@ -148,6 +148,8 @@ function tracksOf(release: Json): Track[] {
 
 export interface MusicBrainzOptions {
   version: string;
+  /** A stand-in for the real service. */
+  baseUrl?: string;
   fetch?: Fetch;
   /** The time between two requests, and how long a busy MusicBrainz is waited for; tests shorten them. */
   gapMs?: number;
@@ -155,6 +157,7 @@ export interface MusicBrainzOptions {
 }
 
 export class MusicBrainz {
+  #baseUrl: string;
   #fetch: Fetch;
   #gapMs: number;
   #patienceMs: number;
@@ -162,6 +165,7 @@ export class MusicBrainz {
   #line: Promise<unknown> = Promise.resolve();
 
   constructor(options: MusicBrainzOptions) {
+    this.#baseUrl = options.baseUrl ?? realUrl;
     this.#fetch = options.fetch ?? fetch;
     this.#gapMs = options.gapMs ?? gapMs;
     this.#patienceMs = options.patienceMs ?? patienceMs;
@@ -184,16 +188,21 @@ export class MusicBrainz {
     return turn;
   }
 
-  async #get(path: string, query: Record<string, string>): Promise<Json> {
+  async #get(
+    path: string,
+    query: Record<string, string>,
+    asker?: AbortSignal,
+  ): Promise<Json> {
     const patience = AbortSignal.timeout(this.#patienceMs);
-    const url = `${baseUrl}/${path}?${new URLSearchParams({ ...query, fmt: "json" })}`;
+    const signal = asker ? AbortSignal.any([asker, patience]) : patience;
+    const url = `${this.#baseUrl}/${path}?${new URLSearchParams({ ...query, fmt: "json" })}`;
     const busyError = () =>
       new MetadataError("unavailable", "MusicBrainz is busy, try again later");
     for (;;) {
       let busy = false;
       try {
         return object(
-          await this.#turn(patience, () =>
+          await this.#turn(signal, () =>
             getJson({
               provider,
               fetch: this.#fetch,
@@ -202,7 +211,7 @@ export class MusicBrainz {
                 headers: { "User-Agent": this.#agent },
                 redirect: "error",
               },
-              signal: patience,
+              signal,
               onResponse: (response) => {
                 busy = response.status === 503 || response.status === 429;
               },
@@ -210,6 +219,7 @@ export class MusicBrainz {
           ),
         );
       } catch (error) {
+        asker?.throwIfAborted();
         if (patience.aborted) throw busyError();
         // It says to come back after a second, which the turns keep.
         if (!busy) throw error;
@@ -217,14 +227,14 @@ export class MusicBrainz {
     }
   }
 
-  /** What a typed artist and album could mean, best first. Single songs are left out. */
-  async search(query: string): Promise<FoundAlbum[]> {
+  /** What a typed artist and album could mean, best first. Single songs are left out. `signal`: nobody waits any more. */
+  async search(query: string, signal?: AbortSignal): Promise<FoundAlbum[]> {
     // dismax takes the text as words, so nothing in it is read as search syntax.
-    const found = await this.#get("release-group", {
-      query,
-      dismax: "true",
-      limit: "50",
-    });
+    const found = await this.#get(
+      "release-group",
+      { query, dismax: "true", limit: "50" },
+      signal,
+    );
     return objects(found["release-groups"])
       .filter((g) => text(g["primary-type"]) !== "Single")
       .flatMap((g) => albumOf(g) ?? []);

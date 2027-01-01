@@ -413,6 +413,7 @@ export function CommandMenuList({
   loadingLabel = "Searching…",
   children,
 }: {
+  /** Instead of "No results"; false for nothing at all. */
   empty?: ReactNode;
   loading?: boolean;
   loadingLabel?: string;
@@ -441,7 +442,8 @@ export function CommandMenuList({
         </div>
       ) : (
         menu.count === 0 &&
-        q && (
+        q &&
+        empty !== false && (
           <div className="px-4 py-8 text-center text-sm text-balance text-muted-foreground">
             {empty ?? `No results for “${q}”.`}
           </div>

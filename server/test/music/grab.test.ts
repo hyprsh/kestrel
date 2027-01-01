@@ -203,6 +203,25 @@ test("without a music category in SABnzbd nothing is sent or fetched", async () 
   expect((await grab()).status).toBe(201);
 });
 
+test("the category can have another name", async () => {
+  const { items } = (await call("GET", "/plugin-instances")).body;
+  const client = items.find(
+    (i: { plugin_id: string }) => i.plugin_id === "sabnzbd",
+  );
+  const saved = await call("PATCH", `/plugin-instances/${client.id}`, {
+    config: { ...client.config, music_category: "albums" },
+  });
+  expect(saved.status).toBe(200);
+  expect((await grab()).body.detail).toContain('"albums"');
+  sab.categories.push("albums");
+  expect((await grab()).status).toBe(201);
+  expect(sab.jobs[0]!.category).toBe("albums");
+  sab.listed.length = 0;
+  await app.app.jobs.pass("downloads");
+  expect(sab.listed).toContain("albums");
+  expect(sab.listed).not.toContain("music");
+});
+
 test("the NZB comes from another indexer when the first has none, and a Release unknown here is refused", async () => {
   const { items } = (await call("GET", "/music/albums/1/releases")).body;
   const chosen = items[0];

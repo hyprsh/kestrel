@@ -1,11 +1,11 @@
 // Seeds a fresh Kestrel for the demo. demo.sh start runs it; run it by hand only on a fresh instance.
 //
-//   bun seed.ts --kestrel URL --db <config>/kestrel.db --media DIR --fake URL
+//   bun seed.ts --kestrel URL --db <config>/kestrel.db --media DIR --fake URL --covers DIR
 //
 // Through the API: the account demo / demo-password-123, English and US, Root folders <media>/movies,
-// <media>/movies-family and <media>/tv, the fake indexer, SABnzbd and Plex, HD as the Version default, setup completed, then
+// <media>/movies-family, <media>/tv and <media>/music, the fake indexer, SABnzbd and Plex, HD as the Version default, setup completed, then
 // Paddington (HD) and Breaking Bad (HD and 4K), and without files Paddington 2, Paddington in Peru, El Camino and Better
-// Call Saul.
+// Call Saul. Four invented Albums, without files.
 //
 // Straight into SQLite, since Imports would need real downloads: the files of both, as empty files on disk, each with its
 // parse and a probe (English audio, Paddington's German too), so the file popover shows its video codec, HDR, audio
@@ -27,7 +27,7 @@
 // For the Log, straight into SQLite: about a week of events, so its strip, day headings and folds have something to show,
 // with failed Grabs, a rejected and a stalled Import, two outages and an Original Offer among them.
 import { Database } from "bun:sqlite";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { getSearchStatus } from "../../server/src/api/contract/acquire.ts";
 import type { Reply } from "../../server/src/api/contract/route.ts";
@@ -35,7 +35,7 @@ import { parse, type Kind } from "../../server/src/release/index.ts";
 import { type Call, grabBluRay } from "./grab.ts";
 import { DAY, dayFrom, GB, HOUR, options, random } from "./lib.ts";
 
-const args = options("kestrel", "db", "media", "fake");
+const args = options("kestrel", "db", "media", "fake", "covers");
 const [BASE, ROOT, FAKE] = [args.kestrel, args.media, args.fake].map((a) =>
   a.replace(/\/$/, ""),
 ) as [string, string, string];
@@ -75,7 +75,7 @@ function open() {
   return { db, all, one, run };
 }
 
-for (const dir of ["movies", "movies-family", "tv"])
+for (const dir of ["movies", "movies-family", "tv", "music"])
   mkdirSync(`${ROOT}/${dir}`, { recursive: true });
 
 await call("POST", "/setup/account", {
@@ -89,6 +89,7 @@ await call("PATCH", "/settings/language-region", {
 await call("PATCH", "/settings/root-folders", {
   movies: [`${ROOT}/movies`, `${ROOT}/movies-family`],
   series: [`${ROOT}/tv`],
+  music: [`${ROOT}/music`],
 });
 await call("PATCH", "/settings/updates", { check_github_updates: false });
 await call("POST", "/plugin-instances", {
@@ -104,6 +105,7 @@ await call("POST", "/plugin-instances", {
     api_key: "demo-key",
     movie_category: "movies",
     tv_category: "tv",
+    music_category: "music",
   },
 });
 await call("POST", "/plugin-instances", {
@@ -166,6 +168,15 @@ const saul = (
     versions: { hd: "hd-primary" },
   })
 ).id;
+
+// Four of the fake's five albums, so that the command menu has one to add. --covers holds the covers posters.mjs drew.
+const covers = `${dirname(args.db)}/cache/covers`;
+mkdirSync(covers, { recursive: true });
+for (const n of [3, 4, 2, 1]) {
+  const mbid = `a1b0c000-0000-4000-8000-00000000000${n}`;
+  const { id } = await call<Added>("POST", "/music/albums", { mbid });
+  copyFileSync(`${args.covers}/album-${mbid}.jpg`, `${covers}/${id}.jpg`);
+}
 
 /** Waits out the searches that adding and asking start in the background, so that they do not overwrite what is seeded. */
 async function searchesDone() {
@@ -1175,5 +1186,5 @@ db.transaction(() => {
 db.close();
 
 console.log(
-  `seed: 6 Titles, ${files.length} files, ${fills} fills, 1 Grab downloading, ${requests.length} Requests`,
+  `seed: 6 Titles, 4 Albums, ${files.length} files, ${fills} fills, 1 Grab downloading, ${requests.length} Requests`,
 );

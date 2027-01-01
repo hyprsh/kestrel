@@ -14,6 +14,10 @@ Example: _Paddington_ (2014) is a Movie, and _Breaking Bad_ is a Series. Kestrel
 
 A YouTube channel you asked something from, or a show you named for videos of any channel. It is not a Title: it has no Versions or Profiles, and nothing is searched for it. Its videos are filed like a series, with a season for each playlist. See [YouTube](configuration.md#youtube).
 
+## Album
+
+A record by an artist, with its tracks, as MusicBrainz lists it. It is not a Title: it has no Versions or Profiles. Albums are there only while a Root folder for music is set. See [Music](configuration.md#music).
+
 ## Version
 
 One copy of a Title, kept as its own file, in HD or in 4K. A Title has at most one of each, and at least one overall. Settings calls 4K **UHD**. Each Version is filled and upgraded on its own: a new Release only ever replaces the file of the Version it matches.

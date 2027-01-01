@@ -7,6 +7,7 @@ import {
   usePlugins,
   type PluginInstance,
 } from "../api/queries";
+import { useMusicOn } from "../api/music";
 import { bytesText } from "../format";
 import {
   DescriptionGrid,
@@ -38,6 +39,7 @@ const queueText = (downloading: number, queued: number) => {
  * error), Test and Edit…, and a strip with its address, category, queue and free space. v1 runs exactly one enabled client.
  */
 export function DownloadClientSection() {
+  const music = useMusicOn();
   const plugins = usePlugins();
   const instances = usePluginInstances();
   const live = useDownloadsStatus();
@@ -159,6 +161,7 @@ export function DownloadClientSection() {
   const category = [
     current.config.movie_category,
     current.config.tv_category,
+    music && current.config.music_category,
   ].filter((c): c is string => typeof c === "string" && c !== "");
   const address =
     typeof current.config.url === "string"

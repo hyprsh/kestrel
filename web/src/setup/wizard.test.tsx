@@ -404,7 +404,11 @@ describe("Root folders", () => {
       await within(section).findByRole("button", { name: "Edit Root Folders" }),
     ).toBeInTheDocument(); // back to the list
     expect(saved).toEqual([
-      { movies: ["/data/films", "/data/more"], series: ["/data/media/tv"] },
+      {
+        movies: ["/data/films", "/data/more"],
+        series: ["/data/media/tv"],
+        music: [],
+      },
     ]);
   });
 
@@ -437,6 +441,7 @@ describe("Root folders", () => {
     expect(saved[0]).toEqual({
       movies: ["/data/media/movies"],
       series: ["/data/anime", "/data/media/tv"],
+      music: [],
     });
   });
 

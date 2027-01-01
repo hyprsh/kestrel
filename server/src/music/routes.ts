@@ -30,17 +30,19 @@ async function upstream<T>(work: Promise<T>): Promise<T> {
 
 export function musicHandlers(music: Music): Handler[] {
   return [
-    handle(contract.searchAlbums, async ({ query, noTimeout }) => {
+    handle(contract.searchAlbums, async ({ query, request, noTimeout }) => {
       noTimeout();
       return {
-        albums: (await upstream(music.search(query.q))).map((a) => ({
-          mbid: a.mbid,
-          artist: a.artist,
-          title: a.title,
-          type: a.type,
-          year: a.year,
-          album_id: a.albumId,
-        })),
+        albums: (await upstream(music.search(query.q, request.signal))).map(
+          (a) => ({
+            mbid: a.mbid,
+            artist: a.artist,
+            title: a.title,
+            type: a.type,
+            year: a.year,
+            album_id: a.albumId,
+          }),
+        ),
       };
     }),
     handle(contract.listAlbums, () => ({

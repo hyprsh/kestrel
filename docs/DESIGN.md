@@ -21,6 +21,7 @@ Use these on screen, in the docs and in the code. `docs/guide/concepts.md` expla
 - **Release**: what an indexer offers. A **Grab** hands one to the download client; an **Import** files what came down.
 - **Wanted**: a released Version with no file.
 - **Channel**: a YouTube channel in the Library, its playlists as seasons. Not a Title. A show you name instead of a channel is filed the same way.
+- **Album**: a record by an **Artist**, with its tracks. Not a Title: no Versions and no Profile. The Library calls them all **Music**.
 - **Root folder**: where a kind's Titles are filed. Not "Folder".
 - **Trash**: where Free up space keeps what it deleted for 7 days. TRaSH, the guides, is always written so.
 - **Request**: someone's ask for a Title.

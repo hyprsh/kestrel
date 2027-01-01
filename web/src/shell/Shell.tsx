@@ -221,10 +221,13 @@ const health = { key: "health", label: "Health", icon: <HeartPulse /> };
 // The phone's More tab.
 const more = { key: "more", label: "More", icon: <Ellipsis /> };
 const isTitleId = (section: string) => /^\d+$/.test(section);
-/** The id in the section of a YouTube channel's page, "youtube/3"; null for any other. */
-const channelOf = (screen: string, section: string) => {
-  const id = screen === "library" && /^youtube\/(\d+)$/.exec(section)?.[1];
-  return id ? Number(id) : null;
+/** A page of the Library that is not a Title's. */
+type OwnPage = { kind: "youtube" | "music"; id: number };
+/** The page in a section: a YouTube channel's, "youtube/3", or an album's, "music/3"; null for any other. */
+const ownPageOf = (screen: string, section: string): OwnPage | null => {
+  const found =
+    screen === "library" ? /^(youtube|music)\/(\d+)$/.exec(section) : null;
+  return found && { kind: found[1] as OwnPage["kind"], id: Number(found[2]) };
 };
 const isPlace = (key: string) =>
   [...screens, adoption, cleanup, space, requests, health, more].some(
@@ -245,8 +248,8 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       : null;
   const [libraryId, setLibraryId] = useState<number | null>(startTitle);
   const [titleOpen, setTitleOpen] = useState(startTitle !== null);
-  const [channelId, setChannelId] = useState(() =>
-    channelOf(start.screen, start.section),
+  const [ownPage, setOwnPage] = useState(() =>
+    ownPageOf(start.screen, start.section),
   );
   // A Series' season tab and found episode ("/library?season=2&episode=5"), kept here so they reach the address bar.
   const [episodeView, setEpisodeView] = useState<EpisodeView>(() =>
@@ -307,8 +310,8 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         ? String(requestId)
         : ""
       : screen === "library"
-        ? channelId !== null
-          ? `youtube/${channelId}`
+        ? ownPage
+          ? `${ownPage.kind}/${ownPage.id}`
           : titleOpen && libraryId !== null
             ? String(libraryId)
             : ""
@@ -366,7 +369,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
           : null,
       );
       setTitleOpen(place.screen === "library" && isTitleId(place.section));
-      setChannelId(channelOf(place.screen, place.section));
+      setOwnPage(ownPageOf(place.screen, place.section));
       setManual(place.search);
       setEpisodeView(
         place.season === null && !place.slot && !place.open
@@ -537,7 +540,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     setFilter({ screen: "library", q: "" });
     setScreen("library");
     setTitleOpen(true);
-    setChannelId(null);
+    setOwnPage(null);
     setManual(at);
     pushPlace(manualSearchPath(at));
   }, []);
@@ -560,7 +563,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         // A link to the Library means its list, whichever Title was open last.
         if (key === "library") {
           setTitleOpen(false);
-          setChannelId(channelOf(key, section));
+          setOwnPage(ownPageOf(key, section));
         }
         setFilter({ screen: key, q });
         if (key === "settings") {
@@ -597,8 +600,17 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
     setFilter({ screen: "library", q: "" });
     setScreen("library");
     setTitleOpen(true);
-    setChannelId(null);
+    setOwnPage(null);
     pushPlace(placePath("library", "", String(id)));
+  }, []);
+  // The same for an album.
+  const openAlbum = useCallback((id: number) => {
+    setFilter({ screen: "library", q: "" });
+    setScreen("library");
+    setTitleOpen(false);
+    setManual(null);
+    setOwnPage({ kind: "music", id });
+    pushPlace(placePath("library", "", `music/${id}`));
   }, []);
   // A Title opened from the Library's list: the entry says so, so Back to Library can go back to it.
   const openLibraryTitle = useCallback(
@@ -621,21 +633,21 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
       }
     }
   }, [phone, query]);
-  const openChannel = useCallback(
-    (id: number) => {
-      setChannelId(id);
+  const openOwnPage = useCallback(
+    (page: OwnPage) => {
+      setOwnPage(page);
       setTitleOpen(false);
-      pushPlace(placePath("library", query, `youtube/${id}`), {
+      pushPlace(placePath("library", query, `${page.kind}/${page.id}`), {
         fromList: true,
       });
     },
     [query],
   );
   // As Back from a Title's page.
-  const closeChannel = useCallback(() => {
+  const closeOwnPage = useCallback(() => {
     if (phone ? pushedPlace() : openedFromList()) history.back();
     else {
-      setChannelId(null);
+      setOwnPage(null);
       if (!phone) pushPlace(placePath("library", query, ""));
     }
   }, [phone, query]);
@@ -660,11 +672,11 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
         const at = currentPlace();
         if (
           at.screen === "library" &&
-          (isTitleId(at.section) || channelOf(at.screen, at.section) !== null)
+          (isTitleId(at.section) || ownPageOf(at.screen, at.section) !== null)
         )
           pushPlace(placePath("library", "", ""));
         setTitleOpen(false);
-        setChannelId(null);
+        setOwnPage(null);
         setManual(null);
       }
       // Clean up from here is for every Title, not the ones it was last opened for.
@@ -753,9 +765,9 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                       titleOpen={titleOpen}
                       onOpenTitle={openLibraryTitle}
                       onCloseTitle={closeLibraryTitle}
-                      channelId={channelId}
-                      onOpenChannel={openChannel}
-                      onCloseChannel={closeChannel}
+                      ownPage={ownPage}
+                      onOpenOwnPage={openOwnPage}
+                      onCloseOwnPage={closeOwnPage}
                       onAdd={() => setMenu({ mode: "add" })}
                       onAdopt={() => setScreen("adoption")}
                       search={searchShown}
@@ -825,12 +837,14 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                       if (place === "about") return goPath("/settings/about");
                       if (place === "library") {
                         setTitleOpen(false);
+                        setOwnPage(null);
                         setManual(null);
                       }
                       setScreen(place);
                     }}
                     onOpenTitle={openTitle}
                     onOpenActivity={() => goPath("/activity")}
+                    onOpenAlbum={openAlbum}
                   />
                 </Suspense>
               )}

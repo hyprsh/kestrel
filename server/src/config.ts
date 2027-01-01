@@ -14,10 +14,14 @@ export interface Config {
   configFile: string;
   tmdbApiKey: string;
   tvdbApiKey: string;
-  /** KESTREL_TMDB_API_URL, KESTREL_TMDB_IMAGE_URL and KESTREL_TVDB_API_URL point at stand-ins; "" is the real service. */
+  /**
+   * KESTREL_TMDB_API_URL, KESTREL_TMDB_IMAGE_URL, KESTREL_TVDB_API_URL and KESTREL_MUSICBRAINZ_URL point at stand-ins; ""
+   * is the real service.
+   */
   tmdbApiUrl: string;
   tmdbImageUrl: string;
   tvdbApiUrl: string;
+  musicbrainzUrl?: string;
   umask: number;
   logLevel: LogLevel;
 }
@@ -68,6 +72,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     tmdbApiUrl: url("KESTREL_TMDB_API_URL"),
     tmdbImageUrl: url("KESTREL_TMDB_IMAGE_URL"),
     tvdbApiUrl: url("KESTREL_TVDB_API_URL"),
+    musicbrainzUrl: url("KESTREL_MUSICBRAINZ_URL"),
     umask,
     logLevel,
   };

@@ -27,7 +27,7 @@ Kestrel works with the answers you gave in the setup screen. To change something
 
 ### Folders and indexers
 
-- **Root folders** (Settings > Library): a list for Movies and one for Series. **Make Default** chooses the one new Titles start with, and **Move…**, under **Files** in a Title's **...** menu, moves it. Keep every root folder on the same mount as your downloads, or Imports can't hardlink.
+- **Root folders** (Settings > Library): a list for Movies, one for Series and one for [Music](#music), which is off while its list is empty. **Make Default** chooses the one new Titles start with, and **Move…**, under **Files** in a Title's **...** menu, moves it. Keep every root folder on the same mount as your downloads, or Imports can't hardlink.
 - **Indexers** (Settings > Downloads): indexers with the same priority are asked together, lowest number first, and the next priority is asked only for what the earlier ones left. Each can have [limits](troubleshooting.md#an-indexers-daily-limit).
 - **Media servers** (Settings > Media servers): Jellyfin, Plex and Silo are asked to refresh after an Import. All are optional.
 - **TRaSH** (Settings > Profiles): **Check TRaSH daily and update automatically** and **Update from TRaSH**.
@@ -270,10 +270,11 @@ A new Primary Language re-scores the files, as it does in Settings.
 
 #### root_folders
 
-| Field    | Value                                        |
-| -------- | -------------------------------------------- |
-| `movies` | A list of folders. The first is the default. |
-| `series` | A list of folders. The first is the default. |
+| Field    | Value                                                  |
+| -------- | ------------------------------------------------------ |
+| `movies` | A list of folders. The first is the default.           |
+| `series` | A list of folders. The first is the default.           |
+| `music`  | Optional. A list of folders. Turns [Music](#music) on. |
 
 Every folder must exist and be writable.
 
@@ -318,7 +319,7 @@ The fields of `config` (give a secret as `<field>_env`):
 
 | `plugin_id` | Fields                                                                                                                                                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sabnzbd`   | `url`, `api_key` (secret), `movie_category` (default `movies`), `tv_category` (default `tv`)                                                                                                                        |
+| `sabnzbd`   | `url`, `api_key` (secret), `movie_category` (default `movies`), `tv_category` (default `tv`), `music_category` (default `music`, used only for [Music](#music))                                                     |
 | `newznab`   | `url`, `api_key` (secret), `movie_categories` (default `2000`), `tv_categories` (default `5000`), `search_gap_seconds` (default `2`, `0` for none), `api_requests_per_day` and `grabs_per_day` (empty for no limit) |
 | `jellyfin`  | `url`, `api_key` (secret)                                                                                                                                                                                           |
 | `plex`      | `url`, `token` (secret)                                                                                                                                                                                             |
@@ -531,6 +532,21 @@ Delete a video or a whole channel from the channel's page. Deleting a channel re
 Downloading from YouTube is against its terms of service, even for your own viewing.
 
 From a script, `POST /api/v2/youtube/downloads` with `{"url": "…"}` and your API key queues a link.
+
+## Music
+
+Kestrel can keep albums in the Library beside Movies and Series. Music is off, and nothing of it shows, until you turn it on:
+
+1. In SABnzbd, add a category for albums under Config > Categories. Kestrel expects `music`; if yours has another name, set it as the **Music category** of your download client in Settings > Downloads.
+2. In Kestrel, open Settings > Library, edit the Root folders and add a folder under **Music**.
+
+If your [Config File](#the-config-file) declares `root_folders` or the download client, set these there instead and restart Kestrel: `music: [/data/media/music]` under `root_folders`, and `music_category` in the download client's `config` if its name is not `music`. The folder must exist and be writable.
+
+To add an album, type the artist and the name into the command menu (<kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux, or the **Search** tab on a phone). Albums come from [MusicBrainz](https://musicbrainz.org), which can take a few seconds to answer, and are listed last, under **Add an Album**. Open one and choose **Add Album**, or press <kbd>⌘</kbd> <kbd>↵</kbd> on it. **Library** > **Music** shows your albums, and an album's page its tracks.
+
+Kestrel does not download albums from the app yet.
+
+To turn Music off again, remove its folder in Settings. The albums are kept and show again when you turn it back on.
 
 ## The API
 

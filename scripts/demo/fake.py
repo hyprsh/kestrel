@@ -137,6 +137,28 @@ def generic_eps(tvdb, seasons, start_year, prefix):
     return out
 
 
+# Invented albums, for MusicBrainz: each disc is its tracks with their seconds.
+ALBUMS = {
+    "a1b0c000-0000-4000-8000-000000000001": dict(artist="The Lantern Keepers", title="Harbour Lights", year=2016, type="Album", discs=[
+        [("Low Tide", 214), ("Harbour Lights", 247), ("The Ferryman", 198), ("Salt and Rope", 231), ("Nine Miles Out", 305),
+         ("Gulls", 92), ("A Letter From the Lighthouse Keeper to the Town That Forgot Him", 342), ("Home Port", 268)]]),
+    "a1b0c000-0000-4000-8000-000000000002": dict(artist="Mira Solano", title="Paper Planets", year=2021, type="Album", discs=[
+        [("Orbit", 187), ("Paper Planets", 221), ("Small Gravity", 203), ("Eclipse Season", 256), ("Landing", 174)]]),
+    "a1b0c000-0000-4000-8000-000000000003": dict(artist="Copper & Pine", title="Songs for a Long Winter", year=2009, type="Album", discs=[
+        [("First Snow", 233), ("Woodsmoke", 251), ("The Long Road North", 318), ("Candle", 142)],
+        [("Frozen Lake", 276), ("February", 209), ("Thaw", 387)]]),
+    "a1b0c000-0000-4000-8000-000000000004": dict(artist="Static Orchard", title="Night Bus EP", year=2023, type="EP", discs=[
+        [("Last Stop", 201), ("Window Seat", 188), ("Night Bus", 243), ("Terminus", 265)]]),
+    "a1b0c000-0000-4000-8000-000000000005": dict(artist="The Lantern Keepers", title="Inland", year=2019, type="Album", discs=[
+        [("Dry Land", 222), ("Cartographer", 240), ("Rivers Don't Turn", 263), ("Inland", 311)]]),
+}
+
+
+def release_group(mbid, a):
+    return {"id": mbid, "title": a["title"], "primary-type": a["type"], "first-release-date": "%d-03-01" % a["year"],
+            "artist-credit": [{"name": a["artist"]}]}
+
+
 SERIES = {
     1396: dict(name="Breaking Bad", tvdb=81189, imdb="tt0903747", date="2008-01-20", last="2013-09-29", status="Ended",
                va=8.9, vc=14523, network="AMC", runtime=47, genres=["Drama", "Crime"], de="Breaking Bad",
@@ -491,6 +513,8 @@ class H(WatchlistStandIn, BaseHTTPRequestHandler):
             return self.tmdb(p[2:], qs)
         if p.startswith("/v4/"):
             return self.tvdb(p[3:], qs)
+        if p.startswith("/mb/"):
+            return self.musicbrainz(p[4:], qs)
         if p == "/nzb/api":
             if qs.get("t", [""])[0] == "caps":
                 return self.send(200, caps(), "application/xml")
@@ -504,6 +528,27 @@ class H(WatchlistStandIn, BaseHTTPRequestHandler):
         if p.startswith("/plex/"):
             return self.plex(p[len("/plex"):])
         self.send(404, {"status_code": 34})
+
+    def musicbrainz(self, p, qs):
+        """An album's id serves as the id of its only edition too."""
+        kind, _, mbid = p.partition("/")
+        if p == "release-group":
+            words = (qs.get("query") or [""])[0].lower().split()
+            return self.send(200, {"release-groups": [
+                release_group(k, a) for k, a in ALBUMS.items()
+                if all(w in ("%s %s" % (a["artist"], a["title"])).lower() for w in words)]})
+        if p == "release":
+            mbid = (qs.get("release-group") or [""])[0]
+            a = ALBUMS.get(mbid)
+            return self.send(200, {"releases": [dict(id=mbid, status="Official", date=str(a["year"]), media=[
+                {"format": "CD", "track-count": len(disc)} for disc in a["discs"]])] if a else []})
+        a = ALBUMS.get(mbid)
+        if kind == "release-group" and a:
+            return self.send(200, release_group(mbid, a))
+        if kind == "release" and a:
+            return self.send(200, dict(release_group(mbid, a), media=[
+                {"tracks": [dict(title=t, length=s * 1000) for t, s in disc]} for disc in a["discs"]]))
+        self.send(404, {"error": "Not Found"})
 
     def plextv(self, p, qs):
         if p == "/auth":
@@ -629,7 +674,7 @@ class H(WatchlistStandIn, BaseHTTPRequestHandler):
             return self.send(200, {"version": "4.5.1"})
         if mode == "get_config":
             return self.send(200, {"config": {"misc": {"complete_dir": "/downloads/complete"},
-                                              "categories": [{"name": "*"}, {"name": "movies"}, {"name": "tv"}]}})
+                                              "categories": [{"name": "*"}, {"name": "movies"}, {"name": "tv"}, {"name": "music"}]}})
         if mode in ("addfile", "addurl"):
             nzo = "SABnzbd_nzo_%d" % (len(STATE["queue"]) + 1)
             name = qs.get("nzbname", [""])[0] or "download"
@@ -653,7 +698,7 @@ class H(WatchlistStandIn, BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Fake TMDB, TheTVDB, Newznab, SABnzbd, plex.tv and Plex for the Kestrel demo.")
+    ap = argparse.ArgumentParser(description="Fake TMDB, TheTVDB, MusicBrainz, Newznab, SABnzbd, plex.tv and Plex for the Kestrel demo.")
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--posters", default=POSTERS, help="directory of <kind>-<tmdb id>.jpg posters")
     ap.add_argument("--titles", action="store_true", help="list the titles for posters.mjs and exit")
@@ -663,6 +708,8 @@ if __name__ == "__main__":
             print(f"movie\t{k}\t{m['title']}\t{m['year']}")
         for k, s in SERIES.items():
             print(f"tv\t{k}\t{s['name']}\t{s['date'][:4]}")
+        for k, a in ALBUMS.items():
+            print(f"album\t{k}\t{a['title']}\t{a['artist']}")
         sys.exit(0)
     PORT, POSTERS = args.port, os.path.abspath(args.posters)
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

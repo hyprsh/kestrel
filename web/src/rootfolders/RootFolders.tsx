@@ -3,7 +3,7 @@ import { Note } from "../components/Note";
 import { MiddlePath } from "../layout/MiddlePath";
 import { SkeletonForm } from "../loading";
 import { useState, type FormEvent } from "react";
-import { ApiError } from "../api/queries";
+import { ApiError, usePluginInstances } from "../api/queries";
 import {
   useRootFolders,
   useSaveRootFolders,
@@ -13,19 +13,21 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 
-type Kind = "movies" | "series";
+type Kind = "movies" | "series" | "music";
 type Folders = RootFolders;
 
 const kinds: { key: Kind; label: string }[] = [
   { key: "movies", label: "Movies" },
   { key: "series", label: "Series" },
+  { key: "music", label: "Music" },
 ];
 
 /**
  * The Root folders, shared by the wizard and Settings: one or more per kind,
  * prefilled from the server. The first of each kind is the default when adding
  * a Title. The server checks that each exists, is a directory and is writable.
- * `compact` (Settings) reads them as a list first and opens the form on Edit.
+ * `compact` (Settings) reads them as a list first and opens the form on Edit. Music, which a folder turns on, is only
+ * offered there.
  */
 export function RootFoldersForm({ compact }: { compact?: boolean }) {
   const { data, isError } = useRootFolders();
@@ -41,6 +43,21 @@ export function RootFoldersForm({ compact }: { compact?: boolean }) {
   );
 }
 
+/** What a music folder does, and what SABnzbd needs for it. */
+function MusicNote({ on }: { on: boolean }) {
+  const client = usePluginInstances().data?.find(
+    (i) => i.contract === "download_client.v1" && i.enabled,
+  );
+  const category = client?.config.music_category || "music";
+  return (
+    <p className="text-[13px]/4.5 text-muted-foreground">
+      {on
+        ? `SABnzbd needs the category “${String(category)}” for albums. If it is not there, add it in SABnzbd under Config > Categories.`
+        : "No folder, so Music is off. Add one to have albums in the Library."}
+    </p>
+  );
+}
+
 function Form({
   saved,
   declared,
@@ -50,10 +67,8 @@ function Form({
   declared: boolean;
   compact?: boolean;
 }) {
-  const [folders, setFolders] = useState<Pick<Folders, Kind>>({
-    movies: saved.movies,
-    series: saved.series,
-  });
+  const offered = kinds.filter((k) => compact || k.key !== "music");
+  const [folders, setFolders] = useState<Pick<Folders, Kind>>(saved);
   const [editing, setEditing] = useState(!compact);
   const save = useSaveRootFolders();
 
@@ -65,12 +80,13 @@ function Form({
       {
         movies: folders.movies.map((p) => p.trim()),
         series: folders.series.map((p) => p.trim()),
+        ...(compact && { music: folders.music.map((p) => p.trim()) }),
       },
       { onSuccess: () => compact && setEditing(false) },
     );
   };
   const cancel = () => {
-    setFolders({ movies: saved.movies, series: saved.series });
+    setFolders(saved);
     save.reset();
     setEditing(false);
   };
@@ -80,7 +96,7 @@ function Form({
   if (!editing)
     return (
       <div className="flex max-w-xl flex-col gap-4">
-        {kinds.map(({ key, label }) => (
+        {offered.map(({ key, label }) => (
           <section key={key} aria-label={label} className="flex flex-col gap-1">
             <h4 className="text-[13px]/4 text-muted-foreground">{label}</h4>
             <Entity.List aria-label={`${label} folders`}>
@@ -106,6 +122,7 @@ function Form({
                 </Entity>
               ))}
             </Entity.List>
+            {key === "music" && <MusicNote on={saved.music.length > 0} />}
           </section>
         ))}
         <Button
@@ -127,7 +144,7 @@ function Form({
 
   return (
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-5">
-      {kinds.map(({ key, label }) => (
+      {offered.map(({ key, label }) => (
         <fieldset key={key} disabled={declared} className="flex flex-col gap-2">
           <legend className="text-[13px]/4 mb-1 text-muted-foreground">
             {label}
@@ -175,7 +192,7 @@ function Form({
                 <Button
                   size="small"
                   aria-label={`Remove ${name}`}
-                  disabled={folders[key].length === 1}
+                  disabled={key !== "music" && folders[key].length === 1}
                   onClick={() =>
                     set(
                       key,
@@ -188,6 +205,7 @@ function Form({
               </div>
             );
           })}
+          {key === "music" && <MusicNote on={folders.music.length > 0} />}
           <Button
             size="small"
             aria-label={`Add ${label} folder`}

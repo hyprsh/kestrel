@@ -7,7 +7,7 @@ import { Skeleton } from "./components/Skeleton";
 
 /**
  * The poster sizes, smallest first: a command menu row (a 24 by 36 crop), a thumbnail, a list row, a Grab row, the add panel,
- * a command menu Title page (48 by 72, 64 by 96 on a phone), a Title page's pane, a Title page with room; `fill` takes the width it is given, as a poster does where it fills a cell.
+ * a command menu Title page (48 by 72, 64 by 96 on a phone), a Title page's pane, a Title page with room; `fill` takes the width it is given, as a poster does where it fills a cell, and `square` does so for an album's cover.
  */
 const sizes = {
   row: "h-9 w-6 rounded-sm",
@@ -20,12 +20,16 @@ const sizes = {
   sheet: "h-24 w-16 rounded-sm",
   "2xl": "h-42 w-28 rounded-md",
   fill: "aspect-[2/3] w-full rounded-md",
+  square: "aspect-square w-full rounded-md",
 };
 
 export type PosterSize = keyof typeof sizes;
 
 /** The same sizes in pixels, for a Skeleton that stands where a poster will be. */
-const pixels: Record<Exclude<PosterSize, "fill">, [number, number]> = {
+const pixels: Record<
+  Exclude<PosterSize, "fill" | "square">,
+  [number, number]
+> = {
   row: [24, 36],
   brief: [48, 72],
   sheet: [64, 96],
@@ -39,7 +43,7 @@ const pixels: Record<Exclude<PosterSize, "fill">, [number, number]> = {
 
 /** A Skeleton in a poster's box, for a row whose data is still loading. */
 export function PosterSkeleton({ size }: { size: PosterSize }) {
-  if (size === "fill")
+  if (size === "fill" || size === "square")
     return (
       <span className={cx("block shrink-0 overflow-hidden", sizes[size])}>
         <Skeleton width="100%" height="100%" squared />

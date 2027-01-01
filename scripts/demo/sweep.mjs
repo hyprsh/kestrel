@@ -55,6 +55,8 @@ const screens = {
   "title-movie-downloading": {
     path: (ids) => `/library/${ids.downloading ?? ids.movie}`,
   },
+  "library-music": "/library?q=kind:music",
+  album: { path: (ids) => `/library/music/${ids.album}` },
   upcoming: "/upcoming",
   requests: "/requests",
   activity: "/activity",
@@ -93,6 +95,22 @@ const screens = {
         .getByRole("option", { name: /Drug Lords/ })
         .first()
         .waitFor();
+    },
+  },
+  "menu-albums": {
+    path: "/",
+    prepare: async (h) => {
+      await menuOpen(h);
+      await h.page.keyboard.type("lantern keepers");
+      await h.page.getByRole("option", { name: /Inland/ }).waitFor();
+    },
+  },
+  "menu-album": {
+    path: "/",
+    prepare: async (h) => {
+      await menuOpen(h);
+      await h.page.keyboard.type("inland");
+      await h.page.getByRole("option", { name: /Inland/ }).click();
     },
   },
   "menu-title": { path: "/", prepare: menuTitle },
@@ -135,7 +153,12 @@ try {
   const list = Array.isArray(titles)
     ? titles
     : (titles.titles ?? titles.items ?? []);
+  const { albums } = await h.page.evaluate(async () =>
+    (await fetch("api/v2/music/albums")).json(),
+  );
   const ids = {
+    // The one with two discs.
+    album: albums.find((a) => a.title === "Songs for a Long Winter")?.id,
     movie: list.find((t) => t.kind === "movie")?.id,
     series: list.find((t) => t.kind === "series")?.id,
     downloading: list.find((t) => t.title === "Paddington in Peru")?.id,
