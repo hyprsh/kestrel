@@ -46,6 +46,7 @@ function within(dir: string, path: string): boolean {
 }
 
 export const plex: MediaServer = {
+  music: true,
   manifest: {
     id: "plex",
     name: "Plex",

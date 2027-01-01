@@ -240,6 +240,15 @@ must exist there. From then on it is a Grab like any other, with an `album_id` a
 grabbed by itself. Without a music Root folder nothing outside is asked, and the download client is asked about the
 category only while an Album is being downloaded.
 
+`import.ts` files a finished download as `Artist/Album/01 - Title`, or `101 - Title` with several discs. It makes a new
+folder or nothing. `tracks.ts` says which file is which track, by tags, names and lengths, and the files must be one
+edition as a whole: the one Kestrel holds, else another from MusicBrainz, whose track list then replaces it. `folders.ts`
+looks for the Album in the music folders, also in another spelling; if it is there, the Import waits for a person. All
+tracks are placed in a hidden folder `.kestrel-album-<grab>.partial`, their rows are written to `album_files`, and then
+the folder gets its name in one step, so a stop or a full disk leaves no half Album. Tags are never changed. Removing an
+Album with its files deletes only files Kestrel filed and nobody changed since, and is refused while the disk is not there. Plex and Jellyfin are told of the folder;
+Silo plays no music and is not.
+
 ## Plugins, indexers and downloads
 
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,

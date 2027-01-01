@@ -29,6 +29,7 @@ const updateTypes = {
 };
 
 export const jellyfin: MediaServer = {
+  music: true,
   manifest: {
     id: "jellyfin",
     name: "Jellyfin",

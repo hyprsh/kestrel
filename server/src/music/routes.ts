@@ -108,7 +108,9 @@ export function musicHandlers(music: Music): Handler[] {
     ),
     handle(
       contract.removeAlbum,
-      ({ params }) => answered(music.remove(params.id)),
+      async ({ params, query }) => ({
+        left: await answered(music.remove(params.id, !!query.delete_files)),
+      }),
       ["music"],
     ),
     handle(contract.getAlbumCover, async ({ params }) => {

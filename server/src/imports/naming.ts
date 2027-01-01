@@ -47,14 +47,14 @@ const yearPart = (year: number | null) =>
 const two = (n: number) => String(n).padStart(2, "0");
 
 /** The Smart colon replacement, without the characters no file system takes and without trailing dots and spaces. */
-const cleanTitle = (title: string) =>
+export const cleanTitle = (title: string) =>
   stripIllegal(title.replaceAll(": ", " - ").replaceAll(":", "-")).replace(
     /[. ]+$/,
     "",
   );
 
 /** Trims on a word boundary so that the title plus `reserve` bytes fits. Characters are kept whole. */
-function fit(title: string, reserve: number): string {
+export function fit(title: string, reserve: number): string {
   const budget = maxNameBytes - reserve;
   if (bytes(title) <= budget) return title;
   let head = "";

@@ -13,6 +13,7 @@ export interface ImportJob {
   versionId: number;
   /** The Versions the download fills: with one per resolution, that is `versionId` alone. */
   versionIds: number[];
+  clientJobId?: string;
   releaseName: string;
   /** The Release's parsed name, as taken at the Grab. */
   parsed: ParsedRelease;
@@ -23,6 +24,17 @@ export interface ImportJob {
   canRemove: boolean;
   /** Grabbed by hand despite rejections. */
   overridden: boolean;
+}
+
+/** A finished Grab of an Album, ready for its Import. */
+export interface AlbumJob {
+  id: number;
+  albumId: number;
+  /** Tells this Grab from a later one that got the id of a canceled one. */
+  clientJobId: string;
+  releaseName: string;
+  outputPath: string;
+  canRemove: boolean;
 }
 
 /** What an Import did for one episode. */
@@ -59,6 +71,7 @@ interface GrabRecord {
   id: number;
   title_id: number | null;
   version_id: number | null;
+  album_id: number | null;
   release_guid: string;
   release_name: string;
   indexer_id: number | null;
@@ -125,14 +138,14 @@ export function createImporting({
 
   /**
    * The Grabs to import now: downloads the client finished, Imports a restart interrupted and stalled ones whose retry
-   * time has come. A finished Grab moves to `importing`. One whose Title or Version is gone, or that the client no
-   * longer lists, is left to the download poll.
+   * time has come. A finished Grab moves to `importing`. One that the client no longer lists is left to the download
+   * poll.
    */
-  async function dueImports(signal?: AbortSignal): Promise<ImportJob[]> {
+  async function ready(what: string, signal?: AbortSignal) {
     const due = () =>
       db
         .query<GrabRecord, [number]>(
-          `SELECT * FROM grabs WHERE title_id IS NOT NULL AND version_id IS NOT NULL
+          `SELECT * FROM grabs WHERE ${what}
              AND (state = 'completed' OR (state = 'importing' AND (stalled_since IS NULL OR next_import_at <= ?))) ORDER BY id`,
         )
         .all(now());
@@ -149,26 +162,46 @@ export function createImporting({
       db.query(
         "UPDATE grabs SET state = 'importing', updated_at = ? WHERE id = ? AND state = 'completed'",
       ).run(now(), row.id);
-      const episodes = db
+      return [{ row, item: found.item }];
+    });
+  }
+
+  /** Those of Movies and Series. One whose Title or Version is gone is left to the download poll too. */
+  async function dueImports(signal?: AbortSignal): Promise<ImportJob[]> {
+    const due = await ready(
+      "title_id IS NOT NULL AND version_id IS NOT NULL",
+      signal,
+    );
+    return due.map(({ row, item }) => ({
+      id: row.id,
+      titleId: row.title_id!,
+      versionId: row.version_id!,
+      versionIds: [row.version_id!],
+      clientJobId: row.client_job_id,
+      releaseName: row.release_name,
+      parsed: JSON.parse(row.parsed),
+      episodeIds: db
         .query<{ episode_id: number }, [number]>(
           "SELECT episode_id FROM grab_episodes WHERE grab_id = ? ORDER BY episode_id",
         )
-        .all(row.id);
-      return [
-        {
-          id: row.id,
-          titleId: row.title_id!,
-          versionId: row.version_id!,
-          versionIds: [row.version_id!],
-          releaseName: row.release_name,
-          parsed: JSON.parse(row.parsed),
-          episodeIds: episodes.map((e) => e.episode_id),
-          outputPath: found.item.outputPath,
-          canRemove: found.item.canRemove,
-          overridden: row.overridden === 1,
-        },
-      ];
-    });
+        .all(row.id)
+        .map((e) => e.episode_id),
+      outputPath: item.outputPath,
+      canRemove: item.canRemove,
+      overridden: row.overridden === 1,
+    }));
+  }
+
+  async function dueAlbums(signal?: AbortSignal): Promise<AlbumJob[]> {
+    const due = await ready("album_id IS NOT NULL", signal);
+    return due.map(({ row, item }) => ({
+      id: row.id,
+      albumId: row.album_id!,
+      clientJobId: row.client_job_id,
+      releaseName: row.release_name,
+      outputPath: item.outputPath,
+      canRemove: item.canRemove,
+    }));
   }
 
   /** How many downloaded files a running Import is checking, for the queue; null once it no longer runs. */
@@ -255,21 +288,26 @@ export function createImporting({
    * Records how a Grab's Import ended. `imported` and `rejected` end the Grab, and its job is removed with the data once
    * the client lets go of the files. A rejected Release goes on the Blocklist and the next best one is looked for.
    * `stalled` keeps the Grab `importing` and sets when to try again. A Grab canceled while its Import ran has nothing
-   * left to record.
+   * left to record, nor has a later Grab that got its id: `clientJobId` says which one it was.
    */
   async function recordImport(
     grabId: number,
     canRemove: boolean,
     outcome: ImportOutcome,
+    clientJobId?: string,
   ): Promise<void> {
     const row = db
       .query<GrabRecord, [number]>("SELECT * FROM grabs WHERE id = ?")
       .get(grabId);
-    if (!row) return;
+    if (!row || (clientJobId ?? row.client_job_id) !== row.client_job_id)
+      return;
+    // Discarded while its Import ran.
+    if (row.album_id !== null && row.state !== "importing") return;
     const at = now();
     const event = {
       titleId: row.title_id ?? undefined,
       versionId: row.version_id ?? undefined,
+      albumId: row.album_id ?? undefined,
       grabId,
     };
 
@@ -365,5 +403,5 @@ export function createImporting({
     }
   }
 
-  return { dueImports, noteChecking, recordImport };
+  return { dueImports, dueAlbums, noteChecking, recordImport };
 }

@@ -36,7 +36,10 @@ export class NotInstalled extends Error {
 /** Reads one video file; throws when it is unreadable. */
 export type Prober = (path: string, signal?: AbortSignal) => Promise<Info>;
 
-export const ffprobe: Prober = async (path, signal) => {
+export const ffprobe: Prober = async (path, signal) =>
+  parseProbe(await run(path, signal));
+
+async function run(path: string, signal?: AbortSignal): Promise<string> {
   const bin = Bun.which("ffprobe");
   if (!bin) throw new NotInstalled();
   const child = Bun.spawn(
@@ -48,8 +51,62 @@ export const ffprobe: Prober = async (path, signal) => {
     child.exited,
   ]);
   if (code !== 0) throw new Error(`ffprobe ${path} exited with ${code}`);
-  return parseProbe(out);
-};
+  return out;
+}
+
+/** What an Import of music needs to know of a file. */
+export interface AudioInfo {
+  durationMs: number;
+  /** "" for a file without sound. */
+  codec: string;
+  bitrate: number;
+  bitDepth: number;
+  /** From the tags; null or "" when they do not say. */
+  disc: number | null;
+  track: number | null;
+  title: string;
+}
+
+/** Reads one music file; throws when it is unreadable. */
+export type AudioProber = (
+  path: string,
+  signal?: AbortSignal,
+) => Promise<AudioInfo>;
+
+export const ffprobeAudio: AudioProber = async (path, signal) =>
+  parseAudio(await run(path, signal));
+
+const maxTag = 500;
+
+/** The same output for a music file. Ogg and Opus have their tags on the stream, the others on the file. */
+export function parseAudio(json: string): AudioInfo {
+  const out = JSON.parse(json) as {
+    streams?: Stream[];
+    format?: {
+      duration?: string;
+      bit_rate?: string;
+      tags?: Record<string, string>;
+    };
+  };
+  const stream = out.streams?.find((s) => s.codec_type === "audio");
+  const tags = new Map(
+    Object.entries({ ...stream?.tags, ...out.format?.tags }).map(
+      ([name, value]) => [name.toLowerCase(), String(value)],
+    ),
+  );
+  // "3" or "3/12".
+  const count = (name: string) =>
+    Number(/^\s*(\d{1,4})(?!\d)/.exec(tags.get(name) ?? "")?.[1] ?? 0) || null;
+  return {
+    durationMs: Math.round((Number(out.format?.duration) || 0) * 1000),
+    codec: stream?.codec_name ?? "",
+    bitrate: Number(stream?.bit_rate) || Number(out.format?.bit_rate) || 0,
+    bitDepth: Number(stream?.bits_per_raw_sample) || 0,
+    disc: count("disc") ?? count("discnumber"),
+    track: count("track") ?? count("tracknumber"),
+    title: (tags.get("title") ?? "").trim().slice(0, maxTag),
+  };
+}
 
 interface Stream {
   codec_name?: string;
@@ -58,6 +115,8 @@ interface Stream {
   height?: number;
   channels?: number;
   profile?: string;
+  bit_rate?: string;
+  bits_per_raw_sample?: string;
   color_transfer?: string;
   tags?: Record<string, string>;
   disposition?: Record<string, number>;

@@ -1,125 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { serve } from "../fakes.ts";
 import { startApp, tempDir } from "../support.ts";
-
-interface Job {
-  id: string;
-  category: string;
-  name: string;
-  status: string;
-  message?: string;
-}
-
-/** SABnzbd as far as a Grab needs it. A job of a category it does not know goes to the default one, as there. */
-function sabnzbd() {
-  const sab = {
-    categories: ["movies", "tv", "music"],
-    jobs: [] as Job[],
-    listed: [] as string[],
-    down: false,
-    /** Waited for once a job is in, before its id is answered. */
-    added: async () => {},
-    url: "",
-  };
-  let count = 0;
-  sab.url = serve(async (request, { searchParams: query }) => {
-    if (sab.down) return new Response("", { status: 503 });
-    const mode = query.get("mode");
-    if (mode === "version") return Response.json({ version: "4.5.0" });
-    if (mode === "get_config")
-      return Response.json({
-        config: {
-          misc: { complete_dir: "/nowhere" },
-          categories: ["*", ...sab.categories].map((name) => ({ name })),
-        },
-      });
-    if (mode === "addfile") {
-      const file = (await request.formData()).get("name") as File;
-      const wanted = query.get("cat")!;
-      const id = `job-${++count}`;
-      sab.jobs.push({
-        id,
-        category: sab.categories.includes(wanted) ? wanted : "*",
-        name: file.name,
-        status: "Downloading",
-      });
-      await sab.added();
-      return Response.json({ status: true, nzo_ids: [id] });
-    }
-    if (query.get("name") === "delete") {
-      sab.jobs = sab.jobs.filter((j) => j.id !== query.get("value"));
-      return Response.json({ status: true });
-    }
-    const done = (j: Job) => ["Completed", "Failed"].includes(j.status);
-    const category = query.get("category");
-    if (category && mode === "queue") sab.listed.push(category);
-    const jobs = sab.jobs.filter((j) => !category || j.category === category);
-    return Response.json(
-      mode === "queue"
-        ? {
-            queue: {
-              slots: jobs
-                .filter((j) => !done(j))
-                .map((j) => ({
-                  nzo_id: j.id,
-                  filename: j.name,
-                  cat: j.category,
-                  status: j.status,
-                  mb: "400",
-                  mbleft: "100",
-                  timeleft: "0:01:00",
-                })),
-            },
-          }
-        : {
-            history: {
-              slots: jobs.filter(done).map((j) => ({
-                nzo_id: j.id,
-                name: j.name,
-                category: j.category,
-                status: j.status,
-                fail_message: j.message ?? "",
-                storage: "",
-                bytes: 1,
-              })),
-            },
-          },
-    );
-  });
-  return sab;
-}
-
-const flac = "The Examples-Paper Boats-CD-FLAC-2004-GRP";
-const mp3 = "The Examples-Paper Boats-CD-MP3-320-2004-GRP";
-
-/** An indexer with two Releases of the album. `gone` are the names it has no NZB of. */
-function newznab() {
-  const indexer = { gone: false, fetched: 0, url: "" };
-  indexer.url = serve((request, { pathname, searchParams: query }) => {
-    if (pathname.startsWith("/nzb")) {
-      indexer.fetched++;
-      return indexer.gone
-        ? new Response("", { status: 404 })
-        : new Response('<?xml version="1.0"?><nzb></nzb>');
-    }
-    if (query.get("t") === "caps")
-      return new Response(
-        '<caps><limits max="100" default="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>',
-      );
-    const origin = new URL(request.url).origin;
-    return new Response(
-      `<rss><channel>${[flac, mp3]
-        .map(
-          (name, i) =>
-            `<item><title>${name}</title><guid>${name}</guid><pubDate>Thu, 01 May 2025 10:00:00 +0000</pubDate><enclosure url="${origin}/nzb/${i}" length="400000000"/><attr name="category" value="${i ? 3010 : 3040}"/></item>`,
-        )
-        .join("")}</channel></rss>`,
-    );
-  });
-  return indexer;
-}
+import { flac, mp3, newznab, sabnzbd } from "./fakes.ts";
 
 const sab = sabnzbd();
 const indexers = [newznab(), newznab()];
@@ -210,9 +93,6 @@ test("a Grab goes to the music category and is followed until it is done", async
     1,
   );
   sab.jobs[0]!.status = "Completed";
-  await poll();
-  // Its Import comes with the next step. Until then it waits, and the Movies' Import leaves it alone.
-  await app.app.jobs.pass("import");
   await poll();
   expect(grabs()).toMatchObject([{ state: "completed", album_id: 1 }]);
   expect((await call("GET", `/grabs/${id}/steps`)).body).toMatchObject({
@@ -346,7 +226,7 @@ test("removing an Album cancels its download first, and stops when SABnzbd canno
   expect((await call("GET", "/music/albums")).body.albums).toHaveLength(1);
   expect(grabs()).toHaveLength(1);
   sab.down = false;
-  expect((await call("DELETE", "/music/albums/1")).status).toBe(204);
+  expect((await call("DELETE", "/music/albums/1")).status).toBe(200);
   expect(sab.jobs).toEqual([]);
   expect(grabs()).toEqual([]);
 });
@@ -397,7 +277,7 @@ test("a finished download that SABnzbd forgot is not held against its Release", 
 test("an Album removed while its Release is being sent leaves no job behind", async () => {
   sab.added = async () =>
     void (await call("DELETE", "/music/albums/1").then((r) =>
-      expect(r.status).toBe(204),
+      expect(r.status).toBe(200),
     ));
   const answer = await grab();
   expect(answer.status).toBe(404);

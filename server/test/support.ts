@@ -15,6 +15,7 @@ export function startApp(
     env?: Record<string, string>;
     dir?: string;
     prober?: AppOptions["prober"];
+    audioProber?: AppOptions["audioProber"];
     ytdlp?: AppOptions["ytdlp"];
     pictureFetch?: AppOptions["pictureFetch"];
     youtubeSleep?: AppOptions["youtubeSleep"];
@@ -28,6 +29,7 @@ export function startApp(
     env: options.env ?? {},
     store,
     prober: options.prober,
+    audioProber: options.audioProber,
     ytdlp: options.ytdlp,
     pictureFetch: options.pictureFetch,
     youtubeSleep: options.youtubeSleep ?? (async () => {}),
