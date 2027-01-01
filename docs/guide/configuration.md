@@ -539,8 +539,8 @@ From a script, `POST /api/v2/youtube/downloads` with `{"url": "…"}` and your A
 
 - Kestrel looks at each list twice a day, and downloads a new video some hours after it first saw it, because YouTube has 1080p only some time after the upload. So a new video can take most of a day.
 - New in a playlist is every video added to it, also an old one. From a channel come its videos, not its Shorts or streams, and at most 50 per look.
-- A new video that is in both a followed channel and a followed playlist goes to the playlist's season. One that is in the Library already stays where it is.
-- A video you deleted in Kestrel does not come back by itself, nor does one whose download you stopped. You can still paste its link.
+- A new video that is in both a followed channel and a followed playlist goes to the playlist's season, if Kestrel finds it in both before it downloads it. Once in the Library, a video stays where it is.
+- A video you deleted in Kestrel does not come back by itself. One whose download you stopped comes only if it turns up later as new in another list you follow. You can still paste the link of both.
 - A show that is rated TV-Y [by itself](#youtube) takes only new videos made for kids. The page says how many were skipped. The videos you choose to bring along when you follow all come, like any download you ask for.
 - A video that fails is tried three times, about 12 hours apart.
 - If YouTube refuses, what you follow waits by itself: 5 minutes, 15, an hour, then 12, 24 and 48 hours. Downloads you ask for go first and do not wait for it.
