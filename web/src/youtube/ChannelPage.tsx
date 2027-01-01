@@ -1,6 +1,6 @@
 // chrome: domain-visual
 // A channel's page, laid out as a Series' Title page: the poster, name and facts, then one season's videos, picked with a
-// button per season, with deleting a video or the whole channel. What is on its way here stands above the seasons.
+// button per season, with what it follows, deleting a video or the whole channel. What is on its way here stands above the seasons.
 import { Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -11,6 +11,7 @@ import {
   thumbnailUrl,
   useChannel,
   useDownloads,
+  useFollows,
   useRemoveChannel,
   useRenameChannel,
   useRemoveVideo,
@@ -38,6 +39,7 @@ import {
   isActive,
   useStopDownload,
 } from "./downloads";
+import { FollowButton, Following } from "./Following";
 
 export function ChannelPage({
   id,
@@ -135,6 +137,8 @@ function Body({
     rename.reset();
     setNewName(null);
   };
+  const follows = useFollows().data;
+  const followed = follows?.filter((f) => f.channel_id === channel.id) ?? [];
   const kind = isCustomShow(channel) ? "Show" : "Channel";
   const [video, setVideo] = useState<{ id: number; title: string } | null>(
     null,
@@ -154,7 +158,7 @@ function Body({
   const facts = (
     <div className="text-sm text-muted-foreground">
       {[
-        plural(seasons.length, "season"),
+        seasons.length > 0 && plural(seasons.length, "season"),
         plural(channel.videos, "video"),
         channel.size > 0 && size(channel.size),
       ]
@@ -234,7 +238,13 @@ function Body({
       alt={`${channel.title} poster`}
     />
   );
-  const videos = season && (
+  const videos = !season ? (
+    <p className="mt-6 text-sm text-muted-foreground">
+      {followed.length
+        ? "No video yet. New ones come by themselves."
+        : "No video yet."}
+    </p>
+  ) : (
     <div className="mt-6 flex min-w-0 flex-col gap-3">
       {seasons.length > 1 && (
         <SeasonPicker
@@ -244,11 +254,24 @@ function Body({
         />
       )}
       <div className="rounded-lg ring-1 ring-foreground/10">
-        <div className="flex min-h-14 flex-col justify-center gap-0.5 rounded-t-lg bg-foreground/5 px-3.5 py-2">
-          <h2 className="truncate text-sm font-medium">{season.title}</h2>
-          <span className="text-xs text-muted-foreground">
-            {plural(season.videos.length, "video")}
-          </span>
+        <div className="flex min-h-14 items-center gap-3 rounded-t-lg bg-foreground/5 px-3.5 py-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 className="truncate text-sm font-medium">{season.title}</h2>
+            <span className="text-xs text-muted-foreground">
+              {plural(season.videos.length, "video")}
+            </span>
+          </div>
+          {season.playlist_id &&
+            follows &&
+            !follows.some((f) => f.youtube_id === season.playlist_id) && (
+              <FollowButton
+                key={season.playlist_id}
+                kind="playlist"
+                name={season.title}
+                url={`https://www.youtube.com/playlist?list=${season.playlist_id}`}
+                show={channel.title}
+              />
+            )}
         </div>
         <ul aria-label={season.title}>
           {season.videos.map((v) => (
@@ -295,6 +318,7 @@ function Body({
           {/* The menu sits in the header, across from Back. */}
           <TitleCorner>{menu}</TitleCorner>
           <div className="mt-4">{about}</div>
+          <Following channel={channel} />
           <ChannelDownloads id={channel.id} />
           {videos}
         </div>
@@ -310,6 +334,7 @@ function Body({
             {about}
             {link}
             {rating}
+            <Following channel={channel} />
             <ChannelDownloads id={channel.id} />
             {videos}
           </div>
@@ -376,7 +401,16 @@ function Body({
       <DestructiveActionModal
         open={all}
         title={`Delete ${channel.title}?`}
-        description={`The folder ${channel.folder} is removed with everything in it.`}
+        description={[
+          `The folder ${channel.folder} is removed with everything in it.`,
+          // Said without the names while the list is not there.
+          !follows
+            ? "Kestrel also stops following what brings new videos into it."
+            : followed.length > 0 &&
+              `Kestrel stops following ${followed.map((f) => f.title).join(", ")}.`,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         irreversibleDescription="This cannot be undone."
         confirmLabel={`Delete ${kind}`}
         loading={removeChannel.isPending}

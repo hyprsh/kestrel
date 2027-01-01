@@ -1491,8 +1491,11 @@ export function createYoutube(deps: YoutubeDeps) {
       const c = channel(id);
       const videos = videosOf(c);
       const seasons = db
-        .query<{ number: number; title: string }, [number]>(
-          "SELECT number, title FROM youtube_seasons WHERE channel_id = ? ORDER BY number",
+        .query<
+          { number: number; title: string; playlist_id: string },
+          [number]
+        >(
+          "SELECT number, title, playlist_id FROM youtube_seasons WHERE channel_id = ? ORDER BY number",
         )
         .all(c.id)
         .map((s) => ({

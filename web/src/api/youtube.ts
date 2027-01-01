@@ -8,10 +8,12 @@ import {
 import type { Body, Reply } from "@contract/route.ts";
 import {
   addYoutubeDownload,
+  followYoutube,
   getYoutubeChannel,
   listYoutubeChannels,
   listYoutubeDownloads,
   listYoutubeFolders,
+  listYoutubeFollows,
   lookUpYoutubeLink,
   matchYoutubeFolder,
   removeYoutubeChannel,
@@ -20,11 +22,13 @@ import {
   removeYoutubeVideo,
   searchYoutubeChannels,
   setYoutubeRating,
+  unfollowYoutube,
 } from "@contract/youtube.ts";
 import { apiUrl, call } from "./v2";
 
 export type Download = Reply<typeof listYoutubeDownloads>["downloads"][number];
 export type Channel = Reply<typeof listYoutubeChannels>["channels"][number];
+export type Follow = Reply<typeof listYoutubeFollows>["follows"][number];
 export type ChannelDetail = Reply<typeof getYoutubeChannel>;
 export type Folder = Reply<typeof listYoutubeFolders>["folders"][number];
 
@@ -56,6 +60,12 @@ export const useDownloads = () =>
   useQuery({
     queryKey: ["youtube", "downloads"],
     queryFn: async () => (await call(listYoutubeDownloads)).downloads,
+  });
+
+export const useFollows = () =>
+  useQuery({
+    queryKey: ["youtube", "follows"],
+    queryFn: async () => (await call(listYoutubeFollows)).follows,
   });
 
 export type Rating = NonNullable<Body<typeof setYoutubeRating>["rating"]>;
@@ -107,6 +117,17 @@ export const useAddDownload = () =>
   );
 export const useRemoveDownload = () =>
   useChange((id: number) => call(removeYoutubeDownload, { params: { id } }));
+export function useFollow() {
+  const qc = useQueryClient();
+  return useChange(async (body: Body<typeof followYoutube>) => {
+    const follow = await call(followYoutube, { body });
+    // The server may send the link's videos into another show from now on.
+    qc.removeQueries({ queryKey: ["youtube-lookup"] });
+    return follow;
+  });
+}
+export const useUnfollow = () =>
+  useChange((id: number) => call(unfollowYoutube, { params: { id } }));
 export const useRemoveChannel = () =>
   useChange((id: number) => call(removeYoutubeChannel, { params: { id } }));
 export const useRemoveVideo = () =>

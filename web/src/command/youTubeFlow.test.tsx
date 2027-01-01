@@ -1,5 +1,6 @@
 import {
   addYoutubeDownload,
+  followYoutube,
   listYoutubeChannels,
   lookUpYoutubeLink,
 } from "@contract/youtube.ts";
@@ -10,7 +11,7 @@ import { server } from "../test/server";
 import { settingsDefaults, settingsHandlers } from "../test/settings";
 import { findToast } from "../test/toasts";
 import { on } from "../test/v2";
-import { youtubeDownload } from "../test/youtube";
+import { youtubeDownload, youtubeFollow } from "../test/youtube";
 import { fakeTmdb, openMenu, renderApp } from "./testkit";
 
 const url = "https://youtu.be/aaaaaaaaaa1";
@@ -23,6 +24,7 @@ function fakeYouTube({
   const { queries } = fakeTmdb();
   const sent: unknown[] = [];
   const looked: string[] = [];
+  const followed: unknown[] = [];
   server.use(
     ...settingsHandlers({
       ...settingsDefaults(),
@@ -59,6 +61,22 @@ function fakeYouTube({
       looked.push(new URL(request.url).searchParams.get("url") ?? "");
       return response(200).json({ show: "Test Kids" });
     }),
+    on(followYoutube, async ({ request, response }) => {
+      followed.push(await request.json());
+      await gate;
+      if (refuse)
+        return response("default").json(
+          {
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            code: "conflict",
+            detail: refuse,
+          },
+          { status: 409 },
+        );
+      return response(201).json(youtubeFollow());
+    }),
     on(addYoutubeDownload, async ({ request, response }) => {
       sent.push(await request.json());
       await gate;
@@ -76,22 +94,22 @@ function fakeYouTube({
       return response(201).json(youtubeDownload({ url }));
     }),
   );
-  return { sent, looked, queries };
+  return { sent, followed, looked, queries };
 }
 
 const option = (menu: HTMLElement, name: string | RegExp) =>
   within(menu).getByRole("option", { name });
 
-async function paste(text = url) {
-  renderApp();
+async function paste(text = url, staleTime?: number) {
+  renderApp(staleTime);
   const menu = await openMenu();
   await userEvent.paste(text);
   return menu;
 }
 
 /** The link's page, its show looked up. */
-async function openPage(text = url) {
-  const menu = await paste(text);
+async function openPage(text = url, staleTime?: number) {
+  const menu = await paste(text, staleTime);
   await userEvent.keyboard("{Enter}");
   await within(menu).findByRole("option", { name: /^Show Test Kids/ });
   return menu;
@@ -172,6 +190,81 @@ describe("a YouTube link in the command menu", () => {
     await userEvent.click(option(menu, /^Download/));
     await findToast(/YouTube Video queued/);
     expect(f.sent).toEqual([{ url, root_folder: "/data/kids" }]);
+  });
+
+  it("follows a channel with the choices made, and the Toast leads to its page", async () => {
+    const f = fakeYouTube();
+    const link = "https://www.youtube.com/@test";
+    const menu = await openPage(link);
+    await userEvent.click(option(menu, /^Show/));
+    await userEvent.click(option(menu, /^Stories/));
+    await userEvent.click(option(menu, /^Follow/));
+    expect(within(menu).getAllByRole("option")).toHaveLength(2);
+    await userEvent.click(option(menu, /^Also the newest 50 now/));
+    await findToast(/Following Test Kids/);
+    expect(f.followed).toEqual([
+      { url: link, show: "Stories", existing: true },
+    ]);
+    expect(f.sent).toEqual([]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Open" }));
+    expect(location.pathname).toBe("/library/youtube/1");
+  });
+
+  it("follows only new videos on Enter, once, and says why the server refused", async () => {
+    let answer: () => void = () => {};
+    const f = fakeYouTube({
+      refuse: "Test Kids is followed already",
+      gate: new Promise<void>((resolve) => (answer = resolve)),
+    });
+    const link = "https://www.youtube.com/playlist?list=PLx";
+    const menu = await openPage(link);
+    await userEvent.click(option(menu, /^Follow/));
+    await userEvent.keyboard("{Enter}{Enter}");
+    await waitFor(() =>
+      expect(f.followed).toEqual([{ url: link, existing: false }]),
+    );
+    answer();
+    expect(
+      await within(menu).findByText("Test Kids is followed already"),
+    ).toBeInTheDocument();
+  });
+
+  it("finds Follow by typing it, and does not download on Enter", async () => {
+    const f = fakeYouTube();
+    const menu = await openPage("https://www.youtube.com/@test");
+    await userEvent.keyboard("follow");
+    expect(within(menu).getAllByRole("option")).toHaveLength(1);
+    await userEvent.keyboard("{Enter}");
+    expect(option(menu, /^Only new videos/)).toBeInTheDocument();
+    expect(f.sent).toEqual([]);
+  });
+
+  it("looks the show up again once the link is followed", async () => {
+    const f = fakeYouTube();
+    const link = "https://www.youtube.com/playlist?list=PLx";
+    const menu = await openPage(link, 10_000); // As the app keeps an answer
+    await userEvent.click(option(menu, /^Follow/));
+    await userEvent.keyboard("{Enter}");
+    await findToast(/Following Test Kids/);
+    server.use(
+      on(lookUpYoutubeLink, ({ response }) =>
+        response(200).json({ show: "Stories" }),
+      ),
+    );
+    const again = await openMenu();
+    await userEvent.paste(link);
+    await userEvent.keyboard("{Enter}");
+    await within(again).findByRole("option", { name: /^Show Stories/ });
+    expect(f.followed).toHaveLength(1);
+  });
+
+  it("does not offer to follow a video", async () => {
+    fakeYouTube();
+    const menu = await openPage();
+    expect(
+      within(menu).queryByRole("option", { name: /^Follow/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("names a new show in the list of shows", async () => {

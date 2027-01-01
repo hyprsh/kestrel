@@ -126,6 +126,7 @@ export function youtubeHandlers(
         seasons: seasons.map((s) => ({
           number: s.number,
           title: s.title,
+          playlist_id: s.playlist_id,
           videos: s.videos.map((v) => ({
             id: v.id,
             number: v.number,

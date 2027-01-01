@@ -12,7 +12,7 @@ Example: _Paddington_ (2014) is a Movie, and _Breaking Bad_ is a Series. Kestrel
 
 ## Channel
 
-A YouTube channel you asked something from, or a show you named for videos of any channel. It is not a Title: it has no Versions or Profiles, and nothing is searched for it. Its videos are filed like a series, with a season for each playlist. See [YouTube](configuration.md#youtube).
+A YouTube channel you asked something from, or a show you named for videos of any channel. It is not a Title: it has no Versions or Profiles, and nothing is searched for it. Its videos are filed like a series, with a season for each playlist. **Follow** a channel or playlist, and its new videos come by themselves. See [YouTube](configuration.md#youtube).
 
 ## Album
 
