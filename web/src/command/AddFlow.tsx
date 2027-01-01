@@ -1,27 +1,13 @@
-import {
-  CommandMenuGroup,
-  CommandMenuInput,
-  CommandMenuList,
-} from "../components/CommandMenu";
-import { TitleBar } from "../components/TitleBar";
+import { CommandMenuGroup, CommandMenuList } from "../components/CommandMenu";
 import { Note } from "../components/Note";
-import {
-  Ban,
-  Bookmark,
-  ChevronRight,
-  Folder,
-  Layers,
-  Plus,
-} from "lucide-react";
+import { Ban, Bookmark, Folder, Layers, Plus } from "lucide-react";
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
   type MutableRefObject,
   type ReactNode,
   type RefObject,
-  type TouchEvent,
 } from "react";
 import {
   ApiError,
@@ -57,17 +43,18 @@ import {
   type Preset,
   type SeasonChoice,
 } from "./addModel";
+import { matches, Page, PhoneAction, RootRows } from "./Page";
 import { Hints, Row } from "./Rows";
-import { Button } from "../components/Button";
 import { Separator } from "../components/ui/separator";
 import { Skeleton } from "../components/Skeleton";
 import { useRootFolders } from "../api/settings";
 
-/** A list a Title page drills into. */
+/** A list a page drills into. */
 export type Choice =
   | { id: "slot"; slot: string }
   | { id: "monitor" }
   | { id: "seasons" }
+  | { id: "show" }
   | { id: "root" };
 
 /** What adding a Title did, for the Toast that confirms it. */
@@ -88,17 +75,10 @@ export function useChoiceLabel() {
         ? "Monitor"
         : c.id === "seasons"
           ? "Pick Seasons"
-          : "Root Folder";
+          : c.id === "show"
+            ? "Show"
+            : "Root Folder";
 }
-
-const matches = (query: string, ...text: (string | undefined)[]) => {
-  const hay = text.join(" ").toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((w) => hay.includes(w));
-};
 
 /**
  * A search result as a page inside the menu: its poster, facts and overview over one row per choice (HD and 4K with their Profiles,
@@ -136,8 +116,6 @@ export function AddFlow({
   const create = useCreateTitle();
   const choiceLabel = useChoiceLabel();
   const { display } = useDisplay();
-  const wrap = useRef<HTMLDivElement>(null);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
   const [picked, setPicked] = useState<Partial<Record<string, string>>>({});
   const [seeded, setSeeded] = useState(false);
   const [root, setRoot] = useState<string | null>(null);
@@ -213,18 +191,6 @@ export function AddFlow({
   });
 
   const level = trail.at(-1);
-  // A page slides in from the right on a phone, and the one below it returns from the left.
-  const depth = useRef(-1);
-  const dir = trail.length >= depth.current ? "cmd-push" : "cmd-pop";
-  useEffect(() => {
-    depth.current = trail.length;
-  });
-  // The input is gone on a phone's page and lists, and a row click takes focus off it: put focus where the keys work.
-  useEffect(() => {
-    if (phone) wrap.current?.closest<HTMLElement>('[role="dialog"]')?.focus();
-    else inputRef.current?.focus();
-  }, [phone, trail.length, inputRef]);
-
   // ---- The rows of each list ----
 
   const choose = (apply: () => void) => () => {
@@ -436,25 +402,6 @@ export function AddFlow({
     );
   };
 
-  const rootRows = () => (
-    <CommandMenuGroup>
-      {roots.map((r) => (
-        <Row
-          key={r}
-          icon={<Folder />}
-          title={r}
-          sub={
-            r === defaultRoot
-              ? "Where Kestrel files it unless told otherwise"
-              : undefined
-          }
-          check={r === (root ?? defaultRoot)}
-          run={choose(() => setRoot(r === defaultRoot ? null : r))}
-        />
-      ))}
-    </CommandMenuGroup>
-  );
-
   const list = !level
     ? pageRows()
     : level.id === "slot"
@@ -463,76 +410,21 @@ export function AddFlow({
         ? monitorRows()
         : level.id === "seasons"
           ? seasonRows()
-          : rootRows();
+          : level.id === "root" && (
+              <RootRows
+                roots={roots}
+                root={root}
+                onChoose={(r) => choose(() => setRoot(r))()}
+              />
+            );
 
   // ---- The page ----
 
   const crumbs = [result.title, ...trail.map(choiceLabel)];
-  const head = level ? choiceLabel(level) : result.title;
   const detail = suggestion.data;
   const loading = suggestion.isPending && !level;
-  const edge = (e: TouchEvent) => {
-    if (e.type === "touchstart") {
-      const t = e.touches[0];
-      swipe.current = t.clientX < 24 ? { x: t.clientX, y: t.clientY } : null;
-    } else if (swipe.current) {
-      const t = e.changedTouches[0];
-      const s = swipe.current;
-      swipe.current = null;
-      if (t.clientX - s.x > 72 && Math.abs(t.clientY - s.y) < 60) onPop();
-    }
-  };
-
   return (
-    <div
-      key={trail.length}
-      ref={wrap}
-      className={`cmd-level ${dir} flex min-h-0 flex-1 flex-col`}
-      onTouchStart={phone ? edge : undefined}
-      onTouchEnd={phone ? edge : undefined}
-    >
-      {phone ? (
-        <TitleBar
-          always
-          opaque
-          back={{
-            label:
-              trail.length > 1
-                ? `Back to ${crumbs.at(-2)}`
-                : level
-                  ? `Back to ${result.title}`
-                  : "Back to Results",
-            onClick: onPop,
-          }}
-          title={head}
-        />
-      ) : (
-        <CommandMenuInput
-          prefix={
-            <span className="flex items-center gap-1.5">
-              {crumbs.map((c, i) => (
-                <span
-                  key={i}
-                  className="text-sm flex items-center gap-1.5 whitespace-nowrap text-foreground"
-                >
-                  {c}
-                  <ChevronRight
-                    aria-hidden
-                    className="size-3.5 text-muted-foreground"
-                  />
-                </span>
-              ))}
-            </span>
-          }
-          aria-label={
-            level
-              ? crumbs.join(" › ")
-              : `Filter the choices for ${result.title}`
-          }
-          placeholder={level ? "Filter…" : "Filter the choices…"}
-          hideClose
-        />
-      )}
+    <Page crumbs={crumbs} inputRef={inputRef} onPop={onPop}>
       {!level && (
         <div className="shrink-0">
           <div className="flex gap-3.5 px-4 py-3.5">
@@ -623,24 +515,15 @@ export function AddFlow({
         )}
       </CommandMenuList>
       {phone && !level && (
-        <div className="shrink-0">
-          <Separator />
-          <div className="flex flex-col gap-2 px-4 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
-            <span className="text-xs text-center text-muted-foreground">
-              {versions.length === 0 ? "Switch on HD or 4K to add it" : summary}
-            </span>
-            <Button
-              variant="primary"
-              size="large"
-              className="w-full"
-              onClick={add}
-              disabled={!ready}
-              loading={create.isPending}
-            >
-              {`Add ${kindWord}`}
-            </Button>
-          </div>
-        </div>
+        <PhoneAction
+          label={`Add ${kindWord}`}
+          summary={
+            versions.length === 0 ? "Switch on HD or 4K to add it" : summary
+          }
+          onClick={add}
+          disabled={!ready}
+          loading={create.isPending}
+        />
       )}
       <Hints
         hints={
@@ -656,6 +539,6 @@ export function AddFlow({
               ]
         }
       />
-    </div>
+    </Page>
   );
 }

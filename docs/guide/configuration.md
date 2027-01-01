@@ -464,7 +464,7 @@ The Silo plugin (`kestrel-silo`) can tell Silo which Title folders Kestrel chang
 
 ## YouTube
 
-Kestrel downloads a YouTube video, playlist or channel when you ask. Open **Library**, choose **YouTube**, paste the link and, with more than one series Root folder, choose where it goes. A channel brings its newest 50 videos. Videos only for a channel's paying members are left out. No new videos are fetched on their own.
+Kestrel downloads a YouTube video, playlist or channel when you ask. Paste the link into the command menu (<kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux, or the **Search** tab on a phone) and choose **Download from YouTube**. Its page has the show the videos go into and, with more than one series Root folder, where that is filed; **Download** starts it. <kbd>⌘</kbd> <kbd>↵</kbd> on the link downloads with the defaults at once. **Library** > **YouTube** shows how the download goes. A channel brings its newest 50 videos. Videos only for a channel's paying members are left out. No new videos are fetched on their own.
 
 A channel is filed like a series, so put its folder where your media server looks for series:
 
@@ -483,7 +483,7 @@ Delete a video or a whole channel from the channel's page. Deleting a channel re
 
 **Folders you already have.** Under the YouTube filter, **Match folders to channels** lists the folders in your series Root folders that are neither a Series' nor a channel's. A folder named like a Movie or Series, with a year such as `(2014)` or an ID such as `{tvdb-1234}`, is left out: [Adopt](moving-from-radarr-and-sonarr.md#point-kestrel-at-your-library) it instead. Pick a suggested channel or paste its link. A file whose name or `.info.json` holds a video's id, or whose name is or ends with a video's title, takes that video's name and its playlist's season; the others go to "Videos" under their own names. A channel that already has a folder takes the files into it. Files are renamed and moved, never deleted, and an existing NFO keeps what it says apart from the season and episode numbers, the show's name and the form of its dates. A `.jpg` named like a video becomes its thumbnail. What matched videos lack (description, date, thumbnail) is then fetched from YouTube. A channel with only Shorts or streams cannot be downloaded or matched by its link.
 
-**Shows of your own.** The **Show** field under a pasted link, and in the matcher, is filled in with the channel. Pick another show or name a new one, and the videos go there, from whichever channel they are. A playlist remembers its show for the next time. A video already in the Library stays in the show it is in. A show you named has no channel picture, so its poster is a video's thumbnail until you put your own `poster.jpg` in its folder.
+**Shows of your own.** **Show**, on a pasted link's page and in the matcher, is filled in with the channel. Pick another show or type a new name, and the videos go there, from whichever channel they are. A playlist remembers its show for the next time. A video already in the Library stays in the show it is in. A show you named has no channel picture, so its poster is a video's thumbnail until you put your own `poster.jpg` in its folder.
 
 **Renaming a show.** On a show's page, **Rename** in the menu gives it another name (not while a YouTube download is running): its folder, files and NFOs follow, and it stays its channel's, so later downloads land there. A media server takes it for a new show, without what was watched.
 

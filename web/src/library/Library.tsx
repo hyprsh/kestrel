@@ -659,7 +659,11 @@ export function Library({
         />
         <div className="relative flex min-h-0 flex-1 flex-col">
           {youtube ? (
-            <YouTube search={parsed.text} onOpenChannel={onOpenChannel} />
+            <YouTube
+              search={parsed.text}
+              onAdd={onAdd}
+              onOpenChannel={onOpenChannel}
+            />
           ) : rows.length === 0 && !titles.isPending && !channelStrip ? (
             nothing
           ) : (
@@ -719,7 +723,11 @@ export function Library({
         {chips}
       </div>
       {youtube ? (
-        <YouTube search={parsed.text} onOpenChannel={onOpenChannel} />
+        <YouTube
+          search={parsed.text}
+          onAdd={onAdd}
+          onOpenChannel={onOpenChannel}
+        />
       ) : (
         items
       )}

@@ -827,6 +827,7 @@ export function Shell({ onRunSetup }: { onRunSetup: () => void }) {
                       setScreen(place);
                     }}
                     onOpenTitle={openTitle}
+                    onOpenYouTube={() => goPath("/library?q=kind:youtube")}
                   />
                 </Suspense>
               )}
