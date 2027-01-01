@@ -333,6 +333,18 @@ describe("discs thrown together, with each number there twice", () => {
     expect(
       matchMixed(files(["Blue", "Blue", "Blue (Remix)"]), tracks),
     ).toBeNull();
+    // A number that is there once: the same song twice, and the remix missing.
+    const once = [...disc(1, [3, 3.5, 3.53]), ...disc(2, [4])].map((t, i) => ({
+      ...t,
+      title: ["Alpha", "Blue", "Blue (Remix)", "Delta"][i]!,
+    }));
+    const double = [3, 3.5, 3.5, 4].map((m, i) =>
+      file(`${i}.flac`, m, {
+        number: [1, 2, 3, 1][i]!,
+        title: ["Delta", "Blue", "Blue", "Delta"][i]!,
+      }),
+    );
+    expect(matchMixed(double, once)).toBeNull();
   });
 
   test("a title that is there once more on another number is no obstacle", () => {

@@ -228,6 +228,7 @@ function mixed(
   const plain = (file: TrackFile, i: number) =>
     words(file.title) !== "" &&
     words(file.title) === bare(file.title) &&
+    tracks.filter((t) => t.number === tracks[i]!.number).length > 1 &&
     out.every(
       (f, j) =>
         tracks[j]!.number !== tracks[i]!.number ||
