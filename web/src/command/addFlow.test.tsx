@@ -9,9 +9,8 @@ async function openPaddington(f = fakeTmdb()) {
   renderApp();
   const menu = await openMenu();
   await userEvent.keyboard("padd");
-  await within(menu).findByRole("option", {
-    name: /^Paddington\b(?!.*Returns)/,
-  });
+  // A slow key lets a shorter text be looked up first, and its rows go when the whole one is.
+  await waitFor(() => expect(f.queries).toContain("padd"));
   await userEvent.click(
     await within(menu).findByRole("option", {
       name: /^Paddington\b(?!.*Returns)/,
@@ -27,6 +26,7 @@ async function openBreakingBad(overview?: Promise<"ok" | "down">) {
   renderApp();
   const menu = await openMenu();
   await userEvent.keyboard("break");
+  await waitFor(() => expect(f.queries).toContain("break"));
   await userEvent.click(
     await within(menu).findByRole("option", { name: /^Breaking Bad/ }),
   );

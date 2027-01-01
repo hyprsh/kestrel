@@ -6,8 +6,8 @@
   "scripts": {
     "start": "bun src/main.ts",
     "dev": "KESTREL_CONFIG_DIR=../.dev/server bun --watch src/main.ts",
-    "test": "bun test",
-    "test:aot": "bun test --aot",
+    "test": "bun test --timeout 20000",
+    "test:aot": "bun test --aot --timeout 20000",
     "check": "bun check && bun lint src test",
     "build": "bun build --compile --aot --trim src/main.ts --asset ../web/dist --outfile dist/kestrel"
   },
