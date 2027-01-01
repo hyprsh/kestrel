@@ -615,6 +615,8 @@ export const kindNames: Record<string, string> = {
   youtube_failed: "YouTube download failed",
   youtube_deleted: "YouTube files deleted",
   youtube_matched: "YouTube folder matched",
+  album_added: "Album added",
+  album_removed: "Album removed",
   rename: "Rename",
   move: "Move",
   delete: "Files deleted",

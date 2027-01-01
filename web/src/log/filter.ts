@@ -109,6 +109,8 @@ const menuOrder = [
   "youtube_failed",
   "youtube_deleted",
   "youtube_matched",
+  "album_added",
+  "album_removed",
 ];
 
 /** The menu's own wording for the kinds it has always listed; every other kind takes the name the opened event gives it (`kindNames`). */

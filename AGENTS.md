@@ -16,6 +16,16 @@ For one household's media library. One app that finds, downloads and files movie
 
 Usenet only for now, with SABnzbd. Besides Titles, Kestrel fetches a YouTube link when asked, with yt-dlp. Following a channel or playlist, so that new videos come by themselves, is decided but not built yet (#677). No YouTube account is used, and no video is deleted by itself.
 
+Music is being built: it finds, downloads and files albums, as Lidarr does (issue 673). It is off until a music Root folder is set, and nothing shows or changes while it is off.
+
+- An Album is its own thing beside Titles, as a YouTube channel is: no Versions, no Profile, no HD or 4K.
+- MusicBrainz alone says what an album is. Deezer is not used: its terms forbid keeping its data.
+- The user presses Grab. The best Release is on top: FLAC 16-bit, FLAC 24-bit, MP3 320 or V0, then those that do not say.
+- Files go to `Artist/Album/01 - Title`, with several discs `101 - Title`. Tags are read and never changed. An Import makes a new album folder or nothing: it takes all tracks or none and never overwrites.
+- Usenet comes first. For an album it lacks, the user can press a button to fetch it from YouTube, sees what was found and confirms. Kestrel never does that by itself.
+- Radio plays already in the music folder are left alone. Silo plays no music, so it is told nothing and sends no Requests for it.
+- Not for music: torrents, SoulSeek, single tracks, whole discographies in one download.
+
 Left out:
 
 - IMDb and Rotten Tomatoes ratings. Neither has a free API, and OMDb needs a key from every user. TMDB's score is shown.

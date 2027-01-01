@@ -52,6 +52,10 @@ import { updatesHandlers } from "./updates/routes.ts";
 import { diskSpace } from "./health/disk.ts";
 import * as s from "./api/contract/schema.ts";
 import { webApp } from "./web.ts";
+import { Covers } from "./music/covers.ts";
+import { createMusic } from "./music/music.ts";
+import { MusicBrainz } from "./music/musicbrainz.ts";
+import { musicHandlers } from "./music/routes.ts";
 import { youtubeHandlers } from "./youtube/routes.ts";
 import { createYoutube } from "./youtube/youtube.ts";
 import { createYtDlp, type YtDlp, ytDlpCopy } from "./youtube/ytdlp.ts";
@@ -81,6 +85,7 @@ import {
   Keys,
   metadataSettingsKey,
 } from "./metadata/keys.ts";
+import type { Fetch } from "./metadata/http.ts";
 import { Posters } from "./metadata/posters.ts";
 import { Tmdb } from "./metadata/tmdb.ts";
 import { Tvdb } from "./metadata/tvdb.ts";
@@ -118,6 +123,8 @@ export interface AppOptions {
   pictureFetch?: typeof fetch;
   /** How the pause between two YouTube downloads is waited out. */
   youtubeSleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** What asks MusicBrainz and its cover archive, and how long it waits. */
+  music?: { fetch: Fetch; gapMs?: number; patienceMs?: number };
   /** Where TRaSH's data comes from. `main` passes GitHub; without one it is unreachable, so no test asks GitHub. */
   trash?: TrashSource;
   /** The web app's build. `main` passes it; without one only the API is served. */
@@ -174,6 +181,7 @@ export function createApp({
   ytdlp,
   youtubeSleep,
   pictureFetch,
+  music: musicSource,
 }: AppOptions) {
   const history = createHistory(store);
   const jobs = createRunner(store);
@@ -274,7 +282,7 @@ export function createApp({
   const upcoming = createUpcoming({ store, profiles });
   const roots = () => {
     const folders = rootFolders(documents, dataDir);
-    return [...folders.movies, ...folders.series];
+    return [...folders.movies, ...folders.series, ...folders.music];
   };
   const indexers = createIndexers({ instances, store, history });
 
@@ -307,6 +315,17 @@ export function createApp({
     describeSoon: () => jobs.kick("youtube-details"),
     fetch: pictureFetch ?? fetch,
     sleep: youtubeSleep,
+  });
+
+  const music = createMusic({
+    store,
+    history,
+    roots: () => rootFolders(documents, dataDir).music,
+    musicbrainz: new MusicBrainz({ version, ...musicSource }),
+    covers: new Covers({
+      configDir: config.configDir ?? dataDir,
+      fetch: musicSource?.fetch,
+    }),
   });
 
   // A download client may never delete in or above where the Library lives.
@@ -723,6 +742,7 @@ export function createApp({
     ...requestHandlers({ requests, silo, configFile }),
     ...reportHandlers(reports),
     ...youtubeHandlers(youtube),
+    ...musicHandlers(music),
     ...importsHandlers({ library, organiser, cleanup, feed }),
     ...spaceHandlers(space, spaceTrash),
     ...adoptionHandlers({

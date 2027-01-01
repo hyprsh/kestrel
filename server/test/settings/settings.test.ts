@@ -24,6 +24,7 @@ describe("settings", () => {
     expect((await call("GET", "/settings/root-folders")).body).toEqual({
       movies: [join(dir, "media", "movies")],
       series: [join(dir, "media", "tv")],
+      music: [],
       from_config_file: false,
     });
 
@@ -207,6 +208,26 @@ describe("the Config File", () => {
     writeFileSync(file, yaml.replaceAll("$DIR", dir));
     return { dir, config: { configFile: file } };
   }
+
+  test("a music folder is declared or left out, and is refused inside another", async () => {
+    const section = (music: string) =>
+      `${account}root_folders:\n  movies: [$DIR]\n  series: [$DIR]\n${music}`;
+    const music = tempDir();
+    for (const [line, folders] of [
+      ["", []],
+      [`  music: [${music}]\n`, [music]],
+    ] as const) {
+      const app = startApp({ ...declare(section(line)), env });
+      const call = app.client();
+      await call("POST", "/auth/login", { username: "admin", password });
+      expect((await call("GET", "/settings/root-folders")).body.music).toEqual([
+        ...folders,
+      ]);
+      await app.stop();
+    }
+    const inside = declare(section("  music: [$DIR]\n"));
+    expect(() => startApp({ ...inside, env })).toThrow("root_folders.music[0]");
+  });
 
   test("sets what it declares, and the UI then cannot", async () => {
     const declared = declare(

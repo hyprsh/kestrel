@@ -37,8 +37,18 @@ export const rootFolders = section(
   "root-folders",
   "RootFolders",
   "Root folders",
-  s.object({ movies: folders, series: folders, from_config_file: s.boolean() }),
-  s.object({ movies: s.optional(folders), series: s.optional(folders) }),
+  s.object({
+    movies: folders,
+    series: folders,
+    /** Empty while Music is off. */
+    music: folders,
+    from_config_file: s.boolean(),
+  }),
+  s.object({
+    movies: s.optional(folders),
+    series: s.optional(folders),
+    music: s.optional(folders),
+  }),
 );
 
 const columns = [

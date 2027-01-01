@@ -24,6 +24,7 @@ const renderApp = () =>
 const roots = {
   movies: ["/data/media/movies", "/data/media/more-movies"],
   series: ["/data/media/tv"],
+  music: [],
 };
 
 /** A refusal of PATCH /titles/{id} as the API words it; a 422 also names the field. */
