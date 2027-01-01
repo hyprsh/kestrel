@@ -220,7 +220,11 @@ describe("YouTube downloads in Activity", () => {
   it("open in place once ended: why one failed, its channel, and Clear", async () => {
     const removed = fakeYouTube();
     await openActivity();
-    await userEvent.click(await screen.findByRole("button", { name: /Trips/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Crafts/ }),
+    );
+    expect(screen.getByText("13 of 13 videos done.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Trips/ }));
     expect(
       screen.getByText("1 of 2 videos failed. One: gone", { exact: true }),
     ).toBeInTheDocument();

@@ -913,7 +913,12 @@ export function createYoutube(deps: YoutubeDeps) {
       );
       changed();
     };
-    update({ status: "running", error: "" });
+    // Kept from here on: looking the link up can take a while, or fail.
+    update({
+      status: "running",
+      error: "",
+      channel_id: row.channel_id ?? expected(row)?.id ?? null,
+    });
     const had = brought.get(row.id) ?? new Set();
     brought.set(row.id, had);
     let temp = join(row.root_folder, `.kestrel-youtube-${row.id}`);

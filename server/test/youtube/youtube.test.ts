@@ -305,6 +305,34 @@ describe("downloads", () => {
     ]);
   });
 
+  test("a download keeps its show while it is looked up, and when that fails", async () => {
+    await server.stop();
+    let during: unknown;
+    await start({
+      ...fake(),
+      playlist: async () => {
+        during = (await queue())[0];
+        throw new Error("This playlist does not exist");
+      },
+    });
+    await call("POST", "/youtube/downloads", {
+      url: `https://youtu.be/${ids.one}`,
+      show: "Bedtime",
+    });
+    await pass();
+    const [{ id }] = await channels();
+    await call("POST", "/youtube/downloads", {
+      url: "https://www.youtube.com/playlist?list=PLgone",
+      show: "Bedtime",
+    });
+    await pass();
+    expect(during).toMatchObject({ status: "running", channel_id: id });
+    expect((await queue())[0]).toMatchObject({
+      status: "failed",
+      channel_id: id,
+    });
+  });
+
   test("a failed download has its show and end too", async () => {
     await server.stop();
     await start(fake([ids.bad, ids.one]));

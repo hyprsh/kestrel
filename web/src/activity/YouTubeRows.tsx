@@ -122,7 +122,7 @@ export function YouTubeDetail({ download: d }: { download: Download }) {
       <span className="text-[13px]/5 text-muted-foreground">
         {d.status === "failed"
           ? d.error
-          : `Imported ${plural(d.total, "video")}.`}
+          : `${d.done} of ${plural(d.total, "video")} done.`}
       </span>
       <a
         className="self-start text-[13px]/5 break-all text-muted-foreground underline underline-offset-4 hover:text-foreground"
