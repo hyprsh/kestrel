@@ -133,6 +133,8 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
   const [done, setDone] = useState<(Freed & { forGood: boolean }) | null>(null);
   // The list follows the field from a deferred copy, so that typing is not held up by thousands of suggestions.
   const applied = useDeferredValue(query);
+  /** The list is still the last filter's: nothing is ticked or deleted from it all at once. */
+  const stale = applied !== query;
   const parsed = useMemo(() => parseQuery(applied, spaceQualifiers), [applied]);
   const listed = useMemo(
     () => filterSpace(data.proposals, parsed, Date.now()),
@@ -237,7 +239,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
           <div className="flex items-center justify-between gap-2 text-sm">
             <div className="px-3">
               <Checkbox
-                disabled={shown.length === 0}
+                disabled={shown.length === 0 || stale}
                 checked={shown.length > 0 && chosen.length === shown.length}
                 onChange={() =>
                   setTicked(
@@ -339,8 +341,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
             <Button
               variant="error"
               size="small"
-              // Not while the list is still the last filter's.
-              disabled={chosen.length === 0 || applied !== query}
+              disabled={chosen.length === 0 || stale}
               onClick={() => {
                 setDone(null);
                 free.reset();
