@@ -73,6 +73,7 @@ export interface NewEvent {
   episodeId?: number;
   grabId?: number;
   requestId?: number;
+  albumId?: number;
   data?: Record<string, unknown>;
 }
 
@@ -158,8 +159,8 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
         // Without its Title, such an entry is in nobody's history.
         if (!part || event.titleId)
           db.query(
-            `INSERT INTO events (at, kind, routine, title_id, version_id, episode_id, grab_id, request_id, trigger_kind, trigger_actor, trigger_via, reason, message, data)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO events (at, kind, routine, title_id, version_id, episode_id, grab_id, request_id, album_id, trigger_kind, trigger_actor, trigger_via, reason, message, data)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             now(),
             event.kind,
@@ -169,6 +170,7 @@ export function createHistory({ db }: Store, now: () => number = Date.now) {
             event.episodeId ?? null,
             event.grabId ?? null,
             event.requestId ?? null,
+            event.albumId ?? null,
             trigger.kind,
             trigger.actor,
             trigger.via,

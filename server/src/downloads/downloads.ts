@@ -23,7 +23,15 @@ export class NoClient extends Error {
   }
 }
 
-export type Kind = "movie" | "series";
+/** The download client has no category of this name, and would put the job in another where nobody looks. */
+export class NoCategory extends Error {
+  override name = "NoCategory";
+  constructor(readonly category: string) {
+    super(`the download client has no category "${category}"`);
+  }
+}
+
+export type Kind = "movie" | "series" | "music";
 
 export interface Job {
   kind: Kind;
@@ -52,9 +60,14 @@ export interface DownloadsDeps {
    * with data.
    */
   keep: () => string[] | Promise<string[]>;
+  /** Whether an Album is being downloaded. Only then is the client asked about the music category. */
+  music?: () => boolean;
 }
 
+const musicCategory = "music";
+
 const categoryOf = (conn: Connection, kind: Kind): string => {
+  if (kind === "music") return musicCategory;
   const set = conn.config[kind === "movie" ? "movie_category" : "tv_category"];
   return typeof set === "string" && set
     ? set
@@ -63,7 +76,11 @@ const categoryOf = (conn: Connection, kind: Kind): string => {
       : "tv";
 };
 
-export function createDownloads({ instances, keep }: DownloadsDeps) {
+export function createDownloads({
+  instances,
+  keep,
+  music = () => false,
+}: DownloadsDeps) {
   function clientOf(instance: Instance): DownloadClient {
     const plugin = instances.registry.get(instance.pluginId);
     if (!plugin || !isDownloadClient(plugin)) throw new NoClient();
@@ -104,7 +121,25 @@ export function createDownloads({ instances, keep }: DownloadsDeps) {
       return true;
     },
 
-    /** Hands the job to the enabled client, in its Movie or Series category. */
+    /** Throws when no client is enabled or the one that is has no music category. */
+    async musicReady(signal?: AbortSignal): Promise<void> {
+      const found = enabled();
+      if (!found) throw new NoClient();
+      const categories = await observed(
+        found.instance,
+        async () =>
+          found.client.listOptions?.(
+            connectionOf(found.instance),
+            "movie_category",
+            signal,
+          ),
+        signal,
+      );
+      if (categories && !categories.some((c) => c.value === musicCategory))
+        throw new NoCategory(musicCategory);
+    },
+
+    /** Hands the job to the enabled client, in the category of its kind. */
     async add({ kind, name, nzb }: Job, signal?: AbortSignal): Promise<Sent> {
       const found = enabled();
       if (!found) throw new NoClient();
@@ -124,7 +159,11 @@ export function createDownloads({ instances, keep }: DownloadsDeps) {
       if (!found) return [];
       const conn = connectionOf(found.instance);
       const used = [
-        ...new Set([categoryOf(conn, "movie"), categoryOf(conn, "series")]),
+        ...new Set([
+          categoryOf(conn, "movie"),
+          categoryOf(conn, "series"),
+          ...(music() ? [musicCategory] : []),
+        ]),
       ];
       return observed(
         found.instance,

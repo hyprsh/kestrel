@@ -1,5 +1,6 @@
 import * as contract from "../api/contract/music.ts";
 import { notFound, Problem } from "../api/problem.ts";
+import { answered } from "../acquire/routes.ts";
 import { handle, type Handler } from "../api/router.ts";
 import { MetadataError } from "../metadata/error.ts";
 import type { AlbumRow, Music } from "./music.ts";
@@ -69,18 +70,21 @@ export function musicHandlers(music: Music): Handler[] {
         noTimeout();
         const found = await music.releases(params.id, request.signal);
         return {
-          items: found.items.map(({ release: r, quality, extra, blocked }) => ({
-            name: r.title,
-            indexer: r.indexerName,
-            indexer_id: r.indexerId,
-            size: r.size,
-            published_at: r.publishDate ? at(r.publishDate) : null,
-            quality,
-            extra,
-            blocked,
-            grabs: r.grabs,
-            info_url: r.infoUrl,
-          })),
+          items: found.items.map(
+            ({ id, release: r, quality, extra, blocked }) => ({
+              id,
+              name: r.title,
+              indexer: r.indexerName,
+              indexer_id: r.indexerId,
+              size: r.size,
+              published_at: r.publishDate ? at(r.publishDate) : null,
+              quality,
+              extra,
+              blocked,
+              grabs: r.grabs,
+              info_url: r.infoUrl,
+            }),
+          ),
           failures: found.failures.map((f) => ({
             indexer_id: f.indexerId,
             indexer: f.indexerName,
@@ -92,9 +96,21 @@ export function musicHandlers(music: Music): Handler[] {
         };
       },
     ),
-    handle(contract.removeAlbum, ({ params }) => music.remove(params.id), [
-      "music",
-    ]),
+    handle(
+      contract.grabAlbumRelease,
+      async ({ params, noTimeout }) => {
+        noTimeout();
+        return {
+          grab_id: await answered(music.grab(params.id, params.release_id)),
+        };
+      },
+      ["music", "queue"],
+    ),
+    handle(
+      contract.removeAlbum,
+      ({ params }) => answered(music.remove(params.id)),
+      ["music"],
+    ),
     handle(contract.getAlbumCover, async ({ params }) => {
       const file = Bun.file(await upstream(music.cover(params.id)));
       return new Response(file, {

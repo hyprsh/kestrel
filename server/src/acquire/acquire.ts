@@ -232,6 +232,7 @@ export function createAcquire({
       reason,
       titleId: g.title_id ?? undefined,
       versionId: g.version_id ?? undefined,
+      albumId: g.album_id ?? undefined,
       grabId: g.id,
     });
     return true;
@@ -243,6 +244,7 @@ export function createAcquire({
     downloads,
     blockGrab,
     retry: (g, why, canceled) => {
+      // An Album has neither: a person picks its next Release.
       if (g.title_id === null || g.version_id === null) return;
       // A canceled Release that was blocklisted waits like a rejected one; a failed download does not.
       if (canceled && !cooldown.note(g.version_id)) return;
@@ -556,6 +558,7 @@ export function createAcquire({
     active: tracking.active,
     cancel: tracking.cancel,
     cancelDownloads: tracking.cancelDownloads,
+    cancelAlbum: tracking.cancelAlbum,
     stalled: tracking.stalled,
     retryImport: tracking.retryImport,
     discard: tracking.discard,

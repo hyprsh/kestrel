@@ -482,6 +482,7 @@ describe("an opened event", () => {
           id: 11,
           title_id: 3,
           version_id: 31,
+          album: null,
           title: "Breaking Bad",
           kind: "series",
           year: 2008,

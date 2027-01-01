@@ -12,6 +12,7 @@ import trash from "./migrations/0011_trash.sql" with { type: "text" };
 import watchlisted from "./migrations/0012_watchlisted.sql" with { type: "text" };
 import droppedCopy from "./migrations/0013_dropped_copy.sql" with { type: "text" };
 import music from "./migrations/0014_music.sql" with { type: "text" };
+import albumGrabs from "./migrations/0015_album_grabs.sql" with { type: "text" };
 
 // In order: a database's schema version is how many of these it has run. Listed by import so that
 // `bun build --compile` puts them in the executable.
@@ -30,4 +31,5 @@ export const migrations: readonly string[] = [
   watchlisted,
   droppedCopy,
   music,
+  albumGrabs,
 ];

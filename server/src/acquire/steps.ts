@@ -62,7 +62,8 @@ export function grabSteps(
             path,
           })),
         );
-  const parsed = JSON.parse(g.parsed) as ParsedRelease;
+  // A Grab of an Album has neither a parsed name nor Custom Formats.
+  const parsed = JSON.parse(g.parsed) as Partial<ParsedRelease>;
   const blocked = db
     .query<{ id: number; created_at: number }, [number]>(
       "SELECT id, created_at FROM blocklist WHERE grab_id = ? ORDER BY id DESC LIMIT 1",
@@ -77,10 +78,10 @@ export function grabSteps(
     ended_at:
       g.state === "imported" || g.state === "failed" ? iso(g.updated_at) : null,
     files,
-    formats: (JSON.parse(g.verdict) as Verdict).matched.map(
+    formats: ((JSON.parse(g.verdict) as Partial<Verdict>).matched ?? []).map(
       ({ id, name, score }) => ({ id, name, score }),
     ),
-    quality: parsed.quality.quality.id ? parsed.quality.quality.name : null,
+    quality: parsed.quality?.quality.id ? parsed.quality.quality.name : null,
     video_codec: parsed.videoCodec || null,
     hdr: parsed.hdr || null,
     audio_codec: parsed.audioCodec || null,

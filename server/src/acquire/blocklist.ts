@@ -13,6 +13,7 @@ export interface BlockEntry {
   titleId?: number;
   versionId?: number;
   grabId?: number;
+  albumId?: number;
 }
 
 export function createBlocklist({
@@ -98,6 +99,7 @@ export function createBlocklist({
         titleId: e.titleId,
         versionId: e.versionId,
         grabId: e.grabId,
+        albumId: e.albumId,
         message: `Blocklisted ${e.releaseName}: ${e.reason}`,
         reason: e.reason,
       });

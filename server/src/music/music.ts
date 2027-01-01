@@ -7,9 +7,14 @@ import { createBlocked } from "../acquire/releases.ts";
 import { conflict, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
-import type { Failure, Found, Indexers } from "../indexers/indexers.ts";
+import type { Failure, Indexers } from "../indexers/indexers.ts";
 import type { Covers } from "./covers.ts";
-import { type Match, matchAlbum, qualities, searchTexts } from "./match.ts";
+import {
+  type AlbumGrabDeps,
+  type AlbumRelease,
+  createAlbumGrabs,
+} from "./grab.ts";
+import { matchAlbum, qualities, searchTexts } from "./match.ts";
 import {
   type FoundAlbum,
   isMbid,
@@ -32,12 +37,6 @@ const maxQuery = 200;
 /** As for a Title's manual search: shorter than the 60 s after which a proxy gives up. */
 const searchDeadlineMs = 45_000;
 
-/** A Release that is the Album, as far as its name says. */
-export interface AlbumRelease extends Match {
-  release: Found;
-  blocked: boolean;
-}
-
 /** Best first: not blocked, no words that hint at another album, then the quality, then the newest. */
 const better = (a: AlbumRelease, b: AlbumRelease) =>
   Number(a.blocked) - Number(b.blocked) ||
@@ -52,7 +51,10 @@ export interface MusicDeps {
   roots: () => string[];
   musicbrainz: MusicBrainz;
   covers: Covers;
-  indexers: Pick<Indexers, "search" | "markFit">;
+  indexers: Pick<Indexers, "fetch" | "search" | "markFit">;
+  downloads: AlbumGrabDeps["downloads"];
+  /** Cancels what is being downloaded for an Album. */
+  cancelAlbum: (id: number) => Promise<void>;
 }
 
 export function createMusic({
@@ -62,9 +64,19 @@ export function createMusic({
   musicbrainz,
   covers,
   indexers,
+  downloads,
+  cancelAlbum,
 }: MusicDeps) {
   const { db } = store;
   const blocked = createBlocked(store);
+  const grabs = createAlbumGrabs({
+    store,
+    history,
+    indexers,
+    downloads,
+    blocked,
+    now: Date.now,
+  });
   const columns =
     "id, mbid, artist, title, type, year, added_at, (SELECT count(*) FROM album_tracks WHERE album_id = albums.id) AS tracks";
   const byMbid = (mbid: string) =>
@@ -175,6 +187,9 @@ export function createMusic({
 
     async remove(id: number): Promise<void> {
       const { title, artist } = album(id);
+      // First, so that a client that cannot be reached leaves everything as it was.
+      await cancelAlbum(id);
+      grabs.forget(id);
       db.query("DELETE FROM albums WHERE id = ?").run(id);
       history.record({
         kind: "album_removed",
@@ -212,18 +227,35 @@ export function createMusic({
       );
       const items = found.releases.flatMap((release) => {
         const match = matchAlbum(wanted, release);
-        return match ? [{ release, blocked: blocked(release), ...match }] : [];
+        return match
+          ? [
+              {
+                id: crypto.randomUUID(),
+                release,
+                blocked: blocked(release),
+                ...match,
+              },
+            ]
+          : [];
       });
       indexers.markFit(
         found.searches,
         new Set(items.map((i) => i.release.indexerId)),
       );
+      grabs.hold(id, items);
       return {
         items: items.sort(better),
         failures: found.failures,
         asked: asked.size,
         at: Date.now(),
       };
+    },
+
+    /** Downloads a Release that `releases` listed, and says which Grab that is. */
+    async grab(id: number, releaseId: string): Promise<number> {
+      mustBeOn();
+      album(id);
+      return grabs.grab(id, releaseId);
     },
 
     async cover(id: number): Promise<string> {

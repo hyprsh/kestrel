@@ -2,7 +2,11 @@
 import type { Store } from "../db/store.ts";
 import type { Downloads } from "../downloads/downloads.ts";
 import type { History } from "../history/history.ts";
-import { type Indexers, NoSuchIndexer } from "../indexers/indexers.ts";
+import {
+  type Found,
+  type Indexers,
+  NoSuchIndexer,
+} from "../indexers/indexers.ts";
 import { PluginError } from "../plugins/plugin.ts";
 import type { Resolution } from "../profiles/service.ts";
 import { type Cache, type Entry, sameRelease } from "./releases.ts";
@@ -93,6 +97,63 @@ function choice({ subject, resolution, entry, episodes }: Outgoing) {
   };
 }
 
+/** The NZB from the chosen indexer, else from another that offers the same Release, by Indexer Priority. */
+export async function fetchNzb<E extends { release: Found }>(
+  indexers: Pick<Indexers, "fetch">,
+  blocked: (release: Found) => boolean,
+  from: E,
+  copies: E[],
+  signal?: AbortSignal,
+): Promise<{ entry: E; nzb: Uint8Array }> {
+  const chosen = from.release;
+  const same = (e: E) =>
+    sameRelease(
+      { name: chosen.title, at: chosen.publishDate, size: chosen.size },
+      {
+        name: e.release.title,
+        at: e.release.publishDate,
+        size: e.release.size,
+      },
+    );
+  const others = new Map(
+    copies
+      .filter(
+        (e) =>
+          e.release.indexerId !== chosen.indexerId &&
+          same(e) &&
+          !blocked(e.release),
+      )
+      .map((e) => [e.release.indexerId, e]),
+  );
+  const order = [...others.values()].sort(
+    (a, b) =>
+      a.release.indexerPriority - b.release.indexerPriority ||
+      a.release.indexerId - b.release.indexerId,
+  );
+  let first: unknown;
+  for (const entry of [from, ...order]) {
+    try {
+      return {
+        entry,
+        nzb: await indexers.fetch(
+          entry.release.indexerId,
+          entry.release.downloadUrl,
+          signal,
+        ),
+      };
+    } catch (error) {
+      signal?.throwIfAborted();
+      first ??= error;
+    }
+  }
+  if (
+    first instanceof NoSuchIndexer ||
+    (first instanceof PluginError && first.code === "not_found")
+  )
+    throw new ReleaseGone();
+  throw first;
+}
+
 export function createSender({
   store,
   history,
@@ -170,60 +231,6 @@ export function createSender({
     return o.episodes.some((e) => !covered.has(e));
   }
 
-  /** The NZB from the chosen indexer, else from another that offers the same Release, by Indexer Priority. */
-  async function fetchNzb(
-    o: Outgoing,
-    signal?: AbortSignal,
-  ): Promise<{ entry: Entry; nzb: Uint8Array }> {
-    const chosen = o.entry.release;
-    const same = (e: Entry) =>
-      sameRelease(
-        { name: chosen.title, at: chosen.publishDate, size: chosen.size },
-        {
-          name: e.release.title,
-          at: e.release.publishDate,
-          size: e.release.size,
-        },
-      );
-    const others = new Map(
-      [...(o.copies ?? []), ...cache.of(o.subject.title.id)]
-        .filter(
-          (e) =>
-            e.release.indexerId !== chosen.indexerId &&
-            same(e) &&
-            !blocked(e.release),
-        )
-        .map((e) => [e.release.indexerId, e]),
-    );
-    const order = [...others.values()].sort(
-      (a, b) =>
-        a.release.indexerPriority - b.release.indexerPriority ||
-        a.release.indexerId - b.release.indexerId,
-    );
-    let first: unknown;
-    for (const entry of [o.entry, ...order]) {
-      try {
-        return {
-          entry,
-          nzb: await indexers.fetch(
-            entry.release.indexerId,
-            entry.release.downloadUrl,
-            signal,
-          ),
-        };
-      } catch (error) {
-        signal?.throwIfAborted();
-        first ??= error;
-      }
-    }
-    if (
-      first instanceof NoSuchIndexer ||
-      (first instanceof PluginError && first.code === "not_found")
-    )
-      throw new ReleaseGone();
-    throw first;
-  }
-
   /** Null when an active Grab already has the Release or covers what it was for. */
   return function send(
     o: Outgoing,
@@ -237,7 +244,13 @@ export function createSender({
       const why = choice(o);
       if (!stillNeeded(o, versionId, why)) return null;
       if (droppedSince(o)) return null;
-      const { entry, nzb } = await fetchNzb(o, signal);
+      const { entry, nzb } = await fetchNzb(
+        indexers,
+        blocked,
+        o.entry,
+        [...(o.copies ?? []), ...cache.of(titleId)],
+        signal,
+      );
       if (droppedSince(o)) return null;
       const release = entry.release;
       const job = await downloads.add(
