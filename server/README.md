@@ -234,7 +234,8 @@ Config File under the same name) switches that and the daily TRaSH check off.
 
 `src/music/` keeps the Albums, which are not Titles: `music.ts` adds and removes them, `musicbrainz.ts` asks MusicBrainz
 (one request at a time, a second apart, and again when it is busy) and `covers.ts` caches covers. An Album is a release
-group; its tracks are those of the edition `pickEdition` takes. Without a music Root folder nothing outside is asked.
+group; its tracks are those of the edition `pickEdition` takes. `match.ts` looks for the Album in a Release's name and reads
+the quality from it. Without a music Root folder nothing outside is asked.
 
 ## Plugins, indexers and downloads
 

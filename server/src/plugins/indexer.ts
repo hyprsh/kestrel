@@ -21,8 +21,8 @@ export interface Caps {
   categories: { id: number; name: string }[];
 }
 
-/** Which kind of Title a search is for. It picks the category set. */
-export type Media = "movie" | "tv";
+/** What a search is for. It picks the category set. Music is only searched by text. */
+export type Media = "movie" | "tv" | "music";
 
 /** By the external IDs on the query, by free text, or the newest releases of the media's categories. */
 export type Mode = "ids" | "text" | "rss";

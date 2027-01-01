@@ -19,7 +19,8 @@ import {
   textIn,
 } from "./xml.ts";
 
-const defaultCategories = { movie: "2000", tv: "5000" };
+// Music is MP3 and lossless: the whole of 3000 has audiobooks and concert videos too.
+const defaultCategories = { movie: "2000", tv: "5000", music: "3010,3040" };
 
 /** The instance's URL with /api on the end exactly once. */
 function apiUrl(conn: Connection): string {
@@ -163,10 +164,13 @@ function categoriesOf(
   query: SearchQuery,
 ): (number | string)[] {
   if (query.categories?.length) return query.categories;
-  const configured = textOf(
-    conn,
-    query.media === "movie" ? "movie_categories" : "tv_categories",
-  ).trim();
+  const configured =
+    query.media === "music"
+      ? ""
+      : textOf(
+          conn,
+          query.media === "movie" ? "movie_categories" : "tv_categories",
+        ).trim();
   const parts = list(configured || defaultCategories[query.media]);
   const bad = parts.find((part) => whole(part) <= 0);
   if (bad !== undefined)
