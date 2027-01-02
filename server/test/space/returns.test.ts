@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { rmSync, utimesSync } from "node:fs";
+import { renameSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { createInstances } from "../../src/plugins/instances.ts";
 import { createRegistry, type Plugin } from "../../src/plugins/plugin.ts";
@@ -532,5 +532,27 @@ describe("all but season 1", () => {
       h.all<{ path: string }>("SELECT path FROM files WHERE path LIKE '%s2e%'"),
     ).toEqual([{ path: again }]);
     expect(h.trash.list().entries.map((e) => e.files)).toEqual([3]);
+  });
+
+  test("still comes back when a second deletion moved nothing", async () => {
+    const h = setup();
+    await h.remove([2]);
+    const again = h.file(2, 1);
+    await h.remove([2]);
+    // As if that run had died before its file moved.
+    const { id, root_folder, name } = h.one<{
+      id: string;
+      root_folder: string;
+      name: string;
+    }>(
+      "SELECT e.id, e.root_folder, f.name FROM trash_entries e JOIN trash_files f ON f.entry_id = e.id ORDER BY e.rowid DESC LIMIT 1",
+    );
+    renameSync(join(root_folder, ".kestrel-trash", id, name), again);
+    h.db
+      .query("UPDATE trash_entries SET state = 'moving' WHERE id = ?")
+      .run(id);
+    await h.byHand(h.trash.run);
+    expect(h.trash.list().entries.map((e) => e.files)).toEqual([3]);
+    expect(h.waiting()).toEqual([2]);
   });
 });

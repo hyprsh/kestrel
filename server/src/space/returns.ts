@@ -36,6 +36,21 @@ const stored = (db: Database, titleId: number, season: number) => {
   };
 };
 
+/** Nothing went to this trash entry: the season still comes back if it was deleted before as well. */
+export function forgetEntry(
+  db: Database,
+  titleId: number,
+  season: number,
+  entry: string,
+): void {
+  const { entries } = stored(db, titleId, season);
+  const rest = entries.filter((id) => id !== entry);
+  if (!rest.length) return void forgetReturn(db, titleId, season);
+  db.query(
+    "UPDATE season_returns SET entries = ? WHERE title_id = ? AND season = ?",
+  ).run(JSON.stringify(rest), titleId, season);
+}
+
 /** The season comes back. One deleted in two parts comes back with both. */
 export function keepForReturn(
   db: Database,

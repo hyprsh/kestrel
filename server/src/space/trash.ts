@@ -41,7 +41,7 @@ import type { FileRecord } from "../imports/records.ts";
 import type { TitleRecord } from "../library/records.ts";
 import type { Library } from "../library/service.ts";
 import type { Resolution } from "../profiles/service.ts";
-import { forgetReturn, keepForReturn } from "./returns.ts";
+import { forgetEntry, forgetReturn, keepForReturn } from "./returns.ts";
 
 /** How long files wait before they are deleted for good. */
 export const trashDays = 7;
@@ -429,7 +429,10 @@ export function createTrash(deps: TrashDeps) {
   ): void {
     if (e.title_id === null) return;
     if (e.copy) return wantAgain(e, e.copy, now, !!known);
-    if (e.season !== null) forgetReturn(db, e.title_id, e.season);
+    if (e.season !== null) {
+      if (known) forgetReturn(db, e.title_id, e.season);
+      else forgetEntry(db, e.title_id, e.season, e.id);
+    }
     const before = monitoredOf(e);
     if (e.season === null) {
       db.query(
