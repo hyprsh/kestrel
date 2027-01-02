@@ -670,7 +670,8 @@ export function createTrash(deps: TrashDeps) {
         else if (season === null) library.patch(titleId, { monitored: false });
         else {
           library.monitorSeason(titleId, season, { monitored: false });
-          if (comesBack) keepForReturn(db, titleId, season, now(), returning);
+          if (comesBack)
+            keepForReturn(db, titleId, season, now(), returning, id);
           else forgetReturn(db, titleId, season);
         }
       });

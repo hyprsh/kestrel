@@ -503,4 +503,34 @@ describe("all but season 1", () => {
     expect(later.deleted).toBe(0);
     expect(h.there()).toEqual([2, 3, 4]);
   });
+
+  test("waits until a deletion cut short is finished", async () => {
+    const h = setup();
+    await h.remove([2]);
+    h.db.run("UPDATE trash_entries SET state = 'moving'");
+    h.wait(1);
+    h.play(1, 1);
+    h.play(1, 2);
+    await h.pass();
+    expect(h.waiting()).toEqual([2]);
+    await h.byHand(h.trash.run);
+    await h.pass();
+    expect(h.waiting()).toEqual([]);
+    expect(h.there()).toEqual([1, 2, 3, 4]);
+  });
+
+  test("leaves in the trash what was deleted without the choice", async () => {
+    const h = setup();
+    await h.remove([2], false);
+    const again = h.file(2, 1);
+    await h.remove([2]);
+    h.wait(1);
+    h.play(1, 1);
+    h.play(1, 2);
+    await h.pass();
+    expect(
+      h.all<{ path: string }>("SELECT path FROM files WHERE path LIKE '%s2e%'"),
+    ).toEqual([{ path: again }]);
+    expect(h.trash.list().entries.map((e) => e.files)).toEqual([3]);
+  });
 });

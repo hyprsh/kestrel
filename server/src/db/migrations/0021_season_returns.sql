@@ -6,6 +6,8 @@ CREATE TABLE season_returns (
     since    INTEGER NOT NULL,
     -- What was on the disk or monitored, and in which Versions; nothing else comes back.
     episodes TEXT    NOT NULL CHECK (json_valid(episodes)),
+    -- The trash entries it went to. Others of the same season were deleted without this choice.
+    entries  TEXT    NOT NULL CHECK (json_valid(entries)),
     -- Watch-ahead has begun to bring it back: kept until that is done, so that a run that died is finished.
     started  INTEGER NOT NULL DEFAULT 0 CHECK (started IN (0, 1)),
     PRIMARY KEY (title_id, season)

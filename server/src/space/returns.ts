@@ -24,14 +24,17 @@ export const forgetReturn = (db: Database, titleId: number, season: number) =>
     )
     .run(titleId, season);
 
-const stored = (db: Database, titleId: number, season: number) =>
-  JSON.parse(
-    db
-      .query<{ episodes: string }, [number, number]>(
-        "SELECT episodes FROM season_returns WHERE title_id = ? AND season = ?",
-      )
-      .get(titleId, season)?.episodes ?? "[]",
-  ) as Returning[];
+const stored = (db: Database, titleId: number, season: number) => {
+  const row = db
+    .query<{ episodes: string; entries: string }, [number, number]>(
+      "SELECT episodes, entries FROM season_returns WHERE title_id = ? AND season = ?",
+    )
+    .get(titleId, season);
+  return {
+    episodes: JSON.parse(row?.episodes ?? "[]") as Returning[],
+    entries: JSON.parse(row?.entries ?? "[]") as string[],
+  };
+};
 
 /** The season comes back. One deleted in two parts comes back with both. */
 export function keepForReturn(
@@ -40,15 +43,20 @@ export function keepForReturn(
   season: number,
   since: number,
   episodes: Returning[],
+  entry: string,
 ): void {
+  const before = stored(db, titleId, season);
   const now = new Set(episodes.map((e) => e.id));
-  const all = [
-    ...episodes,
-    ...stored(db, titleId, season).filter((e) => !now.has(e.id)),
-  ];
+  const all = [...episodes, ...before.episodes.filter((e) => !now.has(e.id))];
   db.query(
-    "INSERT OR REPLACE INTO season_returns (title_id, season, since, episodes) VALUES (?, ?, ?, ?)",
-  ).run(titleId, season, since, JSON.stringify(all));
+    "INSERT OR REPLACE INTO season_returns (title_id, season, since, episodes, entries) VALUES (?, ?, ?, ?, ?)",
+  ).run(
+    titleId,
+    season,
+    since,
+    JSON.stringify(all),
+    JSON.stringify([...before.entries, entry]),
+  );
 }
 
 /** Of each season waited for, the newest one before it that is there or on its way. */
@@ -96,7 +104,8 @@ export function createReturns(deps: ReturnsDeps) {
 
     /**
      * Brings a season back: out of the trash while it is there, and what then is missing is monitored and due a
-     * search. False when it has to wait, for an Import or for the disk.
+     * search. False when it has to wait: for an Import, for the disk, or for
+     * its deletion to be finished.
      */
     async bringBack(titleId: number, season: number): Promise<boolean> {
       const title = records.title(titleId);
@@ -106,15 +115,17 @@ export function createReturns(deps: ReturnsDeps) {
         !deps.context.rootUsable(title.root_folder)
       )
         return false;
-      const back = stored(db, titleId, season);
+      const { episodes: back, entries } = stored(db, titleId, season);
+      const inTrash = db
+        .query<{ id: string; state: string }, [string]>(
+          "SELECT id, state FROM trash_entries WHERE id IN (SELECT value FROM json_each(?)) ORDER BY rowid",
+        )
+        .all(JSON.stringify(entries));
+      if (inTrash.some((e) => e.state === "moving")) return false;
       db.query(
         "UPDATE season_returns SET started = 1 WHERE title_id = ? AND season = ?",
       ).run(titleId, season);
-      for (const { id } of db
-        .query<{ id: string }, [number, number]>(
-          "SELECT id FROM trash_entries WHERE title_id = ? AND season = ? AND copy IS NULL AND state = 'held' ORDER BY rowid",
-        )
-        .all(titleId, season))
+      for (const { id } of inTrash)
         try {
           await deps.trash.undo(id, "brought back by Watch-ahead");
         } catch (error) {
