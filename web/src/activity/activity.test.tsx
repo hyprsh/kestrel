@@ -1034,6 +1034,10 @@ describe("Activity", () => {
     const [one, two] = within(
       await screen.findByRole("region", { name: "History" }),
     ).getAllByRole("listitem");
+    // Two tries at one Release differ by their time alone.
+    expect(one.querySelector("[aria-expanded]")).toHaveAccessibleName(
+      /\d:\d\d/,
+    );
     (document.activeElement as HTMLElement).blur();
 
     await userEvent.keyboard("{Enter}");

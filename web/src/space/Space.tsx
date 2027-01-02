@@ -258,12 +258,16 @@ function SeriesRow({ entry: e, ...row }: Row & { entry: Entry }) {
           aria-label={`Delete the listed seasons of ${name}`}
         />
       }
+      leftControl
       right={<KeepButton {...e} onKeep={row.onKeep} />}
       expanded={open}
       onExpandedChange={setOpen}
       detail={
         open ? (
-          <Entity.List aria-label={`Seasons of ${name}`}>
+          <Entity.List
+            className="text-foreground"
+            aria-label={`Seasons of ${name}`}
+          >
             {e.items.map((p) => (
               <ItemRow
                 key={keyOf(p)}
