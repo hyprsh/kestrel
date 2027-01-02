@@ -56,7 +56,7 @@ function failureStep(g: GrabEntry): string {
 }
 
 /** The steps of a Grab, oldest first, from the Grab itself, what the Log recorded of it and its Blocklist entry. */
-function stepsOf(g: GrabEntry, s: GrabSteps, client: string): Step[] {
+function stepsOf(g: GrabEntry, s: GrabSteps, where: string): Step[] {
   const why = whyText(null, s.why);
   const out: Step[] = [
     {
@@ -71,13 +71,13 @@ function stepsOf(g: GrabEntry, s: GrabSteps, client: string): Step[] {
     out.push({
       dot: "info",
       when: from ? `${hhmm(from)} – ${hhmm(to)}` : hhmm(to),
-      text: `Downloaded in ${client} · ${size(g.size)}${rate ? ` at ${rate}` : ""}`,
+      text: `Downloaded ${where} · ${size(g.size)}${rate ? ` at ${rate}` : ""}`,
     });
   } else if (from) {
     out.push({
       dot: "info",
       when: hhmm(from),
-      text: `Download started in ${client}`,
+      text: `Download started ${where}`,
     });
   }
   if (s.ended_at) {
@@ -116,6 +116,8 @@ function nowNote(
   const slot = g.slot ? slots.name(g.slot) : null;
   const what =
     g.episodes.length > 0 ? g.episodes.join(", ") : g.title || "The Title";
+  if (g.from_youtube)
+    return "It is from YouTube, so nothing is blocklisted. You can try it again on the album’s page.";
   const parts = [
     s.blocklist_id !== null
       ? `The release is blocklisted${slot ? ` for the ${slot} Version` : ""}.`
@@ -219,7 +221,13 @@ export function GrabDetail({
           </span>
           {steps ? (
             <Timeline
-              steps={stepsOf(g, steps, client?.name ?? "the download client")}
+              steps={stepsOf(
+                g,
+                steps,
+                g.from_youtube
+                  ? "from YouTube"
+                  : `in ${client?.name ?? "the download client"}`,
+              )}
             />
           ) : (
             <Skeleton width="100%" height={60} />

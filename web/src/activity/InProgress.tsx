@@ -280,10 +280,12 @@ export function ActiveRow({
           <MenuItem disabled={cancel.pending} onSelect={() => run(false)}>
             Cancel
           </MenuItem>
-          <MenuItem disabled={cancel.pending} onSelect={() => run(true)}>
-            Cancel and Blocklist
-          </MenuItem>
-          {client?.url && (
+          {!i.from_youtube && (
+            <MenuItem disabled={cancel.pending} onSelect={() => run(true)}>
+              Cancel and Blocklist
+            </MenuItem>
+          )}
+          {client?.url && !i.from_youtube && (
             <MenuItem
               onSelect={() => window.open(client.url!, "_blank", "noopener")}
             >{`Open in ${client.name}`}</MenuItem>
@@ -301,14 +303,16 @@ export function ActiveRow({
           >
             Cancel
           </Button>
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={cancel.pending}
-            onClick={() => run(true)}
-          >
-            Cancel and Blocklist
-          </Button>
+          {!i.from_youtube && (
+            <Button
+              variant="secondary"
+              size="small"
+              disabled={cancel.pending}
+              onClick={() => run(true)}
+            >
+              Cancel and Blocklist
+            </Button>
+          )}
           {open && (
             <Button
               variant="tertiary"

@@ -252,6 +252,12 @@ the folder gets its name in one step, so a stop or a full disk leaves no half Al
 Album with its files deletes only files Kestrel filed and nobody changed since, and is refused while the disk is not there. Plex and Jellyfin are told of the folder;
 Silo plays no music and is not.
 
+`youtube.ts` gets an Album from YouTube Music when a person asks. The Import's own code says whether what is there is the
+Album. It is a Grab with `protocol` `youtube` and no download client: `acquire/track.ts` and `acquire/importing.ts` ask
+`youtube.ts` in SABnzbd's place, so it is never lost, blocklisted or held up by SABnzbd. The queue of the YouTube downloads
+gets it track by track into a hidden folder `.kestrel-youtube-album-<job>` of the music folder; a restart goes on with the
+tracks that are not there. yt-dlp copies the AAC sound, and ffmpeg writes MusicBrainz's tags.
+
 ## Plugins, indexers and downloads
 
 `src/plugins/` holds the three contracts (`indexer.ts`, `download-client.ts`, `media-server.ts`), the built-in adapters,

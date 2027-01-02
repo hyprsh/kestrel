@@ -173,6 +173,55 @@ export const grabAlbumRelease = route({
   status: 201,
 });
 
+export const findAlbumOnYoutube = route({
+  method: "GET",
+  path: "/music/albums/:id/youtube",
+  operationId: "findAlbumOnYoutube",
+  summary:
+    "Look for an Album on YouTube Music. One that fits comes alone, others show what is wrong. Takes up to a minute. 409 while Music is off",
+  params: s.object({ id: s.int() }),
+  response: s.object({
+    items: s.array(
+      s.object({
+        /** Names it when it is fetched, for 6 hours. */
+        id: s.string(),
+        title: s.string(),
+        artist: s.string(),
+        /** Whether it is the Album as a whole. Only then can it be fetched. */
+        fits: s.boolean(),
+        tracks: s.array(
+          s.object({
+            title: s.string(),
+            length_ms: s.int(),
+            /** Its length is another than the Album's track of that title has, or the Album has no such track. */
+            problem: s.nullable(s.oneOf("length", "other")),
+            /** How long the Album's track is, for another length. */
+            expected_ms: s.nullable(s.int()),
+          }),
+        ),
+        /** The Album's tracks that it does not have. */
+        missing: s.array(
+          s.object({
+            title: s.string(),
+            length_ms: s.nullable(s.int()),
+          }),
+        ),
+      }),
+    ),
+  }),
+});
+
+export const getAlbumFromYoutube = route({
+  method: "POST",
+  path: "/music/albums/:id/youtube/:list_id",
+  operationId: "getAlbumFromYoutube",
+  summary:
+    "Download an Album from YouTube that was found to fit. 409 while Music is off or the Album is there or being downloaded",
+  params: s.object({ id: s.int(), list_id: s.string() }),
+  response: s.object({ grab_id: s.int() }),
+  status: 201,
+});
+
 export const updateAlbum = route({
   method: "PATCH",
   path: "/music/albums/:id",

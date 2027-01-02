@@ -22,6 +22,7 @@ export type QueueItem = Omit<Raw, "grab" | "eta"> &
     | "has_poster"
     | "release_name"
     | "indexer"
+    | "from_youtube"
     | "size"
     | "score"
     | "grabbed_at"
@@ -58,6 +59,7 @@ export const grabFields = ({
   has_poster,
   release_name,
   indexer,
+  from_youtube,
   size,
   score,
   grabbed_at,
@@ -74,6 +76,7 @@ export const grabFields = ({
     has_poster,
     release_name,
     indexer,
+    from_youtube,
     size,
     score,
     grabbed_at,

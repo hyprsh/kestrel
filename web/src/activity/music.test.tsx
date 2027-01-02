@@ -91,6 +91,46 @@ describe("an Album in Activity", () => {
     expect(location.pathname).toBe("/library/music/3");
   });
 
+  it("from YouTube has no Release to blocklist and is in no download client", async () => {
+    music(true);
+    const youtube = { ...ofAlbum, from_youtube: true };
+    fakeQueue([queueItem(youtube)]);
+    fakeGrabs([
+      grabEntry({
+        ...youtube,
+        grab_id: 7,
+        state: "failed",
+        failure: "download_failed",
+        failure_message: "This video is not available",
+      }),
+    ]);
+    fakeSteps([
+      stepsOf({
+        grab_id: 7,
+        files: [],
+        formats: [],
+        download_started_at: ago(9),
+        download_finished_at: null,
+      }),
+    ]);
+    open("/activity");
+    const row = within(await section("In progress")).getByRole("listitem");
+    await userEvent.click(
+      within(row).getByRole("button", { name: `More for ${name}` }),
+    );
+    await screen.findByRole("menuitem", { name: "Cancel" });
+    expect(
+      screen.queryByRole("menuitem", { name: /Blocklist|^Open in/ }),
+    ).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    const past = await section("History");
+    await userEvent.click(
+      within(past).getByRole("button", { name: new RegExp(name) }),
+    );
+    await within(past).findByText("Download started from YouTube");
+    await within(past).findByText(/nothing is blocklisted/);
+  });
+
   it("opens its page with ↵", async () => {
     music(true);
     fakeQueue([queueItem(ofAlbum)]);

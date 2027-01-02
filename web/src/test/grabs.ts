@@ -33,6 +33,7 @@ export const grabEntry = (over: Partial<GrabEntry> = {}): GrabEntry => ({
   episode_ids: [],
   release_name: "Paddington.2014.1080p.BluRay.x264-GRP",
   indexer: "NZBgeek",
+  from_youtube: false,
   size: 8 * 1024 ** 3,
   score: 1450,
   is_upgrade: false,

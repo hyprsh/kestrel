@@ -282,3 +282,37 @@ export function matchMixed(
   if (!tracks.length || files.length !== tracks.length) return null;
   return mixed(files, tracks, byTags) ?? mixed(files, tracks, byName);
 }
+
+export interface Compared {
+  /** Each file in its order, with what is wrong with it: another length, or no track of this album. */
+  tracks: {
+    title: string;
+    lengthMs: number;
+    problem: "length" | "other" | null;
+    /** How long the album's track is, for another length. */
+    expectedMs: number | null;
+  }[];
+  /** The album's tracks that no file is. */
+  missing: Track[];
+}
+
+/** What a person is shown of files that do not fit: which track each is by its title. It does not decide anything. */
+export function compare(files: TrackFile[], tracks: Track[]): Compared {
+  const left = new Set(tracks);
+  const off = (file: TrackFile, track: Track) =>
+    track.lengthMs === null ? 0 : Math.abs(track.lengthMs - file.lengthMs);
+  const out = files.map((file) => {
+    const track = titlesOf(file, [...left]).sort(
+      (a, b) => off(file, a) - off(file, b),
+    )[0];
+    if (track) left.delete(track);
+    const wrong = track && off(file, track) > closeMs;
+    return {
+      title: file.title,
+      lengthMs: file.lengthMs,
+      problem: !track ? ("other" as const) : wrong ? ("length" as const) : null,
+      expectedMs: wrong ? track.lengthMs : null,
+    };
+  });
+  return { tracks: out, missing: [...left] };
+}

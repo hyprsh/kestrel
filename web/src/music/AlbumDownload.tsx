@@ -25,6 +25,7 @@ import { nextSearchText } from "../library/WantedLine";
 import { ageShort } from "../library/releaseView";
 import { ago, useNow } from "../time";
 import { useReport } from "../toasts";
+import { FromYoutube } from "./FromYoutube";
 import { downloadText, folderThere, useAlbumGrabs, whatToDo } from "./download";
 
 const qualityLabel: Record<AlbumRelease["quality"], string> = {
@@ -75,6 +76,7 @@ export function AlbumDownload({
       )}
       {search && <ByItself id={id} search={search} />}
       <Releases id={id} secondary={search?.stopped} />
+      <FromYoutube id={id} />
     </div>
   );
 }

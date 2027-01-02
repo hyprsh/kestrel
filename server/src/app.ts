@@ -63,6 +63,7 @@ import { createAlbumFiles } from "./music/import.ts";
 import { createMusic } from "./music/music.ts";
 import { MusicBrainz } from "./music/musicbrainz.ts";
 import { musicHandlers } from "./music/routes.ts";
+import { createAlbumVideos } from "./music/youtube.ts";
 import { createYoutubeAccount } from "./youtube/account.ts";
 import { checkEveryMs as followEveryMs } from "./youtube/follow.ts";
 import { youtubeHandlers } from "./youtube/routes.ts";
@@ -330,20 +331,6 @@ export function createApp({
     dir: join(config.configDir ?? dataDir, "youtube-cookies"),
   });
   const ytDlp = ytdlp ?? createYtDlp(ytdlpCopy.path, youtubeAccount);
-  const youtube = createYoutube({
-    store,
-    history,
-    documents,
-    ytdlp: ytDlp,
-    roots: () => rootFolders(documents, dataDir),
-    folderChanged: media.changed,
-    changed: () => stream.changed("youtube"),
-    kick: () => jobs.kick("youtube"),
-    describeSoon: () => jobs.kick("youtube-details"),
-    fetch: pictureFetch ?? fetch,
-    sleep: youtubeSleep,
-    disk: youtubeDisk,
-  });
 
   // A download client may never delete in or above where the Library lives.
   const downloads = createDownloads({
@@ -352,7 +339,7 @@ export function createApp({
     music: () =>
       store.db
         .query(
-          "SELECT 1 FROM grabs WHERE album_id IS NOT NULL AND state NOT IN ('imported', 'failed') LIMIT 1",
+          "SELECT 1 FROM grabs WHERE album_id IS NOT NULL AND protocol != 'youtube' AND state NOT IN ('imported', 'failed') LIMIT 1",
         )
         .get() !== null,
   });
@@ -370,6 +357,31 @@ export function createApp({
     musicbrainz,
     folderChanged: media.albumChanged,
   });
+  const albumVideos = createAlbumVideos({
+    store,
+    history,
+    roots: musicRoots,
+    files: albumFiles,
+    ytdlp: ytDlp,
+    kick: () => jobs.kick("youtube"),
+    moved: () => jobs.kick("downloads"),
+    now: Date.now,
+  });
+  const youtube = createYoutube({
+    store,
+    history,
+    documents,
+    ytdlp: ytDlp,
+    roots: () => rootFolders(documents, dataDir),
+    folderChanged: media.changed,
+    changed: () => stream.changed("youtube"),
+    kick: () => jobs.kick("youtube"),
+    albums: albumVideos,
+    describeSoon: () => jobs.kick("youtube-details"),
+    fetch: pictureFetch ?? fetch,
+    sleep: youtubeSleep,
+    disk: youtubeDisk,
+  });
   const music = createMusic({
     store,
     history,
@@ -381,6 +393,7 @@ export function createApp({
       fetch: musicSource?.fetch,
     }),
     ytdlp: ytDlp,
+    videos: albumVideos,
     indexers,
     downloads,
     cancelAlbum: (id) => acquire.cancelAlbum(id),
@@ -507,6 +520,7 @@ export function createApp({
     profiles,
     library,
     albums: music.auto,
+    own: albumVideos,
     grabsPaused: pause.paused,
     searchMoved: () => stream.changed("search"),
     queueMoved: () => stream.changed("queue"),
@@ -655,6 +669,8 @@ export function createApp({
         /^(language_region|profiles)\./.test(k),
       );
     if (event.kind.startsWith("trash") || rules) acquire.rescored();
+    // Music may be off now.
+    if (event.kind === "settings_changed") albumVideos.check();
   });
   jobs.add(updates.loop);
   jobs.add(refresher.loop);

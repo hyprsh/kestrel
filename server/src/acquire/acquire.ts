@@ -22,7 +22,12 @@ import { createRss } from "./rss.ts";
 import { createSearch, type Outcome } from "./search.ts";
 import { createSubjects } from "./subject.ts";
 import { createSweep } from "./sweep.ts";
-import { createTracking, type Tracked } from "./track.ts";
+import {
+  createTracking,
+  isOwn,
+  type OwnDownloads,
+  type Tracked,
+} from "./track.ts";
 import { createPlaceholders } from "./unlisted.ts";
 
 export interface AcquireDeps {
@@ -46,6 +51,8 @@ export interface AcquireDeps {
   };
   /** The search for Albums, which runs with that for Titles. */
   albums?: AlbumEnds & { run(signal?: AbortSignal): Promise<void> };
+  /** The Albums Kestrel downloads itself. */
+  own?: OwnDownloads;
   grabsPaused?: () => boolean;
   /** Told when the search status moved. */
   searchMoved?: () => void;
@@ -64,6 +71,7 @@ export function createAcquire({
   profiles,
   library,
   albums,
+  own,
   grabsPaused = () => false,
   searchMoved = () => {},
   queueMoved,
@@ -212,6 +220,7 @@ export function createAcquire({
     store,
     history,
     downloads,
+    own,
     blocklist,
     cooldown,
     retry,
@@ -246,6 +255,7 @@ export function createAcquire({
     store,
     history,
     downloads,
+    own,
     blockGrab,
     retry: (g, why, canceled) => {
       if (g.album_id !== null)
@@ -576,8 +586,9 @@ export function createAcquire({
     releases: searches.releases,
     grab: searches.grab,
     active: tracking.active,
+    // What came from YouTube is no Release that the Blocklist could keep off.
     cancel: (grabId: number, blocklist: boolean) =>
-      blocklist
+      blocklist && !isOwn(grab(grabId) ?? { protocol: "" })
         ? tracking.cancel(grabId, true)
         : giveUp(grabId, (id) => tracking.cancel(id, false)),
     cancelDownloads: tracking.cancelDownloads,

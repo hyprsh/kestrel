@@ -344,6 +344,13 @@ export function createAlbumSearch({
 
     /** A Grab failed, or its Import did. Only what Kestrel picked is followed by another. */
     failed({ id, album_id }: { id: number; album_id: number }): void {
+      // It may have taken hours, so the wait after it starts only now.
+      if (
+        db
+          .query("SELECT 1 FROM grabs WHERE id = ? AND protocol = 'youtube'")
+          .get(id)
+      )
+        return rest(album_id);
       const own = db
         .query<{ notItsFault: number }, [number]>(
           `SELECT ${notItsFault} AS notItsFault FROM grabs WHERE id = ? AND json_extract(verdict, '$.by') = 'by_search'`,

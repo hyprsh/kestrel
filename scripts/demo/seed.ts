@@ -950,7 +950,7 @@ await searchesDone();
 ({ db, all, one, run } = open());
 
 const demoPicture = `${args.covers}/album-a1b0c000-0000-4000-8000-000000000001.jpg`;
-/** A YouTube show and its folder. The demo has no yt-dlp, so its description and pictures count as filled in. */
+/** A YouTube show and its folder. The demo's yt-dlp knows only albums, so its description and pictures count as filled in. */
 function youtubeShow(youtubeId: string, title: string, description: string) {
   const folder = `${title} (YouTube)`;
   mkdirSync(`${ROOT}/tv/${folder}/Season 01`, { recursive: true });

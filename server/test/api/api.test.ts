@@ -358,6 +358,8 @@ describe("the contract", () => {
       "/music/albums/{id}/releases",
       "/music/albums/{id}/releases/{release_id}/grab",
       "/music/albums/{id}/search",
+      "/music/albums/{id}/youtube",
+      "/music/albums/{id}/youtube/{list_id}",
       "/music/search",
       "/original-offers",
       "/own/{size}",

@@ -51,6 +51,24 @@ export interface NamedAlbum {
   artist: string;
 }
 
+export interface ListedAlbum extends NamedAlbum {
+  tracks: { id: string; title: string; lengthMs: number }[];
+}
+
+/** What is written into a track's file. */
+export interface TrackTags {
+  title: string;
+  artist: string;
+  album: string;
+  albumArtist: string;
+  year: number | null;
+  track: number;
+  /** How many its disc has. */
+  tracks: number;
+  disc: number;
+  discs: number;
+}
+
 /** What YouTube says about a channel: the pictures are links, "" for none. */
 export interface About {
   description: string;
@@ -72,8 +90,17 @@ export interface YtDlp {
   playlist(id: string, signal?: AbortSignal): Promise<Listing>;
   channel(path: string, limit: number, signal?: AbortSignal): Promise<Listing>;
   playlistsOf(path: string, signal?: AbortSignal): Promise<Ref[]>;
-  /** What YouTube Music calls an album, by the id of its list or its page. No video is asked for. */
-  album(id: string, signal?: AbortSignal): Promise<NamedAlbum>;
+  /** What YouTube Music calls an album and lists in it, by the id of its list or its page. No video is asked for. */
+  album(id: string, signal?: AbortSignal): Promise<ListedAlbum>;
+  /** The ids of the album pages a search of YouTube Music finds, the best first. */
+  albums(query: string, limit: number, signal?: AbortSignal): Promise<string[]>;
+  /** Puts the sound of a video into `dir`, which is empty, as an M4A file with these tags alone. Returns its path. */
+  audio(
+    id: string,
+    dir: string,
+    tags: TrackTags,
+    signal?: AbortSignal,
+  ): Promise<string>;
   /** The channels of the videos a search finds, the best first. */
   channels(
     query: string,
@@ -91,9 +118,21 @@ const format = [
   "b[height<=1080]",
 ].join("/");
 
+/** AAC as YouTube has it, so that nothing is converted. */
+const soundFormat = "ba[ext=m4a]/ba[acodec^=mp4a]";
+
+const videoId = /^[\w-]{11}$/;
+const albumPage = /^MPREb_[\w-]{5,40}$/;
+const albumList = /^OLAK5uy_[\w-]{10,60}$/;
+/** More than any album has. */
+const maxTracks = 1000;
+const maxTitle = 500;
+
 interface Info {
   id?: string;
   title?: string;
+  /** In seconds. */
+  duration?: number;
   channel?: string;
   channel_id?: string;
   uploader?: string;
@@ -152,6 +191,7 @@ export function createYtDlp(
   bin: () => string | null,
   account?: YoutubeAccount,
   now = Date.now,
+  ffmpeg: () => string | null = () => Bun.which("ffmpeg"),
 ): YtDlp {
   let signedInUntil = 0;
 
@@ -275,6 +315,53 @@ export function createYtDlp(
       thumbnail: existsSync(thumbnail) ? thumbnail : "",
     };
   }
+
+  /** Copies the sound into a new file that has these tags and nothing else. */
+  async function tagged(
+    from: string,
+    to: string,
+    t: TrackTags,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const path = ffmpeg();
+    if (!path) throw new Error("ffmpeg is not installed");
+    const tags = {
+      title: t.title,
+      artist: t.artist,
+      album: t.album,
+      album_artist: t.albumArtist,
+      track: `${t.track}/${t.tracks}`,
+      disc: `${t.disc}/${t.discs}`,
+      ...(t.year && { date: String(t.year) }),
+    };
+    const child = Bun.spawn(
+      [
+        path,
+        ...["-nostdin", "-v", "error", "-i", from, "-map", "0:a:0"],
+        ...["-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1"],
+        ...Object.entries(tags).flatMap(([name, text]) => [
+          "-metadata",
+          // An argument cannot hold a NUL.
+          `${name}=${text.replace(/\p{Cc}+/gu, " ")}`,
+        ]),
+        to,
+      ],
+      { stdout: "ignore", stderr: "pipe", signal },
+    );
+    const [err, code] = await Promise.all([
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    signal?.throwIfAborted();
+    if (code !== 0)
+      throw new Error(
+        `ffmpeg could not write the file: ${err.trim().split("\n").at(-1) || code}`.slice(
+          0,
+          300,
+        ),
+      );
+  }
+
   const sidecarArgs = (dir: string) => [
     "--write-info-json",
     "--write-thumbnail",
@@ -365,10 +452,56 @@ export function createYtDlp(
       const info = await dump(flat, albumUrl(id), signal);
       const [first] = info.entries ?? [];
       return {
-        list: info.id ?? "",
+        list: albumList.test(info.id ?? "") ? info.id! : "",
         title: (info.title ?? "").replace(/^Album - /, ""),
         artist: (first?.channel ?? "").replace(/ - Topic$/, ""),
+        tracks: (info.entries ?? []).slice(0, maxTracks).flatMap((e) =>
+          e?.id && videoId.test(e.id)
+            ? [
+                {
+                  id: e.id,
+                  title: (e.title ?? "").slice(0, maxTitle),
+                  lengthMs: Math.round((e.duration ?? 0) * 1000),
+                },
+              ]
+            : [],
+        ),
       };
+    },
+
+    async albums(query, limit, signal) {
+      const info = await dump(
+        ["--flat-playlist", "--playlist-end", String(limit)],
+        `https://music.youtube.com/search?q=${encodeURIComponent(query)}#albums`,
+        signal,
+      );
+      return (info.entries ?? []).flatMap((e) =>
+        e?.id && albumPage.test(e.id) ? [e.id] : [],
+      );
+    },
+
+    async audio(id, dir, tags, signal) {
+      await run(
+        [
+          "--no-playlist",
+          "--match-filters",
+          "!is_live",
+          "-f",
+          soundFormat,
+          "-o",
+          join(dir, "sound.%(ext)s"),
+          "--",
+          videoUrl(id),
+        ],
+        signal,
+      );
+      const sound = ["m4a", "mp4"]
+        .map((ext) => join(dir, `sound.${ext}`))
+        .find((path) => existsSync(path));
+      if (!sound) throw new Error("yt-dlp left no M4A file");
+      const file = join(dir, "track.m4a");
+      await tagged(sound, file, tags, signal);
+      return file;
     },
 
     async channels(query, signal) {

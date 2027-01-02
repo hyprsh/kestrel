@@ -581,7 +581,17 @@ If a Release Kestrel picked fails to download, or its files are not the album, i
 <music Root folder>/<Artist>/<Album>/101 - <Title>.flac    with several discs
 ```
 
-Kestrel reads the tags and never changes them. It files all tracks or none, and always into a new folder: what is there already is never changed or replaced.
+Kestrel reads the tags of a download from usenet and never changes them. It files all tracks or none, and always into a new folder: what is there already is never changed or replaced.
+
+**From YouTube.** For an album usenet does not have, choose **Get from YouTube…** on its page. Kestrel looks on YouTube Music, which can take up to a minute, and shows the tracks with their lengths. It can download an album only if every track is there with its title and about the same length; of others it shows what is different. Nothing is downloaded until you confirm, and never by itself. Know before you do:
+
+- The sound is lossy: AAC at about 130 kbit/s. It is not FLAC.
+- Once the album is filed, Kestrel does not look for a better copy by itself. To replace it, delete its folder first.
+- The tracks come one by one with a short pause, so an album takes some minutes. If YouTube refuses your server, the download is queued and goes on by itself. After several refusals it fails.
+- SABnzbd has no part in it. **Cancel** stops it and deletes what came so far, and nothing goes on the Blocklist.
+- The files get the titles, artist, album and year from MusicBrainz as their tags. They are filed like any other album: all tracks or none, and into a new folder.
+
+While such a download runs, the album is not searched for on usenet. If it fails, Kestrel searches again a day later at the earliest. A [YouTube account](#youtube-sign-in) is used as for videos.
 
 **When an album cannot be filed**, its download waits. The Home screen lists it under Needs attention, **Activity** shows it under In progress, **Library** > **Music** marks the album, and the album's page says why and what to do:
 

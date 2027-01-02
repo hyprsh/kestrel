@@ -17,6 +17,7 @@ import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { conflict, invalidFields, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
+import type { AlbumVideos } from "../music/youtube.ts";
 import type { History } from "../history/history.ts";
 import { diskSpace } from "../health/disk.ts";
 import { extension, isInside, recordedPaths } from "../imports/files.ts";
@@ -138,6 +139,8 @@ export interface YoutubeDeps {
   /** A download was queued, or one of its counts moved. */
   changed?: () => void;
   kick: () => void;
+  /** The Albums to get from YouTube, track by track. They share the queue, as YouTube refuses the server as a whole. */
+  albums?: Pick<AlbumVideos, "next" | "giveUp">;
   /** A channel or a video may lack its description or pictures. */
   describeSoon: () => void;
   fetch: typeof fetch;
@@ -1034,7 +1037,8 @@ export function createYoutube(deps: YoutubeDeps) {
         if (followed) {
           if (follows.wants(followed.id, ref.id) === "now") await pause(signal);
           // All of this may have changed in the pause.
-          const held = () => byHand() || follows.waiting();
+          const held = () =>
+            byHand() || deps.albums?.next() || follows.waiting();
           if (held()) return update({ status: "queued" });
           // The video before may have given the show its kids rating.
           const suited = ref.kids
@@ -1123,27 +1127,53 @@ export function createYoutube(deps: YoutubeDeps) {
         follows.refused(error);
         return update({ status: "queued" });
       }
-      const wait = refusalWaitsMs[refusals++];
-      if (wait !== undefined) {
-        waitUntil = now() + wait;
-        return update({ status: "queued" });
-      }
-      // The others would only be refused too.
-      follows.refused(error, true);
       update({ status: "queued" });
-      for (const queued of db
-        .query<DownloadRow, []>(
-          "SELECT * FROM youtube_downloads WHERE status = 'queued' AND videos IS NULL ORDER BY id",
-        )
-        .all())
-        fail(
-          queued,
-          `YouTube still refuses after several tries. Paste the link again in a few hours. ${error.advice}`.trim(),
-        );
+      wasRefused(error);
     } finally {
       rmSync(temp, { recursive: true, force: true });
       // Once for the whole request, not per video.
       if (!waiting() && !follows.waiting()) deps.describeSoon();
+    }
+  }
+
+  /** Puts off what a person asked for, or gives up on all of it after the last wait. */
+  function wasRefused(error: YoutubeRefused): void {
+    const wait = refusalWaitsMs[refusals++];
+    if (wait !== undefined) {
+      waitUntil = now() + wait;
+      return changed();
+    }
+    refusals = 0;
+    // The others would only be refused too.
+    follows.refused(error, true);
+    const why = (again: string) =>
+      `YouTube still refuses after several tries. ${again} in a few hours. ${error.advice}`.trim();
+    for (const queued of db
+      .query<DownloadRow, []>(
+        "SELECT * FROM youtube_downloads WHERE status = 'queued' AND videos IS NULL ORDER BY id",
+      )
+      .all())
+      fail(queued, why("Paste the link again"));
+    deps.albums?.giveUp(why("Try again"));
+  }
+
+  /** One track of an Album, after the pause in which it may have been canceled. */
+  async function albumTrack(signal: AbortSignal): Promise<void> {
+    await pause(signal);
+    const step = deps.albums?.next();
+    if (!step) return;
+    const before = follows.refusals();
+    try {
+      await step.run(AbortSignal.any([signal, step.signal]));
+      refusals = 0;
+      follows.answered(before);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (step.signal.aborted) return;
+      if (error instanceof YoutubeRefused) wasRefused(error);
+      else step.failed(message(error));
+    } finally {
+      downloadedAt = now();
     }
   }
 
@@ -1395,6 +1425,10 @@ export function createYoutube(deps: YoutubeDeps) {
       for (;;) {
         signal.throwIfAborted();
         if (waiting()) return;
+        if (deps.albums?.next()) {
+          await albumTrack(signal);
+          continue;
+        }
         const row =
           byHand() ??
           (follows.waiting()

@@ -23,6 +23,13 @@ const widths = [
 ];
 
 // Opens the command menu, from the top bar's Search or add or a phone's Search tab.
+async function onYoutube(h) {
+  await h.page.getByRole("button", { name: "Get from YouTube…" }).click();
+  await h.page
+    .getByRole("group", { name: /^Songs for a Long Winter/ })
+    .waitFor();
+}
+
 async function menuOpen(h) {
   await h.page
     .locator('[aria-label^="Search or Add"], [data-dock] [aria-haspopup]')
@@ -65,6 +72,54 @@ const screens = {
     prepare: async (h) => {
       await h.page.getByRole("button", { name: "Search Releases" }).click();
       await h.page.getByRole("list", { name: "Releases" }).waitFor();
+    },
+  },
+  // What YouTube has of an album it has whole, the question before it is downloaded, and one that is not the same.
+  "album-youtube": {
+    path: (ids) => `/library/music/${ids.album}`,
+    prepare: onYoutube,
+  },
+  "album-youtube-ask": {
+    path: (ids) => `/library/music/${ids.album}`,
+    prepare: async (h) => {
+      await onYoutube(h);
+      await h.page.getByRole("button", { name: "Download…" }).click();
+      await h.page.getByRole("dialog").waitFor();
+    },
+  },
+  "album-youtube-differs": {
+    path: (ids) => `/library/music/${ids.album}`,
+    prepare: async (h) => {
+      const track = (title, length_ms, problem, expected_ms = null) => ({
+        title,
+        length_ms,
+        problem,
+        expected_ms,
+      });
+      await h.page.route("**/api/v2/music/albums/*/youtube", (route) =>
+        route.fulfill({
+          json: {
+            items: [
+              {
+                id: "x",
+                title: "Songs for a Long Winter (Live at the Old Town Hall)",
+                artist: "Copper & Pine",
+                fits: false,
+                tracks: [
+                  track("First Snow", 233000, null),
+                  track("Woodsmoke", 331000, "length", 251000),
+                  track("Applause and a Few Words to the Town", 61000, "other"),
+                ],
+                missing: [
+                  { title: "Candle", length_ms: 142000 },
+                  { title: "Thaw", length_ms: null },
+                ],
+              },
+            ],
+          },
+        }),
+      );
+      await onYoutube(h);
     },
   },
   "library-youtube": "/library?q=kind:youtube",

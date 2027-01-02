@@ -727,7 +727,28 @@ class H(WatchlistStandIn, BaseHTTPRequestHandler):
         self.send(200, {"status": False, "error": "unknown mode"})
 
 
+def ytdlp(args):
+    """yt-dlp as far as it lists the albums above on YouTube Music. It downloads nothing."""
+    url = urlparse(args[-1])
+    if "--version" in args:
+        return print("2026.01.01")
+    if url.path == "/search":
+        words = parse_qs(url.query)["q"][0].lower().split()
+        return print(json.dumps({"entries": [{"id": "MPREb_demo%d" % n} for n, a in enumerate(ALBUMS.values(), 1)
+                                             if all(w in (a["artist"] + " " + a["title"]).lower() for w in words)]}))
+    if url.path.startswith("/browse/MPREb_demo"):
+        n = int(url.path[-1])
+        a = list(ALBUMS.values())[n - 1]
+        tracks = [t for disc in a["discs"] for t in disc]
+        return print(json.dumps({"id": "OLAK5uy_demo%07d" % n, "title": "Album - " + a["title"], "entries": [
+            {"id": "demo%d-%05d" % (n, i), "title": title, "duration": seconds + 1, "channel": a["artist"] + " - Topic"}
+            for i, (title, seconds) in enumerate(tracks, 1)]}))
+    sys.exit("ERROR: the demo has no YouTube")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--ytdlp"]:
+        sys.exit(ytdlp(sys.argv[2:]))
     ap = argparse.ArgumentParser(description="Fake TMDB, TheTVDB, MusicBrainz, Newznab, SABnzbd, plex.tv and Plex for the Kestrel demo.")
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--posters", default=POSTERS, help="directory of <kind>-<tmdb id>.jpg posters")

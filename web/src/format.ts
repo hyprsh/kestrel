@@ -22,3 +22,9 @@ export const percent = (total: number, left: number) =>
   total > 0
     ? Math.min(100, Math.max(0, Math.round(((total - left) / total) * 100)))
     : null;
+
+/** "3:05": a track's length. */
+export const minutes = (ms: number) => {
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};

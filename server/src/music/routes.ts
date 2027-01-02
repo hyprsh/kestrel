@@ -123,6 +123,38 @@ export function musicHandlers(music: Music): Handler[] {
       ["music", "queue", "attention"],
     ),
     handle(
+      contract.findAlbumOnYoutube,
+      async ({ params, request, noTimeout }) => {
+        noTimeout();
+        const items = await music.online(params.id, request.signal);
+        return {
+          items: items.map((i) => ({
+            id: i.id,
+            title: i.title,
+            artist: i.artist,
+            fits: i.fits,
+            tracks: i.tracks.map((t) => ({
+              title: t.title,
+              length_ms: t.lengthMs,
+              problem: t.problem,
+              expected_ms: t.expectedMs,
+            })),
+            missing: i.missing.map((t) => ({
+              title: t.title,
+              length_ms: t.lengthMs,
+            })),
+          })),
+        };
+      },
+    ),
+    handle(
+      contract.getAlbumFromYoutube,
+      async ({ params }) => ({
+        grab_id: await answered(music.getOnline(params.id, params.list_id)),
+      }),
+      ["music", "queue", "attention"],
+    ),
+    handle(
       contract.updateAlbum,
       ({ params, body }) => music.monitor(params.id, body.monitored),
       ["music", "attention"],
