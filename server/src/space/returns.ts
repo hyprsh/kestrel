@@ -16,10 +16,12 @@ export interface Returning {
   versions: Resolution[];
 }
 
-/** The season is not waited for any more. */
+/** The season is not waited for any more, unless Watch-ahead is just bringing it back. */
 export const forgetReturn = (db: Database, titleId: number, season: number) =>
   db
-    .query("DELETE FROM season_returns WHERE title_id = ? AND season = ?")
+    .query(
+      "DELETE FROM season_returns WHERE title_id = ? AND season = ? AND started = 0",
+    )
     .run(titleId, season);
 
 const stored = (db: Database, titleId: number, season: number) =>
@@ -44,13 +46,17 @@ export function keepForReturn(
     ...episodes,
     ...stored(db, titleId, season).filter((e) => !now.has(e.id)),
   ];
-  db.query("INSERT OR REPLACE INTO season_returns VALUES (?, ?, ?, ?)").run(
-    titleId,
-    season,
-    since,
-    JSON.stringify(all),
-  );
+  db.query(
+    "INSERT OR REPLACE INTO season_returns (title_id, season, since, episodes) VALUES (?, ?, ?, ?)",
+  ).run(titleId, season, since, JSON.stringify(all));
 }
+
+/** Of each season waited for, the newest one before it that is there or on its way. */
+const waitingSql = `SELECT r.title_id AS titleId, r.season, r.since,
+    (SELECT max(e.season) FROM episodes e WHERE e.title_id = r.title_id AND e.season > 0 AND e.season < r.season
+       AND NOT EXISTS (SELECT 1 FROM season_returns w WHERE w.title_id = e.title_id AND w.season = e.season)
+       AND (e.monitored = 1 OR EXISTS (SELECT 1 FROM file_episodes f WHERE f.episode_id = e.id))) AS after
+  FROM season_returns r`;
 
 export interface ReturnsDeps {
   store: Store;
@@ -66,7 +72,7 @@ export function createReturns(deps: ReturnsDeps) {
   const now = deps.now ?? Date.now;
 
   return {
-    /** Of each Series the next season to come back, and the newest one before it that is there or on its way. */
+    /** The seasons next to come back: the first one missing after each that is there. Lowest first. */
     next: () =>
       db
         .query<
@@ -74,14 +80,12 @@ export function createReturns(deps: ReturnsDeps) {
             titleId: number;
             season: number;
             since: number;
-            after: number | null;
+            after: number;
           },
           []
         >(
-          `SELECT r.title_id AS titleId, min(r.season) AS season, r.since,
-                  (SELECT max(e.season) FROM episodes e WHERE e.title_id = r.title_id AND e.season > 0 AND e.season < r.season
-                     AND (e.monitored = 1 OR EXISTS (SELECT 1 FROM file_episodes f WHERE f.episode_id = e.id))) AS after
-           FROM season_returns r GROUP BY r.title_id`,
+          `SELECT titleId, min(season) AS season, since, after FROM (${waitingSql}) WHERE after IS NOT NULL
+           GROUP BY titleId, after ORDER BY titleId, season`,
         )
         .all(),
 
@@ -103,6 +107,9 @@ export function createReturns(deps: ReturnsDeps) {
       )
         return false;
       const back = stored(db, titleId, season);
+      db.query(
+        "UPDATE season_returns SET started = 1 WHERE title_id = ? AND season = ?",
+      ).run(titleId, season);
       for (const { id } of db
         .query<{ id: string }, [number, number]>(
           "SELECT id FROM trash_entries WHERE title_id = ? AND season = ? AND copy IS NULL AND state = 'held' ORDER BY rowid",
@@ -157,12 +164,21 @@ export function createReturns(deps: ReturnsDeps) {
               uhd: has("uhd") ? uhd : undefined,
             });
         }
-        forgetReturn(db, titleId, season);
-        // Else the plays that brought this one back could bring the next.
-        db.query("UPDATE season_returns SET since = ? WHERE title_id = ?").run(
-          now(),
-          titleId,
-        );
+        db.query(
+          "DELETE FROM season_returns WHERE title_id = ? AND season = ?",
+        ).run(titleId, season);
+        // Those that follow this one wait for plays of it from now on.
+        db.query(
+          `UPDATE season_returns SET since = ?1 WHERE title_id = ?2
+             AND season IN (SELECT season FROM (${waitingSql}) WHERE titleId = ?2 AND after = ?3)`,
+        ).run(now(), titleId, season);
+        // A Watch-ahead Request goes on from here, and does not monitor the rest of it.
+        db.query(
+          `INSERT OR IGNORE INTO request_seasons (request_id, season)
+           SELECT r.id, s.number FROM requests r JOIN seasons s ON s.title_id = r.title_id AND s.number <= ?2
+           WHERE r.title_id = ?1 AND r.watch_ahead = 1 AND r.outcome = 'accepted'
+             AND s.number > (SELECT max(season) FROM request_seasons WHERE request_id = r.id)`,
+        ).run(titleId, season);
       })();
       return true;
     },

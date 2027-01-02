@@ -162,10 +162,29 @@ function setup() {
     watchAhead: () => on,
     now: clock,
   });
+  const requests = {
+    watchAheads: () =>
+      h
+        .all<{ id: number; seasons: string }>(
+          "SELECT r.id, json_group_array(s.season) AS seasons FROM requests r JOIN request_seasons s ON s.request_id = r.id GROUP BY r.id",
+        )
+        .map((r) => ({
+          id: r.id,
+          titleId: id,
+          createdAt: 0,
+          seasons: JSON.parse(r.seasons),
+        })),
+    addSeason: (request: number, _: number, season: number) => {
+      h.library.monitorSeason(id, season, { monitored: true });
+      h.db
+        .query("INSERT INTO request_seasons (request_id, season) VALUES (?, ?)")
+        .run(request, season);
+    },
+  } as never;
   const pass = createWatchAhead({
     store: h.store,
     history: h.history,
-    requests: { watchAheads: () => [] } as never,
+    requests,
     returns: createReturns({
       store: h.store,
       context: h.context,
@@ -196,6 +215,12 @@ function setup() {
     space,
     pass: () => h.byHand(pass),
     remove,
+    /** A Watch-ahead Request from before all plays, which holds season 1. */
+    request: () =>
+      h.db.run(
+        `INSERT INTO requests (id, source, source_request_id, requester_id, requester_name, title_id, outcome, watch_ahead, created_at) VALUES (7, 's', '1', 'u', 'n', ${id}, 'accepted', 1, 0);
+         INSERT INTO request_seasons (request_id, season) VALUES (7, 1)`,
+      ),
     refresh: (more: typeof listed = []) =>
       h.library.refreshSeries(id, tmdb, tvdb([...listed, ...more])),
     extra: (season: number, number: number) => ({
@@ -406,5 +431,76 @@ describe("all but season 1", () => {
     h.switchOn();
     await h.pass();
     expect(h.there()).toEqual([1, 4]);
+  });
+
+  test("a Request neither brings a season back by old plays nor monitors more of it", async () => {
+    const h = setup();
+    h.db.run("DELETE FROM files WHERE path LIKE '%s2e3%'");
+    h.request();
+    await h.remove([2, 3, 4]);
+    h.emptyTrash();
+    h.wait(1);
+    h.switchOff();
+    await h.pass();
+    h.switchOn();
+    await h.pass();
+    expect(h.waiting()).toEqual([2, 3, 4]);
+    h.play(1, 1);
+    h.play(1, 2);
+    await h.pass();
+    await h.pass();
+    expect(h.waiting()).toEqual([3, 4]);
+    expect(
+      h.all<{ id: number }>("SELECT id FROM episodes WHERE monitored = 1"),
+    ).toEqual([{ id: h.episodeId(2, 1) }, { id: h.episodeId(2, 2) }]);
+  });
+
+  test("a run that died after putting a season back still fetches what was missing", async () => {
+    const h = setup();
+    h.db.run(
+      "UPDATE episodes SET monitored = 1 WHERE season = 2 AND number = 1",
+    );
+    await h.remove([2]);
+    const { root_folder, name } = h.one<{ root_folder: string; name: string }>(
+      "SELECT e.root_folder, e.id || '/' || f.name AS name FROM trash_entries e JOIN trash_files f ON f.entry_id = e.id WHERE f.path LIKE '%s2e2%'",
+    );
+    rmSync(join(root_folder, ".kestrel-trash", name));
+    h.wait(1);
+    h.play(1, 1);
+    h.play(1, 2);
+    const entry = h.trash.list().entries[0]!.id;
+    h.db.run("UPDATE season_returns SET started = 1");
+    await h.byHand(() => h.trash.undo(entry));
+    expect(h.waiting()).toEqual([2]);
+    await h.pass();
+    expect(h.waiting()).toEqual([]);
+    expect(
+      h.all<{ id: number }>("SELECT id FROM episodes WHERE monitored = 1"),
+    ).toEqual([{ id: h.episodeId(2, 1) }, { id: h.episodeId(2, 2) }]);
+  });
+
+  test("each gap waits for the season before it", async () => {
+    const h = setup();
+    await h.remove([2, 4]);
+    h.wait(1);
+    for (const season of [1, 3]) for (const n of [1, 2]) h.play(season, n);
+    await h.pass();
+    expect(h.waiting()).toEqual([4]);
+    await h.pass();
+    expect(h.waiting()).toEqual([]);
+
+    const other = setup();
+    await other.remove([2, 4]);
+    other.wait(1);
+    for (const n of [1, 2]) other.play(3, n);
+    await other.pass();
+    expect(other.waiting()).toEqual([2]);
+  });
+
+  test("leaves a later season when season 1 goes at the same time", async () => {
+    const h = setup();
+    const [, later] = await Promise.all([h.remove([1], false), h.remove([2])]);
+    expect(later.deleted).toBe(0);
+    expect(h.there()).toEqual([2, 3, 4]);
   });
 });

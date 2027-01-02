@@ -47,12 +47,12 @@ export function createWatchAhead({
       )
       .get(titleId, season, since, name)!.n;
 
-  /** Brings back the next deleted season of each Series whose newest one before it has been played enough. */
+  /** Brings back the next deleted season after one that has been played enough, at most one of each Series. */
   async function bringBack(name: string): Promise<number> {
-    let back = 0;
+    const back = new Set<number>();
     for (const { titleId, season, since, after } of returns.next()) {
-      if (after === null || playedSince(titleId, after, since, name) < watched)
-        continue;
+      if (back.has(titleId)) continue;
+      if (playedSince(titleId, after, since, name) < watched) continue;
       if (!(await returns.bringBack(titleId, season))) continue;
       history.record({
         kind: "watch_ahead",
@@ -61,9 +61,9 @@ export function createWatchAhead({
         trigger,
         reason: `watch ahead: season ${season} was deleted to free up space, and season ${after} is being watched`,
       });
-      back++;
+      back.add(titleId);
     }
-    return back;
+    return back.size;
   }
 
   /** Adds seasons for as long as the newest one has been played enough and TheTVDB lists a later one. */
@@ -83,7 +83,7 @@ export function createWatchAhead({
         )
         .get(titleId, newest)?.number;
       if (next === undefined) break; // TheTVDB lists no later season yet: a later pass adds it
-      if (on() && returns.isWaiting(titleId, next)) break; // Deleted since: older plays do not bring it back
+      if (returns.isWaiting(titleId, next)) break; // Deleted since: older plays do not bring it back
       requests.addSeason(id, titleId, next);
       history.record({
         kind: "watch_ahead",
@@ -101,9 +101,8 @@ export function createWatchAhead({
 
   return async function pass(): Promise<void> {
     const name = instance();
-    const asks = name ? requests.watchAheads() : [];
     const waiting = on() && returns.next().length > 0;
-    if (!name || (!asks.length && !waiting)) return;
+    if (!name || (!waiting && !requests.watchAheads().length)) return;
     if (!db.query("SELECT 1 FROM plugin_instances WHERE name = ?").get(name))
       throw new Error(`there is no plugin instance named "${name}"`);
     let added = waiting ? await bringBack(name) : 0;
@@ -113,7 +112,9 @@ export function createWatchAhead({
         "SELECT min(created_at) AS first FROM requests WHERE watch_ahead = 1",
       )
       .get()!;
-    for (const ask of asks) added += advance(ask, first ?? 0, name);
+    // Read only now: a season brought back is theirs too.
+    for (const ask of requests.watchAheads())
+      added += advance(ask, first ?? 0, name);
     if (added) kickSearch();
   };
 }

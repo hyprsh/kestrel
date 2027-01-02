@@ -13,6 +13,7 @@ import type { createInstances } from "../plugins/instances.ts";
 import { type Disk, freed, staysWithout, type Trash } from "./trash.ts";
 
 const day = 24 * 60 * 60 * 1000;
+const noFirst = "season 1 would not be complete";
 /** How long something just watched or downloaded is left alone. */
 const recentDays = 30;
 /** How long a half-watched season, or a requested Title, is left alone, and how long a Version goes unplayed. */
@@ -546,7 +547,7 @@ export function createSpace(deps: SpaceDeps) {
         ) {
           failed.push({
             title: name,
-            reason: "season 1 would not be complete",
+            reason: noFirst,
           });
           continue;
         }
@@ -569,6 +570,16 @@ export function createSpace(deps: SpaceDeps) {
             found.season,
             found.copy,
             allButFirst && deps.watchAhead(),
+            () => {
+              // Season 1 may have gone while this one waited for its turn.
+              if (
+                allButFirst &&
+                !propose(item.titleId).some(
+                  (p) => p.season === found.season && p.afterFirst,
+                )
+              )
+                throw new Error(noFirst);
+            },
           );
           if (left.length)
             failed.push({

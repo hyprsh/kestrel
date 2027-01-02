@@ -542,7 +542,7 @@ export function createTrash(deps: TrashDeps) {
   /**
    * Moves a Movie's or a season's files to the trash and stops monitoring it. Of one Version only, its `copy`, it takes
    * that one's files and lets only that one stop wanting it. A season that `comesBack` is left for Watch-ahead to bring
-   * back. `left` says why something stayed; if nothing went, the
+   * back. `check` throws to leave it all, once nothing else changes the Title. `left` says why something stayed; if nothing went, the
    * monitoring is as it was.
    */
   function put(
@@ -550,10 +550,12 @@ export function createTrash(deps: TrashDeps) {
     season: number | null,
     copy: Resolution | null = null,
     comesBack = false,
+    check?: () => void,
   ): Promise<{ moved: number; left: string[] }> {
     return context.locked(titleId, () => {
       const t = records.title(titleId);
       if (!t) throw notFound("no such Title");
+      check?.();
       if (!context.rootUsable(t.root_folder))
         throw new Error("its Root folder cannot be reached");
       if (copy && !otherStays(titleId, season, copy))
