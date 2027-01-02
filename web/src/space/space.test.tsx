@@ -19,6 +19,7 @@ const overview: Space = {
   history_since: "2025-01-01T00:00:00Z",
   unread_servers: [],
   unidentified_plays: 0,
+  watch_ahead: true,
   proposals: [
     {
       title_id: 1,
@@ -32,6 +33,7 @@ const overview: Space = {
       last_played_at: null,
       arrived_at: "2025-02-01T00:00:00Z",
       released_on: "2014-11-28",
+      after_first: false,
     },
     {
       title_id: 2,
@@ -45,6 +47,7 @@ const overview: Space = {
       last_played_at: "2025-03-01T00:00:00Z",
       arrived_at: "2025-02-01T00:00:00Z",
       released_on: "2017-12-01",
+      after_first: false,
     },
   ],
   trash: [],
@@ -261,6 +264,46 @@ describe("Free up space", () => {
     ]);
     await user.click(screen.getByRole("button", { name: "Keep Dark" }));
     expect(kept).toEqual([2]);
+  });
+
+  it("deletes all but season 1 as such, and says whether the seasons come back", async () => {
+    const sent: unknown[] = [];
+    let space: Space = {
+      ...overview,
+      proposals: [1, 2, 3].map((season) => ({
+        ...overview.proposals[1]!,
+        season,
+        after_first: season > 1,
+      })),
+    };
+    server.use(
+      on(getSpace, ({ response }) => response(200).json(space)),
+      on(freeSpace, async ({ request, response }) => {
+        sent.push(await request.clone().json());
+        return response(200).json({ deleted: 2, bytes: 2048, failed: [] });
+      }),
+    );
+    const user = open("/space?q=season:later");
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Tick all shown" }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Delete 2 items/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/come back one at a time/);
+    expect(dialog).toHaveTextContent(/Usenet may no longer have/);
+    space = { ...space, watch_ahead: false };
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Files" }),
+    );
+    expect(
+      await screen.findByText(/Watch-ahead is off, so the seasons/),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        items: [2, 3].map((season) => ({ title_id: 2, season, copy: null })),
+        all_but_first: true,
+      },
+    ]);
   });
 
   it("adds nothing to a deletion while its question is open", async () => {

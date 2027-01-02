@@ -26,6 +26,7 @@ import { FilterChips, PanelContent, SidePanel } from "../layout/SidePanel";
 import { slotNames } from "../library/slots";
 import { PageSkeleton } from "../loading";
 import {
+  allButFirst,
   filterSpace,
   lastPlayed,
   sortOf,
@@ -333,6 +334,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
   const total = listed.reduce((n, e) => n + e.size, 0);
   const failed = keep.error;
   const going = items(chosen.length);
+  const later = allButFirst(parsed);
   const row: Row = {
     ...sortOf(parsed),
     ticked,
@@ -455,6 +457,20 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
               The watch history goes back to {day(data.history_since)}.
             </p>
           )}
+          {later &&
+            (data.watch_ahead ? (
+              <p className="px-3 text-sm text-muted-foreground">
+                What you delete here comes back one season at a time: once
+                anyone has watched 2 episodes of the season before, Kestrel gets
+                the next one.
+              </p>
+            ) : (
+              <Note variant="warning" size="small">
+                Watch-ahead is off, so the seasons you delete here will not come
+                back. To change that, switch it on in Settings {">"} Media
+                servers before you delete.
+              </Note>
+            ))}
           {listed.length === 0 && (
             <p className="px-3 text-sm text-muted-foreground">
               Nothing matches the filter.
@@ -533,11 +549,14 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
         onCancel={() => setConfirming(null)}
         onConfirm={() =>
           free.mutate(
-            chosen.map((p) => ({
-              title_id: p.title_id,
-              season: p.season,
-              copy: p.copy,
-            })),
+            {
+              items: chosen.map((p) => ({
+                title_id: p.title_id,
+                season: p.season,
+                copy: p.copy,
+              })),
+              all_but_first: later || undefined,
+            },
             {
               onSuccess: (result) => {
                 setDone({ ...result, forGood: false });
@@ -548,7 +567,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
           )
         }
         title="Delete Files"
-        description={`Delete ${going} (${bytesText(bytes)}) and stop monitoring them. Of one Version, only its own files go and the other stays. The files wait 7 days in the trash, where you can undo this, and take up their space until then.`}
+        description={`Delete ${going} (${bytesText(bytes)}) and stop monitoring them. Of one Version, only its own files go and the other stays. The files wait 7 days in the trash, where you can undo this, and take up their space until then.${!later ? "" : data.watch_ahead ? " The seasons come back one at a time: once anyone has watched 2 episodes of the season before, Kestrel gets the next one. After those 7 days it has to download it, and Usenet may no longer have an old season." : " Watch-ahead is off, so the seasons will not come back."}`}
         confirmLabel="Delete Files"
         loading={free.isPending}
         error={free.error?.message ?? null}

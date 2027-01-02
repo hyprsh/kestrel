@@ -74,6 +74,7 @@ function setup() {
     instances,
     readPlays: async () => reading(),
     watchAheadInstance: () => null,
+    watchAhead: () => false,
     now: () => now,
   });
   h.db.run(

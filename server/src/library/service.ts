@@ -1363,6 +1363,8 @@ export function createLibrary({
           change.series_monitor,
           id,
         );
+        // A mode chosen now says what is wanted: no deleted season comes back by itself any more.
+        run("DELETE FROM season_returns WHERE title_id = ?", id);
         const applied = applyMode(title(id));
         due ||= applied.turnedOn;
         if (

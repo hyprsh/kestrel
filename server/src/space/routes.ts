@@ -14,6 +14,7 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
         unreadServers,
         unidentifiedPlays,
         proposals,
+        watchAhead,
         trash,
         ...rest
       } = space.overview();
@@ -22,6 +23,7 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
         history_since: iso(historySince),
         unread_servers: unreadServers,
         unidentified_plays: unidentifiedPlays,
+        watch_ahead: watchAhead,
         proposals: proposals.map((p) => ({
           title_id: p.titleId,
           season: p.season,
@@ -34,6 +36,7 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
           last_played_at: iso(p.lastPlayedAt),
           arrived_at: iso(p.arrivedAt)!,
           released_on: p.releasedOn,
+          after_first: p.afterFirst,
         })),
         trash_size: trash.size,
         trash: trash.entries.map(({ expiresAt, ...e }) => ({
@@ -55,6 +58,7 @@ export function spaceHandlers(space: Space, trash: Trash): Handler[] {
             season: i.season,
             copy: i.copy ?? null,
           })),
+          body.all_but_first,
         );
       },
       ["title"],

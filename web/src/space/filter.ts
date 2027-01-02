@@ -1,4 +1,4 @@
-// Free up space's qualifiers (kind:, watched:, size:, here:, unplayed:, released:, goes:, sort:) and what a parsed
+// Free up space's qualifiers (kind:, watched:, size:, here:, unplayed:, released:, goes:, season:, sort:) and what a parsed
 // filter keeps of the suggestions, and in which order. The grammar is filter/query.ts's (parseQuery); all of it runs
 // in the SPA.
 import type { Proposal } from "../api/space";
@@ -100,6 +100,13 @@ export const spaceQualifiers: Facet[] = [
     },
   },
   {
+    name: "season",
+    label: "Seasons",
+    help: "Only seasons after season 1, where all of season 1 is there and stays",
+    values: ["later"],
+    options: { later: { label: "All but season 1" } },
+  },
+  {
     name: "sort",
     label: "Sort",
     single: "Suggested first",
@@ -110,6 +117,9 @@ export const spaceQualifiers: Facet[] = [
     ),
   },
 ];
+
+/** Whether only the seasons after season 1 are listed: what is deleted then can come back. */
+export const allButFirst = (q: Query) => !!valuesOf(q, "season")?.length;
 
 /** The order a filter asks for: "size", "here", "played", "released" or "name", null for the suggested one, and which way round. */
 export function sortOf(q: Query): { sort: string | null; desc: boolean } {
@@ -223,6 +233,7 @@ export function filterSpace(
   keep("watched", (p, v) => p.watched === v);
   keep("size", (p, v) => p.size >= Number.parseInt(v) * 1024 ** 3);
   keep("goes", (p, v) => (p.copy ?? "whole") === v);
+  keep("season", (p) => p.after_first);
   keepOlder("here", (p) => time(p.arrived_at));
   keepOlder("unplayed", (p) => time(p.last_played_at) ?? 0);
   // One whose release date nobody knows is not said to be old.

@@ -285,10 +285,17 @@ describe("watch-ahead", () => {
       "UPDATE plugin_instances SET enabled = 0 WHERE name = 'other'",
     );
     const held = [1];
+    let waiting = 2;
     const kicks: true[] = [];
     const pass = createWatchAhead({
       store,
       history: createHistory(store),
+      returns: {
+        next: () => [],
+        isWaiting: (_, season) => season === waiting,
+        bringBack: async () => false,
+      },
+      on: () => true,
       instance: () => named,
       kickSearch: () => kicks.push(true),
       requests: {
@@ -303,15 +310,18 @@ describe("watch-ahead", () => {
       "INSERT INTO requests (id, source, source_request_id, requester_id, requester_name, outcome, watch_ahead, created_at) VALUES (7, 's', '1', 'u', 'n', 'accepted', 1, 1000)",
     );
     await read();
-    pass();
+    await pass();
     expect(held).toEqual([1]);
     plays.push(play("c", { endedAt: 6000, itemKey: "ep-2", episode: 2 }));
     await read();
-    pass(); // Set to the other server, which these plays are not from
+    await pass(); // Set to the other server, which these plays are not from
     expect(held).toEqual([1]);
     named = "home";
-    pass();
-    pass();
+    await pass(); // Deleted by "all but season 1", which has its own rule
+    expect(held).toEqual([1]);
+    waiting = 0;
+    await pass();
+    await pass();
     expect(held).toEqual([1, 2]);
     expect(kicks).toHaveLength(1);
   });

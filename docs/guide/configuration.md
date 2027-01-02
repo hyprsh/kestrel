@@ -413,6 +413,14 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 - **Last played** that long ago. Never played counts as the longest ago, here and when sorting.
 - **Released** that long ago: a Movie's first release anywhere in cinemas, at home or on TV, a season's first air date. If only a Movie's year is known, or its first known release came later than the year after, the end of that year counts. An unknown date matches none of these and is sorted last.
 - **What goes**: the whole Movie or season, or only its HD or its 4K Version.
+- **All but season 1**: only seasons after season 1, and only where every episode of season 1 is on the disk and stays. See below.
+
+**All but season 1** keeps the start of every Series and gives back the room of the rest. Pick it under **Seasons** in the filter, tick what should go and delete. Kestrel looks again at season 1 before it deletes.
+
+- **The seasons come back** one at a time, as with [Watch-ahead](#watch-ahead-for-silo): once anyone has watched 2 episodes of the newest season before it, after the deletion, Kestrel gets the next one. Marks and imports do not count. What comes back is what was on the disk or monitored, in the same Versions, also where Kestrel did not monitor the season before. A season that Kestrel downloads again is monitored from then on, as any other.
+- While a season is still in the trash, it is put back from there. Later Kestrel downloads it again, and **Usenet may no longer have an old season**: **Check Usenet** tells what is listed.
+- **Watch-ahead has to be on** in Settings > Media servers > Silo when you delete. While it is off the screen says that the seasons will not come back. Switching it on later does not change that for what is already deleted; switching it off later only pauses it, also for a Series requested with Watch-ahead.
+- It ends for a season once you undo its deletion, or you or a Request monitor any of it, and for the whole Series when you choose what to monitor of it anew or remove it. Seasons deleted without this choice stay gone, as described above.
 
 **Check Usenet** on a row asks your indexers, only when you press it, whether that Movie or season could be had again, for each Version whose files would go. It says how many Releases they list, how old the newest is and how large the largest. It grabs nothing and ticks nothing.
 
@@ -465,6 +473,7 @@ A Series requested in Silo can come one season at a time too. Switch Watch-ahead
 A Silo Series Request that names no seasons then starts with season 1. Kestrel adds the next season once anyone, on any Silo account or profile, has watched 2 episodes of the newest one it holds.
 
 - **Per request:** `watch_ahead` is the default. The Silo plugin's Watch-ahead option (Kestrel default, On or Off, also per Silo request route) sends `watch_ahead` with the Request and overrides it. The same field in `POST /requests` works for a script too. Left out, a script's Request asks for the whole Series.
+- **Seasons deleted to free up space:** with "All but season 1" under [Free up space](#free-up-space) they come back the same way, whether or not the Series was requested.
 - **Seasons asked for in Silo:** a Silo user who requests the remaining seasons themselves gets them at once.
 
 ## Replacing a file someone reports in Silo
