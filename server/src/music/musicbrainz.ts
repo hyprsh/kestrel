@@ -205,12 +205,14 @@ export class MusicBrainz {
 
   async #get(
     path: string,
-    query: Record<string, string>,
+    query: Record<string, string> | URLSearchParams,
     asker?: AbortSignal,
   ): Promise<Json> {
     const patience = AbortSignal.timeout(this.#patienceMs);
     const signal = asker ? AbortSignal.any([asker, patience]) : patience;
-    const url = `${this.#baseUrl}/${path}?${new URLSearchParams({ ...query, fmt: "json" })}`;
+    const params = new URLSearchParams(query);
+    params.set("fmt", "json");
+    const url = `${this.#baseUrl}/${path}?${params}`;
     const busyError = () =>
       new MetadataError("unavailable", "MusicBrainz is busy, try again later");
     for (;;) {
@@ -260,6 +262,68 @@ export class MusicBrainz {
       ? found
       : await ask({ query, dismax: "true", limit: "50" });
     return some.flatMap((g) => albumOf(g) ?? []);
+  }
+
+  /** The albums these addresses of other services belong to; null when MusicBrainz has none of them. Singles are left out. */
+  async albumsAt(
+    addresses: string[],
+    signal?: AbortSignal,
+  ): Promise<FoundAlbum[] | null> {
+    const query = new URLSearchParams(
+      addresses.map((address) => ["resource", address]),
+    );
+    query.set("inc", "release-rels release-group-rels");
+    // One address is answered by itself, or with 404.
+    const answer = await this.#known("url", query, signal);
+    const links = (
+      addresses.length > 1 ? objects(answer?.urls) : objects([answer])
+    ).flatMap((url) => objects(url.relations));
+    const ids = (entity: string) =>
+      links.map((l) => text(object(l[entity]).id)).filter(isMbid);
+    const groups = [...new Set(ids("release_group"))];
+    const releases = [...new Set(ids("release"))];
+    if (!groups.length && !releases.length) return null;
+    const found = new Map<string, FoundAlbum>();
+    // Each costs a request, and nearly always there is one.
+    for (const [entity, mbid] of [
+      ...groups.map((id) => ["release-group", id] as const),
+      ...releases.map((id) => ["release", id] as const),
+    ].slice(0, 3))
+      for (const a of (await this.albumsOf(entity, mbid, signal)) ?? [])
+        found.set(a.mbid, a);
+    return [...found.values()];
+  }
+
+  /** The album one of MusicBrainz's own pages is about; null when there is no such page, empty for a single. */
+  async albumsOf(
+    entity: "release-group" | "release",
+    mbid: string,
+    signal?: AbortSignal,
+  ): Promise<FoundAlbum[] | null> {
+    const inc = { inc: "artist-credits" };
+    const answer =
+      entity === "release"
+        ? await this.#known("release-group", { release: mbid, ...inc }, signal)
+        : await this.#known(`release-group/${mbid}`, inc, signal);
+    if (!answer) return null;
+    return (
+      entity === "release" ? objects(answer["release-groups"]) : [answer]
+    ).flatMap((g) =>
+      text(g["primary-type"]) === "Single" ? [] : (albumOf(g) ?? []),
+    );
+  }
+
+  /** null for what MusicBrainz does not have. */
+  #known(
+    path: string,
+    query: Record<string, string> | URLSearchParams,
+    signal?: AbortSignal,
+  ): Promise<Json | null> {
+    return this.#get(path, query, signal).catch((error) => {
+      if (error instanceof MetadataError && error.code === "not_found")
+        return null;
+      throw error;
+    });
   }
 
   async #editions(mbid: string): Promise<Edition[]> {

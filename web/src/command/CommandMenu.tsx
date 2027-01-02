@@ -47,6 +47,8 @@ import {
   type FoundAlbum,
 } from "../api/music";
 import { useAddDownload, useFollow } from "../api/youtube";
+import { useRootFolders } from "../api/settings";
+import { albumLink } from "@contract/album-link.ts";
 import { useOpenPlace } from "../place";
 import { rank } from "../fuzzy";
 import { slotVersions, useSlotNames } from "../library/slots";
@@ -135,7 +137,7 @@ function stateLine(t: TitleRow): string {
  * commands and TMDB together. A TMDB result is a page inside the menu (see AddFlow) whose choices each open their own list, and
  * Esc goes back one level, closing at the root. A result already in the Library opens that Title instead. A YouTube link is not
  * searched for: it is the one row, with a page of its own (see YouTubeFlow). While Music is on, albums from MusicBrainz follow as
- * the last group, which loads on its own because MusicBrainz is slow (see AlbumFlow).
+ * the last group, which loads on its own because MusicBrainz is slow (see AlbumFlow). A link to an album shows that group alone.
  */
 export function CommandMenu({
   initialMode,
@@ -194,6 +196,9 @@ export function CommandMenu({
   const debounced = useDebounced(flow ? saved : query, 250);
   const kind = flow ? null : linkKind(query);
   const link = kind && { url: query.trim(), kind };
+  const music = useMusicOn();
+  const roots = useRootFolders();
+  const toAlbum = music && !flow ? albumLink(query) : null;
   // What an answer finds on screen: the link, and whether its page is open. Nothing once the menu has closed.
   const shown = useRef<{ url?: string; page?: boolean }>({});
   const shownUrl = (flow?.link ?? link)?.url;
@@ -206,15 +211,24 @@ export function CommandMenu({
   }, [shownUrl, onPage]);
   // Right after a link is changed or cleared, `debounced` still holds it.
   const lookup = useLookup(
-    flow || link || linkKind(debounced) ? "" : debounced,
+    flow ||
+      link ||
+      linkKind(debounced) ||
+      // Until the settings say that Music is off, TMDB is not sent a link to an album.
+      ((music || !roots.data) && albumLink(debounced))
+      ? ""
+      : debounced,
   );
-  const music = useMusicOn();
   const addAlbum = useAddAlbum();
   const typed = (flow ? saved : query).trim();
   // MusicBrainz takes one request a second, so it waits for a longer pause than TMDB.
   const settled = useDebounced(typed, 700);
   const albumText =
-    music && settled === typed && settled.length > 2 && !linkKind(settled)
+    music &&
+    settled === typed &&
+    settled.length > 2 &&
+    !linkKind(settled) &&
+    albumLink(settled) !== "other"
       ? settled
       : "";
   const albums = useAlbumSearch(albumText);
@@ -225,6 +239,7 @@ export function CommandMenu({
   const searching =
     !flow &&
     !link &&
+    !toAlbum &&
     query.trim() !== "" &&
     !lookup.isError &&
     (query !== debounced || lookup.isFetching);
@@ -391,7 +406,7 @@ export function CommandMenu({
       `Couldn’t download it. ${e instanceof ApiError ? e.message : "Try again."}`,
     );
 
-  const results = link ? undefined : lookup.data?.items;
+  const results = link || toAlbum ? undefined : lookup.data?.items;
   const resultRow = (r: LookupResult) => {
     const inLibrary = r.in_library !== null;
     return (
@@ -575,21 +590,34 @@ export function CommandMenu({
   const findsAlbums = music && !flow && !link && typed.length > 2;
   const searchingAlbums =
     findsAlbums && (settled !== typed || albums.isPending);
-  if (findsAlbums) {
+  const noAlbumRow = (key: string, title: string, sub: string) => (
+    <Row
+      key={key}
+      icon={<Disc3 />}
+      title={title}
+      sub={sub}
+      disabled
+      run={() => {}}
+    />
+  );
+  if (toAlbum === "other")
+    albumRows.push(
+      noAlbumRow(
+        "albums-other",
+        "Only links to albums work",
+        "Not to a song, an artist or a playlist, and no short links",
+      ),
+    );
+  else if (findsAlbums) {
     if (settled === typed && albums.isError)
       albumRows.push(
-        <Row
-          key="albums-failed"
-          icon={<Disc3 />}
-          title="No albums for now"
-          sub={
-            albums.error instanceof ApiError
-              ? albums.error.message
-              : "MusicBrainz could not be searched"
-          }
-          disabled
-          run={() => {}}
-        />,
+        noAlbumRow(
+          "albums-failed",
+          "No albums for now",
+          albums.error instanceof ApiError
+            ? albums.error.message
+            : "MusicBrainz could not be searched",
+        ),
       );
     else if (searchingAlbums)
       albumRows.push(
@@ -601,8 +629,24 @@ export function CommandMenu({
           run={() => {}}
         />,
       );
-    else
-      for (const a of (albums.data ?? []).slice(0, 10)) {
+    else {
+      if (albums.data?.link === "none")
+        albumRows.push(
+          noAlbumRow(
+            "albums-none",
+            "No album found for this link",
+            "Type the artist and the album instead",
+          ),
+        );
+      if (albums.data?.link === "named")
+        albumRows.push(
+          noAlbumRow(
+            "albums-named",
+            "MusicBrainz does not know this link",
+            "These albums have a name like it",
+          ),
+        );
+      for (const a of (albums.data?.albums ?? []).slice(0, 10)) {
         const held = inLibrary(a);
         albumRows.push(
           <Row
@@ -620,8 +664,9 @@ export function CommandMenu({
           />,
         );
       }
+    }
   }
-  const groups = mode === "add" || link ? [] : rootRows.groups;
+  const groups = mode === "add" || link || toAlbum ? [] : rootRows.groups;
   const rowCount = (mode === "add" ? 0 : rootRows.count) + found.length;
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -656,7 +701,7 @@ export function CommandMenu({
           onClose();
         } else if (r.addable) void quickAdd(r);
       }
-      const album = albums.data?.find((a) => `album-${a.mbid}` === id);
+      const album = albums.data?.albums.find((a) => `album-${a.mbid}` === id);
       if (album) {
         e.preventDefault();
         const held = inLibrary(album);
@@ -771,14 +816,14 @@ export function CommandMenu({
             placeholder={
               mode === "add"
                 ? music
-                  ? "Type a title or album, or paste a YouTube link…"
+                  ? "Type a title or album, or paste a link…"
                   : "Type a title or paste a YouTube link…"
                 : phone
                   ? music
-                    ? "Title, album or YouTube link"
+                    ? "Title, album or link"
                     : "Title or YouTube link"
                   : music
-                    ? "Search, add a Title or album, paste a YouTube link, run a command…"
+                    ? "Search, add a Title or album, paste a link, run a command…"
                     : "Search, add a Title, paste a YouTube link, run a command…"
             }
             hideClose={phone}
@@ -837,7 +882,7 @@ export function CommandMenu({
               { label: "Move", keys: [{ key: "↑" }, { key: "↓" }] },
               { label: "Open", keys: [{ key: "↵" }] },
               ...((results && results.length > 0) ||
-              (albumRows.length > 0 && albums.data?.length)
+              (albumRows.length > 0 && albums.data?.albums.length)
                 ? [
                     {
                       label: "Add with Defaults",

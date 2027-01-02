@@ -329,11 +329,12 @@ export function createApp({
     documents,
     dir: join(config.configDir ?? dataDir, "youtube-cookies"),
   });
+  const ytDlp = ytdlp ?? createYtDlp(ytdlpCopy.path, youtubeAccount);
   const youtube = createYoutube({
     store,
     history,
     documents,
-    ytdlp: ytdlp ?? createYtDlp(ytdlpCopy.path, youtubeAccount),
+    ytdlp: ytDlp,
     roots: () => rootFolders(documents, dataDir),
     folderChanged: media.changed,
     changed: () => stream.changed("youtube"),
@@ -379,6 +380,7 @@ export function createApp({
       configDir: config.configDir ?? dataDir,
       fetch: musicSource?.fetch,
     }),
+    ytdlp: ytDlp,
     indexers,
     downloads,
     cancelAlbum: (id) => acquire.cancelAlbum(id),
