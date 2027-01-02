@@ -551,6 +551,17 @@ class H(WatchlistStandIn, BaseHTTPRequestHandler):
     def musicbrainz(self, p, qs):
         """An album's id serves as the id of its only edition too."""
         kind, _, mbid = p.partition("/")
+        if p == "url":  # an album's place in the list is its id on every service
+            urls = [u for u in qs.get("resource") or [] if "/album/" in u]
+            n = (re.findall(r"\d+$", urls[0]) or ["0"])[0] if urls else "0"
+            k = list(ALBUMS)[int(n) - 1] if 0 < int(n) <= len(ALBUMS) else None
+            one = {"resource": urls[0], "relations": [{"release": {"id": k}}]} if k else None
+            if len(qs.get("resource") or []) > 1:
+                return self.send(200, {"urls": [one] if one else []})
+            return self.send(200, one) if one else self.send(404, {"error": "Not Found"})
+        if p == "release-group" and "release" in qs:
+            k = qs["release"][0]
+            return self.send(200, {"release-groups": [release_group(k, ALBUMS[k])] if k in ALBUMS else []})
         if p == "release-group":
             words = (qs.get("query") or [""])[0].lower().split()
             return self.send(200, {"release-groups": [

@@ -24,9 +24,14 @@ export const searchAlbums = route({
   path: "/music/search",
   operationId: "searchAlbums",
   summary:
-    "Albums on MusicBrainz by artist and name. Slow when MusicBrainz is busy. 409 while Music is off",
+    "Albums on MusicBrainz by artist and name, or by a link to one. Slow when MusicBrainz is busy. 409 while Music is off",
   query: s.object({ q: s.string() }),
   response: s.object({
+    /**
+     * For a link: whether MusicBrainz knows it ("known"), albums are only named like it ("named") or none was found
+     * ("none"). Null for words.
+     */
+    link: s.nullable(s.oneOf("known", "named", "none")),
     albums: s.array(
       s.object({
         ...named,

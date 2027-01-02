@@ -1,3 +1,5 @@
+import { lookup } from "@contract/library.ts";
+import { rootFolders } from "@contract/settings.ts";
 import {
   addAlbum,
   getAlbum,
@@ -61,6 +63,7 @@ function fakeMusic({
   refuse,
   searched = async () => {},
   adding = async () => {},
+  link = null,
   files = null,
   failed = null,
   monitored = true,
@@ -82,6 +85,8 @@ function fakeMusic({
   refuse?: string;
   /** Keep the answers waiting. */
   searched?: () => Promise<void>;
+  /** What the server says of a pasted link; without an album for "none". */
+  link?: Reply<typeof searchAlbums>["link"];
   adding?: (mbid: string) => Promise<void>;
 } = {}) {
   const state = { albums, asked: [] as string[], patches: [] as unknown[] };
@@ -141,11 +146,15 @@ function fakeMusic({
       await searched();
       if (refuse) return response("default").json(...problem(502, refuse));
       return response(200).json({
-        albums: [
-          found(),
-          found({ mbid: "b", title: "Paper Boats", album_id: 3 }),
-          found({ mbid: "c", title: "Iron Kites" }),
-        ],
+        link,
+        albums:
+          link === "none"
+            ? []
+            : [
+                found(),
+                found({ mbid: "b", title: "Paper Boats", album_id: 3 }),
+                found({ mbid: "c", title: "Iron Kites" }),
+              ],
       });
     }),
     on(addAlbum, async ({ request, response }) => {
@@ -224,6 +233,12 @@ describe("with Music off", () => {
       "Search, add a Title, paste a YouTube link, run a command…",
     );
     expect(document.body.textContent).not.toMatch(/music|album/i);
+    const combobox = within(menu).getByRole("combobox");
+    await userEvent.clear(combobox);
+    await userEvent.click(combobox);
+    await userEvent.paste("https://open.spotify.com/track/1");
+    await new Promise((done) => setTimeout(done, 900));
+    expect(document.body.textContent).not.toMatch(/album/i);
     expect(asked).toEqual([]);
   });
 
@@ -772,6 +787,80 @@ describe("the command menu", () => {
     await screen.findByRole("region", { name: "Paper Boats" });
     expect(location.pathname).toBe("/library/music/3");
     expect(location.search).toBe("");
+  });
+
+  const paste = async (
+    text: string,
+    options: Parameters<typeof fakeMusic>[0] = {},
+  ) => {
+    fakeTmdb();
+    const { asked } = fakeMusic(options);
+    renderApp();
+    const menu = within(await openMenu());
+    await userEvent.click(menu.getByRole("combobox"));
+    await userEvent.paste(text);
+    return { menu, asked };
+  };
+  const spotify = "https://open.spotify.com/album/4m2880jivSbbyEGAKfITCa";
+
+  it("finds the album of a pasted link and nothing else, and adds it", async () => {
+    const { menu, asked } = await paste(spotify, { link: "known" });
+    await userEvent.click(
+      await menu.findByRole("option", { name: /^Tin Cars 2007/ }),
+    );
+    await userEvent.click(
+      await menu.findByRole("option", { name: /^Add Album/ }),
+    );
+    await findToast(/Added Tin Cars/);
+    expect(asked).toContain(`search ${spotify}`);
+  });
+
+  it("sends TMDB no link to an album before it knows whether Music is on", async () => {
+    fakeTmdb();
+    fakeMusic({ link: "known" });
+    const settings = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    server.use(
+      on(rootFolders.get, async ({ response }) => {
+        await settings.promise;
+        return response(200).json({
+          ...settingsDefaults()["root-folders"],
+          music: ["/data/music"],
+        });
+      }),
+      on(lookup, ({ request, response }) => {
+        sent.push(new URL(request.url).search);
+        return response(200).json({ items: [], did_you_mean: null });
+      }),
+    );
+    renderApp();
+    const menu = within(await openMenu());
+    await userEvent.click(menu.getByRole("combobox"));
+    await userEvent.paste(spotify);
+    await new Promise((done) => setTimeout(done, 500));
+    settings.resolve();
+    await menu.findByRole("option", { name: /^Tin Cars 2007/ });
+    expect(sent).toEqual([]);
+  });
+
+  it("says when a link is unknown, or is not to an album", async () => {
+    const { menu, asked } = await paste(spotify, { link: "named" });
+    await menu.findByRole("option", { name: /does not know this link/ });
+    expect(menu.getAllByRole("option")).toHaveLength(4);
+    const combobox = menu.getByRole("combobox");
+    await userEvent.clear(combobox);
+    await userEvent.paste("https://open.spotify.com/track/1");
+    await menu.findByRole("option", { name: /Only links to albums work/ });
+    expect(menu.getAllByRole("option")).toHaveLength(1);
+    await new Promise((done) => setTimeout(done, 900));
+    expect(asked.filter((a) => a.startsWith("search"))).toHaveLength(1);
+  });
+
+  it("asks for the name when no album is found for a link", async () => {
+    const { menu } = await paste(spotify, { link: "none" });
+    expect(
+      await menu.findByRole("option", { name: /No album found for this link/ }),
+    ).toHaveTextContent("Type the artist and the album instead");
   });
 
   it("does not say that there is nothing while it still searches", async () => {

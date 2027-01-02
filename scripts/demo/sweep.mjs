@@ -135,6 +135,14 @@ const screens = {
       await h.page.getByRole("option", { name: /Inland/ }).click();
     },
   },
+  "menu-album-link": {
+    path: "/",
+    prepare: async (h) => {
+      await menuOpen(h);
+      await h.page.keyboard.insertText("https://www.deezer.com/album/5");
+      await h.page.getByRole("option", { name: /Inland/ }).waitFor();
+    },
+  },
   "menu-title": { path: "/", prepare: menuTitle },
   "menu-choice": {
     path: "/",

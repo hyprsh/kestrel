@@ -66,7 +66,8 @@ function artistNames(artist: string): string[] {
   return [...new Set([artist, joined(artist), firstOf(artist)])];
 }
 
-const shortOf = (title: string) =>
+/** Without a subtitle or what is in brackets. */
+export const shortOf = (title: string) =>
   title.split(/[([]|: | - /, 1)[0]!.trim() || title;
 
 /** What a name can call the album: its title, or that without a subtitle or what is in brackets. */

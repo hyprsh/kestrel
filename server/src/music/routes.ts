@@ -32,17 +32,19 @@ export function musicHandlers(music: Music): Handler[] {
   return [
     handle(contract.searchAlbums, async ({ query, request, noTimeout }) => {
       noTimeout();
+      const { link, albums } = await upstream(
+        music.search(query.q, request.signal),
+      );
       return {
-        albums: (await upstream(music.search(query.q, request.signal))).map(
-          (a) => ({
-            mbid: a.mbid,
-            artist: a.artist,
-            title: a.title,
-            type: a.type,
-            year: a.year,
-            album_id: a.albumId,
-          }),
-        ),
+        link,
+        albums: albums.map((a) => ({
+          mbid: a.mbid,
+          artist: a.artist,
+          title: a.title,
+          type: a.type,
+          year: a.year,
+          album_id: a.albumId,
+        })),
       };
     }),
     handle(contract.listAlbums, () => ({
