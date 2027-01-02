@@ -186,6 +186,8 @@ type Props = Omit<HTMLAttributes<HTMLElement>, "onClick"> & {
   right?: ReactNode;
   leftClassName?: string;
   rightClassName?: string;
+  /** The left slot holds a control, which does not name an expandable row. */
+  leftControl?: boolean;
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   /** The keyboard cursor of a j/k list. */
@@ -232,6 +234,7 @@ function Plain({
   left,
   right,
   leftClassName,
+  leftControl: _____,
   rightClassName,
   onClick,
   disabled,
@@ -325,6 +328,7 @@ function Expandable({
   left,
   right,
   leftClassName,
+  leftControl,
   rightClassName,
   onClick,
   disabled,
@@ -383,16 +387,20 @@ function Expandable({
           }}
         />
         <div
-          id={labelId}
+          id={leftControl ? undefined : labelId}
           className={cn(leftShade, throughCover, leftClassName)}
         >
           {left}
-          {children}
+          {leftControl ? (
+            <div id={labelId} className="contents">
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </div>
         {right && (
-          <div
-            className={cn(rightShade, "pointer-events-none", rightClassName)}
-          >
+          <div className={cn(rightShade, throughCover, rightClassName)}>
             {right}
           </div>
         )}

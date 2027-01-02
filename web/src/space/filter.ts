@@ -111,9 +111,11 @@ export const spaceQualifiers: Facet[] = [
   },
 ];
 
-/** The order a filter asks for: "size", "here", "played", "released" or "name"; null for the suggested one. */
-export const sortOf = (q: Query): string | null =>
-  valuesOf(q, "sort")?.[0]?.split("-")[0] ?? null;
+/** The order a filter asks for: "size", "here", "played", "released" or "name", null for the suggested one, and which way round. */
+export function sortOf(q: Query): { sort: string | null; desc: boolean } {
+  const [sort, way] = (valuesOf(q, "sort")?.[0] ?? "").split("-");
+  return { sort: sort || null, desc: way === "desc" };
+}
 
 /** The instant `months` before `now`, on the month's last day where it has no such day. */
 function before(now: number, months: number): number {
@@ -131,17 +133,60 @@ const collator = new Intl.Collator(undefined, {
   numeric: true,
 });
 
-const byName = (a: Proposal, b: Proposal) =>
-  collator.compare(a.title, b.title) || (a.season ?? 0) - (b.season ?? 0);
+/** One row of the list: a Movie, or a Series with those of its seasons that the filter keeps. */
+export interface Entry {
+  title_id: number;
+  title: string;
+  year: number | null;
+  /** Whether it is a Series. One is never told from a Movie by how many items it has. */
+  series: boolean;
+  /** In the order of the seasons. */
+  items: Proposal[];
+  size: number;
+}
 
-/** What a sort compares. Never played is the longest ago; null, a release date nobody knows, goes last either way. */
-const sortValue: Record<string, (p: Proposal) => number | null> = {
-  size: (p) => p.size,
-  here: (p) => time(p.arrived_at),
-  played: (p) => time(p.last_played_at) ?? 0,
-  // A day, not an instant: it begins at midnight here, as the ages are counted.
-  released: (p) => time(p.released_on && `${p.released_on}T00:00`),
+const byName = (a: Entry, b: Entry) => collator.compare(a.title, b.title);
+
+const day = 24 * 60 * 60 * 1000;
+/** As the server weighs a suggestion: its size times the days nobody watched it. */
+const weight = (p: Proposal, now: number) =>
+  p.size *
+  Math.max(1, (now - Date.parse(p.last_played_at ?? p.arrived_at)) / day);
+
+/** The last play of any of them; null without one. */
+export const lastPlayed = ({ items }: Entry): string | null =>
+  items.reduce<string | null>(
+    (last, { last_played_at: at }) =>
+      at !== null && (last === null || Date.parse(at) > Date.parse(last))
+        ? at
+        : last,
+    null,
+  );
+
+/**
+ * What a sort compares; null, a release date nobody knows, goes last either way. A Series weighs what its seasons do
+ * together. It was played when any of them last was, and never played is the longest ago. By the other dates it stands
+ * where the first of its seasons would.
+ */
+const sortValue: Record<string, (e: Entry, desc: boolean) => number | null> = {
+  size: (e) => e.size,
+  here: (e, desc) => time(standsBy(e, "arrived_at", desc)),
+  played: (e) => time(lastPlayed(e)) ?? 0,
+  released: (e, desc) => midnight(standsBy(e, "released_on", desc)),
 };
+
+// A day, not an instant: it begins at midnight here, as the ages are counted.
+const midnight = (date: string | null) => time(date && `${date}T00:00`);
+
+/** The date an entry stands by in a sort: the first of its seasons' in that order. Null when none is known. */
+export function standsBy(
+  { items }: Entry,
+  of: "arrived_at" | "released_on",
+  desc: boolean,
+): string | null {
+  const known = items.flatMap((p) => p[of] ?? []).sort();
+  return (desc ? known.at(-1) : known[0]) ?? null;
+}
 
 /** Each name folded once, however often the filter changes. */
 const folded = new WeakMap<Proposal, FoldedText>();
@@ -151,12 +196,12 @@ function nameOf(p: Proposal): FoldedText {
   return name;
 }
 
-/** The suggestions a filter keeps, in its order; ties keep the suggested one. */
+/** The suggestions a filter keeps, the seasons of a Series together, in its order; ties keep the suggested one. */
 export function filterSpace(
   proposals: readonly Proposal[],
   q: Query,
   now: number,
-): Proposal[] {
+): Entry[] {
   const text = foldText(q.text);
   const tests: ((p: Proposal) => boolean)[] = [];
   /** Keeps what has one of a qualifier's values. */
@@ -178,24 +223,47 @@ export function filterSpace(
   keep("watched", (p, v) => p.watched === v);
   keep("size", (p, v) => p.size >= Number.parseInt(v) * 1024 ** 3);
   keep("goes", (p, v) => (p.copy ?? "whole") === v);
-  keepOlder("here", sortValue.here!);
-  keepOlder("unplayed", sortValue.played!);
+  keepOlder("here", (p) => time(p.arrived_at));
+  keepOlder("unplayed", (p) => time(p.last_played_at) ?? 0);
   // One whose release date nobody knows is not said to be old.
-  keepOlder("released", sortValue.released!);
+  keepOlder("released", (p) => midnight(p.released_on));
   if (text.s) tests.push((p) => matchFolded(text, [nameOf(p)]));
 
-  const kept = proposals.filter((p) => tests.every((test) => test(p)));
-  const [key, way] = (valuesOf(q, "sort")?.[0] ?? "").split("-");
-  const sign = way === "desc" ? -1 : 1;
-  if (key === "name") return kept.sort((a, b) => sign * byName(a, b));
-  const value = sortValue[key!];
+  const kept = entriesOf(
+    proposals.filter((p) => tests.every((t) => t(p))),
+    now,
+  );
+  const { sort, desc } = sortOf(q);
+  const sign = desc ? -1 : 1;
+  if (sort === "name") return kept.sort((a, b) => sign * byName(a, b));
+  const value = sortValue[sort ?? ""];
   if (!value) return kept;
   return kept
-    .map((p) => ({ p, at: value(p) }))
+    .map((e) => ({ e, at: value(e, desc) }))
     .sort((a, b) =>
       a.at === null || b.at === null
         ? Number(a.at === null) - Number(b.at === null)
         : sign * (a.at - b.at),
     )
-    .map(({ p }) => p);
+    .map(({ e }) => e);
+}
+
+/** One entry per Title, in the suggested order: what is large and long unwatched, all its seasons together, first. */
+function entriesOf(kept: Proposal[], now: number): Entry[] {
+  const entries = new Map<number, Entry & { weight: number }>();
+  for (const p of kept) {
+    const { title_id, title, year, season } = p;
+    let e = entries.get(title_id);
+    if (!e) {
+      const series = season !== null;
+      e = { title_id, title, year, series, items: [], size: 0, weight: 0 };
+      entries.set(title_id, e);
+    }
+    e.items.push(p);
+    e.size += p.size;
+    e.weight += weight(p, now);
+  }
+  for (const { items } of entries.values())
+    items.sort((a, b) => (a.season ?? 0) - (b.season ?? 0));
+  return [...entries.values()].sort((a, b) => b.weight - a.weight);
 }

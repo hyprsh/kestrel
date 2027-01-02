@@ -403,7 +403,9 @@ Kestrel reads the playback history of every Silo media-server instance that is o
 
 **More > Free up space** lists Movies and seasons with what deleting each frees. What takes the most room and has gone unwatched the longest comes first, never watched or not. It only suggests: tick what should go, then confirm. The files of both Versions and their subtitles go to the trash, and the Movie or season is no longer monitored, so Kestrel does not download it again until you or a new Request turn it back on.
 
-**Filter and sort** to get through a long list. The choices combine, are kept in the address, and the count, the total size and **Tick all shown** are of what is left. What a filter hides is never deleted, even if you ticked it before.
+**The seasons of a Series** are one entry, which says how many are listed, what they take together and when one was last played. Its box ticks all of them, and it opens to the single seasons. **Keep** is for the whole Series.
+
+**Filter and sort** to get through a long list. The choices combine, are kept in the address, and the count, the total size and **Tick all shown** are of what is left. A Series shows only its seasons that match, and its box ticks only those. What a filter hides is never deleted, even if you ticked it before. In the suggested order and by size, the listed seasons of a Series count together. By last play it goes by the latest of any of them, and by the other dates it stands where the first of them would.
 
 - **Movies or Series**, a name, and whether it was never, partly or all watched. An unused Version on its own counts as partly watched once any play of it is known.
 - **Size**: at least 10, 25, 50 or 100 GB.

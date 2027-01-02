@@ -6,6 +6,7 @@ import {
   deleteTrash,
   freeSpace,
   getSpace,
+  setKeep,
   undoTrash,
 } from "@contract/space.ts";
 import { App } from "../App";
@@ -95,6 +96,9 @@ describe("Free up space", () => {
     );
     await user.click(screen.getByRole("tab", { name: "Series" }));
     await user.click(
+      await screen.findByRole("button", { name: /^Dark \(2017\)/ }),
+    );
+    await user.click(
       screen.getByRole("checkbox", { name: "Delete Dark (2017), season 1" }),
     );
     await user.click(screen.getByRole("button", { name: /^Delete 1 item/ }));
@@ -137,8 +141,7 @@ describe("Free up space", () => {
         .map((box) => box.getAttribute("aria-label"));
     await screen.findByText("3 listed, 95 GB");
     expect(names()).toEqual([
-      "Delete Dark (2017), season 2",
-      "Delete Dark (2017), season 1",
+      "Delete the listed seasons of Dark (2017)",
       "Delete Paddington (2014)",
     ]);
     await user.click(screen.getByRole("checkbox", { name: "Tick all shown" }));
@@ -177,6 +180,87 @@ describe("Free up space", () => {
     expect(
       screen.getByRole("checkbox", { name: "Tick all shown" }),
     ).toBeDisabled();
+  });
+
+  it("groups the seasons of a Series, and ticks and deletes only those the filter shows", async () => {
+    const sent: unknown[] = [];
+    const kept: unknown[] = [];
+    const gb = 1024 ** 3;
+    const [movie, season] = overview.proposals as [Proposal, Proposal];
+    server.use(
+      on(getSpace, ({ response }) =>
+        response(200).json({
+          ...overview,
+          proposals: [
+            { ...season, season: 2, size: 5 * gb },
+            { ...movie, size: 20 * gb },
+            { ...season, season: 1, size: 30 * gb },
+            { ...season, season: 3, size: 40 * gb },
+          ],
+        }),
+      ),
+      on(setKeep, ({ params, response }) => {
+        kept.push(params.id);
+        return response(204).empty();
+      }),
+      on(freeSpace, async ({ request, response }) => {
+        sent.push(await request.clone().json());
+        return response(200).json({ deleted: 2, bytes: 1024, failed: [] });
+      }),
+    );
+    const user = open();
+    const row = await screen.findByRole("button", { name: /^Dark \(2017\)/ });
+    expect(row).toHaveAccessibleName(/3 seasons, 75 GB/);
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Season 1")).toBeNull();
+    const all = screen.getByRole("checkbox", {
+      name: "Delete the listed seasons of Dark (2017)",
+    });
+    row.focus();
+    await user.keyboard("{Enter}");
+    const seasons = screen.getByRole("list", {
+      name: "Seasons of Dark (2017)",
+    });
+    expect(
+      within(seasons)
+        .getAllByRole("checkbox")
+        .map((box) => box.getAttribute("aria-label")),
+    ).toEqual([1, 2, 3].map((n) => `Delete Dark (2017), season ${n}`));
+
+    const second = screen.getByRole("checkbox", {
+      name: "Delete Dark (2017), season 2",
+    });
+    await user.click(second);
+    expect(all).toBePartiallyChecked();
+    await user.click(all);
+    expect(all).toBeChecked();
+    screen.getByRole("button", { name: "Delete 3 items (75 GB)" });
+    await user.click(all);
+    expect(second).not.toBeChecked();
+    await user.click(all);
+
+    // Season 2 is ticked and filtered away.
+    await user.type(
+      screen.getByRole("combobox", { name: "Filter the suggestions" }),
+      "size:25gb",
+    );
+    await user.keyboard("{Enter}");
+    await screen.findByText("2 listed, 70 GB");
+    expect(all).toBeChecked();
+    await user.click(
+      screen.getByRole("button", { name: "Delete 2 items (70 GB)" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Delete Files" }),
+    );
+    await screen.findByText(/Moved 2 items to the trash/);
+    expect(sent).toEqual([
+      {
+        items: [1, 3].map((n) => ({ title_id: 2, season: n, copy: null })),
+      },
+    ]);
+    await user.click(screen.getByRole("button", { name: "Keep Dark" }));
+    expect(kept).toEqual([2]);
   });
 
   it("adds nothing to a deletion while its question is open", async () => {
@@ -251,6 +335,7 @@ describe("Free up space", () => {
     const list = await screen.findByRole("list", {
       name: "Suggested to delete",
     });
+    await user.click(screen.getByRole("button", { name: /^Dark \(2017\)/ }));
     expect(list).toHaveTextContent(
       "4K goes, HD staysno play found, since Feb 2025",
     );

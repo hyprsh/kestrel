@@ -10,6 +10,8 @@ import { Checkbox as Base } from "./ui/checkbox";
 
 type Props = {
   checked: boolean;
+  /** Some of what the box stands for is ticked, and not all. */
+  indeterminate?: boolean;
   onChange?: (checked: boolean) => void;
   onClick?: MouseEventHandler;
   disabled?: boolean;

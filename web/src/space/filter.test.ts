@@ -6,7 +6,7 @@ import { filterSpace, spaceQualifiers } from "./filter";
 const now = Date.parse("2030-01-01T00:00:00Z");
 const gb = 1024 ** 3;
 const proposal = (title: string, over: Partial<Proposal>): Proposal => ({
-  title_id: 1,
+  title_id: title.charCodeAt(0),
   season: null,
   copy: null,
   title,
@@ -48,30 +48,31 @@ const list = [
 ];
 
 const kept = (query: string) =>
-  filterSpace(list, parseQuery(query, spaceQualifiers), now).map(
-    (p) => p.title + (p.season ?? ""),
+  filterSpace(list, parseQuery(query, spaceQualifiers), now).flatMap((e) =>
+    e.items.map((p) => p.title + (p.season ?? "")),
   );
 
-const all = ["Harbour", "Arrivals", "Lantern10", "Lantern2"];
+// The seasons of a Series stay together, in their order.
+const all = ["Harbour", "Lantern2", "Lantern10", "Arrivals"];
 
 test.each([
   ["", all],
   ["kind:movie", ["Harbour", "Arrivals"]],
-  ["kind:series", ["Lantern10", "Lantern2"]],
-  ["watched:partly,all", ["Arrivals", "Lantern10"]],
-  ["size:10gb", ["Harbour", "Arrivals", "Lantern10"]],
+  ["kind:series", ["Lantern2", "Lantern10"]],
+  ["watched:partly,all", ["Lantern10", "Arrivals"]],
+  ["size:10gb", ["Harbour", "Lantern10", "Arrivals"]],
   ["size:50gb", ["Harbour"]],
   ["here:6m", ["Harbour", "Arrivals"]],
   ["here:5y", ["Harbour"]],
   // Never played is the longest ago.
   ["unplayed:6m", all],
-  ["unplayed:1y", ["Harbour", "Lantern10", "Lantern2"]],
+  ["unplayed:1y", ["Harbour", "Lantern2", "Lantern10"]],
   // An unknown release date is not old.
-  ["released:1y", ["Harbour", "Lantern10", "Lantern2"]],
+  ["released:1y", ["Harbour", "Lantern2", "Lantern10"]],
   ["released:5y", ["Harbour", "Lantern2"]],
   ["goes:uhd", ["Lantern2"]],
-  ["goes:whole", ["Harbour", "Arrivals", "Lantern10"]],
-  ["lantern", ["Lantern10", "Lantern2"]],
+  ["goes:whole", ["Harbour", "Lantern10", "Arrivals"]],
+  ["lantern", ["Lantern2", "Lantern10"]],
   ["lantern watched:never unplayed:5y", ["Lantern2"]],
 ])("%p keeps %p", (query, expected) => {
   expect(kept(query)).toEqual(expected);
@@ -85,18 +86,40 @@ test("six months before August 31 is the end of February", () => {
   expect([at("2027-08-31"), at("2027-09-03")]).toEqual([0, 1]);
 });
 
+const harbour = ["Harbour"];
+const arrivals = ["Arrivals"];
+const lantern = ["Lantern2", "Lantern10"];
+
 test.each([
-  ["size-desc", ["Harbour", "Lantern10", "Arrivals", "Lantern2"]],
-  ["size-asc", ["Lantern2", "Arrivals", "Lantern10", "Harbour"]],
-  ["here-asc", ["Harbour", "Arrivals", "Lantern10", "Lantern2"]],
-  ["played-asc", ["Harbour", "Lantern2", "Lantern10", "Arrivals"]],
-  ["played-desc", ["Arrivals", "Lantern10", "Harbour", "Lantern2"]],
-  // Unknown goes last either way.
-  ["released-asc", ["Harbour", "Lantern2", "Lantern10", "Arrivals"]],
-  ["released-desc", ["Lantern10", "Lantern2", "Harbour", "Arrivals"]],
-  ["name-asc", ["Arrivals", "Harbour", "Lantern2", "Lantern10"]],
-  ["name-desc", ["Lantern10", "Lantern2", "Harbour", "Arrivals"]],
+  // A Series weighs what its seasons do together.
+  ["size-desc", [harbour, lantern, arrivals]],
+  ["size-asc", [arrivals, lantern, harbour]],
+  ["here-asc", [harbour, arrivals, lantern]],
+  // It was played when any of its seasons last was.
+  ["played-asc", [harbour, lantern, arrivals]],
+  ["played-desc", [arrivals, lantern, harbour]],
+  // By release it stands where the first of its seasons would; unknown goes last either way.
+  ["released-asc", [harbour, lantern, arrivals]],
+  ["released-desc", [lantern, harbour, arrivals]],
+  ["name-asc", [arrivals, harbour, lantern]],
+  ["name-desc", [lantern, harbour, arrivals]],
 ])("sort:%p orders %p", (sort, expected) => {
-  expect(kept(`sort:${sort}`)).toEqual(expected);
-  expect(list.map((p) => p.title + (p.season ?? ""))).toEqual(all);
+  const before = [...list];
+  expect(kept(`sort:${sort}`)).toEqual(expected.flat());
+  expect(list).toEqual(before);
+});
+
+test("a Series counts only the seasons the filter keeps", () => {
+  const of = (query: string) =>
+    filterSpace(list, parseQuery(query, spaceQualifiers), now).find(
+      (e) => e.series,
+    )!;
+  expect(of("").size).toBe(35 * gb);
+  expect(of("size:10gb").size).toBe(30 * gb);
+  // Without its larger season it takes less room than Arrivals.
+  expect(kept("watched:never,all sort:size-desc")).toEqual([
+    "Harbour",
+    "Arrivals",
+    "Lantern2",
+  ]);
 });
