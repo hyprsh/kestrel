@@ -26,6 +26,8 @@ const proposal = s.object({
   /** A day, such as 2014-11-28: a Movie's first release in cinemas, at home or on TV anywhere, the year's last day when only the year is known or that release came later than the year after; a
    * season's first air date. Null when neither is known. */
   released_on: s.nullable(s.string()),
+  /** A whole season after season 1, while every episode of season 1 is on the disk and stays. */
+  after_first: s.boolean(),
 });
 
 const failed = s.array(s.object({ title: s.string(), reason: s.string() }));
@@ -61,6 +63,8 @@ export const getSpace = route({
     unread_servers: s.array(s.string()),
     /** Plays the media server could not tie to a movie or show, so what they watched may look unwatched. */
     unidentified_plays: s.int(),
+    /** Whether Watch-ahead is on, which brings back what was deleted as `all_but_first`. */
+    watch_ahead: s.boolean(),
     /** What is large and long unwatched first. Empty unless `ready`. */
     proposals: s.array(proposal),
     /** What was deleted and can still be put back, what goes first on top. It takes up its space until it is gone. */
@@ -101,6 +105,9 @@ export const freeSpace = route({
       }),
       { max: 10000 },
     ),
+    /** Deletes only seasons that are still `after_first`. While Watch-ahead is on, it brings them back one at a time as
+     * somebody watches the season before. */
+    all_but_first: s.optional(s.boolean()),
   }),
   response: s.object({
     deleted: s.int(),

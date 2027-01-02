@@ -17,6 +17,7 @@ const proposal = (title: string, over: Partial<Proposal>): Proposal => ({
   last_played_at: null,
   arrived_at: "2029-10-01T00:00:00Z",
   released_on: null,
+  after_first: false,
   ...over,
 });
 
@@ -34,6 +35,7 @@ const list = [
   }),
   proposal("Lantern", {
     season: 10,
+    after_first: true,
     size: 30 * gb,
     watched: "partly",
     last_played_at: "2026-01-01T00:00:00Z",
@@ -72,6 +74,7 @@ test.each([
   ["released:5y", ["Harbour", "Lantern2"]],
   ["goes:uhd", ["Lantern2"]],
   ["goes:whole", ["Harbour", "Lantern10", "Arrivals"]],
+  ["season:later", ["Lantern10"]],
   ["lantern", ["Lantern2", "Lantern10"]],
   ["lantern watched:never unplayed:5y", ["Lantern2"]],
 ])("%p keeps %p", (query, expected) => {

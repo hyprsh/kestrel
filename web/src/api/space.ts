@@ -35,9 +35,7 @@ export const useSetKeep = () =>
   );
 
 export const useFreeSpace = () =>
-  useChange((items: Body<typeof freeSpace>["items"]) =>
-    call(freeSpace, { body: { items } }),
-  );
+  useChange((body: Body<typeof freeSpace>) => call(freeSpace, { body }));
 
 export const useUndoTrash = () =>
   useChange((id: string) => call(undoTrash, { params: { id } }));

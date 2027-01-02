@@ -33,6 +33,8 @@ export interface Proposal {
   arrivedAt: number;
   /** A day, such as 2014-11-28; null when unknown. */
   releasedOn: string | null;
+  /** Whether it is a whole season after season 1, and all of season 1 is on the disk and stays there without it. */
+  afterFirst: boolean;
 }
 
 export interface Item {
@@ -61,6 +63,8 @@ export interface SpaceDeps {
   instances: ReturnType<typeof createInstances>;
   /** The Silo instance Watch-ahead names: its history is read even while it is switched off. */
   watchAheadInstance: () => string | null;
+  /** Whether Watch-ahead is on, which brings back what was deleted as "all but season 1". */
+  watchAhead: () => boolean;
   now?: () => number;
 }
 
@@ -251,6 +255,21 @@ export function createSpace(deps: SpaceDeps) {
         : `${year}-12-31`;
     };
 
+    /** Whether every episode of season 1 has a file that is there without those `going`. */
+    const firstStays = (titleId: number, going: string[]) => {
+      const first = `${titleId}:1`;
+      const there = new Set(
+        (units.get(first) ?? [])
+          .filter(
+            (r) =>
+              !r.misfit &&
+              (disk(r.path)?.isFile() || staysWithout(r.path, going)),
+          )
+          .map((r) => r.episode),
+      );
+      return there.size > 0 && listed.get(first)!.every((n) => there.has(n));
+    };
+
     const out: (Proposal & { rank: number })[] = [];
     for (const [unit, rows] of units) {
       const { titleId, kind, title, year, season } = rows[0]!;
@@ -303,6 +322,13 @@ export function createSpace(deps: SpaceDeps) {
         lastPlayedAt: last,
         arrivedAt,
         releasedOn: releasedOn(unit, rows[0]!),
+        afterFirst:
+          season !== null &&
+          season > 1 &&
+          firstStays(
+            titleId,
+            own.map((r) => r.path),
+          ),
         // A day at least, so that what has only just arrived is still ordered by size.
         rank: size * Math.max(1, idle),
       });
@@ -404,6 +430,7 @@ export function createSpace(deps: SpaceDeps) {
         lastPlayedAt,
         arrivedAt,
         releasedOn: releasedOn(unit, rows[0]!),
+        afterFirst: false,
         rank: size * ((now() - (lastPlayedAt ?? arrivedAt)) / day),
       });
     }
@@ -464,6 +491,7 @@ export function createSpace(deps: SpaceDeps) {
             "SELECT count(*) AS n FROM plays WHERE tmdb_id IS NULL AND (kind = 'movie' OR tvdb_id IS NULL)",
           )
           .get()!.n,
+        watchAhead: deps.watchAhead(),
         proposals: propose(),
         trash: deps.trash.list(),
         kept: db
@@ -484,9 +512,9 @@ export function createSpace(deps: SpaceDeps) {
     /**
      * Moves what is named to the trash, as far as it is still suggested: someone may have played, requested or
      * watchlisted it since the list was made. It is unmonitored first, or one Version is dropped, so that no search
-     * brings it back.
+     * brings it back. As `allButFirst` only seasons after a season 1 that stays go, and Watch-ahead brings them back.
      */
-    async delete(items: Item[]) {
+    async delete(items: Item[], allButFirst = false) {
       let deleted = 0;
       let bytes = 0;
       const failed: { title: string; reason: string }[] = [];
@@ -511,6 +539,17 @@ export function createSpace(deps: SpaceDeps) {
           continue;
         }
         const name = `${found.title}${found.season ? `, season ${found.season}` : ""}${found.copy ? `, ${resolutionName(found.copy)} Version` : ""}`;
+        if (
+          allButFirst &&
+          (!found.afterFirst ||
+            items.some((i) => i.titleId === item.titleId && i.season === 1))
+        ) {
+          failed.push({
+            title: name,
+            reason: "season 1 would not be complete",
+          });
+          continue;
+        }
         if (deps.imports.importing(item.titleId)) {
           failed.push({ title: name, reason: "an Import into it is running" });
           continue;
@@ -529,6 +568,7 @@ export function createSpace(deps: SpaceDeps) {
             item.titleId,
             found.season,
             found.copy,
+            allButFirst && deps.watchAhead(),
           );
           if (left.length)
             failed.push({

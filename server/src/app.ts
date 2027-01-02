@@ -21,6 +21,7 @@ import { createWatchAhead } from "./requests/watch-ahead.ts";
 import { createPlays } from "./history/plays.ts";
 import { spaceHandlers } from "./space/routes.ts";
 import { createSpace } from "./space/space.ts";
+import { createReturns } from "./space/returns.ts";
 import { createTrash } from "./space/trash.ts";
 import { createReports } from "./reports/reports.ts";
 import { reportHandlers } from "./reports/routes.ts";
@@ -529,13 +530,6 @@ export function createApp({
     instances,
     also: () => silo.get().instance,
   });
-  const watchAhead = createWatchAhead({
-    store,
-    history,
-    requests,
-    instance: () => silo.get().instance,
-    kickSearch,
-  });
   const organiser = createOrganiser(imports, (grabId, reason) => {
     if (!acquire.blockGrab(grabId, reason)) throw new Error("the Grab is gone");
   });
@@ -547,6 +541,24 @@ export function createApp({
     rescore: (titleId, versionId) =>
       rescorer.version(titleId, versionId, "it was put back from the trash"),
   });
+  const watchAheadOn = () => {
+    const { watch_ahead, instance } = silo.get();
+    return watch_ahead && instance !== null;
+  };
+  const watchAhead = createWatchAhead({
+    store,
+    history,
+    requests,
+    returns: createReturns({
+      store,
+      context: imports,
+      library,
+      trash: spaceTrash,
+    }),
+    instance: () => silo.get().instance,
+    on: watchAheadOn,
+    kickSearch,
+  });
   const space = createSpace({
     store,
     library,
@@ -555,6 +567,7 @@ export function createApp({
     instances,
     readPlays,
     watchAheadInstance: () => silo.get().instance,
+    watchAhead: watchAheadOn,
   });
   const adoption = createAdoption({
     store,

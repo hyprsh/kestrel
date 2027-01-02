@@ -41,6 +41,7 @@ import type { FileRecord } from "../imports/records.ts";
 import type { TitleRecord } from "../library/records.ts";
 import type { Library } from "../library/service.ts";
 import type { Resolution } from "../profiles/service.ts";
+import { forgetReturn, keepForReturn } from "./returns.ts";
 
 /** How long files wait before they are deleted for good. */
 export const trashDays = 7;
@@ -428,6 +429,7 @@ export function createTrash(deps: TrashDeps) {
   ): void {
     if (e.title_id === null) return;
     if (e.copy) return wantAgain(e, e.copy, now, !!known);
+    if (e.season !== null) forgetReturn(db, e.title_id, e.season);
     const before = monitoredOf(e);
     if (e.season === null) {
       db.query(
@@ -539,13 +541,15 @@ export function createTrash(deps: TrashDeps) {
 
   /**
    * Moves a Movie's or a season's files to the trash and stops monitoring it. Of one Version only, its `copy`, it takes
-   * that one's files and lets only that one stop wanting it. `left` says why something stayed; if nothing went, the
+   * that one's files and lets only that one stop wanting it. A season that `comesBack` is left for Watch-ahead to bring
+   * back. `left` says why something stayed; if nothing went, the
    * monitoring is as it was.
    */
   function put(
     titleId: number,
     season: number | null,
     copy: Resolution | null = null,
+    comesBack = false,
   ): Promise<{ moved: number; left: string[] }> {
     return context.locked(titleId, () => {
       const t = records.title(titleId);
@@ -609,6 +613,22 @@ export function createTrash(deps: TrashDeps) {
         }
       }
       if (!plan.size) return { moved: 0, left };
+      // What a Version had a file of or wanted, and was not dropped from it.
+      const returning = monitoring.episodes.flatMap((e) => {
+        const versions = records
+          .versionsOf(titleId)
+          .filter(
+            ({ id, resolution }) =>
+              e.dropped !== resolution &&
+              (records.cell(id, e.id) ||
+                (e.monitored && (resolution === "hd" || e.uhd))),
+          )
+          .map((v) => v.resolution);
+        const { id, tvdbId, season, number } = e;
+        return versions.length
+          ? [{ id, tvdbId, season, number, versions }]
+          : [];
+      });
 
       const id = randomUUID();
       try {
@@ -646,7 +666,11 @@ export function createTrash(deps: TrashDeps) {
           );
         if (copy) library.dropCopy(titleId, season, copy);
         else if (season === null) library.patch(titleId, { monitored: false });
-        else library.monitorSeason(titleId, season, { monitored: false });
+        else {
+          library.monitorSeason(titleId, season, { monitored: false });
+          if (comesBack) keepForReturn(db, titleId, season, now(), returning);
+          else forgetReturn(db, titleId, season);
+        }
       });
       step();
       const moved = settle(entryOf(id)!, left, true);
@@ -761,7 +785,7 @@ export function createTrash(deps: TrashDeps) {
    * the trash meanwhile. `unlisted` names those whose episode is gone and its place another's: as after a refresh, they
    * are on the disk but not in the Library. Run again on an entry it died on, it carries on from there.
    */
-  function putBack(id: string): PutBack {
+  function putBack(id: string, why = "undone by hand"): PutBack {
     const entry = entryOf(id);
     if (!entry || entry.state === "moving")
       throw notFound("It is no longer in the trash");
@@ -915,7 +939,7 @@ export function createTrash(deps: TrashDeps) {
         titleId: t.id,
         trigger: context.trigger("trash"),
         message: `Put ${whatOf(entry, present)} back from the trash${missing.length ? `; no longer there: ${missing.join(", ")}` : ""}${unlisted.length ? `; on the disk but not in the Library, since TheTVDB gave the place of its episode to another: ${unlisted.join(", ")}` : ""}`,
-        reason: "undone by hand, with the monitoring as it was before",
+        reason: `${why}, with the monitoring as it was before`,
         data: { paths: present.map(targetFor) },
       });
       for (const versionId of new Set(videos.map((v) => v.versionId))) {
@@ -1011,7 +1035,7 @@ export function createTrash(deps: TrashDeps) {
       ? Promise.resolve().then(work)
       : context.locked(e.title_id, work);
 
-  async function undo(id: string): Promise<PutBack> {
+  async function undo(id: string, why?: string): Promise<PutBack> {
     const entry = entryOf(id);
     if (!entry || entry.state === "moving")
       throw notFound("It is no longer in the trash");
@@ -1021,7 +1045,7 @@ export function createTrash(deps: TrashDeps) {
       // Waiting for the Title finishes an Undo that a run died on.
       entry.state === "returning" && !entryOf(id)
         ? { missing: [], unlisted: [] }
-        : putBack(id),
+        : putBack(id, why),
     );
   }
 

@@ -99,6 +99,7 @@ it("asks only when pressed, for the row's own Version, and ticks nothing", async
         history_since: "2025-01-01T00:00:00Z",
         unread_servers: [],
         unidentified_plays: 0,
+        watch_ahead: false,
         proposals: [
           {
             title_id: 2,
@@ -112,6 +113,7 @@ it("asks only when pressed, for the row's own Version, and ticks nothing", async
             last_played_at: null,
             arrived_at: "2025-02-01T00:00:00Z",
             released_on: null,
+            after_first: false,
           },
         ],
         trash: [],
