@@ -1,5 +1,5 @@
 // The Free up space screen: what watch history says can go, ticked by hand, confirmed, then moved to the trash.
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import {
   useFreeSpace,
   useSetKeep,
@@ -25,7 +25,14 @@ import { FacetFilterButton, SortButton, without } from "../layout/FilterButton";
 import { FilterChips, PanelContent, SidePanel } from "../layout/SidePanel";
 import { slotNames } from "../library/slots";
 import { PageSkeleton } from "../loading";
-import { filterSpace, sortOf, spaceQualifiers } from "./filter";
+import {
+  filterSpace,
+  lastPlayed,
+  sortOf,
+  spaceQualifiers,
+  standsBy,
+  type Entry,
+} from "./filter";
 import { day, items, nameOf, Trash } from "./Trash";
 import { CheckUsenet } from "./Usenet";
 
@@ -63,7 +70,7 @@ const kinds = [
   { value: "series", title: "Series" },
 ];
 
-/** How many rows are shown at first, and how many more each time. */
+/** How many rows are shown at first, and how many more each time: a Series is one, with all its seasons. */
 const page = 50;
 
 /** `query` is the filter field's text, kept by the Shell so it can live in the address bar. */
@@ -125,6 +132,173 @@ export function Space({ query, onQuery }: Filter) {
   );
 }
 
+/** What every row of the list needs: the sort in use, what is ticked, and how that and Keep change. */
+type Row = {
+  sort: string | null;
+  /** Whether it runs from the newest or largest down. */
+  desc: boolean;
+  ticked: ReadonlySet<string>;
+  /** The list is still the last filter's. */
+  stale: boolean;
+  onTick: (keys: string[], on: boolean) => void;
+  onKeep: (titleId: number) => void;
+};
+
+function KeepButton({
+  title_id,
+  title,
+  onKeep,
+}: {
+  title_id: number;
+  title: string;
+  onKeep: Row["onKeep"];
+}) {
+  return (
+    <Button
+      variant="tertiary"
+      size="small"
+      aria-label={`Keep ${title}`}
+      onClick={() => onKeep(title_id)}
+    >
+      Keep
+    </Button>
+  );
+}
+
+/** The date the list is sorted by, where a row does not say it anyway. */
+function SortedBy({
+  sort,
+  arrived,
+  released,
+}: {
+  sort: string | null;
+  arrived: string;
+  released: string | null;
+}) {
+  if (sort !== "here" && sort !== "released") return null;
+  return (
+    <>
+      <br />
+      {sort === "here"
+        ? `on the server since ${day(arrived)}`
+        : released
+          ? `released ${releaseDay(released)}`
+          : "release date unknown"}
+    </>
+  );
+}
+
+/** A Movie, or one season in the row of its Series. */
+function ItemRow({
+  item: p,
+  title,
+  right,
+  sort,
+  ticked,
+  onTick,
+}: Row & { item: Proposal; title: string; right?: ReactNode }) {
+  const key = keyOf(p);
+  return (
+    <Entity
+      left={
+        <Checkbox
+          checked={ticked.has(key)}
+          onChange={(on) => onTick([key], on)}
+          aria-label={`Delete ${nameOf(p)}`}
+        />
+      }
+      right={right}
+    >
+      <Entity.Content
+        fill
+        title={title}
+        description={
+          <>
+            {bytesText(p.size)}
+            <br />
+            {p.copy && (
+              // The name above is cut short on a phone.
+              <>
+                {slotNames.name(p.copy)} goes,{" "}
+                {slotNames.name(p.copy === "uhd" ? "hd" : "uhd")} stays
+                <br />
+              </>
+            )}
+            {why(p)}
+            <SortedBy
+              sort={sort}
+              arrived={p.arrived_at}
+              released={p.released_on}
+            />
+          </>
+        }
+      >
+        <CheckUsenet proposal={p} />
+      </Entity.Content>
+    </Entity>
+  );
+}
+
+/** A Series with its listed seasons, which it opens to. */
+function SeriesRow({ entry: e, ...row }: Row & { entry: Entry }) {
+  const [open, setOpen] = useState(false);
+  const keys = e.items.map(keyOf);
+  const on = keys.filter((k) => row.ticked.has(k)).length;
+  const last = lastPlayed(e);
+  const name = e.year ? `${e.title} (${e.year})` : e.title;
+  const { desc } = row;
+  return (
+    <Entity
+      left={
+        <Checkbox
+          disabled={row.stale}
+          checked={on === keys.length}
+          indeterminate={on > 0 && on < keys.length}
+          onChange={() => row.onTick(keys, on < keys.length)}
+          aria-label={`Delete the listed seasons of ${name}`}
+        />
+      }
+      right={<KeepButton {...e} onKeep={row.onKeep} />}
+      expanded={open}
+      onExpandedChange={setOpen}
+      detail={
+        open ? (
+          <Entity.List aria-label={`Seasons of ${name}`}>
+            {e.items.map((p) => (
+              <ItemRow
+                key={keyOf(p)}
+                item={p}
+                title={`Season ${p.season}`}
+                {...row}
+              />
+            ))}
+          </Entity.List>
+        ) : (
+          ""
+        )
+      }
+    >
+      <Entity.Content
+        fill
+        title={name}
+        description={
+          <>
+            {e.items.length} {e.items.length === 1 ? "season" : "seasons"},{" "}
+            {bytesText(e.size)}
+            <br />
+            {last ? `last played ${day(last)}` : "no play found"}
+            <SortedBy
+              sort={row.sort}
+              arrived={standsBy(e, "arrived_at", desc)!}
+              released={standsBy(e, "released_on", desc)}
+            />
+          </>
+        }
+      />
+    </Entity>
+  );
+}
+
 function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
   const keep = useSetKeep();
   const free = useFreeSpace();
@@ -141,7 +315,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
     () => filterSpace(data.proposals, parsed, Date.now()),
     [data.proposals, parsed],
   );
-  const sort = sortOf(parsed);
+  const count = (of: Entry[]) => of.reduce((n, e) => n + e.items.length, 0);
   // Another filter starts from the top again.
   const [more, setMore] = useState({ query: applied, limit: page });
   const limit = more.query === applied ? more.limit : page;
@@ -149,11 +323,26 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
   const kind = picked?.length === 1 ? picked[0]! : "all";
   const shown = listed.slice(0, limit);
   // Only what is on screen: a row can drop out, or be filtered away, while it is ticked.
-  const chosen = shown.filter((p) => (confirming ?? ticked).has(keyOf(p)));
+  const inView = shown.flatMap((e) => e.items);
+  const chosen = inView.filter((p) => (confirming ?? ticked).has(keyOf(p)));
   const bytes = chosen.reduce((n, p) => n + p.size, 0);
-  const total = listed.reduce((n, p) => n + p.size, 0);
+  const total = listed.reduce((n, e) => n + e.size, 0);
   const failed = keep.error;
-  const count = items(chosen.length);
+  const going = items(chosen.length);
+  const row: Row = {
+    ...sortOf(parsed),
+    ticked,
+    stale,
+    onTick: (keys, on) => {
+      const next = new Set(ticked);
+      for (const key of keys) {
+        if (on) next.add(key);
+        else next.delete(key);
+      }
+      setTicked(next);
+    },
+    onKeep: (id) => keep.mutate({ id, keep: true }),
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -240,13 +429,13 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
           <div className="flex items-center justify-between gap-2 text-sm">
             <div className="px-3">
               <Checkbox
-                disabled={shown.length === 0 || stale}
-                checked={shown.length > 0 && chosen.length === shown.length}
+                disabled={inView.length === 0 || stale}
+                checked={inView.length > 0 && chosen.length === inView.length}
                 onChange={() =>
                   setTicked(
-                    chosen.length === shown.length
+                    chosen.length === inView.length
                       ? new Set()
-                      : new Set(shown.map(keyOf)),
+                      : new Set(inView.map(keyOf)),
                   )
                 }
               >
@@ -254,7 +443,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
               </Checkbox>
             </div>
             <span className="text-muted-foreground">
-              {listed.length} listed, {bytesText(total)}
+              {count(listed)} listed, {bytesText(total)}
             </span>
           </div>
           {data.history_since && (
@@ -268,69 +457,19 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
             </p>
           )}
           <Entity.List aria-label="Suggested to delete">
-            {shown.map((p) => (
-              <Entity
-                key={keyOf(p)}
-                left={
-                  <Checkbox
-                    checked={ticked.has(keyOf(p))}
-                    onChange={() => {
-                      const next = new Set(ticked);
-                      if (!next.delete(keyOf(p))) next.add(keyOf(p));
-                      setTicked(next);
-                    }}
-                    aria-label={`Delete ${nameOf(p)}`}
-                  />
-                }
-                right={
-                  <Button
-                    variant="tertiary"
-                    size="small"
-                    aria-label={`Keep ${p.title}`}
-                    onClick={() => keep.mutate({ id: p.title_id, keep: true })}
-                  >
-                    Keep
-                  </Button>
-                }
-              >
-                <Entity.Content
-                  fill
-                  title={nameOf(p)}
-                  description={
-                    <>
-                      {bytesText(p.size)}
-                      <br />
-                      {p.copy && (
-                        // The name above is cut short on a phone.
-                        <>
-                          {slotNames.name(p.copy)} goes,{" "}
-                          {slotNames.name(p.copy === "uhd" ? "hd" : "uhd")}{" "}
-                          stays
-                          <br />
-                        </>
-                      )}
-                      {why(p)}
-                      {sort === "here" && (
-                        <>
-                          <br />
-                          on the server since {day(p.arrived_at)}
-                        </>
-                      )}
-                      {sort === "released" && (
-                        <>
-                          <br />
-                          {p.released_on
-                            ? `released ${releaseDay(p.released_on)}`
-                            : "release date unknown"}
-                        </>
-                      )}
-                    </>
-                  }
-                >
-                  <CheckUsenet proposal={p} />
-                </Entity.Content>
-              </Entity>
-            ))}
+            {shown.map((e) =>
+              e.series ? (
+                <SeriesRow key={e.title_id} entry={e} {...row} />
+              ) : (
+                <ItemRow
+                  key={e.title_id}
+                  item={e.items[0]!}
+                  title={nameOf(e.items[0]!)}
+                  right={<KeepButton {...e} onKeep={row.onKeep} />}
+                  {...row}
+                />
+              ),
+            )}
           </Entity.List>
           {listed.length > shown.length && (
             <ShowMore
@@ -351,7 +490,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
                 setConfirming(new Set(chosen.map(keyOf)));
               }}
             >
-              Delete {count} ({bytesText(bytes)})
+              Delete {going} ({bytesText(bytes)})
             </Button>
           </div>
         </div>
@@ -405,7 +544,7 @@ function Loaded({ data, query, onQuery }: { data: Overview } & Filter) {
           )
         }
         title="Delete Files"
-        description={`Delete ${count} (${bytesText(bytes)}) and stop monitoring them. Of one Version, only its own files go and the other stays. The files wait 7 days in the trash, where you can undo this, and take up their space until then.`}
+        description={`Delete ${going} (${bytesText(bytes)}) and stop monitoring them. Of one Version, only its own files go and the other stays. The files wait 7 days in the trash, where you can undo this, and take up their space until then.`}
         confirmLabel="Delete Files"
         loading={free.isPending}
         error={free.error?.message ?? null}

@@ -132,6 +132,7 @@ it("asks only when pressed, for the row's own Version, and ticks nothing", async
   history.replaceState(null, "", "/space");
   render(<App client={new QueryClient()} />);
   const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: /^Dark/ }));
   const button = await screen.findByRole("button", {
     name: "Check Usenet for Dark (2017), season 1, 4K Version",
   });

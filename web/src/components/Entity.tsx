@@ -382,17 +382,15 @@ function Expandable({
             onExpandedChange?.(!open);
           }}
         />
-        <div
-          id={labelId}
-          className={cn(leftShade, throughCover, leftClassName)}
-        >
+        <div className={cn(leftShade, throughCover, leftClassName)}>
           {left}
-          {children}
+          {/* Names the row, without the controls in its slots. */}
+          <div id={labelId} className="contents">
+            {children}
+          </div>
         </div>
         {right && (
-          <div
-            className={cn(rightShade, "pointer-events-none", rightClassName)}
-          >
+          <div className={cn(rightShade, throughCover, rightClassName)}>
             {right}
           </div>
         )}
