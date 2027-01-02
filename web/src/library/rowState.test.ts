@@ -28,6 +28,7 @@ const grab = (over: Partial<QueueItem> = {}): QueueItem => ({
   episode_ids: [],
   release_name: "X.1080p-GRP",
   indexer: "Fake",
+  from_youtube: false,
   size: 100,
   score: 0,
   phase: "downloading",

@@ -491,6 +491,7 @@ describe("an opened event", () => {
           episodes: [],
           release_name: "Breaking.Bad.S05.2160p-NTb",
           indexer: "NZBgeek",
+          from_youtube: false,
           size: 1,
           score: 2350,
           state: "downloading",

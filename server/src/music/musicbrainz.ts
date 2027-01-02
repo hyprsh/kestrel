@@ -326,19 +326,18 @@ export class MusicBrainz {
     });
   }
 
-  async #editions(mbid: string): Promise<Edition[]> {
-    const { releases } = await this.#get("release", {
-      "release-group": mbid,
-      inc: "media",
-      limit: "100",
-    });
+  async #editions(mbid: string, signal?: AbortSignal): Promise<Edition[]> {
+    const query = { "release-group": mbid, inc: "media", limit: "100" };
+    const { releases } = await this.#get("release", query, signal);
     return objects(releases).flatMap((r) => editionOf(r) ?? []);
   }
 
-  async #tracks(releaseMbid: string): Promise<Track[] | null> {
-    const release = await this.#get(`release/${releaseMbid}`, {
-      inc: "recordings artist-credits",
-    });
+  async #tracks(
+    releaseMbid: string,
+    signal?: AbortSignal,
+  ): Promise<Track[] | null> {
+    const query = { inc: "recordings artist-credits" };
+    const release = await this.#get(`release/${releaseMbid}`, query, signal);
     const tracks = tracksOf(release);
     return tracks.length && tracks.length <= maxTracks ? tracks : null;
   }
@@ -351,12 +350,13 @@ export class MusicBrainz {
     mbid: string,
     count: number,
     held: string,
+    signal?: AbortSignal,
   ): AsyncGenerator<{ mbid: string; tracks: Track[] }> {
-    const fit = (await this.#editions(mbid))
+    const fit = (await this.#editions(mbid, signal))
       .filter((e) => e.tracks === count && e.mbid !== held)
       .sort((a, b) => Number(b.official) - Number(a.official));
     for (const edition of fit.slice(0, maxEditions)) {
-      const tracks = await this.#tracks(edition.mbid);
+      const tracks = await this.#tracks(edition.mbid, signal);
       if (tracks) yield { mbid: edition.mbid, tracks };
     }
   }

@@ -141,9 +141,11 @@ export function DownloadingCard({
                       <MenuItem onClick={() => onCancel(g.grab_id, false)}>
                         Cancel
                       </MenuItem>
-                      <MenuItem onClick={() => onCancel(g.grab_id, true)}>
-                        Cancel and Blocklist
-                      </MenuItem>
+                      {!g.from_youtube && (
+                        <MenuItem onClick={() => onCancel(g.grab_id, true)}>
+                          Cancel and Blocklist
+                        </MenuItem>
+                      )}
                     </DotsMenu>
                   </span>
                 }

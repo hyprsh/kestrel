@@ -32,6 +32,7 @@ import {
   type Track,
 } from "./musicbrainz.ts";
 import type { YtDlp } from "../youtube/ytdlp.ts";
+import type { AlbumVideos, OnlineAlbum } from "./youtube.ts";
 
 export interface AlbumRow {
   id: number;
@@ -58,6 +59,8 @@ export interface MusicDeps {
   musicbrainz: MusicBrainz;
   covers: Covers;
   ytdlp: Pick<YtDlp, "album">;
+  /** Gets Albums from YouTube. */
+  videos: Pick<AlbumVideos, "find" | "add" | "forget">;
   indexers: Pick<
     Indexers,
     "fetch" | "search" | "markFit" | "canSweep" | "sweepBlock" | "enabledCount"
@@ -84,6 +87,7 @@ export function createMusic({
   musicbrainz,
   covers,
   ytdlp,
+  videos,
   indexers,
   downloads,
   files,
@@ -377,6 +381,7 @@ export function createMusic({
       // First, so that a client that cannot be reached leaves everything as it was.
       await cancelAlbum(id);
       grabs.forget(id);
+      videos.forget(id);
       auto.forget(id);
       files.tidy();
       const left = deleteFiles ? files.remove(id) : [];
@@ -428,6 +433,36 @@ export function createMusic({
       mustBeOn();
       album(id);
       const grabId = await grabs.grab(id, releaseId, replaces);
+      auto.taken(id);
+      return grabId;
+    },
+
+    /** What YouTube has of an Album, for a person to confirm. */
+    async online(id: number, signal: AbortSignal): Promise<OnlineAlbum[]> {
+      mustBeOn();
+      album(id);
+      try {
+        return await videos.find(id, signal);
+      } catch (error) {
+        signal.throwIfAborted();
+        if (error instanceof Problem) throw error;
+        throw new Problem(
+          502,
+          "upstream_unavailable",
+          error instanceof DOMException
+            ? "YouTube did not answer in time"
+            : error instanceof Error
+              ? error.message
+              : String(error),
+        );
+      }
+    },
+
+    /** Downloads one that `online` showed, and says which Grab that is. */
+    async getOnline(id: number, listId: string): Promise<number> {
+      mustBeOn();
+      album(id);
+      const grabId = await grabs.once(id, () => videos.add(id, listId));
       auto.taken(id);
       return grabId;
     },

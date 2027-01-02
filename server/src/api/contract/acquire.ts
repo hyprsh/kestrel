@@ -166,6 +166,8 @@ const grab = s.object({
   ),
   release_name: s.string(),
   indexer: s.string(),
+  /** An Album that Kestrel gets from YouTube itself: there is no Release to blocklist and no download client. */
+  from_youtube: s.boolean(),
   size: s.int(),
   score: s.int(),
   state,

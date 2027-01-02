@@ -155,8 +155,7 @@ export function createAlbumGrabs({
   /** An Album is downloaded once at a time: there is one copy of it. */
   async function once(
     albumId: number,
-    chosen: AlbumRelease,
-    how: Sending,
+    work: () => Promise<number> | number,
     replaces?: number,
   ): Promise<number> {
     if (sending.has(albumId))
@@ -164,7 +163,7 @@ export function createAlbumGrabs({
     mustBeFree(albumId, replaces);
     sending.add(albumId);
     try {
-      return await send(albumId, chosen, how);
+      return await work();
     } finally {
       sending.delete(albumId);
     }
@@ -189,19 +188,19 @@ export function createAlbumGrabs({
       if (!chosen) throw new ReleaseExpired();
       return once(
         albumId,
-        chosen,
-        {
-          copies: fresh(albumId),
-          by: "by_hand",
-          why: "chosen by hand",
-          async ready() {
-            if (replaces === undefined) return;
-            // Only now that the new one can be had. Its Import is tried again by itself, so it may be filed by now.
-            mustBeFree(albumId, replaces);
-            await discard(replaces);
-            mustBeFree(albumId);
-          },
-        },
+        () =>
+          send(albumId, chosen, {
+            copies: fresh(albumId),
+            by: "by_hand",
+            why: "chosen by hand",
+            async ready() {
+              if (replaces === undefined) return;
+              // Only now that the new one can be had. Its Import is tried again by itself, so it may be filed by now.
+              mustBeFree(albumId, replaces);
+              await discard(replaces);
+              mustBeFree(albumId);
+            },
+          }),
         replaces,
       );
     },
@@ -213,14 +212,20 @@ export function createAlbumGrabs({
       copies: AlbumRelease[],
       wanted: () => boolean,
     ): Promise<number> =>
-      once(albumId, chosen, {
-        copies,
-        by: "by_search",
-        why: "picked by itself: the best Release that is clearly this album",
-        ready() {
-          if (!wanted()) throw conflict("This album is no longer searched for");
-        },
-      }),
+      once(albumId, () =>
+        send(albumId, chosen, {
+          copies,
+          by: "by_search",
+          why: "picked by itself: the best Release that is clearly this album",
+          ready() {
+            if (!wanted())
+              throw conflict("This album is no longer searched for");
+          },
+        }),
+      ),
+
+    /** The same for a download that is not from usenet. */
+    once: (albumId: number, work: () => number) => once(albumId, work),
   };
 }
 

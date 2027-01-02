@@ -23,7 +23,7 @@ import { episodesOf } from "./episodes.ts";
 import { AlreadyGrabbed, ReleaseExpired, ReleaseGone } from "./grab.ts";
 import { type Pause, recordPause } from "./pause.ts";
 import { Rejected } from "./search.ts";
-import type { Tracked } from "./track.ts";
+import { isOwn, type Tracked } from "./track.ts";
 
 export interface AcquireRoutesDeps {
   store: Store;
@@ -218,6 +218,7 @@ export function acquireHandlers({
       .all(g.id),
     release_name: g.release_name,
     indexer: g.indexer_name,
+    from_youtube: isOwn(g),
     size: g.size,
     score: g.score,
     state: g.state,

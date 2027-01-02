@@ -2,7 +2,9 @@ import { lookup } from "@contract/library.ts";
 import { rootFolders } from "@contract/settings.ts";
 import {
   addAlbum,
+  findAlbumOnYoutube,
   getAlbum,
+  getAlbumFromYoutube,
   grabAlbumRelease,
   keepSearchingAlbum,
   listAlbumReleases,
@@ -19,6 +21,7 @@ import type {
   AlbumDetail,
   AlbumRelease,
   FoundAlbum,
+  YoutubeAlbum,
 } from "../api/music";
 import { fakeTmdb, openMenu, renderApp } from "../command/testkit";
 import { server } from "../test/server";
@@ -71,7 +74,9 @@ function fakeMusic({
   releases = [],
   failures = [],
   left = [],
+  youtube = [],
 }: {
+  youtube?: YoutubeAlbum[];
   files?: AlbumDetail["files"];
   failed?: AlbumDetail["failed"];
   monitored?: boolean;
@@ -183,6 +188,24 @@ function fakeMusic({
         searched_at: "2026-03-04T00:00:00Z",
         indexers_asked: 2,
       });
+    }),
+    on(findAlbumOnYoutube, ({ response }) => {
+      state.asked.push("youtube");
+      if (refuse) return response("default").json(...problem(502, refuse));
+      return response(200).json({ items: youtube });
+    }),
+    on(getAlbumFromYoutube, ({ params, response }) => {
+      state.asked.push(`get ${params.list_id}`);
+      fakeQueue([
+        queueItem({
+          grab_id: 9,
+          title_id: null,
+          album: { id: 3, artist: "The Examples", title: "Paper Boats" },
+          release_name: "The Examples - Paper Boats (YouTube)",
+          from_youtube: true,
+        }),
+      ]);
+      return response(201).json({ grab_id: 9 });
     }),
     on(grabAlbumRelease, async ({ params, request, response }) => {
       const { replaces } = (await request.json())!;
@@ -674,6 +697,126 @@ describe("getting an album", () => {
     );
     await waitFor(() => expect(asked).toContain("remove true"));
     await findToast(/Kept 1 file of Paper Boats/);
+  });
+});
+
+describe("an album from YouTube", () => {
+  const track = (
+    title: string,
+    over: Partial<YoutubeAlbum["tracks"][number]> = {},
+  ) => ({
+    title,
+    length_ms: 181_000,
+    problem: null,
+    expected_ms: null,
+    ...over,
+  });
+  const whole: YoutubeAlbum = {
+    id: "OLAK5uy_x",
+    title: "Paper Boats",
+    artist: "The Examples",
+    fits: true,
+    tracks: [track("Fold"), track("Float"), track("Sink")],
+    missing: [],
+  };
+  const open = async (options: Parameters<typeof fakeMusic>[0]) => {
+    const { asked } = fakeMusic(options);
+    history.replaceState(null, "", "/library/music/3");
+    renderApp();
+    const page = within(
+      await screen.findByRole("region", { name: "Paper Boats" }),
+    );
+    return { asked, page };
+  };
+  const look = async (page: ReturnType<typeof within>) =>
+    userEvent.click(
+      await page.findByRole("button", { name: "Get from YouTube…" }),
+    );
+
+  it("is looked for and downloaded only when a person says so, who is told that it is lossy", async () => {
+    const { page, asked } = await open({ youtube: [whole] });
+    await page.findByRole("button", { name: "Get from YouTube…" });
+    expect(asked).not.toContain("youtube");
+    await look(page);
+    const found = within(
+      await page.findByRole("group", { name: "Paper Boats" }),
+    );
+    expect(found.getAllByRole("listitem")[0]).toHaveTextContent("Fold3:01");
+    expect(found.getByText(/The sound is lossy/)).toBeInTheDocument();
+
+    const ask = () =>
+      userEvent.click(found.getByRole("button", { name: "Download…" }));
+    await ask();
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(
+      dialog.getByText(/does not look for a better copy by itself/),
+    ).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(asked.filter((a) => a.startsWith("get"))).toEqual([]);
+
+    await ask();
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Download",
+      }),
+    );
+    await page.findByRole("region", { name: "Download" });
+    expect(asked).toContain("get OLAK5uy_x");
+  });
+
+  it("says what is wrong with one that is not the same, and offers no download", async () => {
+    const { page } = await open({
+      youtube: [
+        {
+          ...whole,
+          fits: false,
+          tracks: [
+            track("Fold"),
+            track("Float", { problem: "length", expected_ms: 60_000 }),
+            track("Extra", { problem: "other" }),
+          ],
+          missing: [{ title: "Sink", length_ms: null }],
+        },
+      ],
+    });
+    await look(page);
+    const wrong = within(
+      await page.findByRole("list", { name: "What is different" }),
+    );
+    expect(wrong.getAllByRole("listitem").map((l) => l.textContent)).toEqual([
+      "Missing: Sink",
+      "Another length: Float, 3:01 instead of 1:00",
+      "Not on this album: Extra",
+    ]);
+    expect(page.queryByRole("button", { name: "Download…" })).toBeNull();
+  });
+
+  it("says that there is none", async () => {
+    const { page } = await open({ youtube: [] });
+    await look(page);
+    await page.findByText("YouTube has no album like this one.");
+  });
+
+  it("says why YouTube could not be asked", async () => {
+    const { page } = await open({ refuse: "yt-dlp is not installed" });
+    await look(page);
+    await page.findByText("yt-dlp is not installed");
+  });
+
+  it("is not offered for an album that is there", async () => {
+    const { page } = await open({
+      files: {
+        folder: "/data/music/The Examples/Paper Boats",
+        size: 1,
+        codec: "aac",
+        bitrate: 130_000,
+        bit_depth: 0,
+      },
+      search: null,
+    });
+    await page.findByText("/data/music/The Examples/Paper Boats");
+    expect(page.queryByRole("button", { name: /YouTube/ })).toBeNull();
   });
 });
 

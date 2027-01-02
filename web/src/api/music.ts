@@ -2,7 +2,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addAlbum,
+  findAlbumOnYoutube,
   getAlbum,
+  getAlbumFromYoutube,
   grabAlbumRelease,
   keepSearchingAlbum,
   listAlbumReleases,
@@ -18,6 +20,7 @@ import { apiUrl, call } from "./v2";
 export type Album = Reply<typeof listAlbums>["albums"][number];
 export type AlbumDetail = Reply<typeof getAlbum>;
 export type AlbumRelease = Reply<typeof listAlbumReleases>["items"][number];
+export type YoutubeAlbum = Reply<typeof findAlbumOnYoutube>["items"][number];
 export type FoundAlbum = Reply<typeof searchAlbums>["albums"][number];
 
 export const coverUrl = (id: number) => `${apiUrl}/music/albums/${id}/cover`;
@@ -123,6 +126,33 @@ export function useGrabAlbum(id: number, replaces?: number) {
       );
       // If this one fails, the list from before would offer it again.
       if (!error) qc.removeQueries({ queryKey: ["releases", "album", id] });
+    },
+  });
+}
+
+/** Asks YouTube, so only when a person does. */
+export const useAlbumOnYoutube = (id: number) =>
+  useQuery({
+    queryKey: ["album-youtube", id],
+    enabled: false,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (await call(findAlbumOnYoutube, { params: { id }, signal })).items,
+  });
+
+export function useGetFromYoutube(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (listId: string) =>
+      call(getAlbumFromYoutube, { params: { id, list_id: listId } }),
+    onSettled: async (_, error) => {
+      await Promise.all(
+        [["queue"], ["music", "album", id]].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      );
+      // The server keeps what it found for one download.
+      if (!error) qc.removeQueries({ queryKey: ["album-youtube", id] });
     },
   });
 }

@@ -17,7 +17,7 @@ import { Note } from "../components/Note";
 import { Skeleton } from "../components/Skeleton";
 import { Checkbox } from "../components/Checkbox";
 import { useToasts } from "../components/Toast";
-import { plural } from "../format";
+import { minutes, plural } from "../format";
 import { size } from "../library/bits";
 import { TitleCorner } from "../layout/TitleHeader";
 import { MonitorToggle } from "../library/MonitorButton";
@@ -81,11 +81,6 @@ export function AlbumPage({
     </section>
   );
 }
-
-const minutes = (ms: number) => {
-  const seconds = Math.round(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-};
 
 /** "FLAC 16-bit", "MP3 320 kbit/s". */
 const quality = (f: NonNullable<AlbumDetail["files"]>) =>

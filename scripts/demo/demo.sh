@@ -103,6 +103,10 @@ start() {
   rm -rf "$dir"
   mkdir -p "$dir/config" "$dir/data/media" "$dir/posters" "$dir/logs"
   touch "$dir/.kestrel-demo"
+  # Kestrel prefers the copy of yt-dlp in its config folder.
+  mkdir "$dir/config/bin"
+  printf '#!/bin/sh\nexec python3 -I "%s" --ytdlp "$@"\n' "$here/fake.py" >"$dir/config/bin/yt-dlp"
+  chmod +x "$dir/config/bin/yt-dlp"
 
   python3 -I "$here/fake.py" --titles | bun "$here/posters.mjs" "$dir/posters"
 

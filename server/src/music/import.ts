@@ -142,10 +142,15 @@ export function createAlbumFiles({
     return out;
   }
 
-  /** The edition the files are, with the files in the order of its tracks: the one Kestrel holds, else any other. */
+  /**
+   * The edition the files are, with the files in the order of its tracks: the one Kestrel holds, else any other. Without
+   * `others` MusicBrainz is not asked for those.
+   */
   async function editionFor(
-    album: AlbumRecord,
+    album: Pick<AlbumRecord, "id" | "mbid" | "release_mbid">,
     files: TrackFile[],
+    others = true,
+    signal?: AbortSignal,
   ): Promise<{ mbid: string; tracks: Track[]; files: TrackFile[] } | string> {
     const held = db
       .query<Track, [number]>(
@@ -155,15 +160,17 @@ export function createAlbumFiles({
     const all = [{ mbid: album.release_mbid, tracks: held }];
     const order = matchTracks(files, held);
     if (order) return { ...all[0]!, files: order };
-    for await (const edition of musicbrainz.editions(
-      album.mbid,
-      files.length,
-      album.release_mbid,
-    )) {
-      const order = matchTracks(files, edition.tracks);
-      if (order) return { ...edition, files: order };
-      all.push(edition);
-    }
+    if (others)
+      for await (const edition of musicbrainz.editions(
+        album.mbid,
+        files.length,
+        album.release_mbid,
+        signal,
+      )) {
+        const order = matchTracks(files, edition.tracks);
+        if (order) return { ...edition, files: order };
+        all.push(edition);
+      }
     for (const edition of all) {
       const order = matchMixed(files, edition.tracks);
       if (order) return { ...edition, files: order };
@@ -347,6 +354,7 @@ export function createAlbumFiles({
 
   return {
     existing,
+    editionFor,
 
     /** Whether every music folder is there, without which nobody knows which Albums are. */
     ready: () => roots().every(rootUsable),

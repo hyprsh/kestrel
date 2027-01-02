@@ -2,9 +2,11 @@
 import type { Store } from "../db/store.ts";
 import type { Downloads } from "../downloads/downloads.ts";
 import type { History } from "../history/history.ts";
+import type { Item } from "../plugins/download-client.ts";
 import { PluginError } from "../plugins/plugin.ts";
 import type { ParsedRelease } from "../release/types.ts";
 import type { Blocklist } from "./blocklist.ts";
+import { isOwn, type OwnDownloads } from "./track.ts";
 
 /** A finished Grab ready for its Import, with where the download client put the files. */
 export interface ImportJob {
@@ -78,6 +80,7 @@ interface GrabRecord {
   release_guid: string;
   release_name: string;
   indexer_id: number | null;
+  protocol: string;
   size: number;
   published_at: number;
   is_upgrade: number;
@@ -113,6 +116,7 @@ export interface ImportingDeps {
   store: Store;
   history: History;
   downloads: Pick<Downloads, "list" | "remove">;
+  own?: OwnDownloads;
   blocklist: Blocklist;
   /** Keeps the cooldown between the retries of one Version. */
   cooldown: {
@@ -141,6 +145,7 @@ export function createImporting({
   store: { db },
   history,
   downloads,
+  own,
   blocklist,
   cooldown,
   retry,
@@ -158,7 +163,10 @@ export function createImporting({
    * time has come. A finished Grab moves to `importing`. One that the client no longer lists is left to the download
    * poll.
    */
-  async function ready(what: string, signal?: AbortSignal) {
+  async function ready(
+    what: string,
+    list: () => Promise<{ instanceId: number | null; item: Item }[]>,
+  ) {
     const due = () =>
       db
         .query<GrabRecord, [number]>(
@@ -167,7 +175,7 @@ export function createImporting({
         )
         .all(now());
     if (!due().length) return [];
-    const listed = await downloads.list(signal);
+    const listed = await list();
     // Read again: a Grab can be canceled while the client answers.
     return due().flatMap((row) => {
       const found = listed.find(
@@ -187,7 +195,7 @@ export function createImporting({
   async function dueImports(signal?: AbortSignal): Promise<ImportJob[]> {
     const due = await ready(
       "title_id IS NOT NULL AND version_id IS NOT NULL",
-      signal,
+      () => downloads.list(signal),
     );
     return due.map(({ row, item }) => ({
       id: row.id,
@@ -209,9 +217,8 @@ export function createImporting({
     }));
   }
 
-  async function dueAlbums(signal?: AbortSignal): Promise<AlbumJob[]> {
-    const due = await ready("album_id IS NOT NULL", signal);
-    return due.map(({ row, item }) => ({
+  const albumJobs = (due: Awaited<ReturnType<typeof ready>>): AlbumJob[] =>
+    due.map(({ row, item }) => ({
       id: row.id,
       albumId: row.album_id!,
       clientJobId: row.client_job_id,
@@ -219,7 +226,21 @@ export function createImporting({
       outputPath: item.outputPath,
       canRemove: item.canRemove,
     }));
-  }
+
+  const dueAlbums = async (signal?: AbortSignal) =>
+    albumJobs(
+      await ready("album_id IS NOT NULL AND protocol != 'youtube'", () =>
+        downloads.list(signal),
+      ),
+    );
+
+  /** The Albums Kestrel downloaded itself, for which no download client is asked. */
+  const dueOwn = async () =>
+    albumJobs(
+      await ready("album_id IS NOT NULL AND protocol = 'youtube'", async () =>
+        (own?.list() ?? []).map((item) => ({ instanceId: null, item })),
+      ),
+    );
 
   /** How many downloaded files a running Import is checking, for the queue; null once it no longer runs. */
   function noteChecking(grabId: number, files: number | null): void {
@@ -233,6 +254,7 @@ export function createImporting({
 
   // A job that is gone already is removed; a folder the client had to leave does not fail the Import.
   async function removeJob(row: GrabRecord): Promise<void> {
+    if (isOwn(row)) return own?.remove(row.client_job_id);
     if (row.client_instance_id === null) return;
     try {
       const left = await downloads.remove(
@@ -377,6 +399,8 @@ export function createImporting({
         if (row.version_id !== null) cooldown.clear(row.version_id);
         return;
       }
+      // Of YouTube there is nothing to keep off.
+      if (isOwn(row)) return;
       // With the Grab's end, so that an unfit Release is never left off the Blocklist.
       blocklist.block({
         releaseName: row.release_name,
@@ -435,5 +459,5 @@ export function createImporting({
     }
   }
 
-  return { dueImports, dueAlbums, noteChecking, recordImport };
+  return { dueImports, dueAlbums, dueOwn, noteChecking, recordImport };
 }

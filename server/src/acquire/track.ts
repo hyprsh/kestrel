@@ -36,6 +36,8 @@ export interface Tracked {
   release_guid: string;
   release_name: string;
   indexer_id: number | null;
+  /** `youtube` for an Album Kestrel downloads itself, which no download client knows. */
+  protocol: string;
   size: number;
   published_at: number;
   is_upgrade: number;
@@ -51,10 +53,21 @@ export interface Tracked {
   updated_at: number;
 }
 
+/** What Kestrel downloads itself, told and removed as a download client would. */
+export interface OwnDownloads {
+  list(): Item[];
+  /** Stops it and deletes what it left. */
+  remove(jobId: string): Promise<void>;
+}
+
+export const isOwn = (grab: { protocol: string }) =>
+  grab.protocol === "youtube";
+
 export interface TrackDeps {
   store: Store;
   history: History;
   downloads: Pick<Downloads, "list" | "remove">;
+  own?: OwnDownloads;
   blockGrab: (grabId: number, reason: string) => boolean;
   /** Looks for the next best Release for what the Grab was for. Call it while the Grab's row is still there. */
   retry: (grab: Tracked, why: string, canceled?: boolean) => void;
@@ -72,6 +85,7 @@ export function createTracking({
   store: { db },
   history,
   downloads,
+  own,
   blockGrab,
   retry,
   now,
@@ -85,6 +99,10 @@ export function createTracking({
 
   /** Takes a job out of the client, files and all. What it leaves on disk is said, for the end of a Log line. */
   async function removeJob(g: Tracked): Promise<string> {
+    if (isOwn(g)) {
+      await own?.remove(g.client_job_id);
+      return "";
+    }
     if (g.client_instance_id === null) return "";
     try {
       const folder = await downloads.remove(
@@ -240,6 +258,19 @@ export function createTracking({
       )
       .get() !== null;
 
+  async function stepOwn(g: Tracked, item: Item | undefined): Promise<void> {
+    // Being removed right now. It is never lost: Kestrel has it or its Grab is gone.
+    if (!item) return;
+    if (g.state === "sent" || g.state === "downloading")
+      return step(g, item, 1);
+    if (item.phase !== "failed") return;
+    // Music was switched off, which also ends one whose Import waits.
+    db.query(
+      "UPDATE grabs SET stalled_reason = NULL, stalled_since = NULL, next_import_at = NULL WHERE id = ?",
+    ).run(g.id);
+    await step({ ...g, state: "downloading" }, item, 1);
+  }
+
   /**
    * Reads the download client and moves each Grab along. A job is done only when the client says it completed or failed.
    * The first poll after a start takes a job the client does not list as lost at once, as nothing has to settle.
@@ -247,33 +278,49 @@ export function createTracking({
   async function poll(signal?: AbortSignal): Promise<void> {
     const grabs = db
       .query<Tracked, []>(
-        "SELECT * FROM grabs WHERE state IN ('sent', 'downloading', 'completed') ORDER BY id",
+        "SELECT * FROM grabs WHERE state IN ('sent', 'downloading', 'completed') OR (state = 'importing' AND protocol = 'youtube') ORDER BY id",
       )
       .all();
     const threshold = polled ? lostAfter : 1;
     polled = true;
-    if (!grabs.length) return;
-    const listed = new Map(
-      (await downloads.list(signal)).map((l) => [
-        `${l.instanceId}:${l.item.clientId}`,
-        l.item,
-      ]),
-    );
     const errors: unknown[] = [];
-    for (const g of grabs) {
-      // Canceled or imported meanwhile. The next Grab may have got the id of a canceled one.
-      const is = get(g.id);
-      if (is?.state !== g.state || is.client_job_id !== g.client_job_id)
-        continue;
-      try {
-        await step(
+    async function each(
+      some: Tracked[],
+      go: (g: Tracked) => Promise<void>,
+    ): Promise<void> {
+      for (const g of some) {
+        // Canceled or imported meanwhile. The next Grab may have got the id of a canceled one.
+        const is = get(g.id);
+        if (is?.state !== g.state || is.client_job_id !== g.client_job_id)
+          continue;
+        try {
+          await go(g);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+    }
+    // First, so that a download client that is down does not hold them up.
+    const mine = grabs.filter(isOwn);
+    if (mine.length) {
+      const items = new Map(own?.list().map((item) => [item.clientId, item]));
+      await each(mine, (g) => stepOwn(g, items.get(g.client_job_id)));
+    }
+    const sent = grabs.filter((g) => !isOwn(g));
+    if (sent.length) {
+      const listed = new Map(
+        (await downloads.list(signal)).map((l) => [
+          `${l.instanceId}:${l.item.clientId}`,
+          l.item,
+        ]),
+      );
+      await each(sent, (g) =>
+        step(
           g,
           listed.get(`${g.client_instance_id}:${g.client_job_id}`),
           threshold,
-        );
-      } catch (error) {
-        errors.push(error);
-      }
+        ),
+      );
     }
     if (errors.length)
       throw new AggregateError(errors, errors.map(String).join("; "));

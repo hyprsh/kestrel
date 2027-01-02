@@ -72,6 +72,8 @@ function fake(channel = [ids.two, ids.one]): YtDlp {
     playlist: async () => listing([ids.three, ids.one], "Stories"),
     channel: async () => listing(channel),
     album: () => Promise.reject(new Error("not asked here")),
+    albums: () => Promise.reject(new Error("not asked here")),
+    audio: () => Promise.reject(new Error("not asked here")),
     playlistsOf: async () => [{ id: "PLstories", title: "Stories" }],
     channels: async () => [{ id: channelId, name: "Test Kids" }],
     async download(id, dir) {
