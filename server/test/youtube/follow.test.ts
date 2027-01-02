@@ -68,6 +68,7 @@ describe("following", () => {
       ask("channel");
       return listing(inChannel);
     },
+    album: () => Promise.reject(new Error("not asked here")),
     playlistsOf: async () => [],
     channels: async () => [],
     async download(v, dir) {

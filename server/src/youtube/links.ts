@@ -54,6 +54,9 @@ export function parseLink(text: string): Link | null {
 export const videoUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const playlistUrl = (id: string) =>
   `https://www.youtube.com/playlist?list=${id}`;
+/** An album on YouTube Music: its page ("MPREb_…") or its list. */
+export const albumUrl = (id: string) =>
+  `https://music.youtube.com/${id.startsWith("MPREb_") ? "browse/" : "playlist?list="}${id}`;
 export const channelUrl = (
   path: string,
   tab: "about" | "videos" | "playlists",

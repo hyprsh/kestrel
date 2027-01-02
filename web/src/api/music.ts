@@ -43,15 +43,14 @@ export const useAlbum = (id: number) =>
     queryFn: () => call(getAlbum, { params: { id } }),
   });
 
-/** Asked only once `q` is set. MusicBrainz takes one request a second, so what was typed past is dropped. */
+/** By words or a link. Asked only once `q` is set. MusicBrainz takes one request a second, so what was typed past is dropped. */
 export const useAlbumSearch = (q: string) =>
   useQuery({
     queryKey: ["music-search", q],
     enabled: q !== "",
     retry: false,
     staleTime: 600_000,
-    queryFn: async ({ signal }) =>
-      (await call(searchAlbums, { query: { q }, signal })).albums,
+    queryFn: ({ signal }) => call(searchAlbums, { query: { q }, signal }),
   });
 
 // Only the list: after an album is removed its page would ask for it once more, and a search asks MusicBrainz. Not waited for.

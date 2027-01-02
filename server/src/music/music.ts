@@ -6,6 +6,11 @@ import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { searchTitles } from "../acquire/names.ts";
 import { createBlocked } from "../acquire/releases.ts";
+import {
+  type AlbumLink,
+  albumLink,
+  youtubeAddresses,
+} from "../api/contract/album-link.ts";
 import { conflict, notFound, Problem } from "../api/problem.ts";
 import type { Store } from "../db/store.ts";
 import type { History } from "../history/history.ts";
@@ -19,13 +24,14 @@ import {
   better,
   createAlbumGrabs,
 } from "./grab.ts";
-import { matchAlbum, searchTexts } from "./match.ts";
+import { matchAlbum, searchTexts, shortOf } from "./match.ts";
 import {
   type FoundAlbum,
   isMbid,
   type MusicBrainz,
   type Track,
 } from "./musicbrainz.ts";
+import type { YtDlp } from "../youtube/ytdlp.ts";
 
 export interface AlbumRow {
   id: number;
@@ -39,6 +45,8 @@ export interface AlbumRow {
 }
 
 const maxQuery = 200;
+/** Of a link, what follows is for tracking. */
+const maxLink = 2000;
 /** As for a Title's manual search: shorter than the 60 s after which a proxy gives up. */
 const searchDeadlineMs = 45_000;
 
@@ -49,6 +57,7 @@ export interface MusicDeps {
   roots: () => string[];
   musicbrainz: MusicBrainz;
   covers: Covers;
+  ytdlp: Pick<YtDlp, "album">;
   indexers: Pick<
     Indexers,
     "fetch" | "search" | "markFit" | "canSweep" | "sweepBlock" | "enabledCount"
@@ -74,6 +83,7 @@ export function createMusic({
   roots,
   musicbrainz,
   covers,
+  ytdlp,
   indexers,
   downloads,
   files,
@@ -222,6 +232,45 @@ export function createMusic({
     return { items, failures: found.failures };
   }
 
+  /** What YouTube Music calls an album. Null when it does not say, as it is asked only to help the search. */
+  const onYoutube = (id: string, signal?: AbortSignal) =>
+    ytdlp.album(id, signal).catch((error) => {
+      signal?.throwIfAborted();
+      console.warn(`music: YouTube did not name the album ${id}: ${error}`);
+      return null;
+    });
+
+  /**
+   * The albums a link may mean. MusicBrainz knows many links. For one it does not know, the album's name is searched
+   * for if the link says it or YouTube does; no other service is asked.
+   */
+  async function searchLink(
+    link: AlbumLink,
+    signal?: AbortSignal,
+  ): Promise<{ link: "known" | "named" | "none"; found: FoundAlbum[] }> {
+    let found: FoundAlbum[] | null = null;
+    let name = "";
+    if (link.kind === "musicbrainz")
+      found = await musicbrainz.albumsOf(link.entity, link.mbid, signal);
+    else if (link.kind === "service") {
+      found = await musicbrainz.albumsAt(link.addresses, signal);
+      name = link.name;
+    } else {
+      const isList = link.id.startsWith("OLAK5uy_");
+      let named = isList ? null : await onYoutube(link.id, signal);
+      const list = isList ? link.id : named?.list;
+      if (list)
+        found = await musicbrainz.albumsAt(youtubeAddresses(list), signal);
+      if (!found && isList) named = await onYoutube(link.id, signal);
+      if (named) name = `${named.artist} ${shortOf(named.title)}`.trim();
+    }
+    if (found) return { link: found.length ? "known" : "none", found };
+    const like = name
+      ? await musicbrainz.search(name.slice(0, maxQuery), signal)
+      : [];
+    return { link: like.length ? "named" : "none", found: like };
+  }
+
   const taken = (a: AlbumRow) =>
     conflict(`${a.title} by ${a.artist} is in the Library already`);
 
@@ -241,23 +290,39 @@ export function createMusic({
       ...auto.state(id),
     }),
 
-    /** Albums by name, each with its id in the Library if it is there. */
+    /** Albums by name or by a link, each with its id in the Library if it is there. */
     async search(
       query: string,
       signal?: AbortSignal,
-    ): Promise<(FoundAlbum & { albumId: number | null })[]> {
+    ): Promise<{
+      link: "known" | "named" | "none" | null;
+      albums: (FoundAlbum & { albumId: number | null })[];
+    }> {
       mustBeOn();
       const q = query.trim();
+      const withId = (found: FoundAlbum[]) =>
+        found.map((a) => ({ ...a, albumId: byMbid(a.mbid)?.id ?? null }));
+      const link = albumLink(q.slice(0, maxLink));
+      if (link === "other")
+        throw new Problem(
+          422,
+          "validation",
+          "This is not a full link to an album",
+        );
+      if (link) {
+        const { link: how, found } = await searchLink(link, signal);
+        return { link: how, albums: withId(found) };
+      }
       if (!q || q.length > maxQuery)
         throw new Problem(
           422,
           "validation",
           `Enter an artist or album of at most ${maxQuery} characters`,
         );
-      return (await musicbrainz.search(q, signal)).map((found) => ({
-        ...found,
-        albumId: byMbid(found.mbid)?.id ?? null,
-      }));
+      return {
+        link: null,
+        albums: withId(await musicbrainz.search(q, signal)),
+      };
     },
 
     async add(mbid: string): Promise<AlbumRow> {

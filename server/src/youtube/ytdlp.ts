@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Loop } from "../jobs/runner.ts";
 import type { Documents } from "../settings/documents.ts";
 import type { YoutubeAccount } from "./account.ts";
-import { channelUrl, playlistUrl, videoUrl } from "./links.ts";
+import { albumUrl, channelUrl, playlistUrl, videoUrl } from "./links.ts";
 
 export interface Ref {
   id: string;
@@ -43,6 +43,14 @@ export interface Downloaded {
   thumbnail: string;
 }
 
+export interface NamedAlbum {
+  /** The id of its list. */
+  list: string;
+  title: string;
+  /** Whose channel its first track is on; "" when there is none. */
+  artist: string;
+}
+
 /** What YouTube says about a channel: the pictures are links, "" for none. */
 export interface About {
   description: string;
@@ -64,6 +72,8 @@ export interface YtDlp {
   playlist(id: string, signal?: AbortSignal): Promise<Listing>;
   channel(path: string, limit: number, signal?: AbortSignal): Promise<Listing>;
   playlistsOf(path: string, signal?: AbortSignal): Promise<Ref[]>;
+  /** What YouTube Music calls an album, by the id of its list or its page. No video is asked for. */
+  album(id: string, signal?: AbortSignal): Promise<NamedAlbum>;
   /** The channels of the videos a search finds, the best first. */
   channels(
     query: string,
@@ -349,6 +359,16 @@ export function createYtDlp(
         if (/does not have a playlists tab/.test(String(error))) return [];
         throw error;
       }
+    },
+
+    async album(id, signal) {
+      const info = await dump(flat, albumUrl(id), signal);
+      const [first] = info.entries ?? [];
+      return {
+        list: info.id ?? "",
+        title: (info.title ?? "").replace(/^Album - /, ""),
+        artist: (first?.channel ?? "").replace(/ - Topic$/, ""),
+      };
     },
 
     async channels(query, signal) {
