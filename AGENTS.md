@@ -53,6 +53,10 @@ Left out:
 - One server test: `bun test <file> -t <name>` in `server/`
 - With realistic data and no keys: `scripts/demo/demo.sh`, described at its top, and `bun test ./scripts/demo` for the seed. After a change under `web/src`, also run `bun scripts/demo/sweep.mjs <out dir> [screen…]` and look at the phone shots
 
+## Deploy
+
+Merging to `main` publishes `ghcr.io/hyprsh/kestrel:edge`, and the owner's server pulls it in its nightly update. A build can migrate the database, which an older one then can't open.
+
 ## Docs
 
 - `docs/DESIGN.md`: read before changing the web UI, its text or a name in the code
@@ -65,5 +69,4 @@ Left out:
 
 - The API contract is TypeScript (`server/README.md` says how to add a route).
 - Shipped database migrations are never edited, only added to.
-- Commit headers and PR titles are Conventional Commits.
-- No real names, keys or household details in the repo, tests included.
+- PR titles are Conventional Commits too.
